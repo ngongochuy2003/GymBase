@@ -5,7 +5,7 @@ CRUD ([huong-dan-them-crud.md](huong-dan-them-crud.md)) chỉ thêm, sửa, xóa
 suốt: **PT xác nhận một buổi tập và trừ 1 buổi của gói**.
 
 > `BuoiTapService` và các repository trong ví dụ **chưa có trong code**; entity `buoi_tap`, `goi_pt_hoc_vien`,
-> `bien_dong_so_buoi` và các enum thì đã có. Giao dịch (mục 4) cũng chưa có sẵn.
+> `bien_dong_so_buoi` và các enum đã xóa khỏi dự án (không làm gói buổi PT), nên ví dụ chỉ để minh họa cách làm. Giao dịch (mục 4) cũng chưa có sẵn.
 
 ## 1. Khác CRUD ở đâu
 

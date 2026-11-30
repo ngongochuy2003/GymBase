@@ -10,7 +10,7 @@ erDiagram
     tep_tin {
         guid Id PK
         guid nguoi_tai_len_id FK
-        string loai_doi_tuong "bai_viet, tin_nhan, nhat_ky_hoat_dong, ho_so_nguoi_dung"
+        string loai_doi_tuong "bai_viet, tin_nhan, nhat_ky_hoat_dong, ho_so_nguoi_dung, lo_trinh, lich_nhiem_vu, chi_so_co_the, lo_trinh_nhap"
         guid doi_tuong_id "đa hình, không có FK"
         string muc_dich "NULL, phân biệt file cùng đối tượng, ví dụ anh_dai_dien, chung_chi_pt"
         string s3_bucket

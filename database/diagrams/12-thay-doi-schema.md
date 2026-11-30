@@ -1,6 +1,6 @@
 # 12. Thay đổi schema: hồ sơ, kết nối, lộ trình
 
-> **Ngày viết:** 27/11/2026 · **Cập nhật:** 30/11/2026 · **Trạng thái:** đã triển khai (phần A: entity, cấu hình EF và migration `TachHoSoPtVaKetBan`, chưa áp lên database đang dùng; chưa làm phần B và API cho các bảng, cột mới) · **Đối chiếu code:** d989783 (+ thay đổi chưa commit)
+> **Ngày viết:** 27/11/2026 · **Cập nhật:** 30/11/2026 · **Trạng thái:** đã triển khai (phần A: migration `TachHoSoPtVaKetBan`; phần B: migration `ChuyenSangLoTrinh`; chưa áp lên database đang dùng; chưa làm gói và hạn mức, và API cho các bảng, cột mới) · **Đối chiếu code:** 1dcc84e (+ thay đổi chưa commit)
 
 
 ## Phần A. Hồ sơ người dùng và kết bạn

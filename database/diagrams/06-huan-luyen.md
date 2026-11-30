@@ -1,50 +1,95 @@
-# 06. Huấn luyện và sức khỏe
+# 06. Lộ trình và sức khỏe
 
-Kế hoạch ăn hoặc tập, lịch lặp, nhật ký học viên nộp, lịch sử chỉnh sửa và chỉ số cơ thể.
+Lộ trình (ăn và tập), lịch nhiệm vụ, thành viên, check-in, lịch sử chỉnh sửa và chỉ số cơ thể. Lý do của từng cột và quy tắc
+do service giữ ở [12-thay-doi-schema.md](12-thay-doi-schema.md) phần B. Đã có migration `ChuyenSangLoTrinh`, chưa có service
+hay API.
 
 ```mermaid
 erDiagram
-    ket_noi_pt ||--o{ ke_hoach : "áp dụng"
-    tai_khoan ||--o{ ke_hoach : "người tạo"
-    ke_hoach ||--o{ muc_ke_hoach : "gồm"
-    ket_noi_pt |o--o{ nhat_ky_hoat_dong : "phạm vi"
-    muc_ke_hoach |o--o{ nhat_ky_hoat_dong : "căn cứ"
-    buoi_tap |o--o{ nhat_ky_hoat_dong : "liên kết"
+    tai_khoan |o--o{ lo_trinh : "PT phụ trách"
+    tai_khoan ||--o{ lo_trinh : "tạo"
+    danh_muc |o--o{ lo_trinh : "mục tiêu"
+    tep_tin |o--o{ lo_trinh : "ảnh bìa"
+    lo_trinh ||--o{ lich_nhiem_vu : "có lịch"
+    lo_trinh ||--o{ lo_trinh_thanh_vien : "gồm"
+    tai_khoan ||--o{ lo_trinh_thanh_vien : "tham gia"
+    tai_khoan ||--o| lo_trinh_nhap : "đang soạn"
+    lo_trinh_thanh_vien |o--o{ nhat_ky_hoat_dong : "check-in"
+    lich_nhiem_vu |o--o{ nhat_ky_hoat_dong : "căn cứ"
     tai_khoan ||--o{ nhat_ky_hoat_dong : "học viên"
     tai_khoan |o--o{ nhat_ky_hoat_dong : "người đánh giá"
+    lo_trinh_thanh_vien |o--o{ chi_so_co_the : "cân nặng, ảnh"
+    lich_nhiem_vu |o--o{ chi_so_co_the : "theo lịch"
+    tai_khoan ||--o{ chi_so_co_the : "học viên, người nhập"
     tai_khoan ||--o{ lich_su_chinh_sua : "người thực hiện"
-    tai_khoan ||--o{ chi_so_co_the : "học viên"
-    tai_khoan ||--o{ chi_so_co_the : "người nhập"
-    ket_noi_pt |o--o{ chi_so_co_the : "chia sẻ"
 
-    ke_hoach {
+    lo_trinh {
         guid Id PK
-        guid ket_noi_pt_id FK
-        string loai_ke_hoach "dinh_duong, tap_luyen"
-        string ten_ke_hoach
+        guid pt_id FK "mới, NULL là tự tạo"
+        guid nguoi_tao_id FK
+        string loai_lo_trinh "mới: don, nhom"
+        string ten_lo_trinh "đổi tên"
         text mo_ta
+        guid muc_tieu_id FK "mới"
+        guid anh_bia_tep_tin_id FK "mới"
         date ngay_bat_dau
         date ngay_ket_thuc
         int phien_ban
-        string trang_thai "nhap, dang_ap_dung, tam_dung, ket_thuc"
-        guid nguoi_tao_id FK
+        string trang_thai "dang_hoat_dong, tam_dung, hoan_thanh, that_bai"
+        text ly_do_dong "mới"
+        guid nguoi_dong_id FK "mới"
+        datetime ngay_dong "mới"
         datetime ngay_tao
         string nguoi_tao
         datetime ngay_chinh_sua
         string nguoi_chinh_sua
     }
-    muc_ke_hoach {
+    lich_nhiem_vu {
         guid Id PK
-        guid ke_hoach_id FK
-        string loai_muc "bua_an, buoi_tap"
+        guid lo_trinh_id FK "đổi tên"
+        string loai_nhiem_vu "đổi tên: bua_an, buoi_tap, can_nang, anh_co_the"
         string tieu_de
         time gio_du_kien
-        json cac_thu_trong_tuan "mảng 1..7"
-        string mui_gio "múi giờ IANA"
-        json chi_tiet "khẩu phần hoặc bài tập"
+        json cac_thu_trong_tuan
+        string mui_gio
+        json chi_tiet
         bool co_nhac
         int nhac_truoc_phut
-        string trang_thai "dang_ap_dung, tam_dung, ngung"
+        string trang_thai
+        int tuan "mới, NULL với bữa ăn"
+        int chu_ky_tuan "mới, mặc định 1"
+        date hieu_luc_tu "mới"
+        date hieu_luc_den "mới, NULL là còn dùng"
+        datetime ngay_tao
+        string nguoi_tao
+        datetime ngay_chinh_sua
+        string nguoi_chinh_sua
+    }
+    lo_trinh_thanh_vien {
+        guid Id PK "bảng mới"
+        guid lo_trinh_id FK
+        guid hoc_vien_id FK
+        string trang_thai "cho_chap_nhan, tham_gia, tu_choi, da_huy, da_ket_thuc, cham_dut"
+        json pham_vi_chia_se
+        string chi_so_muc_tieu "can_nang, ty_le_mo"
+        decimal gia_tri_bat_dau
+        decimal gia_tri_muc_tieu
+        text loi_nhan
+        text ly_do_ket_thuc
+        datetime ngay_moi
+        datetime ngay_phan_hoi
+        datetime ngay_bat_dau
+        datetime ngay_ket_thuc
+        string cap_thanh_vien_dang_mo UK "cột sinh"
+        datetime ngay_tao
+        string nguoi_tao
+        datetime ngay_chinh_sua
+        string nguoi_chinh_sua
+    }
+    lo_trinh_nhap {
+        guid Id PK "bảng mới"
+        guid nguoi_tao_id FK, UK
+        json du_lieu
         datetime ngay_tao
         string nguoi_tao
         datetime ngay_chinh_sua
@@ -52,17 +97,18 @@ erDiagram
     }
     nhat_ky_hoat_dong {
         guid Id PK
-        guid ket_noi_pt_id FK
-        guid muc_ke_hoach_id FK
-        guid buoi_tap_id FK
+        guid lo_trinh_thanh_vien_id FK "mới"
+        guid lich_nhiem_vu_id FK "đổi tên"
         guid hoc_vien_id FK
-        int phien_ban_ke_hoach "NULL, ke_hoach.phien_ban lúc nộp; NULL nếu hoạt động phát sinh"
-        string loai_hoat_dong "an_uong, tap_luyen"
+        int phien_ban_ke_hoach
+        string loai_hoat_dong
         date ngay_hoat_dong
         datetime thoi_gian_thuc_hien
         text noi_dung
-        json chi_tiet "snapshot thực tế"
+        json chi_tiet "bản chụp"
         string trang_thai
+        string ket_qua "mới"
+        int phien_ban "mới"
         guid nguoi_danh_gia_id FK
         text nhan_xet
         datetime ngay_danh_gia
@@ -71,36 +117,29 @@ erDiagram
         datetime ngay_chinh_sua
         string nguoi_chinh_sua
     }
+    chi_so_co_the {
+        guid Id PK
+        guid hoc_vien_id FK
+        guid lo_trinh_thanh_vien_id FK "mới"
+        guid lich_nhiem_vu_id FK "mới"
+        datetime ngay_do
+        decimal can_nang_kg
+        decimal chieu_cao_cm
+        decimal ty_le_mo_pct
+        text ghi_chu
+        string che_do_xem_anh "mới: rieng_tu, cho_pt; mặc định rieng_tu"
+        guid nguoi_nhap_id FK
+        datetime ngay_tao
+    }
     lich_su_chinh_sua {
         guid Id PK
-        string loai_doi_tuong "nhat_ky_hoat_dong, ke_hoach, muc_ke_hoach, buoi_tap, goi_pt_hoc_vien, bao_cao_vi_pham"
+        string loai_doi_tuong "nhat_ky_hoat_dong, lo_trinh, lich_nhiem_vu, bao_cao_vi_pham"
         guid doi_tuong_id "đa hình, không có FK"
         string hanh_dong "tao, cap_nhat, danh_gia, xac_nhan, xu_ly_khieu_nai, xu_ly_bao_cao, huy, ket_thuc"
         guid nguoi_thuc_hien_id FK
         json du_lieu_truoc
         json du_lieu_sau
         datetime ngay_thuc_hien
-    }
-    chi_so_co_the {
-        guid Id PK
-        guid hoc_vien_id FK
-        guid ket_noi_pt_id FK
-        datetime ngay_do
-        decimal can_nang_kg
-        decimal chieu_cao_cm
-        decimal ty_le_mo_pct
-        text ghi_chu
-        guid nguoi_nhap_id FK
-        datetime ngay_tao
-    }
-    ket_noi_pt {
-        guid Id PK
-    }
-    buoi_tap {
-        guid Id PK
-    }
-    tai_khoan {
-        guid Id PK
     }
 ```
 
@@ -116,19 +155,18 @@ stateDiagram-v2
     dat --> hoan_thanh
 ```
 
-Tài liệu chưa mô tả khi nào nhật ký chuyển từ `dat` sang `hoan_thanh`, cần chốt trước khi viết nghiệp vụ.
+Lộ trình không có PT thì gửi check-in là `dat` luôn. Chưa chốt khi nào nhật ký chuyển từ `dat` sang `hoan_thanh`.
 Mỗi lần sửa hoặc đánh giá lại đều ghi vào `lich_su_chinh_sua`.
 
-## Luồng báo cáo bữa ăn
+## Luồng check-in bữa ăn
 
 ```mermaid
 sequenceDiagram
-    participant W as Worker nhắc giờ
+    participant A as App
     participant HV as Học viên
     participant B as Backend
     participant PT as PT
-    W->>B: Tạo thong_bao từ muc_ke_hoach (có ma_chong_trung)
-    B-->>HV: Push qua FCM
+    A-->>HV: Nhắc theo lich_nhiem_vu (đặt lịch trên máy)
     HV->>B: Nộp nhat_ky_hoat_dong (an_uong) kèm ảnh tep_tin
     B->>B: trang_thai = cho_kiem_tra
     PT->>B: Đánh giá dat hoặc can_dieu_chinh
@@ -139,20 +177,11 @@ sequenceDiagram
 ## Ghi chú
 
 - Ảnh bữa ăn gắn qua `tep_tin` (`loai_doi_tuong = nhat_ky_hoat_dong`), không có bảng `anh_bua_an`.
-- `ke_hoach.phien_ban` tăng khi sửa nội dung đã áp dụng. Nhật ký lưu snapshot nên kế hoạch đổi không làm thay đổi nhật ký cũ.
-- `nhat_ky_hoat_dong.phien_ban_ke_hoach` là **đề xuất thêm so với tài liệu thiết kế**. `muc_ke_hoach` được sửa tại chỗ, còn
-  `chi_tiet` của nhật ký chỉ lưu phần thực tế, nên không có cách biết nhật ký cũ làm theo phiên bản kế hoạch nào. Cách
-  khác: không thêm cột, mà quy định JSON `chi_tiet` có thêm khối kế hoạch lúc nộp. Cần chọn một cách.
-- `lich_su_chinh_sua`: tài liệu để danh sách `loai_doi_tuong` và `hanh_dong` mở ("..."). Đề xuất danh sách đầy đủ ở sơ đồ,
-  thêm `muc_ke_hoach` (sửa lịch làm tăng `phien_ban`), `goi_pt_hoc_vien` (đổi trạng thái gói) và `bao_cao_vi_pham` (tài liệu
-  yêu cầu ghi lịch sử quyết định của quản trị). Khai báo ở một chỗ và dùng chung cho enum, `CHECK` và validator.
-- `ke_hoach`, `muc_ke_hoach`, `nhat_ky_hoat_dong` kế thừa `BaseAuditableEntity`: bốn cột audit thay cho `ngay_cap_nhat` của tài
-  liệu thiết kế, xem [README.md](README.md#quy-ước-chung-khi-làm-migration). `nguoi_tao` là chuỗi tên đăng nhập, còn
-  `ke_hoach.nguoi_tao_id` vẫn giữ làm khóa ngoại nghiệp vụ.
-- `lich_su_chinh_sua` và `chi_so_co_the` là bản ghi chỉ thêm, không sửa, nên chỉ kế thừa `BaseEntity` và giữ cột thời gian riêng.
-- Có thể thêm sau: khóa chống gửi trùng cho `nhat_ky_hoat_dong` khi mạng di động gửi lại (như `tin_nhan.ma_tin_nhan_client`).
-- `loai_muc` của mục phải khớp `loai_ke_hoach` của kế hoạch cha. Service kiểm tra, JSON `chi_tiet` kiểm tra theo schema của từng loại.
-- `chi_so_co_the` không chia sẻ mặc định cho mọi PT của học viên, chỉ chia sẻ khi gắn `ket_noi_pt_id`.
-- Index đề xuất: `ke_hoach(ket_noi_pt_id, loai_ke_hoach, trang_thai)`, `muc_ke_hoach(ke_hoach_id, trang_thai)`,
-  `nhat_ky_hoat_dong(hoc_vien_id, ngay_hoat_dong DESC)`, `nhat_ky_hoat_dong(ket_noi_pt_id, trang_thai)`,
-  `lich_su_chinh_sua(loai_doi_tuong, doi_tuong_id, ngay_thuc_hien DESC)`, `chi_so_co_the(hoc_vien_id, ngay_do DESC)`.
+- `lo_trinh.phien_ban` tăng khi sửa nội dung đã áp dụng. Nhật ký lưu snapshot nên lịch đổi không làm thay đổi nhật ký cũ.
+- `nhat_ky_hoat_dong` có hai số phiên bản: `phien_ban_ke_hoach` là phiên bản của lịch lúc nộp, `phien_ban` là số lần học
+  viên sửa check-in.
+- Sửa lịch thì đóng dòng `lich_nhiem_vu` cũ (`hieu_luc_den`) và tạo dòng mới, không ghi đè.
+- Bảng chỉ thêm (`lich_su_chinh_sua`, `chi_so_co_the`) kế thừa `BaseEntity`; các bảng còn lại kế thừa
+  `BaseAuditableEntity`.
+- Unique: `nhat_ky_hoat_dong(lo_trinh_thanh_vien_id, lich_nhiem_vu_id, ngay_hoat_dong)`, `lo_trinh_nhap(nguoi_tao_id)`,
+  `lo_trinh_thanh_vien(cap_thanh_vien_dang_mo)` (cột sinh, chỉ có khi `cho_chap_nhan` hoặc `tham_gia`).

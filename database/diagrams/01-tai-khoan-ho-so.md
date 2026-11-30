@@ -158,7 +158,7 @@ flowchart TD
     A[Tài khoản đã chọn nhóm] --> B{loai_nguoi_dung}
     B -- hoc_vien --> C[Chỉ là học viên]
     B -- pt hoặc ca_hai --> D{ho_so_pt.trang_thai_xac_minh}
-    D -- da_xac_minh --> E[Được nhận học viên và lập kế hoạch qua ket_noi_pt]
+    D -- da_xac_minh --> E[Được nhận học viên và lập lộ trình]
     D -- chua_xac_minh, dang_xem_xet, tu_choi --> F[Chưa được nhận học viên]
 ```
 

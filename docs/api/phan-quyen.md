@@ -1,10 +1,8 @@
 # Phân quyền
 
-> **Dự định đổi (27/11/2026):** `ket_noi_pt` không còn được dùng và sẽ xóa; quyền PT trên dữ liệu học viên sẽ dựa vào thành viên lộ trình.
-> Phần dưới mô tả code hiện tại, xem thiết kế mới ở [12-thay-doi-schema.md](../../database/diagrams/12-thay-doi-schema.md) phần B mục 5.
-
-> **Trạng thái:** phần nền đã làm: policy theo hồ sơ, hàm kiểm tra quyền trên dữ liệu học viên, endpoint `GET /auth/quyen-han`.
-> Chưa có endpoint nghiệp vụ nào dùng chúng (chưa có CRUD cho bảng Biz). Đăng nhập và token: [xac-thuc.md](xac-thuc.md).
+> **Trạng thái:** đã làm: policy theo hồ sơ, kiểm tra PT đã xác minh, endpoint `GET /auth/quyen-han`. Quyền trên dữ liệu của
+> từng học viên chưa có: quan hệ PT và học viên đi qua `lo_trinh_thanh_vien`, làm cùng API lộ trình. Đăng nhập và token:
+> [xac-thuc.md](xac-thuc.md).
 
 ## 1. Ba lớp, mỗi lớp trả lời một câu hỏi
 
@@ -12,7 +10,7 @@
 | --- | --- | --- | --- |
 | 1. Vai trò hệ thống | Có phải quản trị không? | `vai_tro` (`Admin` hoặc `User`) trong token | `[Authorize(Policy = AppPolicies.RequireAdmin)]` |
 | 2. Năng lực theo hồ sơ | Được dùng chức năng này không? | `ho_so_nguoi_dung`, `ho_so_pt.trang_thai_xac_minh` và `tai_khoan.dang_hoat_dong`, **đọc DB mỗi request** | `[Authorize(Policy = AppPolicies.RequirePtProfile)]`... |
-| 3. Quyền trên bản ghi | Có quyền với đúng bản ghi này không? | `ket_noi_pt` | Gọi `TruyCapService` trong hàm BL |
+| 3. Quyền trên bản ghi | Có quyền với đúng bản ghi này không? | `lo_trinh_thanh_vien` (chưa làm) | Gọi `TruyCapService` trong hàm BL |
 
 Không lớp nào thay được lớp khác. Policy chỉ cho biết "là PT đã xác minh", không cho biết PT đó có phải PT của học viên này.
 Ẩn nút trên app không phải bảo mật: backend luôn kiểm tra lại.
@@ -24,7 +22,7 @@ Không lớp nào thay được lớp khác. Policy chỉ cho biết "là PT đ�
 | Chưa chọn nhóm (chưa có `ho_so_nguoi_dung`) | Không | Không | Không |
 | `hoc_vien` | Có | Không | Không, kể cả khi `trang_thai_xac_minh` đã là `da_xac_minh` |
 | `pt` hoặc `ca_hai`, chưa `da_xac_minh` | Có | Có | Không |
-| `pt` hoặc `ca_hai`, `da_xac_minh`, tài khoản đang hoạt động | Có | Có | **Có**, trong phạm vi kết nối |
+| `pt` hoặc `ca_hai`, `da_xac_minh`, tài khoản đang hoạt động | Có | Có | **Có** (phạm vi theo lộ trình, chưa làm) |
 | `pt` hoặc `ca_hai`, `da_xac_minh`, tài khoản bị khóa | Có | Có | Không |
 | `Admin` | Theo hồ sơ như người khác | Theo hồ sơ | Không tự có |
 
@@ -49,54 +47,17 @@ policy hồ sơ tốn một đến hai truy vấn nhẹ theo khóa chính.
 
 ## 4. Quyền trên bản ghi (lớp 3)
 
-`TruyCapService` (`GymBase.BLBiz`). Mọi hàm nhận id người gọi và id học viên từ nơi đáng tin (token, bản ghi trong DB), **không
-bao giờ lấy từ body**, vì client sửa được. Không đủ quyền thì ném `ForbiddenException` (403) kèm mã riêng.
+`TruyCapService` (`GymBase.BLBiz`) hiện chỉ có `BLKiemTraPtDaXacMinhAsync(ptId)`, ném `ForbiddenException` (403) mã
+`PT_NOT_VERIFIED`. Mọi hàm nhận id người gọi từ nơi đáng tin (token, bản ghi trong DB), **không bao giờ lấy từ body**.
 
-| Hàm | Dùng khi | Điều kiện để qua |
-| --- | --- | --- |
-| `BLKiemTraPtDaXacMinhAsync(ptId)` | Việc chỉ PT đã xác minh làm | `la_pt_da_xac_minh` |
-| `BLKiemTraQuanLyHocVienAsync(ptId, hocVienId, phamVi)` | **Ghi** hay sửa kế hoạch, duyệt nhật ký của học viên | PT đã xác minh, có kết nối `dang_hoat_dong` với học viên, kết nối phụ trách `phamVi` (`tap_luyen` hoặc `dinh_duong`) |
-| `BLKiemTraDocDuLieuHocVienAsync(nguoiGoiId, hocVienId, ketNoiPtId)` | **Đọc** dữ liệu của học viên | Chủ dữ liệu luôn qua. PT chỉ qua khi `ketNoiPtId` (cột `ket_noi_pt_id` của bản ghi) là kết nối của chính PT với học viên đó |
-
-Quy tắc đọc:
-
-- Dữ liệu không gắn kết nối (`ket_noi_pt_id` null) là dữ liệu riêng, chỉ chủ đọc được.
-- Kết nối `dang_hoat_dong`: PT còn phải là PT đã xác minh.
-- Kết nối `da_ket_thuc`: PT chỉ **đọc lại** dữ liệu gắn với kết nối đó (lịch sử), không ghi mới.
-- Kết nối `cho_phan_hoi`, `tu_choi`, `da_huy`: không chia sẻ gì.
-- `ketNoiPtId` của kết nối khác, của PT khác hay của học viên khác đều bị từ chối (chống IDOR: dùng một id hợp lệ để đọc dữ liệu
-  của người khác).
-
-Cần giấu việc bản ghi có tồn tại với người không có quyền thì endpoint đổi `ForbiddenException` thành `NotFoundException`.
-
-Mã lỗi (đều 403, bảng đầy đủ ở [quy-uoc-response.md](quy-uoc-response.md) mục 4.2):
-
-| `code` | Nghĩa |
-| --- | --- |
-| `PT_NOT_VERIFIED` | Chưa phải PT đã xác minh, hoặc tài khoản bị khóa |
-| `CONNECTION_NOT_ACTIVE` | Không có kết nối đang hoạt động với học viên này |
-| `SCOPE_NOT_ALLOWED` | Kết nối không phụ trách lĩnh vực này |
-| `DATA_NOT_SHARED` | Dữ liệu chưa được chia sẻ cho người gọi |
+`TODO(PT)`: kiểm quyền đọc và ghi dữ liệu học viên theo `lo_trinh_thanh_vien`. Cần chốt trước các giá trị của
+`pham_vi_chia_se` và quyền đọc lại sau khi lộ trình kết thúc.
 
 ## 5. Thêm một endpoint có quyền
 
-1. Policy chung cho chức năng, đặt trên action:
-
-   ```csharp
-   [HttpPut("{hocVienId:guid}/ke-hoach")]
-   [Authorize(Policy = AppPolicies.RequireVerifiedPt)]
-   public Task<...> CapNhat(Guid hocVienId, ...) => ...;
-   ```
-
-2. Trong hàm BL, kiểm tra quyền trên đúng bản ghi **trước khi** đọc hay ghi dữ liệu nhạy cảm:
-
-   ```csharp
-   var ptId = currentUser.UserId ?? throw new UnauthorizedException();
-   await truyCap.BLKiemTraQuanLyHocVienAsync(ptId, hocVienId, PhamViPhuTrach.dinh_duong, cancellationToken);
-   ```
-
-3. Viết test cho từng dòng của bảng ở mục 4: đúng PT, PT khác, sai lĩnh vực, kết nối đã kết thúc, PT chưa xác minh. Mẫu:
-   `TruyCapServiceTests` (BL) và `PhanQuyenTests` (HTTP).
+1. Policy chung cho chức năng, đặt trên action: `[Authorize(Policy = AppPolicies.RequireVerifiedPt)]`.
+2. Trong hàm BL, kiểm tra quyền trên đúng bản ghi **trước khi** đọc hay ghi dữ liệu nhạy cảm.
+3. Viết test ở BL (`TruyCapServiceTests`) và HTTP (`PhanQuyenTests`), gồm cả ca dùng id của người khác (IDOR).
 
 Nghiệp vụ nhiều bước: xem [huong-dan-them-api-nghiep-vu.md](huong-dan-them-api-nghiep-vu.md).
 
@@ -115,7 +76,7 @@ Nghiệp vụ nhiều bước: xem [huong-dan-them-api-nghiep-vu.md](huong-dan-t
 }
 ```
 
-`vai_tro` lấy ở `GET /auth/me`. App nên gọi lại endpoint này khi PT được duyệt, bị khóa hay kết nối kết thúc.
+`vai_tro` lấy ở `GET /auth/me`. App nên gọi lại endpoint này khi PT được duyệt, bị khóa hay bị gỡ xác minh.
 
 ## 7. Đã chốt (12/11) và còn thiếu
 
@@ -123,8 +84,6 @@ Nghiệp vụ nhiều bước: xem [huong-dan-them-api-nghiep-vu.md](huong-dan-t
 
 - Không có bảng role hay permission động trong V1: Base đã có `Admin` và `User`.
 - Chưa thiết lập hồ sơ nghĩa là chưa có dòng `ho_so_nguoi_dung`, không thêm giá trị `chua_thiet_lap`.
-- Bốn bảng lộ trình và điểm giới thiệu không làm ở V1, nên quyền gắn với `ket_noi_pt`, không có "lượt tham gia lộ trình".
-- PT chưa xác minh không có kết nối nên không tạo được kế hoạch nháp.
 
 Chưa làm:
 
