@@ -4,7 +4,7 @@ status: in-progress
 
 # Lộ trình: các quyết định đã chốt và còn mở
 
-Ngày 21/11/2026, cập nhật 22/11/2026 (thêm thông tin từ sếp, mục 1b), 25/11/2026 (mục 1c), 26/11/2026 (mục 1d), 30/11/2026 (mục 1f, 1g). Ghi lại từng câu hỏi trong lúc chốt phạm vi và mâu thuẫn thiết kế của màn Lộ trình (xem
+Ngày 21/11/2026, cập nhật 22/11/2026 (thêm thông tin từ sếp, mục 1b), 25/11/2026 (mục 1c), 26/11/2026 (mục 1d), 27/11/2026 (mục 1e), 30/11/2026 (mục 1f, 1g; đánh dấu các mục cũ đã bị thay theo 1e đến 1g). Ghi lại từng câu hỏi trong lúc chốt phạm vi và mâu thuẫn thiết kế của màn Lộ trình (xem
 [luong-man-hinh.md](luong-man-hinh.md)), cùng câu trả lời. Chia hai phần: quyết định nghiệp vụ (người dùng chốt) và
 quyết định kỹ thuật (hệ quả của quyết định nghiệp vụ). Mục nào do Claude suy ra, chưa được người dùng xác nhận, ghi rõ
 "chờ xác nhận".
@@ -50,6 +50,7 @@ quyết định kỹ thuật (hệ quả của quyết định nghiệp vụ). M
 - **Chốt:** sửa chung, áp dụng từ hôm nay. Kế hoạch mới có hiệu lực từ ngày sửa; check-in cũ giữ nguyên.
 - **Sau M2:** vì mỗi lộ trình chỉ thuộc một học viên (N2), "sửa chung" chỉ còn nghĩa là sửa lộ trình của học viên đó, áp dụng từ hôm nay. Việc sửa một lộ trình không ảnh hưởng học viên nào khác, kể cả lộ trình được sao chép từ nó.
 - **Hệ quả:** không có phiên bản lộ trình ở V1. Cần bảo đảm check-in cũ không đổi nghĩa khi kế hoạch đổi (xem K5).
+- **Bị thay một phần ngày 30/11/2026 (theo N52):** thay đổi áp dụng **từ ngày mai**, không phải từ hôm nay. Lộ trình nhóm thì sửa áp dụng cho mọi thành viên (K9).
 
 ### N6. Ghi chú gửi PT trong check-in tối đa 300 ký tự
 
@@ -109,6 +110,7 @@ quyết định kỹ thuật (hệ quả của quyết định nghiệp vụ). M
   - Lộ trình thuộc một kết nối PT (N2 sau M2). Học viên vẫn có thể có nhiều lộ trình từ nhiều PT (SRS 3.2, đã chốt "một học viên nhiều PT"), mỗi lộ trình do một PT phụ trách trọn vẹn.
   - Một lộ trình chứa cả hai loại mục, không tách hai kế hoạch (K6).
   - Kết nối không có đủ phạm vi thì xử lý thế nào: xem M8.
+- **Sau N48 (27/11/2026):** không còn kết nối PT. Lộ trình gắn PT phụ trách trực tiếp, học viên tham gia qua `lo_trinh_thanh_vien`. Ý "một PT phụ trách cả bữa ăn và buổi tập trong một lộ trình" vẫn giữ.
 
 ### N15. Tạo lộ trình bắt buộc kết nối có đủ cả hai phạm vi
 
@@ -119,6 +121,7 @@ quyết định kỹ thuật (hệ quả của quyết định nghiệp vụ). M
   - Lộ trình luôn có đủ bữa ăn và buổi tập như thiết kế; màn học viên và PT không cần xử lý trường hợp thiếu một phần.
   - PT-02 chỉ liệt kê học viên có kết nối `dang_hoat_dong` và `pham_vi_phu_trach` chứa cả hai mã. Kết nối thiếu phạm vi thì PT phải mở rộng phạm vi trước (luồng này thuộc module kết nối PT, chưa có thiết kế).
   - Backend kiểm tra phạm vi khi tạo lộ trình, không tin giao diện.
+- **Không còn áp dụng từ 27/11/2026 (theo N48):** bỏ kết nối PT nên không còn phạm vi để kiểm. Danh sách chọn học viên là bạn bè của PT (N25).
 
 ### N16. Cân nặng và ảnh cơ thể không qua PT duyệt
 
@@ -180,6 +183,7 @@ quyết định kỹ thuật (hệ quả của quyết định nghiệp vụ). M
   - Nháp chỉ PT thấy, học viên không thấy (N12).
 - **Cách hiểu của Claude, chờ xác nhận:** mỗi PT có tối đa một bản nháp. Chưa nói rõ làm sao bỏ nháp để làm lộ trình mới (M15).
 - **Hệ quả:** thay cho mô tả cũ "Lưu nháp thoát về PT-01, chỗ mở lại nháp chưa có thiết kế". Về nơi lưu nháp có vướng schema (K8).
+- **Sau N53 (30/11/2026):** nháp lưu ở server, bảng `lo_trinh_nhap`, mỗi người một nháp, có "Bắt đầu lại" để xóa. Câu M15 đã trả lời.
 
 ## 1b. Bổ sung từ sếp (22/11/2026)
 
@@ -300,6 +304,7 @@ Chi tiết giao diện chưa viết vào `luong-man-hinh.md`.
 - **Chốt:**
   - Bài tập gắn vào **buổi tập của từng tuần**. Sửa Tuần 1 thì các tuần **chưa sửa riêng** đổi theo, tuần đã sửa riêng giữ nguyên
     (đề xuất cho M21). Sửa ở tuần khác thì tách riêng tuần đó (N29).
+  - **Sau N51 (30/11/2026):** quy tắc "sửa Tuần 1 thì các tuần chưa sửa riêng đổi theo" chỉ áp dụng lúc đang tạo; lưu rồi thì các tuần độc lập.
   - Bữa ăn **lặp mỗi ngày**; V1 không có thực đơn khác nhau theo ngày.
   - Mỗi bữa gồm: giờ ăn, một ô "mô tả món ăn" kèm ghi chú món ưu tiên (tối đa 300 ký tự, N6), năng lượng nhập tay (kcal, N30),
     một ảnh tùy chọn. **Không có P, C, F** (đề xuất cho M22; màn học viên đã bỏ các cột này).
@@ -377,7 +382,7 @@ bảo làm luôn mà chưa trả lời các câu hỏi đi kèm, nên những ch
 
 ## 1d. Chuẩn bị cho V2: gói và hạn mức (26/11/2026)
 
-Nguồn: người dùng đưa yêu cầu và trả lời các câu hỏi ngày 26/11/2026. **Chưa làm phần nào trong code.** Chỗ do Claude suy ra
+Nguồn: người dùng đưa yêu cầu và trả lời các câu hỏi ngày 26/11/2026. Lúc ghi chưa làm phần nào trong code; bảng gói tạo sau theo N50. Chỗ do Claude suy ra
 ghi "chờ xác nhận".
 
 ### N44. PT gói Free: tối đa 5 lộ trình đang hoạt động, tính cả đang mời
@@ -402,7 +407,7 @@ ghi "chờ xác nhận".
 - **Hệ quả:** lượt "một lần duy nhất" (N45) suy ra được bằng cách đếm lộ trình học viên đã tự tạo, trừ nháp, kể cả đã kết thúc;
   không cần cờ "đã dùng lượt". Xóa nháp (M15) chưa thuộc quyết định này.
 
-### N47. Hạn mức nằm trong bảng, chưa tạo ở bản này
+### N47. Hạn mức nằm trong bảng (ban đầu chưa tạo bảng; đã tạo theo N50)
 
 - **Sửa ngày 30/11/2026 (theo N50):** cần làm sẵn nền cho hạn mức; phần "chưa tạo bảng" không còn áp dụng.
 - **Người dùng nêu:** chuẩn bị sẵn bảng cho gói cũng không thừa. Ngày 26/11/2026 người dùng chốt **chưa tạo** bảng, chỉ ghi ADR.
@@ -426,7 +431,7 @@ ghi "chờ xác nhận".
 
 ## 1f. Lộ trình tự tạo và hạn mức (30/11/2026)
 
-Nguồn: người dùng chốt ngày 30/11/2026. **Chưa làm phần nào trong code.**
+Nguồn: người dùng chốt ngày 30/11/2026. **Code:** đã có bảng `goi_dich_vu`, `tai_khoan_goi` (migration `ThemGoiDichVu`); chưa có code kiểm hạn mức, chưa có API, mobile chưa làm lộ trình tự tạo.
 
 ### N49. Lộ trình tự tạo: gửi check-in là duyệt luôn
 
@@ -443,7 +448,7 @@ Nguồn: người dùng chốt ngày 30/11/2026. **Chưa làm phần nào trong 
 
 ## 1g. Chốt khi rà schema lộ trình (30/11/2026)
 
-Nguồn: người dùng chốt ngày 30/11/2026 khi rà phần B của [12-thay-doi-schema.md](../../../database/diagrams/12-thay-doi-schema.md). **Chưa làm phần nào trong code.**
+Nguồn: người dùng chốt ngày 30/11/2026 khi rà phần B của [12-thay-doi-schema.md](../../../database/diagrams/12-thay-doi-schema.md). **Code:** schema đã làm (migration `ChuyenSangLoTrinh`), chưa áp lên database đang dùng; chưa có API; mobile chưa theo hết (vẫn còn trạng thái `da_roi`, PT-02 chưa có ngày bắt đầu, kết thúc và nút "Bắt đầu lại").
 
 ### N51. Các tuần độc lập sau khi tạo
 
@@ -495,8 +500,9 @@ Các mục này suy ra từ quyết định nghiệp vụ ở trên, chưa có c
 - `phan-quyen.md` mục 7 đang ghi "Bốn bảng lộ trình và điểm giới thiệu không làm ở V1, nên quyền gắn với `ket_noi_pt`, không có lượt tham gia lộ trình".
 - Sau N1, câu đó sai: lộ trình làm ở V1. Lượt tham gia thì không có (N2 sau M2, xem K6). Điểm giới thiệu vẫn không làm.
 - Việc cần làm: sửa mục 7 và ghi lại cách kiểm quyền mới (K2).
+- **Đã làm (27/11/2026, theo N48):** `phan-quyen.md` ghi quyền của PT trên dữ liệu học viên đi qua `lo_trinh_thanh_vien` (`TODO(PT)`, chưa có code).
 
-### K2. Lượt tham gia gắn với kết nối PT và học viên (từ N2, đã bỏ, thay bằng K6)
+### K2. Lượt tham gia gắn với kết nối PT và học viên (từ N2, đã bỏ, thay bằng K6; K6 cũng đã bị thay bởi K9 và N48)
 
 Không còn áp dụng sau M2: không có lượt tham gia. Quyền vẫn gắn với `ket_noi_pt` như `phan-quyen.md`: dữ liệu lộ trình, check-in và chỉ số mang `ket_noi_pt_id` nên dùng được `BLKiemTraDocDuLieuHocVienAsync` có sẵn (PT chỉ đọc khi là kết nối của chính PT với học viên đó). Việc PT khác xem được lộ trình của PT khác hay không thuộc chức năng chia sẻ làm sau.
 
@@ -516,7 +522,9 @@ Không còn áp dụng sau M2: không có lượt tham gia. Quyền vẫn gắn 
 - Schema đã có sẵn chỗ cho việc này: `nhat_ky_hoat_dong.chi_tiet` là snapshot khẩu phần hoặc bài tập thực tế, `ke_hoach.phien_ban` tăng khi sửa nội dung đã áp dụng (xem mục 3). Khi viết API, check-in phải ghi snapshot mục kế hoạch lúc gửi.
 - Sửa lộ trình chỉ ảnh hưởng nhiệm vụ từ hôm sửa trở đi (K3).
 
-### K6. Lộ trình dùng lại `ke_hoach` và `muc_ke_hoach`, không thêm bảng lượt tham gia (từ N2 sau M2, chờ xác nhận)
+### K6. Lộ trình dùng lại `ke_hoach` và `muc_ke_hoach`, không thêm bảng lượt tham gia (từ N2 sau M2, đã bị thay)
+
+- **Bị thay ngày 22/11/2026 (K9) và 27/11/2026 (N48):** có bảng thành viên `lo_trinh_thanh_vien`; `ke_hoach` đổi thành `lo_trinh`, `muc_ke_hoach` thành `lich_nhiem_vu`, bỏ `ket_noi_pt_id`. Phần còn đúng: một lộ trình chứa cả bữa ăn và buổi tập, và các cột thêm cho mục tiêu, chu kỳ theo dõi, ghi chú. Bảng và cột hiện tại: [12-thay-doi-schema.md](../../../database/diagrams/12-thay-doi-schema.md) phần B.
 
 - Người dùng chọn: mỗi học viên một lộ trình riêng, chia sẻ là sao chép. Vậy giữ `ke_hoach.ket_noi_pt_id` (một học viên, một PT) và không thêm bảng nối.
 - **Chỗ còn lệch giữa màn hình và schema, cần sửa migration hoặc chốt cách ánh xạ (M5):**
@@ -536,6 +544,7 @@ Không còn áp dụng sau M2: không có lượt tham gia. Quyền vẫn gắn 
   - Ảnh cơ thể cần đích trong `tep_tin.loai_doi_tuong`: thêm giá trị `chi_so_co_the`, `doi_tuong_id` là dòng chỉ số. Ảnh là riêng tư, đọc qua URL ký ngắn hạn sau khi kiểm quyền (thiết kế mục 6).
   - Nhãn "Tuần 1", "Tuần 5" của ảnh theo mốc tính từ `ngay_do` so với ngày bắt đầu lộ trình.
 - **Thông báo:** thêm loại `thong_bao` cho nhắc cân nặng và ảnh cơ thể.
+- **Sau N48 (27/11/2026):** `muc_ke_hoach` nay là `lich_nhiem_vu`; `chi_so_co_the` gắn thành viên lộ trình thay cho `ket_noi_pt_id`; quyền xem ảnh dùng giá trị `rieng_tu`, `cho_pt` (N57).
 
 ### K8. Nháp và ràng buộc `ket_noi_pt_id NOT NULL` của `ke_hoach` (từ N22, chờ xác nhận)
 
@@ -543,6 +552,7 @@ Không còn áp dụng sau M2: không có lượt tham gia. Quyền vẫn gắn 
 - Các hướng (chốt khi viết schema, cần người dùng chọn): (a) bắt buộc chọn học viên trước khi "Lưu nháp"; (b) cho `ket_noi_pt_id` NULL khi `trang_thai = nhap`, kèm `nguoi_tao_id` để biết nháp của PT nào; (c) lưu nháp ở thiết bị, không lên server.
 - Hướng (b) hợp với "mỗi PT một nháp": ràng buộc duy nhất theo `nguoi_tao_id` với `trang_thai = nhap`.
 - Danh sách món và bài tập (N20, N21) nằm trong `muc_ke_hoach.chi_tiet` (JSON); backend phải kiểm tra cấu trúc JSON theo loại mục (thiết kế 21 bảng, mục 4).
+- **Bị thay ngày 30/11/2026 (theo N53):** nháp lưu ở bảng riêng `lo_trinh_nhap`, không dùng `trang_thai = nhap` của lộ trình.
 
 ### K9. Lộ trình nhóm và lời mời cần bảng lượt tham gia, kéo theo sửa K6 (từ N23, N24, N28, chờ xác nhận)
 
@@ -554,14 +564,18 @@ Không còn áp dụng sau M2: không có lượt tham gia. Quyền vẫn gắn 
   ngày kết thúc.
 - Đảo K6 phần "không thêm bảng nối" và N5 phần "sửa lộ trình không ảnh hưởng học viên khác": sửa lộ trình nhóm áp dụng cho
   mọi người tham gia từ hôm sửa.
+- **Đã làm ở schema (migration `ChuyenSangLoTrinh`):** bảng `lo_trinh_thanh_vien`. Trạng thái thành viên theo N59 (sáu giá trị), không phải ba giá trị ở trên; sửa kế hoạch có hiệu lực từ ngày mai (N52).
 
 ### K10. Lịch tập theo từng tuần (từ N29, chờ xác nhận)
 
 - `muc_ke_hoach` lặp theo thứ nên không đủ cho tuần khác nhau. Hướng: thêm số thứ tự tuần vào mục buổi tập (một dòng mỗi
   buổi mỗi tuần, tạo bằng cách sao chép tuần 1 khi lập), hoặc cột tuần cho mục; chốt khi viết schema.
 - Video và ảnh bài tập dùng `tep_tin`; ảnh cơ thể có cờ riêng tư (N33) và không dùng chung quy tắc với ảnh bài tập.
+- **Đã chốt (N51, N52):** mỗi tuần có dòng buổi tập riêng trong `lich_nhiem_vu`; mỗi dòng có `hieu_luc_tu`, `hieu_luc_den`, sửa thì đóng dòng cũ và tạo dòng mới.
 
 ## 3. Đối chiếu với tài liệu và schema đã có
+
+> Mục này ghi theo schema lúc 21/11/2026 (`ke_hoach`, `muc_ke_hoach`, `ket_noi_pt`), giữ lại làm lịch sử. Schema hiện tại: [12-thay-doi-schema.md](../../../database/diagrams/12-thay-doi-schema.md) phần B.
 
 Đọc thêm `GymBase_V1_Dac_Ta_Chuc_Nang_SRS.docx` và `GymBase_V1_Thiet_ke_Database_21_bang.docx` (ngày 21/11/2026):
 
@@ -601,9 +615,7 @@ Các câu hỏi chưa hỏi hoặc chưa trả lời:
 | M12 | Học viên đã có một lộ trình đang chạy với cùng PT thì PT có được tạo lộ trình thứ hai không? Sếp chỉ nói giới hạn 5 lộ trình đang hoạt động ở gói Free (N36); đề xuất V1 không chặn. | N36 |
 | M14 | PT-02b còn lại: tên bài lấy từ danh sách có sẵn hay PT tự gõ? (Lặp theo thứ và theo tuần đã trả lời ở N29.) V1 đang cho PT tự gõ (N37), chưa có danh sách bài có sẵn. | N20, N29, N37 |
 | M16 | Lộ trình nhóm: một người từ chối lời mời thì lộ trình vẫn chạy với những người còn lại? Có mời thêm người khi lộ trình đã chạy không, người vào muộn bắt đầu từ tuần nào? | N23, N24, N55 |
-| M17 | Lộ trình đơn và nhóm dùng chung một cấu trúc (đơn là nhóm một người) hay tách hai loại? | N24, K9 |
-| M18 | "Kết bạn" và "kết nối PT" có phải cùng một thứ không? Nếu khác thì kết bạn là tính năng nào (chưa có trong schema); N15 (đủ hai phạm vi) còn áp dụng không? | N25, N15 |
-| M19 | Đóng sớm: PT tự chọn "hoàn thành" hay "thất bại", hay hệ thống suy ra? Hết hạn mà không đóng thì tự chuyển trạng thái gì? | N28 |
+| M19 | Hết hạn mà PT không đóng thì lộ trình tự chuyển trạng thái gì? (Phần đóng sớm đã trả lời ở N38: PT chọn hoàn thành hoặc thất bại.) | N28, N38 |
 | M20 | Lộ trình "sắp hết" là còn bao nhiêu ngày? | N27 |
 | M22 | Calo bữa ăn nhập tay: còn hiển thị P, C, F (đạm, tinh bột, béo) không, hay chỉ calo? Đang làm chỉ calo (N37), chờ xác nhận. | N30, N37 |
 | M23 | Học viên tự tạo lộ trình được (N45), check-in gửi là duyệt luôn (N49). Còn mở: ngoài việc duyệt thì khác gì lộ trình PT tạo. | N32, N45, N49 |
@@ -615,6 +627,6 @@ Các câu hỏi chưa hỏi hoặc chưa trả lời:
 | M30 | Hạn mức của gói Premium (số lộ trình, độ dài) là bao nhiêu? | N44, N45, N47 |
 | M31 | Lộ trình tự tạo: check-in đã duyệt ngay thì chủ lộ trình còn sửa được không? Đề xuất: cho sửa. | N13, N49 |
 
-Đã chốt từ các câu hỏi trước: M15 (N53), M21 (N51), M29 (N50, ngày 30/11/2026), M13 (N30, ngày 22/11/2026), M1 (N2 và N8 xác nhận ngày 21/11/2026), M2 (N2 sau sửa), M3 (N12), M4 (N13), M5 (N14), M7 (N16, N17, K7), M8 (N15), M10 (N19), M11 (N18).
+Đã chốt từ các câu hỏi trước: M17 (đơn và nhóm dùng chung `lo_trinh_thanh_vien`, theo schema đã rà ở 1g, ngày 30/11/2026), M18 (bỏ kết nối PT theo N48; kết bạn là bảng `ket_ban`), M15 (N53), M21 (N51), M29 (N50, ngày 30/11/2026), M13 (N30, ngày 22/11/2026), M1 (N2 và N8 xác nhận ngày 21/11/2026), M2 (N2 sau sửa), M3 (N12), M4 (N13), M5 (N14), M7 (N16, N17, K7), M8 (N15), M10 (N19), M11 (N18).
 
 Mâu thuẫn thiết kế số 1 đến 9 ở `luong-man-hinh.md` mục 7 đã chốt hết (N2 đến N11, thêm N14 đến N17); số 10 (số liệu mẫu) không cần chốt.
