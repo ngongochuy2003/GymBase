@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { BuaAnKeHoach, LichTapTheoTuan } from '../types';
 import { TOI_DA_BUA } from '../utils/bua-an';
+import { xoaAnhDaTai } from './anh-da-tai';
 
 interface BanNhap {
   buaAn: BuaAnKeHoach[];
@@ -8,7 +9,6 @@ interface BanNhap {
 }
 
 /** Form trống: ba bữa mặc định chưa đặt món, chưa có buổi tập. */
-// TODO(ROUTE): nạp bản nháp lưu trên server (issue #48).
 function macDinh(): BanNhap {
   return {
     buaAn: [
@@ -35,9 +35,9 @@ function dangKy(nghe: () => void) {
 
 /**
  * Bản nháp kế hoạch của form tạo lộ trình (bữa ăn và lịch tập), giữ trong bộ nhớ để màn PT-02 và hai màn con PT-02a,
- * PT-02b cùng đọc và sửa. Quay lại PT-01 không làm mất; tạo lộ trình xong thì đặt lại.
+ * PT-02b cùng đọc và sửa. Quay lại PT-01 không làm mất; tạo lộ trình xong thì đặt lại. Nháp lưu trên server (nếu có) được
+ * nạp đè vào đây khi mở PT-02.
  */
-// TODO(ROUTE): thêm lưu nháp lên backend (issue #48).
 export function useBanNhapLoTrinh(): BanNhap {
   return useSyncExternalStore(dangKy, () => trangThai);
 }
@@ -51,13 +51,13 @@ export function datBuaAn(buaAn: BuaAnKeHoach[]) {
   capNhat({ ...trangThai, buaAn });
 }
 
-let demBua = 0;
-
 /** Thêm một bữa phụ vào bản nháp và trả id của nó; đã đủ số bữa tối đa thì trả `null`. */
 export function themBua(): string | null {
   if (trangThai.buaAn.length >= TOI_DA_BUA) return null;
-  demBua += 1;
-  const id = `bua-them-${demBua}`;
+  // Nháp nạp từ server có thể đã giữ id của lần mở app trước.
+  let so = 1;
+  while (trangThai.buaAn.some((b) => b.id === `bua-them-${so}`)) so += 1;
+  const id = `bua-them-${so}`;
   datBuaAn([...trangThai.buaAn, { id, ten: 'Bữa phụ', gio: '15:00', bat: true }]);
   return id;
 }
@@ -70,7 +70,13 @@ export function datLichTap(lichTap: LichTapTheoTuan) {
   capNhat({ ...trangThai, lichTap });
 }
 
+/** Thay cả kế hoạch bằng kế hoạch của nháp vừa nạp. */
+export function datKeHoach(keHoach: BanNhap) {
+  capNhat(keHoach);
+}
+
 /** Đưa bản nháp về giá trị ban đầu. */
 export function datLaiBanNhap() {
+  xoaAnhDaTai();
   capNhat(macDinh());
 }

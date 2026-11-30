@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -32,9 +33,11 @@ import {
   themBua,
   useBanNhapLoTrinh,
 } from '../data/ban-nhap-lo-trinh-store';
+import { useLuuNhap, useNhapLoTrinh, useXoaNhap } from '../hooks/use-nhap-lo-trinh';
 import { useTaoLoTrinh } from '../hooks/use-tao-lo-trinh';
 import type { NguoiLoTrinh } from '../types';
 import { congNgay, homNayVietNam, nhanNgayCoThu } from '../utils/ngay';
+import type { FormNhap } from '../utils/nhap';
 import { loiLichTap } from '../utils/tao-yeu-cau';
 
 const SO_KY_TU_GHI_CHU = 300;
@@ -55,8 +58,82 @@ interface Loi {
   hocVien?: string;
 }
 
-/** PT-02 Tạo lộ trình. */
+/** Thanh đầu màn; `phai` là hành động ở góc phải. */
+function DauMan({ phai }: { phai?: ReactNode }) {
+  const router = useRouter();
+  const { colors } = useTheme();
+  return (
+    <View className="flex-row items-center gap-3 px-4 py-3">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Quay lại"
+        hitSlop={8}
+        onPress={() => router.back()}
+      >
+        <Icon name="back" size={28} color={colors.text} />
+      </Pressable>
+      <Text accessibilityRole="header" className="flex-1 text-2xl font-bold text-foreground">
+        Tạo lộ trình
+      </Text>
+      {phai}
+    </View>
+  );
+}
+
+/**
+ * PT-02 Tạo lộ trình. Chờ đọc xong nháp mới dựng form: dựng form trống trước thì người dùng có thể lưu đè mất nháp.
+ */
 export function TaoLoTrinhScreen() {
+  const insets = useSafeAreaInsets();
+  const nhap = useNhapLoTrinh();
+  // Đổi sau "Bắt đầu lại" để form dựng lại từ đầu.
+  const [lanLamLai, setLanLamLai] = useState(0);
+
+  if (nhap.data === undefined) {
+    return (
+      <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+        <DauMan />
+        <View className="items-center gap-3 px-4 py-8">
+          {nhap.isError ? (
+            <>
+              <Text accessibilityRole="alert" className="text-sm text-destructive">
+                Không tải được bản nháp.
+              </Text>
+              <Button
+                variant="outline"
+                shape="pill"
+                accessibilityLabel="Thử lại"
+                onPress={() => void nhap.refetch()}
+              >
+                <Text>Thử lại</Text>
+              </Button>
+            </>
+          ) : (
+            <Text className="text-sm text-muted-foreground">Đang tải…</Text>
+          )}
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <FormTaoLoTrinh
+      key={lanLamLai}
+      banDau={nhap.data}
+      onLamLai={() => setLanLamLai((lan) => lan + 1)}
+    />
+  );
+}
+
+/** Câu báo lỗi của API: lỗi từng trường cụ thể thay cho câu chung. */
+function cauLoi(loi: Error, macDinh: string): string {
+  if (!(loi instanceof ApiError)) return macDinh;
+  return Object.values(loi.fieldErrors ?? {})[0]?.[0] ?? loi.message;
+}
+
+const gio = (luc: Date) => luc.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+
+function FormTaoLoTrinh({ banDau, onLamLai }: { banDau: FormNhap | null; onLamLai(): void }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -65,24 +142,32 @@ export function TaoLoTrinhScreen() {
   const laPtDaXacMinh = quyenHan.data?.la_pt_da_xac_minh;
   const toi: NguoiLoTrinh = { id: user?.id ?? '', ten: 'Tôi' };
 
-  const [ten, setTen] = useState('');
-  const [mucTieu, setMucTieu] = useState<string | null>(null);
-  const [thoiGian, setThoiGian] = useState<string | null>(null);
+  const [ten, setTen] = useState(banDau?.ten ?? '');
+  const [mucTieu, setMucTieu] = useState<string | null>(banDau?.mucTieu ?? null);
+  const [thoiGian, setThoiGian] = useState<string | null>(banDau?.thoiGian ?? null);
   const homNay = homNayVietNam();
-  const [ngayDaChon, setNgayDaChon] = useState(homNay);
+  const [ngayDaChon, setNgayDaChon] = useState(banDau?.ngayBatDau ?? homNay);
   // Để form qua nửa đêm thì ngày đã chọn không còn hợp lệ, lấy hôm nay.
   const ngayBatDau = ngayDaChon < homNay ? homNay : ngayDaChon;
   const danhMuc = useDanhMuc(['muc_tieu_tap_luyen']);
   const tao = useTaoLoTrinh();
-  const [hocVienDaChon, setHocVienDaChon] = useState<NguoiLoTrinh[]>([]);
+  const luuNhap = useLuuNhap();
+  const xoaNhap = useXoaNhap();
+  const coNhap = banDau !== null || luuNhap.data !== undefined;
+  const dangBan = tao.isPending || luuNhap.isPending || xoaNhap.isPending;
+  const [hocVienDaChon, setHocVienDaChon] = useState<NguoiLoTrinh[]>(banDau?.hocVien ?? []);
   // Người chưa phải PT đã xác minh chỉ tạo được lộ trình cho chính mình.
   const hocVien = laPtDaXacMinh === false ? [toi] : hocVienDaChon;
   // Bữa ăn và lịch tập nằm trong bản nháp dùng chung để hai màn con PT-02a, PT-02b cùng sửa được.
   const { buaAn, lichTap } = useBanNhapLoTrinh();
   const [tuanDangSua, setTuanDangSua] = useState(1);
-  const [canNang, setCanNang] = useState<MucTheoDoi>({ bat: true, tanSuat: '2' });
-  const [anhCoThe, setAnhCoThe] = useState<MucTheoDoi>({ bat: true, tanSuat: '2' });
-  const [ghiChu, setGhiChu] = useState('');
+  const [canNang, setCanNang] = useState<MucTheoDoi>(
+    banDau?.canNang ?? { bat: true, tanSuat: '2' },
+  );
+  const [anhCoThe, setAnhCoThe] = useState<MucTheoDoi>(
+    banDau?.anhCoThe ?? { bat: true, tanSuat: '2' },
+  );
+  const [ghiChu, setGhiChu] = useState(banDau?.ghiChu ?? '');
   const [loi, setLoi] = useState<Loi>({});
   const [loiKeHoach, setLoiKeHoach] = useState<string>();
 
@@ -101,7 +186,9 @@ export function TaoLoTrinhScreen() {
     setLoi(ketQua);
     const loiTap = loiLichTap(lichTap, Number(thoiGian));
     setLoiKeHoach(loiTap);
-    if (Object.values(ketQua).some(Boolean) || loiTap || tao.isPending) return;
+    if (Object.values(ketQua).some(Boolean) || loiTap || dangBan) return;
+    luuNhap.reset();
+    xoaNhap.reset();
     tao.mutate(
       {
         ten_lo_trinh: ten.trim(),
@@ -123,14 +210,51 @@ export function TaoLoTrinhScreen() {
       },
     );
   };
-  // Lỗi nhập liệu của API kèm lỗi từng trường; hiện câu cụ thể đầu tiên thay cho câu chung.
-  const loiTao = loiKeHoach
-    ? loiKeHoach
-    : tao.error
-      ? tao.error instanceof ApiError
-        ? (Object.values(tao.error.fieldErrors ?? {})[0]?.[0] ?? tao.error.message)
-        : 'Không tạo được lộ trình. Vui lòng thử lại.'
-      : null;
+  const luu = () => {
+    if (dangBan) return;
+    tao.reset();
+    xoaNhap.reset();
+    setLoiKeHoach(undefined);
+    luuNhap.mutate({
+      ten,
+      mucTieu,
+      thoiGian,
+      ngayBatDau,
+      // Không giữ ảnh đại diện: URL có hạn nên nạp lại sẽ hỏng.
+      hocVien: hocVien.map(({ id, ten: tenNguoi, tenNguoiDung }) => ({
+        id,
+        ten: tenNguoi,
+        tenNguoiDung,
+      })),
+      buaAn,
+      lichTap,
+      canNang,
+      anhCoThe,
+      ghiChu,
+    });
+  };
+
+  const batDauLai = () => {
+    if (dangBan) return;
+    Alert.alert('Bắt đầu lại?', 'Bản nháp đã lưu và những gì đang điền sẽ bị xóa.', [
+      { text: 'Hủy', style: 'cancel' },
+      {
+        text: 'Xóa nháp',
+        style: 'destructive',
+        onPress: () => xoaNhap.mutate(undefined, { onSuccess: onLamLai }),
+      },
+    ]);
+  };
+
+  const loiGui =
+    loiKeHoach ??
+    (tao.error
+      ? cauLoi(tao.error, 'Không tạo được lộ trình. Vui lòng thử lại.')
+      : luuNhap.error
+        ? cauLoi(luuNhap.error, 'Không lưu được nháp. Vui lòng thử lại.')
+        : xoaNhap.error
+          ? cauLoi(xoaNhap.error, 'Không xóa được nháp. Vui lòng thử lại.')
+          : null);
 
   return (
     <KeyboardAvoidingView
@@ -138,35 +262,41 @@ export function TaoLoTrinhScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={{ paddingTop: insets.top }}
     >
-      <View className="flex-row items-center gap-3 px-4 py-3">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Quay lại"
-          hitSlop={8}
-          onPress={() => router.back()}
-        >
-          <Icon name="back" size={28} color={colors.text} />
-        </Pressable>
-        <Text accessibilityRole="header" className="flex-1 text-2xl font-bold text-foreground">
-          Tạo lộ trình
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Lưu nháp"
-          // TODO(ROUTE): lưu nháp lên server và ở lại màn này; thêm "Bắt đầu lại" (issue #48).
-          onPress={() => undefined}
-          className="flex-row items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2"
-        >
-          <Icon name="bookmark" size={18} color={colors.text} />
-          <Text className="text-sm font-medium text-foreground">Lưu nháp</Text>
-        </Pressable>
-      </View>
+      <DauMan
+        phai={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Lưu nháp"
+            accessibilityState={{ disabled: dangBan }}
+            onPress={luu}
+            className="flex-row items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2"
+          >
+            <Icon name="bookmark" size={18} color={colors.text} />
+            <Text className="text-sm font-medium text-foreground">
+              {luuNhap.isPending ? 'Đang lưu…' : 'Lưu nháp'}
+            </Text>
+          </Pressable>
+        }
+      />
 
       <ScrollView
         className="flex-1"
         contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4 pb-6"
         keyboardShouldPersistTaps="handled"
       >
+        {/* TODO(ROUTE): "Bắt đầu lại" chưa có thiết kế, vị trí và kiểu nút đang tự dựng. */}
+        {coNhap ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Bắt đầu lại"
+            hitSlop={8}
+            onPress={batDauLai}
+            className="self-end"
+          >
+            <Text className="text-sm font-medium text-destructive">Bắt đầu lại</Text>
+          </Pressable>
+        ) : null}
+
         <KhoiForm
           icon="clipboard"
           tieuDe="Thông tin cơ bản"
@@ -300,15 +430,19 @@ export function TaoLoTrinhScreen() {
         className="border-t border-border bg-background px-4 pt-3"
         style={{ paddingBottom: 12 + insets.bottom }}
       >
-        {loiTao ? (
+        {loiGui ? (
           <Text accessibilityRole="alert" className="pb-2 text-center text-sm text-destructive">
-            {loiTao}
+            {loiGui}
+          </Text>
+        ) : luuNhap.data ? (
+          <Text className="pb-2 text-center text-sm text-muted-foreground">
+            {`Đã lưu nháp lúc ${gio(luuNhap.data)}`}
           </Text>
         ) : null}
         <Button
           shape="pill"
           accessibilityLabel="Tạo lộ trình"
-          disabled={tao.isPending}
+          disabled={dangBan}
           onPress={taoLoTrinh}
           className="min-h-0 border-0 px-0 py-3.5"
         >

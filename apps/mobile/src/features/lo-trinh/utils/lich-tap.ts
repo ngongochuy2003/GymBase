@@ -50,8 +50,8 @@ export function xoaBuoiTapCuaTuan(
 
 let demBaiTap = 0;
 
-/** Id tạm cho bài tập vừa thêm trong form, duy nhất trong phiên (backend cấp id thật khi lưu). */
+/** Id tạm cho bài tập vừa thêm trong form (backend cấp id thật khi lưu). Kèm giờ vì nháp giữ id qua nhiều lần mở app. */
 export function taoIdBaiTap(): string {
   demBaiTap += 1;
-  return `bt-moi-${demBaiTap}`;
+  return `bt-moi-${Date.now().toString(36)}-${demBaiTap}`;
 }

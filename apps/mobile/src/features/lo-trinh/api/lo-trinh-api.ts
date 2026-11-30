@@ -9,6 +9,7 @@ import type {
   TrangThaiLoTrinh,
   TrangThaiThamGia,
 } from '../types';
+import type { FormNhap } from '../utils/nhap';
 
 export type ThanhVienDto = {
   tai_khoan_id: string;
@@ -112,9 +113,25 @@ export type TaoLoTrinhDto = {
   anh_moi_may_tuan?: number;
 };
 
+/** Nháp của người gọi; chưa lưu thì `du_lieu` là null. Server không đọc nội dung `du_lieu`. */
+export type NhapDto = {
+  du_lieu: FormNhap | null;
+  anh: { tep_tin_id: string; url: string }[];
+};
+
 const SO_LO_TRINH_MOI_TRANG = 20;
 
 export const loTrinhApi = {
+  async nhap(): Promise<NhapDto> {
+    const { data } = await getMobClient().get<NhapDto>('/lo-trinh/nhap');
+    return data;
+  },
+  async luuNhap(body: { du_lieu: FormNhap; anh_tep_tin_ids: string[] }): Promise<void> {
+    await getMobClient().put('/lo-trinh/nhap', body);
+  },
+  async xoaNhap(): Promise<void> {
+    await getMobClient().delete('/lo-trinh/nhap');
+  },
   async tao(body: TaoLoTrinhDto): Promise<{ id: string }> {
     const { data } = await getMobClient().post<{ id: string }>('/lo-trinh', body);
     return data;

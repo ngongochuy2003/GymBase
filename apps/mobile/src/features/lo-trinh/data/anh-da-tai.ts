@@ -1,0 +1,43 @@
+import { uploadMultipartFile } from '@/shared/file/file-uploader';
+
+/**
+ * Ảnh của form tạo lộ trình đã có trên server: đường dẫn (trên máy, hoặc URL của ảnh trong nháp) sang `file_id`. Dùng chung
+ * cho lưu nháp và tạo lộ trình để bấm lại không tải trùng.
+ */
+const idTheoAnh = new Map<string, string>();
+
+/** Ảnh đang gắn vào nháp trên server: lỗi lúc lưu hay tạo không làm mất file của chúng. */
+let trongNhap = new Set<string>();
+
+export const idCacAnh: ReadonlyMap<string, string> = idTheoAnh;
+
+export async function taiAnhConThieu(cacAnh: readonly string[]) {
+  for (const anh of cacAnh) {
+    if (!idTheoAnh.has(anh)) {
+      idTheoAnh.set(anh, (await uploadMultipartFile(anh, 'lo_trinh')).file_id);
+    }
+  }
+}
+
+/** Ghi nhận các ảnh của nháp vừa nạp từ server. */
+export function napAnhCuaNhap(anh: readonly { tep_tin_id: string; url: string }[]) {
+  xoaAnhDaTai();
+  anh.forEach((a) => idTheoAnh.set(a.url, a.tep_tin_id));
+  datAnhTrongNhap(anh.map((a) => a.url));
+}
+
+export function datAnhTrongNhap(cacAnh: readonly string[]) {
+  trongNhap = new Set(cacAnh);
+}
+
+/** Server gắn ảnh trước khi lưu nên sau lỗi, file vừa tải có thể không dùng lại được: lần sau tải lại. */
+export function boAnhChuaVaoNhap() {
+  for (const anh of idTheoAnh.keys()) {
+    if (!trongNhap.has(anh)) idTheoAnh.delete(anh);
+  }
+}
+
+export function xoaAnhDaTai() {
+  idTheoAnh.clear();
+  trongNhap = new Set();
+}

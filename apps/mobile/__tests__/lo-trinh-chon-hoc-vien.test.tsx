@@ -42,6 +42,7 @@ function gaLapApi({
   banBe?: (params: BanBeParams) => ReturnType<typeof trang>;
 } = {}) {
   return jest.spyOn(getMobClient(), 'get').mockImplementation(async (url, config) => {
+    if (url === '/lo-trinh/nhap') return { data: { du_lieu: null, anh: [] } };
     if (url === '/auth/quyen-han') return { data: { la_pt_da_xac_minh: laPt } };
     if (url === '/ban-be') return { data: banBe(config?.params as BanBeParams) };
     if (url === '/danh-muc') return { data: [] };
@@ -189,6 +190,7 @@ describe('PT-02 ô "Học viên tham gia" của người chưa phải PT đã x�
   test('chưa kiểm tra được quyền thì không cho chọn và thử lại được', async () => {
     let loi = true;
     jest.spyOn(getMobClient(), 'get').mockImplementation(async (url) => {
+      if (url === '/lo-trinh/nhap') return { data: { du_lieu: null, anh: [] } };
       if (url === '/danh-muc') return { data: [] };
       if (loi) throw new ApiError('Dịch vụ đang bận.', 400);
       return { data: { la_pt_da_xac_minh: false } };

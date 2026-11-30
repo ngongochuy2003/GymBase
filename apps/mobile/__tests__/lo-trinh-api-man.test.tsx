@@ -122,6 +122,7 @@ function gaLapGet({
   quanLy = (_params: Record<string, unknown>): unknown => trangQuanLy([], null),
 }: { laPt?: boolean; quanLy?: (params: Record<string, unknown>) => unknown } = {}) {
   return jest.spyOn(getMobClient(), 'get').mockImplementation(async (url, config) => {
+    if (url === '/lo-trinh/nhap') return { data: { du_lieu: null, anh: [] } };
     if (url === '/auth/quyen-han') return { data: { la_pt_da_xac_minh: laPt } };
     if (url === '/ban-be')
       return {
@@ -171,6 +172,7 @@ describe('PT-02 tạo lộ trình qua API', () => {
   test('hiện ngày bắt đầu có thứ và ngày kết thúc tự tính theo số tuần', async () => {
     gaLapGet({ laPt: false });
     await ve(<TaoLoTrinhScreen />);
+    await screen.findByLabelText('Tên lộ trình');
     const homNay = homNayVietNam();
 
     expect(screen.getByText(nhanNgayCoThu(homNay))).toBeTruthy();
@@ -184,6 +186,7 @@ describe('PT-02 tạo lộ trình qua API', () => {
   test('bộ chọn ngày khóa ngày đã qua và nhận ngày khác', async () => {
     gaLapGet({ laPt: false });
     await ve(<TaoLoTrinhScreen />);
+    await screen.findByLabelText('Tên lộ trình');
     const homNay = homNayVietNam();
 
     await fireEvent.press(screen.getByLabelText('Ngày bắt đầu'));

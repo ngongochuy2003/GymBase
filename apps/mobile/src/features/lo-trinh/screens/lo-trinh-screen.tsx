@@ -247,7 +247,6 @@ export function LoTrinhScreen() {
               <Button
                 shape="pill"
                 accessibilityLabel="Tạo lộ trình"
-                // TODO(ROUTE): PT-02 nạp sẵn bản nháp của người tạo nếu có (issue #48).
                 onPress={() => router.push('/tao-lo-trinh')}
                 className="min-h-0 gap-2 border-0 px-0 py-2.5"
               >
