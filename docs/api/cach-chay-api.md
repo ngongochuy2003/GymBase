@@ -77,7 +77,8 @@ Một lệnh dựng MySQL 8.4, áp migration và chạy API, không cần cài .
 ## 2. Chạy bằng VS Code (task)
 
 Mở **thư mục gốc repo** (`GymBase`) trong VS Code. Các task khai báo ở `.vscode/tasks.json`.
-Nhấn `Ctrl+Shift+P`, chọn **Tasks: Run Task**, rồi chọn task:
+Nhấn `Ctrl+Shift+P`, chọn **Tasks: Run Task**, rồi chọn task. `API: chạy`, `API: test`, `Mobile: chạy Expo` và `Mobile: kiểm tra` đang ẩn
+khỏi menu (`"hide": true`); xóa dòng đó trong `tasks.json` nếu muốn thấy lại:
 
 | Task | Việc làm |
 | --- | --- |

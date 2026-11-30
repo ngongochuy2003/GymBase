@@ -8,6 +8,11 @@
       "id": "tenMigration",
       "type": "promptString",
       "description": "Tên migration (PascalCase, ví dụ ThemIsDangNhapLanDau)"
+    },
+    {
+      "id": "ipLan",
+      "type": "promptString",
+      "description": "IP LAN của máy này (dòng IPv4 Address của card Wi-Fi trong ipconfig, ví dụ 192.168.1.45)"
     }
   ],
   "tasks": [
@@ -33,6 +38,7 @@
     },
     {
       "label": "API: test",
+      "hide": true,
       "detail": "Chạy toàn bộ test: Unit, Integration, Architecture",
       "type": "process",
       "command": "dotnet",
@@ -53,6 +59,7 @@
     },
     {
       "label": "API: chạy",
+      "hide": true,
       "detail": "GymBase.API: web ở http://localhost:5020/api/v1/web/, mobile ở http://localhost:5020/api/v1/mob/",
       "dependsOrder": "sequence",
       "dependsOn": [
@@ -73,6 +80,7 @@
     },
     {
       "label": "Mobile: chạy Expo",
+      "hide": true,
       "detail": "pnpm mobile — Metro ở http://localhost:8081. Trong terminal nhấn a (Android), w (web), r (reload)",
       "type": "shell",
       "command": "pnpm mobile",
@@ -127,6 +135,7 @@
     },
     {
       "label": "Mobile: kiểm tra (lint + typecheck + test)",
+      "hide": true,
       "detail": "pnpm mobile:check",
       "type": "shell",
       "command": "pnpm mobile:check",
@@ -214,6 +223,26 @@
         "reveal": "always",
         "panel": "shared",
         "clear": true
+      }
+    },
+    {
+      "label": "Dev: đổi IP LAN",
+      "detail": "Hỏi IP rồi ghi vào apps/mobile/.env và user-secret Storage:PublicServiceUrl (MinIO). Sau đó chạy lại API và Expo (xóa cache)",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "scripts/set-lan-ip.mjs",
+        "${input:ipLan}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true,
+        "focus": true
       }
     },
     {
