@@ -531,6 +531,24 @@ public sealed class LoTrinhTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Ghi_lo_trinh_loi_giua_chung_thi_anh_tro_lai_nhap_va_tao_lai_duoc()
+    {
+        var anh = TaoTep(_pt);
+        await LuuNhap(_pt, new { ten = "Nháp" }, anh);
+        var nhapId = Assert.Single(Bang<lo_trinh_nhap>().All()).Id;
+        var body = Body(_hocVien);
+        body["bua_an"] = new[] { new { ten = "Bữa sáng", gio = "07:00", anh_tep_tin_id = anh } };
+        Lay<GiaLapSuCo>().LoiKhiTaoLoTrinh = true;
+
+        Assert.Equal(HttpStatusCode.InternalServerError, (await Client(_pt).PostAsJsonAsync(LoTrinh, body)).StatusCode);
+
+        var tep = Bang<tep_tin>().Find(anh)!;
+        Assert.Equal((LoaiDoiTuongTepTin.lo_trinh_nhap, nhapId), (tep.loai_doi_tuong!.Value, tep.doi_tuong_id!.Value));
+        Lay<GiaLapSuCo>().LoiKhiTaoLoTrinh = false;
+        await Tao(_pt, body);
+    }
+
+    [Fact]
     public async Task Tao_lo_trinh_loi_thi_nhap_con_nguyen()
     {
         await LuuNhap(_pt, new { ten = "Nháp" });

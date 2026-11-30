@@ -85,6 +85,7 @@ namespace GymBase.IntegrationTests
             builder.Services.AddSingleton<FakeGoogleIdTokenVerifier>();
             builder.Services.AddSingleton<IGoogleIdTokenVerifier>(services => services.GetRequiredService<FakeGoogleIdTokenVerifier>());
             builder.Services.AddBizBusiness();
+            builder.Services.AddSingleton<GiaLapSuCo>();
             builder.Services.AddSingleton<InMemoryHoSoNguoiDungStore>();
             builder.Services.AddSingleton<InMemoryChiSoCoTheStore>();
             builder.Services.AddScoped<IHoSoNguoiDungRepository, InMemoryHoSoNguoiDungRepository>();

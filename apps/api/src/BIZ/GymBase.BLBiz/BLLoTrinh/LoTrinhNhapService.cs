@@ -55,7 +55,16 @@ public sealed class LoTrinhNhapService(
         if (cu is null)
         {
             nhap.MarkCreated(currentUser.UserName, now);
-            await nhaps.DLInsertAsync(nhap, cancellationToken);
+            try
+            {
+                await nhaps.DLInsertAsync(nhap, cancellationToken);
+            }
+            catch
+            {
+                // Nháp không có thật (vd. hai máy cùng lưu lần đầu): trả ảnh về chưa gắn để không mồ côi.
+                await fileLienKet.BLGoAsync(doiTuong, LoTrinhService.MucDichAnh, [], CancellationToken.None);
+                throw;
+            }
         }
         else
         {
@@ -74,9 +83,10 @@ public sealed class LoTrinhNhapService(
             return;
         }
 
-        await nhaps.DLDeleteByNguoiTaoAsync(taiKhoanId, cancellationToken);
+        // Gỡ ảnh trước: lỗi giữa chừng thì nháp còn đó, gọi lại vẫn dọn được.
         await fileLienKet.BLGoAsync(
             LoTrinhNhapTep.DoiTuong(nhap.Id), LoTrinhService.MucDichAnh, [], cancellationToken);
+        await nhaps.DLDeleteByNguoiTaoAsync(taiKhoanId, cancellationToken);
     }
 
     private Guid TaiKhoanIdHienTai() => currentUser.UserId ?? throw new UnauthorizedException();

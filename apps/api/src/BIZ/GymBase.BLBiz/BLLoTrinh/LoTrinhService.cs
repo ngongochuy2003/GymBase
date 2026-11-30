@@ -15,6 +15,7 @@ using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using GymBase.ModuleContracts.DanhMuc;
 using GymBase.ModuleContracts.TepTin;
+using Microsoft.Extensions.Logging;
 
 namespace GymBase.BLBiz.BLLoTrinh;
 
@@ -33,7 +34,8 @@ public sealed class LoTrinhService(
     IFileUrlProvider fileUrls,
     IValidator<LoTrinhTaoDto> validator,
     ICurrentUser currentUser,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ILogger<LoTrinhService> logger)
 {
     private const string MucTieuTapLuyen = "muc_tieu_tap_luyen";
     private const string MuiGio = "Asia/Ho_Chi_Minh";
@@ -129,10 +131,30 @@ public sealed class LoTrinhService(
                 cancellationToken);
         }
 
-        await loTrinhs.DLInsertAsync(loTrinh, cacDong, thanhVien, cancellationToken);
+        var cuaLoTrinh = new DoiTuongTep(nameof(LoaiDoiTuongTepTin.lo_trinh), loTrinh.Id);
+        try
+        {
+            await loTrinhs.DLInsertAsync(loTrinh, cacDong, thanhVien, cancellationToken);
+        }
+        catch
+        {
+            // Trả ảnh về nháp, không thì ảnh trỏ vào lộ trình không có và lần tạo sau bị từ chối.
+            if (tuNhap is null)
+            {
+                await fileLienKet.BLGoAsync(cuaLoTrinh, MucDichAnh, [], CancellationToken.None);
+            }
+            else
+            {
+                await fileLienKet.BLGanLaiAsync(
+                    taiKhoanId, anhIds, tuNhap.Loai, tuNhap.Id, [MucDichAnh], cuaLoTrinh, CancellationToken.None);
+            }
+
+            throw;
+        }
+
         if (tuNhap is not null)
         {
-            await fileLienKet.BLGoAsync(tuNhap, MucDichAnh, [], cancellationToken);
+            await GoAnhThuaCuaNhapAsync(tuNhap);
         }
 
         // TODO(ROUTE): gửi thông báo lời mời cho thành viên chờ chấp nhận (issue #49).
@@ -283,6 +305,20 @@ public sealed class LoTrinhService(
                             .ToList()))
                     .ToList()))
                 .ToList());
+    }
+
+    // Lộ trình đã ghi xong nên dọn ảnh lỗi không được báo thành tạo lỗi: người dùng bấm lại sẽ tạo trùng.
+    private async Task GoAnhThuaCuaNhapAsync(DoiTuongTep nhap)
+    {
+        try
+        {
+            await fileLienKet.BLGoAsync(nhap, MucDichAnh, [], CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            // TODO(FILE): ảnh còn gắn vào nháp đã xóa thì job dọn không đụng tới; cần job dọn theo đối tượng không còn.
+            logger.LogWarning(ex, "Không gỡ được ảnh thừa của nháp {NhapId}.", nhap.Id);
+        }
     }
 
     private async Task KiemTraNguoiDuocMoiAsync(Guid ptId, List<Guid> hocVienIds, CancellationToken cancellationToken)

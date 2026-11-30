@@ -10,7 +10,8 @@ public sealed class InMemoryLoTrinhRepository(
     InMemoryStore<lich_nhiem_vu> lich,
     InMemoryStore<lo_trinh_thanh_vien> thanhViens,
     InMemoryStore<nhat_ky_hoat_dong> nhatKys,
-    InMemoryStore<lo_trinh_nhap> nhaps)
+    InMemoryStore<lo_trinh_nhap> nhaps,
+    GiaLapSuCo suCo)
     : ILoTrinhRepository
 {
     public Task DLInsertAsync(
@@ -19,6 +20,11 @@ public sealed class InMemoryLoTrinhRepository(
         IReadOnlyCollection<lo_trinh_thanh_vien> thanhVien,
         CancellationToken cancellationToken)
     {
+        if (suCo.LoiKhiTaoLoTrinh)
+        {
+            throw new InvalidOperationException("Database lỗi (giả lập).");
+        }
+
         loTrinhs.TryAdd(loTrinh);
         foreach (var dong in cacDong)
         {
