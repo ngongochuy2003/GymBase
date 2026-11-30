@@ -26,11 +26,13 @@ public static class LichNhiemVuCalculator
 
         return dongTrongNgay.Select(dong =>
         {
-            var (moTu, dongLuc) = LaAnHoacTap(dong) ? Khung(dong.gio_du_kien, gioAnTap) : (TimeOnly.MinValue, CuoiNgay);
+            var (moTu, dongLuc) = LaAnHoacTap(dong) ? TinhKhung(dong.gio_du_kien, gioAnTap) : (TimeOnly.MinValue, CuoiNgay);
             var checkIn = thanhVien.check_in.FirstOrDefault(
                 c => c.lich_nhiem_vu_id == dong.Id && c.ngay_hoat_dong == ngay && c.trang_thai != TrangThaiNhatKy.nhap);
-            var ghiNhan = thanhVien.ghi_nhan.FirstOrDefault(
-                g => g.lich_nhiem_vu_id == dong.Id && BLNgayVietNam(g.ngay_do) == ngay);
+            // Một ngày ghi nhiều lần thì lấy lần mới nhất, để màn sửa điền đúng số đang dùng.
+            var ghiNhan = thanhVien.ghi_nhan
+                .Where(g => g.lich_nhiem_vu_id == dong.Id && BLNgayVietNam(g.ngay_do) == ngay)
+                .MaxBy(g => g.ngay_do);
 
             var trangThai = checkIn is not null ? TrangThaiCheckIn(checkIn.trang_thai)
                 : ghiNhan is not null ? TrangThaiNhiemVuTrongNgay.da_ghi
@@ -60,10 +62,10 @@ public static class LichNhiemVuCalculator
         var denNgay = Math.Min(lich.ngay_ket_thuc.DayNumber, BLNgayVietNam(bayGio.UtcDateTime).DayNumber);
 
         var diem = Enumerable.Range(tuNgay, Math.Max(0, denNgay - tuNgay + 1))
-            .SelectMany(so => BLTinhNhiemVu(lich, thanhVien, DateOnly.FromDayNumber(so), bayGio))
+            .SelectMany(soNgay => BLTinhNhiemVu(lich, thanhVien, DateOnly.FromDayNumber(soNgay), bayGio))
             .Where(n => LaAnHoacTap(n.dong_lich))
             .Where(n => n.check_in is not null || n.trang_thai == TrangThaiNhiemVuTrongNgay.bo_lo)
-            .Select(n => Diem(n.check_in?.ket_qua))
+            .Select(n => DiemTuanThu(n.check_in?.ket_qua))
             .ToList();
 
         return diem.Count == 0 ? null : diem.Average();
@@ -87,7 +89,7 @@ public static class LichNhiemVuCalculator
     private static bool LaAnHoacTap(lich_nhiem_vu dong) => dong.loai_nhiem_vu is LoaiNhiemVu.bua_an or LoaiNhiemVu.buoi_tap;
 
     // Đóng ở giờ của bữa ăn hoặc buổi tập kế tiếp; trùng giờ thì cùng "kế tiếp" nên dùng chung khung.
-    private static (TimeOnly MoTu, TimeOnly DongLuc) Khung(TimeOnly gio, IEnumerable<TimeOnly> gioAnTap)
+    private static (TimeOnly MoTu, TimeOnly DongLuc) TinhKhung(TimeOnly gio, IEnumerable<TimeOnly> gioAnTap)
     {
         var moTu = gio.ToTimeSpan() < TimeSpan.FromMinutes(PhutMoSom) ? TimeOnly.MinValue : gio.AddMinutes(-PhutMoSom);
         var dongLuc = gioAnTap.Where(g => g > gio).DefaultIfEmpty(CuoiNgay).Min();
@@ -102,7 +104,7 @@ public static class LichNhiemVuCalculator
         _ => throw new ArgumentOutOfRangeException(nameof(trangThai), trangThai, "Bản nháp không phải check-in đã gửi."),
     };
 
-    private static double Diem(KetQuaCheckIn? ketQua) => ketQua switch
+    private static double DiemTuanThu(KetQuaCheckIn? ketQua) => ketQua switch
     {
         KetQuaCheckIn.da_an or KetQuaCheckIn.da_tap => 1,
         KetQuaCheckIn.tap_mot_phan => 0.5,

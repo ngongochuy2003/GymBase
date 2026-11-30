@@ -287,4 +287,17 @@ public class LichNhiemVuCalculatorTests
 
         Assert.Equal(1.0, LichNhiemVuCalculator.BLTinhTuanThu(Lich(bua), thanhVien, new DateTimeOffset(2027, 2, 1, 0, 0, 0, TimeSpan.Zero)));
     }
+
+    [Fact]
+    public void Latest_body_record_of_the_day_is_the_one_shown()
+    {
+        var can = Dong("07:00", LoaiNhiemVu.can_nang);
+        chi_so_co_the Ghi(int gioUtc) =>
+            new() { lich_nhiem_vu_id = can.Id, ngay_do = new DateTime(2026, 12, 7, gioUtc, 0, 0, DateTimeKind.Utc) };
+        var moiNhat = Ghi(5);
+
+        var nhiemVu = NhiemVu(Lich(can), 7, ThanhVien(ghiNhan: [Ghi(1), moiNhat, Ghi(3)]));
+
+        Assert.Same(moiNhat, Assert.Single(nhiemVu).ghi_nhan);
+    }
 }
