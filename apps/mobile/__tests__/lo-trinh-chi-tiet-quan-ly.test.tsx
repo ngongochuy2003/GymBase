@@ -6,6 +6,7 @@ import { ChiTietLoTrinhHocVienScreen } from '@/features/lo-trinh/screens/chi-tie
 import type { NhiemVuNhom, ThanhVienLoTrinh } from '@/features/lo-trinh/types';
 import { moTaTienDoNhiemVu, trangThaiNhiemVuNhom } from '@/features/lo-trinh/utils/nhiem-vu-nhom';
 import { AppProviders } from '@/providers/app-providers';
+import { gaLapChiTietLoTrinh } from '../test-helpers/gia-lap-chi-tiet-lo-trinh';
 
 // Animation chạy trên luồng UI của native; trong test dùng bản giả để giá trị đổi ngay (xem reanimated-mock.js).
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -19,6 +20,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   datLaiDongLoTrinh();
   mockPush.mockClear();
+  gaLapChiTietLoTrinh();
 });
 afterEach(() => jest.useRealTimers());
 
@@ -46,7 +48,7 @@ describe('trạng thái nhiệm vụ chung của nhóm', () => {
   });
 
   test('người chưa chấp nhận lời mời hoặc đã rời không chặn việc hoàn thành', () => {
-    const nhom = [TV('a'), TV('b', 'cho_chap_nhan'), TV('c', 'da_roi'), TV('d', 'tu_choi')];
+    const nhom = [TV('a'), TV('b', 'cho_chap_nhan'), TV('c', 'cham_dut'), TV('d', 'tu_choi')];
     expect(trangThaiNhiemVuNhom(NV(['a']), nhom)).toBe('da_hoan_thanh');
   });
 
@@ -69,8 +71,9 @@ async function moManHinh(id: string) {
       <ChiTietLoTrinhHocVienScreen id={id} />
     </AppProviders>,
   );
+  // Chờ HTTP giả trả đầu màn và kế hoạch.
   await act(async () => {
-    jest.runAllTimers();
+    await jest.runAllTimersAsync();
   });
 }
 

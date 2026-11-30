@@ -8,6 +8,7 @@ import { datLaiDongLoTrinh, dongLoTrinh } from '@/features/lo-trinh/data/dong-lo
 import { DanhGiaCheckInScreen } from '@/features/lo-trinh/screens/danh-gia-check-in-screen';
 import { ChiTietLoTrinhHocVienScreen } from '@/features/lo-trinh/screens/chi-tiet-lo-trinh-hoc-vien-screen';
 import { AppProviders } from '@/providers/app-providers';
+import { gaLapChiTietLoTrinh } from '../test-helpers/gia-lap-chi-tiet-lo-trinh';
 
 // Animation chạy trên luồng UI của native; trong test dùng bản giả để giá trị đổi ngay (xem reanimated-mock.js).
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -23,6 +24,7 @@ beforeEach(() => {
   datLaiDanhGiaCheckIn();
   datLaiDongLoTrinh();
   mockPush.mockClear();
+  gaLapChiTietLoTrinh();
   mockBack.mockClear();
 });
 afterEach(() => jest.useRealTimers());
@@ -167,7 +169,7 @@ describe('PT-03 nối với PT-04', () => {
       </AppProviders>,
     );
     await act(async () => {
-      jest.runAllTimers();
+      await jest.runAllTimersAsync();
     });
     await fireEvent.press(screen.getByLabelText('Xem Bữa trưa của Nguyễn Văn Minh'));
     expect(mockPush).toHaveBeenLastCalledWith({
@@ -195,7 +197,7 @@ describe('PT-03 nối với PT-04', () => {
       </AppProviders>,
     );
     await act(async () => {
-      jest.runAllTimers();
+      await jest.runAllTimersAsync();
     });
     expect(screen.getByText('Đã gửi đánh giá cho học viên')).toBeTruthy();
     expect(screen.getByText('Check-in chờ duyệt (1)')).toBeTruthy();

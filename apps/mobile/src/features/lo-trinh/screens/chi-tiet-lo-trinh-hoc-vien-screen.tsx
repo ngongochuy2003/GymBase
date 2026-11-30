@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { ApiError } from '@/core/api/api-error';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
@@ -14,7 +16,8 @@ import { TabKeHoach } from '../components/quan-ly/tab-ke-hoach';
 import { TabTienDo } from '../components/quan-ly/tab-tien-do';
 import { useThongBaoDanhGia, xoaThongBaoDanhGia } from '../data/danh-gia-check-in-store';
 import { dongLoTrinh } from '../data/dong-lo-trinh-store';
-import { useChiTietQuanLy, useLoTrinh } from '../hooks/use-lo-trinh';
+import { useChiTietQuanLyApi } from '../hooks/use-chi-tiet-quan-ly';
+import { useLoTrinh } from '../hooks/use-lo-trinh';
 import type { CheckInQuanLy, LoaiCheckIn } from '../types';
 
 type Tab = 'hom_nay' | 'ke_hoach' | 'tien_do' | 'check_in';
@@ -70,7 +73,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { homNay } = useLoTrinh();
-  const chiTiet = useChiTietQuanLy(id);
+  const { duLieu: chiTiet, dangTai, loi, thuLai } = useChiTietQuanLyApi(id);
   const [tab, setTab] = useState<Tab>('hom_nay');
   const [moMenu, setMoMenu] = useState(false);
   const [moDong, setMoDong] = useState(false);
@@ -100,7 +103,8 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
         <Text accessibilityRole="header" className="flex-1 text-2xl font-bold">
           Chi tiết lộ trình học viên
         </Text>
-        {chiTiet && dangChay ? (
+        {/* TODO(ROUTE): lộ trình thật chưa đóng được vì chưa có API (issue #56). */}
+        {chiTiet && dangChay && !chiTiet.chuaCoSoLieu ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Tùy chọn lộ trình"
@@ -241,8 +245,19 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
           />
         </>
       ) : (
-        <View className="items-center p-8">
-          <Text variant="muted">Không tìm thấy lộ trình.</Text>
+        <View className="items-center gap-3 p-8">
+          {dangTai ? (
+            <Text variant="muted">Đang tải…</Text>
+          ) : !loi || (loi instanceof ApiError && (loi.status === 403 || loi.status === 404)) ? (
+            <Text variant="muted">Không tìm thấy lộ trình.</Text>
+          ) : (
+            <>
+              <Text variant="muted">Không tải được lộ trình.</Text>
+              <Button variant="outline" accessibilityLabel="Thử lại" onPress={thuLai}>
+                <Text>Thử lại</Text>
+              </Button>
+            </>
+          )}
         </View>
       )}
     </View>

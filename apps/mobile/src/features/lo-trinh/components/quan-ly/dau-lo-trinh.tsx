@@ -6,7 +6,7 @@ import { useTheme } from '@/shared/theme/theme';
 import type { ChiTietQuanLy } from '../../types';
 import { thanhVienDangThamGia } from '../../utils/nhiem-vu-nhom';
 import { AnhDaiDien } from '../anh-nguoi';
-import { NhanTrangThai, ThanhTienDo } from '../thanh-phan-nho';
+import { NhanTrangThai, NhanTuTao, ThanhTienDo } from '../thanh-phan-nho';
 import { AvatarChong, NhanThamGia } from './thanh-phan';
 
 /** Thông báo khi lộ trình đã đóng: chỉ xem, kèm lý do nếu PT nhập (N28). */
@@ -48,6 +48,7 @@ export function DauLoTrinh({ chiTiet }: { chiTiet: ChiTietQuanLy }) {
     <View className="gap-3 rounded-2xl border border-border bg-card p-4">
       <View className="flex-row items-start gap-2">
         <Text className="flex-1 text-xl font-bold leading-7">{loTrinh.ten}</Text>
+        {loTrinh.tuTao ? <NhanTuTao /> : null}
         {!dangChay ? <NhanTrangThai trangThai={loTrinh.trangThai} /> : null}
       </View>
 
@@ -88,18 +89,22 @@ export function DauLoTrinh({ chiTiet }: { chiTiet: ChiTietQuanLy }) {
             </View>
           </View>
         )}
-        <View className="h-8 w-px bg-border" />
-        <View className="min-w-0 flex-1 flex-row items-center gap-2">
-          <AnhDaiDien uri={pt.anh} ten={pt.ten} className="size-11" />
-          <View className="min-w-0 flex-1">
-            <Text className="font-bold" numberOfLines={1}>
-              {pt.ten}
-            </Text>
-            <Text variant="muted" className="text-xs">
-              PT phụ trách
-            </Text>
-          </View>
-        </View>
+        {pt ? (
+          <>
+            <View className="h-8 w-px bg-border" />
+            <View className="min-w-0 flex-1 flex-row items-center gap-2">
+              <AnhDaiDien uri={pt.anh} ten={pt.ten} className="size-11" />
+              <View className="min-w-0 flex-1">
+                <Text className="font-bold" numberOfLines={1}>
+                  {pt.ten}
+                </Text>
+                <Text variant="muted" className="text-xs">
+                  PT phụ trách
+                </Text>
+              </View>
+            </View>
+          </>
+        ) : null}
       </View>
 
       {laNhom && moThanhVien ? (

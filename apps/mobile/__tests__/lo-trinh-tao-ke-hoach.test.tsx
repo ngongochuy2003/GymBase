@@ -1,5 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { datLaiBanNhap, layBanNhap } from '@/features/lo-trinh/data/ban-nhap-lo-trinh-store';
+import {
+  datBuaAn,
+  datLaiBanNhap,
+  datLichTap,
+  layBanNhap,
+} from '@/features/lo-trinh/data/ban-nhap-lo-trinh-store';
+import { taoKeHoachMau } from '@/features/lo-trinh/data/seed';
 import { DatBuaAnScreen } from '@/features/lo-trinh/screens/dat-bua-an-screen';
 import { DatBuoiTapScreen } from '@/features/lo-trinh/screens/dat-buoi-tap-screen';
 import { TaoLoTrinhScreen } from '@/features/lo-trinh/screens/tao-lo-trinh-screen';
@@ -25,6 +31,9 @@ jest.mock('expo-image-picker', () => ({
 
 beforeEach(() => {
   datLaiBanNhap();
+  // Form thật bắt đầu trống; các test dưới sửa trên một kế hoạch đã điền sẵn.
+  datBuaAn(taoKeHoachMau().buaAn);
+  datLichTap(taoKeHoachMau().lichTap);
   mockPush.mockClear();
   mockBack.mockClear();
 });

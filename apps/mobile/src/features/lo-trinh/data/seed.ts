@@ -248,7 +248,6 @@ export function taoDuLieuMau(homNay: Date): {
       anhBia: bia('hv-minh'),
       nguoiThamGia: [nguoi('hv-1', 'Nguyễn Văn Minh', 12)],
       soCheckInChoDuyet: 2,
-      soBuoiTapHomNay: 1,
       nhiemVuTiepTheo: {
         loai: 'buoi_tap',
         chiTiet: 'Buổi tập Upper A (hôm nay, 17:30)',
@@ -267,7 +266,6 @@ export function taoDuLieuMau(homNay: Date): {
       anhBia: bia('hv-lan'),
       nguoiThamGia: [nguoi('hv-2', 'Trần Thị Lan', 45)],
       soCheckInChoDuyet: 0,
-      soBuoiTapHomNay: 0,
       nhiemVuTiepTheo: {
         loai: 'bua_an',
         chiTiet: 'Check-in bữa sáng (quá hạn 2 ngày)',
@@ -292,7 +290,6 @@ export function taoDuLieuMau(homNay: Date): {
         nguoi('hv-7', 'Ngô Tuấn Kiệt', 60),
       ],
       soCheckInChoDuyet: 5,
-      soBuoiTapHomNay: 1,
       nhiemVuTiepTheo: {
         loai: 'buoi_tap',
         chiTiet: 'Buổi tập Chân (hôm nay, 18:00)',
@@ -311,7 +308,6 @@ export function taoDuLieuMau(homNay: Date): {
       anhBia: bia('hv-phuc'),
       nguoiThamGia: [nguoi('hv-8', 'Hoàng Gia Phúc', 11)],
       soCheckInChoDuyet: 0,
-      soBuoiTapHomNay: 0,
     },
     {
       id: 'ql-5',
@@ -325,7 +321,6 @@ export function taoDuLieuMau(homNay: Date): {
       anhBia: bia('hv-mai'),
       nguoiThamGia: [nguoi('hv-9', 'Bùi Thanh Mai', 48)],
       soCheckInChoDuyet: 0,
-      soBuoiTapHomNay: 0,
       lyDoDong: 'Học viên nghỉ tập do bận công việc, hai bên thống nhất dừng lộ trình.',
     },
   ];

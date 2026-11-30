@@ -32,16 +32,24 @@ export function TabTienDo({
   const thanhVien = nguoi.find((t) => t.id === chon) ?? nguoi[0];
 
   // React Compiler tự ghi nhớ; tiến độ mẫu dựng lại nhẹ nên không cần useMemo.
-  const tienDo = thanhVien
-    ? taoTienDoMau({
-        id: `${loTrinh.id}-${thanhVien.id}`,
-        mucTieu,
-        tuanHienTai,
-        tienDo: loTrinh.tienDo,
-        pt,
-      })
-    : undefined;
+  const tienDo =
+    thanhVien && pt && !chiTiet.chuaCoSoLieu
+      ? taoTienDoMau({
+          id: `${loTrinh.id}-${thanhVien.id}`,
+          mucTieu,
+          tuanHienTai,
+          tienDo: loTrinh.tienDo,
+          pt,
+        })
+      : undefined;
 
+  if (chiTiet.chuaCoSoLieu) {
+    return (
+      <Text variant="muted" className="px-1 text-sm">
+        Chưa xem được tiến độ.
+      </Text>
+    );
+  }
   if (!thanhVien || !tienDo) {
     return (
       <Text variant="muted" className="px-1 text-sm">

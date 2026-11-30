@@ -60,8 +60,8 @@ export interface LoTrinhCuaToi extends LoTrinhCoBan {
 export interface LoTrinhQuanLy extends LoTrinhCoBan {
   nguoiThamGia: NguoiLoTrinh[];
   soCheckInChoDuyet: number;
-  /** Số buổi tập của học viên rơi vào hôm nay (cộng lại thành ô "lịch tập hôm nay"). */
-  soBuoiTapHomNay: number;
+  /** Người tạo tự lập cho mình, không có PT. */
+  tuTao?: boolean;
   /** Nhiệm vụ tiếp theo của học viên, `quaHan` để hiện cảnh báo. */
   nhiemVuTiepTheo?: { loai: LoaiNhiemVu; chiTiet: string; quaHan: boolean };
   /** Thất bại hoặc hoàn thành sớm: lý do PT nhập khi đóng lộ trình trước hạn. */
@@ -258,7 +258,8 @@ export interface MucLichSu {
 }
 
 /** Trạng thái lượt tham gia của một học viên trong lộ trình (K9, N23). */
-export type TrangThaiThamGia = 'cho_chap_nhan' | 'tham_gia' | 'tu_choi' | 'da_roi';
+export type TrangThaiThamGia =
+  'cho_chap_nhan' | 'tham_gia' | 'tu_choi' | 'da_huy' | 'da_ket_thuc' | 'cham_dut';
 
 export interface ThanhVienLoTrinh extends NguoiLoTrinh {
   thamGia: TrangThaiThamGia;
@@ -318,7 +319,8 @@ export interface KeHoachLoTrinh {
 /** Chi tiết một lộ trình ở góc nhìn PT (PT-03): lộ trình đơn hay nhóm đều dùng chung cấu trúc này (adr.md, M17). */
 export interface ChiTietQuanLy {
   loTrinh: LoTrinhQuanLy;
-  pt: NguoiLoTrinh;
+  /** Không có ở lộ trình tự tạo. */
+  pt?: NguoiLoTrinh;
   tuanHienTai: number;
   mucTieu: { tu: number; den: number; donVi: string };
   thanhVien: ThanhVienLoTrinh[];
@@ -326,6 +328,8 @@ export interface ChiTietQuanLy {
   checkIn: CheckInQuanLy[];
   hoatDong: HoatDongGanDay[];
   keHoach: KeHoachLoTrinh;
+  /** Lộ trình thật chưa có API công việc hôm nay, check-in, tiến độ, đóng. */
+  chuaCoSoLieu?: boolean;
 }
 
 /** Lời mời tham gia lộ trình PT gửi cho học viên, chờ chấp nhận hoặc từ chối (N23). */

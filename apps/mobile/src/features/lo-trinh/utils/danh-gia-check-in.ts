@@ -19,6 +19,9 @@ export function apDanhGia(
 ): ChiTietQuanLy {
   const daDanhGia = chiTiet.checkIn.filter((c) => danhGia[c.id]);
   if (daDanhGia.length === 0) return chiTiet;
+  // Chỉ lộ trình có PT mới có đánh giá; lộ trình tự tạo không có ai để ghi tên.
+  const pt = chiTiet.pt;
+  if (!pt) return chiTiet;
   return {
     ...chiTiet,
     checkIn: chiTiet.checkIn.map((c) => {
@@ -27,15 +30,13 @@ export function apDanhGia(
       return {
         ...c,
         trangThai: d.trangThai,
-        nhanXet: d.nhanXet
-          ? { pt: chiTiet.pt, noiDung: d.nhanXet, thoiDiem: 'Vừa xong' }
-          : undefined,
+        nhanXet: d.nhanXet ? { pt, noiDung: d.nhanXet, thoiDiem: 'Vừa xong' } : undefined,
       };
     }),
     hoatDong: [
       ...daDanhGia.map((c) => ({
         id: `hd-danh-gia-${c.id}`,
-        nguoi: chiTiet.pt,
+        nguoi: pt,
         noiDung: `PT vừa ${
           danhGia[c.id]?.trangThai === 'da_duyet' ? 'duyệt' : 'yêu cầu bổ sung'
         } ${c.tieuDe.toLowerCase()} của ${c.hocVien.ten}`,

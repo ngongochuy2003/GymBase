@@ -23,10 +23,12 @@ import { KhoiHomNay } from '../components/khoi-hom-nay';
 import { TheLoiMoi } from '../components/the-loi-moi';
 import { TheLoTrinhCuaToi } from '../components/the-lo-trinh-cua-toi';
 import { TheLoTrinhQuanLy } from '../components/the-lo-trinh-quan-ly';
+import { useQuyenHan } from '@/shared/hooks/use-quyen-han';
 import { useLoTrinh } from '../hooks/use-lo-trinh';
+import { useLoTrinhQuanLy } from '../hooks/use-lo-trinh-quan-ly';
 import { useToastCheckIn } from '../hooks/use-toast-check-in';
 import type { ThangLoc, TrangThaiLoTrinh } from '../types';
-import { locLoTrinhQuanLy, thangHienTai } from '../utils/ngay';
+import { homNayVietNam, thangHienTai } from '../utils/ngay';
 
 type SubTab = 'cua_toi' | 'quan_ly';
 
@@ -151,11 +153,14 @@ export function LoTrinhScreen() {
   const { user } = useSession();
   const thongBao = useThongBaoHeader();
   const { colors } = useTheme();
-  const { homNay, cuaToi, quanLy, loiMoi } = useLoTrinh();
+  const { homNay, cuaToi, loiMoi } = useLoTrinh();
   const toast = useToastCheckIn();
   const [subTab, setSubTab] = useState<SubTab>('cua_toi');
   const [trangThai, setTrangThai] = useState<TrangThaiLoTrinh>('dang_hoat_dong');
-  const [thang, setThang] = useState<ThangLoc>(() => thangHienTai(homNay));
+  const [thang, setThang] = useState<ThangLoc>(() => thangHienTai(new Date(homNayVietNam())));
+  const quanLy = useLoTrinhQuanLy(trangThai, thang);
+  // Quyền đọc riêng để ba ô không nhấp nháy khi đổi bộ lọc; số liệu vẫn theo `thong_ke` của server.
+  const laPtDaXacMinh = useQuyenHan().data?.la_pt_da_xac_minh;
 
   const dangChay = useMemo(
     () => cuaToi.filter((lo) => lo.trangThai === 'dang_hoat_dong'),
@@ -165,13 +170,6 @@ export function LoTrinhScreen() {
     () => cuaToi.filter((lo) => lo.trangThai !== 'dang_hoat_dong'),
     [cuaToi],
   );
-  const quanLyDaLoc = useMemo(
-    () => locLoTrinhQuanLy(quanLy, { trangThai, thang }),
-    [quanLy, trangThai, thang],
-  );
-  const soHocVien = quanLyDaLoc.reduce((tong, lo) => tong + lo.nguoiThamGia.length, 0);
-  const soChoDuyet = quanLyDaLoc.reduce((tong, lo) => tong + lo.soCheckInChoDuyet, 0);
-  const soLichTap = quanLyDaLoc.reduce((tong, lo) => tong + lo.soBuoiTapHomNay, 0);
   const nhiemVuHomNay = dangChay[0]?.nhiemVuHomNay ?? [];
 
   return (
@@ -225,20 +223,31 @@ export function LoTrinhScreen() {
             </>
           ) : (
             <>
-              <View className="flex-row gap-3">
-                <ONumThongKe giaTri={soHocVien} nhan="học viên" icon="route-manage" />
-                <ONumThongKe
-                  giaTri={soChoDuyet}
-                  nhan="check‑in cần duyệt"
-                  icon="clipboard-check"
-                  onPress={() => router.push('/duyet-nhanh')}
-                />
-                <ONumThongKe giaTri={soLichTap} nhan="lịch tập hôm nay" icon="calendar" />
-              </View>
+              {laPtDaXacMinh !== false && quanLy.thongKe ? (
+                <View className="flex-row gap-3">
+                  <ONumThongKe
+                    giaTri={quanLy.thongKe.so_hoc_vien}
+                    nhan="học viên"
+                    icon="route-manage"
+                  />
+                  <ONumThongKe
+                    giaTri={quanLy.thongKe.so_check_in_cho_duyet}
+                    nhan="check‑in cần duyệt"
+                    icon="clipboard-check"
+                    // TODO(ROUTE): PT-05 còn dùng dữ liệu mẫu, nối API hàng chờ duyệt (issue #53).
+                    onPress={() => router.push('/duyet-nhanh')}
+                  />
+                  <ONumThongKe
+                    giaTri={quanLy.thongKe.so_buoi_tap_hom_nay}
+                    nhan="lịch tập hôm nay"
+                    icon="calendar"
+                  />
+                </View>
+              ) : null}
               <Button
                 shape="pill"
                 accessibilityLabel="Tạo lộ trình"
-                // TODO(ROUTE): PT-02 nạp sẵn bản nháp của PT nếu có (adr.md, N22).
+                // TODO(ROUTE): PT-02 nạp sẵn bản nháp của người tạo nếu có (issue #48).
                 onPress={() => router.push('/tao-lo-trinh')}
                 className="min-h-0 gap-2 border-0 px-0 py-2.5"
               >
@@ -251,17 +260,42 @@ export function LoTrinhScreen() {
                 onDoiTrangThai={setTrangThai}
                 onDoiThang={setThang}
               />
-              <Text className="px-1 text-sm text-muted-foreground">{`${quanLyDaLoc.length} lộ trình`}</Text>
-              {quanLyDaLoc.length > 0 ? (
-                quanLyDaLoc.map((lo) => (
-                  <TheLoTrinhQuanLy key={lo.id} loTrinh={lo} homNay={homNay} />
-                ))
+              {quanLy.dangTai ? (
+                <Text className="px-1 text-sm text-muted-foreground">Đang tải…</Text>
+              ) : quanLy.loi && quanLy.danhSach.length === 0 ? (
+                <View className="items-center gap-3 py-6">
+                  <Text accessibilityRole="alert" className="text-sm text-destructive">
+                    Không tải được danh sách lộ trình.
+                  </Text>
+                  <Button variant="outline" accessibilityLabel="Thử lại" onPress={quanLy.thuLai}>
+                    <Text>Thử lại</Text>
+                  </Button>
+                </View>
               ) : (
-                <TrangThaiTrong
-                  icon="route-manage"
-                  tieuDe="Không có lộ trình nào"
-                  moTa="Thử đổi trạng thái hoặc tháng, hoặc bấm Tạo lộ trình để bắt đầu."
-                />
+                <>
+                  <Text className="px-1 text-sm text-muted-foreground">{`${quanLy.tong} lộ trình`}</Text>
+                  {quanLy.danhSach.length > 0 ? (
+                    quanLy.danhSach.map((lo) => (
+                      <TheLoTrinhQuanLy key={lo.id} loTrinh={lo} homNay={homNay} />
+                    ))
+                  ) : (
+                    <TrangThaiTrong
+                      icon="route-manage"
+                      tieuDe="Không có lộ trình nào"
+                      moTa="Thử đổi trạng thái hoặc tháng, hoặc bấm Tạo lộ trình để bắt đầu."
+                    />
+                  )}
+                  {quanLy.conTrangSau ? (
+                    <Button
+                      variant="outline"
+                      accessibilityLabel="Xem thêm lộ trình"
+                      disabled={quanLy.dangTaiThem}
+                      onPress={quanLy.taiThem}
+                    >
+                      <Text>Xem thêm</Text>
+                    </Button>
+                  ) : null}
+                </>
               )}
             </>
           )}

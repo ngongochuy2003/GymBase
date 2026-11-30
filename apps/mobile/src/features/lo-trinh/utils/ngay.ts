@@ -1,4 +1,4 @@
-import type { LoTrinhQuanLy, ThangLoc, TrangThaiLoTrinh } from '../types';
+import type { ThangLoc } from '../types';
 
 const MS_MOT_NGAY = 24 * 60 * 60 * 1000;
 
@@ -38,30 +38,10 @@ export function nhanThang(thang: ThangLoc): string {
   return `Tháng ${thang.thang}/${thang.nam}`;
 }
 
-/** Lộ trình thuộc tháng khi khoảng ngày bắt đầu đến kết thúc giao với tháng đó. */
-export function giaoVoiThang(
-  lo: Pick<LoTrinhQuanLy, 'ngayBatDau' | 'ngayKetThuc'>,
-  thang: ThangLoc,
-): boolean {
-  const dauThang = new Date(thang.nam, thang.thang - 1, 1).getTime();
-  const cuoiThang = new Date(thang.nam, thang.thang, 0).getTime();
-  return (
-    docNgayIso(lo.ngayBatDau).getTime() <= cuoiThang &&
-    docNgayIso(lo.ngayKetThuc).getTime() >= dauThang
-  );
-}
-
 /** `dd/MM` để in gọn trên thẻ. */
 export function ngayNganGon(iso: string): string {
   const ngay = docNgayIso(iso);
   return `${String(ngay.getDate()).padStart(2, '0')}/${String(ngay.getMonth() + 1).padStart(2, '0')}`;
-}
-
-export function locLoTrinhQuanLy(
-  danhSach: readonly LoTrinhQuanLy[],
-  boLoc: { trangThai: TrangThaiLoTrinh; thang: ThangLoc },
-): LoTrinhQuanLy[] {
-  return danhSach.filter((lo) => lo.trangThai === boLoc.trangThai && giaoVoiThang(lo, boLoc.thang));
 }
 
 const THU = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
@@ -81,4 +61,28 @@ export function tuanHienTaiCua(ngayBatDau: string, homNay: Date, tongTuan: numbe
   const dau = new Date(homNay.getFullYear(), homNay.getMonth(), homNay.getDate()).getTime();
   const soNgay = Math.round((dau - docNgayIso(ngayBatDau).getTime()) / MS_MOT_NGAY);
   return Math.max(1, Math.min(tongTuan, Math.floor(soNgay / 7) + 1));
+}
+
+const GIO_VIET_NAM_MS = 7 * 60 * 60 * 1000;
+
+/** Hôm nay theo giờ Việt Nam (`yyyy-MM-dd`), đúng cả khi máy đặt múi giờ khác (adr.md, N66). */
+export function homNayVietNam(luc: Date = new Date()): string {
+  return new Date(luc.getTime() + GIO_VIET_NAM_MS).toISOString().slice(0, 10);
+}
+
+/** Cộng `soNgay` vào ngày `yyyy-MM-dd`. */
+export function congNgay(iso: string, soNgay: number): string {
+  return layNgayLech(docNgayIso(iso), soNgay);
+}
+
+/** Ví dụ `Thứ 2, 30/11/2026`. */
+export function nhanNgayCoThu(iso: string): string {
+  const ngay = docNgayIso(iso);
+  const thang = String(ngay.getMonth() + 1).padStart(2, '0');
+  return `${THU[ngay.getDay()]}, ${String(ngay.getDate()).padStart(2, '0')}/${thang}/${ngay.getFullYear()}`;
+}
+
+/** `yyyy-MM` để gửi lên API. */
+export function maThang(thang: ThangLoc): string {
+  return `${thang.nam}-${String(thang.thang).padStart(2, '0')}`;
 }

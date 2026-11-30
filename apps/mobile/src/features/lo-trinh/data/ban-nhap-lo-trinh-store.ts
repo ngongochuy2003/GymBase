@@ -1,17 +1,23 @@
 import { useSyncExternalStore } from 'react';
 import type { BuaAnKeHoach, LichTapTheoTuan } from '../types';
 import { TOI_DA_BUA } from '../utils/bua-an';
-import { taoKeHoachMau } from './seed';
 
 interface BanNhap {
   buaAn: BuaAnKeHoach[];
   lichTap: LichTapTheoTuan;
 }
 
-/** Giá trị điền sẵn của form tạo lộ trình, để xem đủ giao diện. */
-// TODO(ROUTE): form bắt đầu trống hoặc nạp bản nháp của PT (adr.md, N22); bỏ giá trị điền sẵn này.
+/** Form trống: ba bữa mặc định chưa đặt món, chưa có buổi tập. */
+// TODO(ROUTE): nạp bản nháp lưu trên server (issue #48).
 function macDinh(): BanNhap {
-  return taoKeHoachMau();
+  return {
+    buaAn: [
+      { id: 'sang', ten: 'Bữa sáng', gio: '07:00', bat: true },
+      { id: 'trua', ten: 'Bữa trưa', gio: '12:00', bat: true },
+      { id: 'toi', ten: 'Bữa tối', gio: '19:00', bat: true },
+    ],
+    lichTap: { chung: [], rieng: {} },
+  };
 }
 
 let trangThai: BanNhap = macDinh();
@@ -31,7 +37,7 @@ function dangKy(nghe: () => void) {
  * Bản nháp kế hoạch của form tạo lộ trình (bữa ăn và lịch tập), giữ trong bộ nhớ để màn PT-02 và hai màn con PT-02a,
  * PT-02b cùng đọc và sửa. Quay lại PT-01 không làm mất; tạo lộ trình xong thì đặt lại.
  */
-// TODO(ROUTE): thay bằng bản nháp lưu ở backend (adr.md, N22, K8); bỏ kho này.
+// TODO(ROUTE): thêm lưu nháp lên backend (issue #48).
 export function useBanNhapLoTrinh(): BanNhap {
   return useSyncExternalStore(dangKy, () => trangThai);
 }

@@ -37,6 +37,15 @@ export function NhanTrangThai({ trangThai }: { trangThai: TrangThaiLoTrinh }) {
   );
 }
 
+/** Nhãn của lộ trình người tạo tự lập cho mình. */
+export function NhanTuTao() {
+  return (
+    <View className="rounded-full bg-secondary px-2 py-0.5">
+      <Text className="text-xs font-medium text-foreground">Tự tạo</Text>
+    </View>
+  );
+}
+
 /** Thanh tiến độ ngang, `phanTram` từ 0 đến 100. */
 export function ThanhTienDo({ phanTram, className }: { phanTram: number; className?: string }) {
   const rong = Math.max(0, Math.min(100, phanTram));

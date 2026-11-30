@@ -68,8 +68,12 @@ export function NhanThamGia({ trangThai }: { trangThai: TrangThaiThamGia }) {
       return <VienNhan nhan="Chờ chấp nhận" nen="bg-warning/15" chu="text-warning" />;
     case 'tu_choi':
       return <VienNhan nhan="Đã từ chối" nen="bg-destructive/15" chu="text-destructive" />;
-    case 'da_roi':
-      return <VienNhan nhan="Đã rời" nen="bg-secondary" chu="text-muted-foreground" />;
+    case 'da_huy':
+      return <VienNhan nhan="Đã hủy" nen="bg-secondary" chu="text-muted-foreground" />;
+    case 'da_ket_thuc':
+      return <VienNhan nhan="Đã kết thúc" nen="bg-secondary" chu="text-muted-foreground" />;
+    case 'cham_dut':
+      return <VienNhan nhan="Chấm dứt" nen="bg-secondary" chu="text-muted-foreground" />;
   }
 }
 

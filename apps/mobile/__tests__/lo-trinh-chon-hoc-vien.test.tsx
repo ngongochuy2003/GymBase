@@ -6,9 +6,8 @@ import { TaoLoTrinhScreen } from '@/features/lo-trinh/screens/tao-lo-trinh-scree
 import { AppProviders } from '@/providers/app-providers';
 import type { PropsWithChildren } from 'react';
 
-const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), back: mockBack, canGoBack: () => true }),
+  useRouter: () => ({ push: jest.fn(), back: jest.fn(), canGoBack: () => true }),
 }));
 jest.mock('expo-image-picker', () => ({
   requestMediaLibraryPermissionsAsync: jest.fn(),
@@ -45,6 +44,7 @@ function gaLapApi({
   return jest.spyOn(getMobClient(), 'get').mockImplementation(async (url, config) => {
     if (url === '/auth/quyen-han') return { data: { la_pt_da_xac_minh: laPt } };
     if (url === '/ban-be') return { data: banBe(config?.params as BanBeParams) };
+    if (url === '/danh-muc') return { data: [] };
     throw new Error(`Không giả lập ${url}`);
   });
 }
@@ -68,7 +68,6 @@ const dong = (ten: string) => screen.getByRole('checkbox', { name: ten });
 
 beforeEach(() => {
   datLaiBanNhap();
-  mockBack.mockClear();
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -181,14 +180,16 @@ describe('PT-02 ô "Học viên tham gia" của người chưa phải PT đã x�
     expect(screen.queryByLabelText('Bỏ Tôi')).toBeNull();
     expect(get).not.toHaveBeenCalledWith('/ban-be', expect.anything());
 
-    // Có sẵn học viên là mình nên tạo được ngay.
+    // Có sẵn học viên là mình nên ô này không bị báo thiếu.
     await fireEvent.press(screen.getByLabelText('Tạo lộ trình'));
-    expect(mockBack).toHaveBeenCalled();
+    expect(screen.getByText('Nhập tên lộ trình')).toBeTruthy();
+    expect(screen.queryByText('Chọn ít nhất một học viên')).toBeNull();
   });
 
   test('chưa kiểm tra được quyền thì không cho chọn và thử lại được', async () => {
     let loi = true;
-    jest.spyOn(getMobClient(), 'get').mockImplementation(async () => {
+    jest.spyOn(getMobClient(), 'get').mockImplementation(async (url) => {
+      if (url === '/danh-muc') return { data: [] };
       if (loi) throw new ApiError('Dịch vụ đang bận.', 400);
       return { data: { la_pt_da_xac_minh: false } };
     });

@@ -7,7 +7,7 @@ import { useTheme } from '@/shared/theme/theme';
 import type { LoaiNhiemVu, LoTrinhQuanLy } from '../types';
 import { soNgayConLai } from '../utils/ngay';
 import { AnhDaiDien } from './anh-nguoi';
-import { NhanTrangThai, NutMenu, ThanhTienDo } from './thanh-phan-nho';
+import { NhanTrangThai, NhanTuTao, NutMenu, ThanhTienDo } from './thanh-phan-nho';
 
 /** Số ngày còn lại tối đa để gắn nhãn "Còn n ngày". */
 // TODO(ROUTE): ngưỡng "sắp hết" chưa được sếp chốt (adr.md, M20); tạm 7 ngày.
@@ -59,7 +59,10 @@ export function TheLoTrinhQuanLy({ loTrinh, homNay }: { loTrinh: LoTrinhQuanLy; 
           <AnhDaiDien uri={nguoiDau?.anh} ten={tenNguoi} className="h-14 w-14" />
         )}
         <View className="flex-1 gap-0.5">
-          <Text className="text-lg font-bold leading-6 text-foreground">{tenNguoi}</Text>
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text className="text-lg font-bold leading-6 text-foreground">{tenNguoi}</Text>
+            {loTrinh.tuTao ? <NhanTuTao /> : null}
+          </View>
           <Text className="text-sm text-muted-foreground" numberOfLines={2}>
             {loTrinh.ten}
           </Text>
