@@ -1,6 +1,7 @@
 using GymBase.Base.Auth;
 using GymBase.BLBiz.BaiViet;
 using GymBase.BLBiz.BLHoSo;
+using GymBase.BLBiz.BLKetBan;
 using GymBase.BLBiz.BLQuyenHan;
 using GymBase.BLBiz.BLTruyCap;
 using GymBase.ModuleContracts.TepTin;
@@ -20,6 +21,7 @@ public static class BizBusinessExtensions
         services.AddScoped<IQuyenHanProvider>(provider => provider.GetRequiredService<QuyenHanService>());
         services.AddScoped<TruyCapService>();
         services.AddScoped<HoSoService>();
+        services.AddScoped<KetBanService>();
         return services;
     }
 }

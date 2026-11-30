@@ -19,6 +19,7 @@ using GymBase.DLAuth.Contract.DLPhienDangNhap;
 using GymBase.DLAuth.Contract.DLTaiKhoan;
 using GymBase.DLBiz.Contract.DLChiSoCoThe;
 using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
+using GymBase.DLBiz.Contract.DLKetBan;
 using GymBase.DLDI.Contract.DLDanhMuc;
 using GymBase.Entities.Auth;
 using GymBase.Entities.Biz.Enums;
@@ -89,6 +90,8 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<IHoSoNguoiDungRepository, InMemoryHoSoNguoiDungRepository>();
             builder.Services.AddScoped<IChiSoCoTheRepository, InMemoryChiSoCoTheRepository>();
             
+            builder.Services.AddScoped<IKetBanRepository, InMemoryKetBanRepository>();
+
             builder.Services.AddDIBusiness();
             builder.Services.AddScoped<IDanhMucRepository, InMemoryDanhMucRepository>();
 
