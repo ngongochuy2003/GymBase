@@ -89,7 +89,7 @@ export function GhiCanNangScreen({
       setLoi(`Nhập cân nặng từ ${CAN_NANG_TOI_THIEU} đến ${CAN_NANG_TOI_DA} kg`);
       return;
     }
-    // TODO(ROUTE): gọi API ghi chi_so_co_the (cân nặng, ket_noi_pt_id của lộ trình, K7) rồi invalidate tiến độ; chưa có API.
+    // TODO(ROUTE): gọi API ghi chi_so_co_the (cân nặng, lo_trinh_thanh_vien_id của lộ trình, K7) rồi invalidate tiến độ; chưa có API.
     luuCanNang(
       du.nhiemVu.id,
       { kg, anh, gioGhi: gioHienTai() },

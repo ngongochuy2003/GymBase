@@ -9,14 +9,11 @@ namespace GymBase.Entities.Biz;
 /// </summary>
 public sealed class nhat_ky_hoat_dong : BaseAuditableEntity
 {
-    /// <summary>Phân quyền theo kết nối PT; null nếu học viên tự ghi riêng.</summary>
-    public Guid? ket_noi_pt_id { get; set; }
+    /// <summary>Của ai trong lộ trình nào; null nếu học viên tự ghi riêng.</summary>
+    public Guid? lo_trinh_thanh_vien_id { get; set; }
 
     /// <summary>Mục lịch làm căn cứ; null nếu hoạt động phát sinh.</summary>
-    public Guid? muc_ke_hoach_id { get; set; }
-
-    /// <summary>Buổi tập liên quan khi là nhật ký tập.</summary>
-    public Guid? buoi_tap_id { get; set; }
+    public Guid? lich_nhiem_vu_id { get; set; }
 
     /// <summary>Học viên sở hữu dữ liệu.</summary>
     public Guid hoc_vien_id { get; set; }
@@ -37,6 +34,11 @@ public sealed class nhat_ky_hoat_dong : BaseAuditableEntity
     public string? chi_tiet { get; set; }
 
     public TrangThaiNhatKy trang_thai { get; set; }
+
+    public KetQuaCheckIn? ket_qua { get; set; }
+
+    /// <summary>Tăng mỗi lần học viên sửa check-in, để không duyệt nhầm bản cũ. Khác phien_ban_ke_hoach.</summary>
+    public int phien_ban { get; set; } = 1;
 
     /// <summary>PT chịu trách nhiệm phản hồi.</summary>
     public Guid? nguoi_danh_gia_id { get; set; }

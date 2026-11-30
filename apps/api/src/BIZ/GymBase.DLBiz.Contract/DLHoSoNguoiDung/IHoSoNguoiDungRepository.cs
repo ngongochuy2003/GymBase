@@ -11,9 +11,19 @@ public interface IHoSoNguoiDungRepository
     /// <summary>Hồ sơ của tài khoản; null nếu tài khoản chưa chọn nhóm.</summary>
     Task<ho_so_nguoi_dung?> DLFindByTaiKhoanIdAsync(Guid taiKhoanId, CancellationToken cancellationToken);
 
+    /// <summary>Phần PT của hồ sơ; null nếu tài khoản chưa từng chọn <c>pt</c> hoặc <c>ca_hai</c>.</summary>
+    Task<ho_so_pt?> DLFindPtByTaiKhoanIdAsync(Guid taiKhoanId, CancellationToken cancellationToken);
+
     /// <summary>
     /// Ghi hồ sơ (thêm nếu chưa có, cập nhật nếu đã có) và chỉ số cơ thể mới trong **một transaction**.
     /// <paramref name="chiSoMoi"/> null khi số đo không đổi.
+    /// <paramref name="hoSoPt"/> null khi tài khoản không có phần PT. Khi có, <paramref name="chungChi"/> là chứng chỉ duy
+    /// nhất còn lại (null là gỡ hết); tệp đã có dòng <c>chung_chi_pt</c> thì giữ nguyên dòng đó.
     /// </summary>
-    Task DLUpsertAsync(ho_so_nguoi_dung hoSo, chi_so_co_the? chiSoMoi, CancellationToken cancellationToken);
+    Task DLUpsertAsync(
+        ho_so_nguoi_dung hoSo,
+        ho_so_pt? hoSoPt,
+        chung_chi_pt? chungChi,
+        chi_so_co_the? chiSoMoi,
+        CancellationToken cancellationToken);
 }

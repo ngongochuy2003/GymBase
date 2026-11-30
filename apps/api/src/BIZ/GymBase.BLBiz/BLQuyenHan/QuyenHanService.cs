@@ -20,14 +20,16 @@ public sealed class QuyenHanService(IHoSoNguoiDungRepository hoSos, ITaiKhoanTra
         }
 
         var laPt = hoSo.loai_nguoi_dung is LoaiNguoiDung.pt or LoaiNguoiDung.ca_hai;
+        var trangThaiXacMinh = (await hoSos.DLFindPtByTaiKhoanIdAsync(taiKhoanId, cancellationToken))?.trang_thai_xac_minh
+            ?? TrangThaiXacMinh.chua_xac_minh;
         var laPtDaXacMinh = laPt
-            && hoSo.trang_thai_xac_minh == TrangThaiXacMinh.da_xac_minh
+            && trangThaiXacMinh == TrangThaiXacMinh.da_xac_minh
             && await taiKhoans.BLKiemTraHoatDongAsync(taiKhoanId, cancellationToken);
 
         return new QuyenHanDto(
             true,
             hoSo.loai_nguoi_dung.ToString(),
-            hoSo.trang_thai_xac_minh.ToString(),
+            trangThaiXacMinh.ToString(),
             laPt,
             laPtDaXacMinh,
             laPtDaXacMinh ? [NangLuc.QuanLyHocVien] : []);

@@ -153,6 +153,10 @@ public sealed class HoSoTests : IAsyncLifetime
             tai_khoan_id = HocVien,
             loai_nguoi_dung = LoaiNguoiDung.hoc_vien,
             ten_hien_thi = "Huy tự đặt",
+        });
+        _app.Services.GetRequiredService<InMemoryHoSoNguoiDungStore>().SetPt(new ho_so_pt
+        {
+            ho_so_id = HocVien,
             trang_thai_xac_minh = TrangThaiXacMinh.da_xac_minh,
             ngay_xac_minh = new DateTime(2026, 11, 10, 0, 0, 0, DateTimeKind.Utc),
         });
@@ -393,7 +397,6 @@ public sealed class HoSoTests : IAsyncLifetime
             tai_khoan_id = HocVien,
             loai_nguoi_dung = LoaiNguoiDung.hoc_vien,
             ten_hien_thi = "Huy",
-            trang_thai_xac_minh = TrangThaiXacMinh.chua_xac_minh,
         });
         var client = Client(HocVien);
 
@@ -715,6 +718,45 @@ public sealed class HoSoTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(TrangThaiTepTin.da_lien_ket, TepTinStore.Find(fileId)!.trang_thai);
         Assert.Empty(Storage.Deleted);
+    }
+
+    [Fact]
+    public async Task Chi_tai_khoan_tung_chon_pt_moi_co_phan_pt_va_doi_sang_hoc_vien_van_giu_xac_minh()
+    {
+        var store = _app.Services.GetRequiredService<InMemoryHoSoNguoiDungStore>();
+        using var client = Client(HocVien);
+        await Luu(client, BodyHocVien());
+        Assert.Null(store.FindPt(HocVien));
+
+        await Luu(client, BodyCaHai());
+        store.FindPt(HocVien)!.trang_thai_xac_minh = TrangThaiXacMinh.da_xac_minh;
+        var response = await Luu(client, BodyHocVien());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var phanPt = store.FindPt(HocVien)!;
+        Assert.Null(phanPt.chuyen_mon);
+        Assert.Null(phanPt.so_nam_kinh_nghiem);
+        Assert.Equal(TrangThaiXacMinh.da_xac_minh, phanPt.trang_thai_xac_minh);
+    }
+
+    [Fact]
+    public async Task Chung_chi_duoc_ghi_vao_bang_chung_chi_va_go_khi_khong_gui()
+    {
+        var store = _app.Services.GetRequiredService<InMemoryHoSoNguoiDungStore>();
+        using var client = Client(Pt);
+        var fileId = GivenChungChiDaTaiLen(Pt);
+        var body = BodyPt();
+        body["chung_chi_tep_tin_id"] = fileId;
+
+        await Luu(client, body);
+
+        var dong = store.FindChungChi(Pt)!;
+        Assert.Equal(fileId, dong.tep_tin_id);
+        Assert.Equal("PT_Level1_FI.pdf", dong.ten);
+
+        await Luu(client, BodyPt());
+
+        Assert.Null(store.FindChungChi(Pt));
     }
 
     // ---- Ảnh đại diện

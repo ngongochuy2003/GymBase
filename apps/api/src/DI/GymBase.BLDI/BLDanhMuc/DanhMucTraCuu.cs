@@ -8,4 +8,10 @@ public sealed class DanhMucTraCuu(IDanhMucRepository danhMucRepository) : IDanhM
 {
     public Task<bool> BLKiemTraDangDungAsync(string maDinhDanh, string ma, CancellationToken cancellationToken) =>
         danhMucRepository.DLExistsByMaAsync(maDinhDanh, ma, cancellationToken);
+
+    public Task<Guid?> BLTimIdDangDungAsync(string maDinhDanh, string ma, CancellationToken cancellationToken) =>
+        danhMucRepository.DLFindIdByMaAsync(maDinhDanh, ma, cancellationToken);
+
+    public async Task<string?> BLTimMaTheoIdAsync(Guid id, CancellationToken cancellationToken) =>
+        (await danhMucRepository.DLGetByIdAsync(id, cancellationToken))?.ma;
 }

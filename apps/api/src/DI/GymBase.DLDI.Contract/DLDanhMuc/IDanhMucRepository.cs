@@ -19,4 +19,7 @@ public interface IDanhMucRepository : IBaseRepository<danh_muc>
 
     /// <summary>True nếu có mục đang dùng mang cặp (loại, mã), ở bất kỳ cấp nào.</summary>
     Task<bool> DLExistsByMaAsync(string maDinhDanh, string ma, CancellationToken cancellationToken);
+
+    /// <summary>ID của mục đang dùng mang cặp (loại, mã); null nếu không có.</summary>
+    Task<Guid?> DLFindIdByMaAsync(string maDinhDanh, string ma, CancellationToken cancellationToken);
 }

@@ -8,4 +8,10 @@ public interface IDanhMucTraCuu
 {
     /// <summary>True nếu cặp (<paramref name="maDinhDanh"/>, <paramref name="ma"/>) tồn tại và đang dùng (<c>tinh_trang = 1</c>).</summary>
     Task<bool> BLKiemTraDangDungAsync(string maDinhDanh, string ma, CancellationToken cancellationToken);
+
+    /// <summary>ID của mục đang dùng mang cặp (loại, mã); null nếu không có.</summary>
+    Task<Guid?> BLTimIdDangDungAsync(string maDinhDanh, string ma, CancellationToken cancellationToken);
+
+    /// <summary>Mã của mục theo ID, kể cả mục đã ngừng dùng (dữ liệu cũ vẫn phải đọc được); null nếu không có.</summary>
+    Task<string?> BLTimMaTheoIdAsync(Guid id, CancellationToken cancellationToken);
 }

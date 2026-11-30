@@ -12,8 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace GymBase.IntegrationTests;
 
 /// <summary>
-/// Phân quyền qua HTTP: policy theo hồ sơ (đọc database mỗi request, không dùng claim cũ trong token) và quyền trên dữ liệu
-/// học viên. Thiết kế: docs/api/phan-quyen.md. Tài khoản dùng lại các id trong dữ liệu giả của InMemoryTaiKhoanRepository.
+/// Phân quyền qua HTTP: policy theo hồ sơ (đọc database mỗi request, không dùng claim cũ trong token). Thiết kế: docs/api/phan-quyen.md. Tài khoản dùng lại các id trong dữ liệu giả của InMemoryTaiKhoanRepository.
 /// </summary>
 public sealed class PhanQuyenTests : IAsyncLifetime
 {
@@ -25,8 +24,6 @@ public sealed class PhanQuyenTests : IAsyncLifetime
     /// <summary>hv.phuong: tài khoản đã bị khóa (dang_hoat_dong = false).</summary>
     private static readonly Guid TaiKhoanBiKhoa = Guid.Parse("0193f0a0-0000-7000-8000-000000000005");
 
-    private static readonly Guid HocVienH = Guid.Parse("0193f0a0-0000-7000-8000-000000000004");
-    private static readonly Guid HocVienK = Guid.CreateVersion7();
 
     private WebApplication _app = null!;
 
@@ -36,25 +33,12 @@ public sealed class PhanQuyenTests : IAsyncLifetime
 
     private HttpClient Client(Guid userId, string role = "User") => TestApp.ClientFor(_app, userId, role);
 
-    private void GivenHoSo(Guid taiKhoanId, LoaiNguoiDung loai, TrangThaiXacMinh xacMinh) =>
-        _app.Services.GetRequiredService<InMemoryHoSoNguoiDungStore>().Set(new ho_so_nguoi_dung
-        {
-            tai_khoan_id = taiKhoanId,
-            loai_nguoi_dung = loai,
-            ten_hien_thi = "Người dùng thử",
-            trang_thai_xac_minh = xacMinh,
-        });
-
-    private void GivenKetNoi(Guid pt, Guid hocVien, TrangThaiKetNoiPt trangThai, params PhamViPhuTrach[] phamVi) =>
-        _app.Services.GetRequiredService<InMemoryStore<ket_noi_pt>>().TryAdd(new ket_noi_pt
-        {
-            pt_id = pt,
-            hoc_vien_id = hocVien,
-            nguoi_khoi_tao_id = hocVien,
-            pham_vi_phu_trach = [.. phamVi],
-            trang_thai = trangThai,
-            ngay_de_nghi = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc),
-        });
+    private void GivenHoSo(Guid taiKhoanId, LoaiNguoiDung loai, TrangThaiXacMinh xacMinh)
+    {
+        var store = _app.Services.GetRequiredService<InMemoryHoSoNguoiDungStore>();
+        store.Set(new ho_so_nguoi_dung { tai_khoan_id = taiKhoanId, loai_nguoi_dung = loai, ten_hien_thi = "Người dùng thử" });
+        store.SetPt(new ho_so_pt { ho_so_id = taiKhoanId, trang_thai_xac_minh = xacMinh });
+    }
 
     private static async Task<string?> CodeOf(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString();
@@ -161,36 +145,6 @@ public sealed class PhanQuyenTests : IAsyncLifetime
 
         GivenHoSo(PtHoatDong, LoaiNguoiDung.pt, TrangThaiXacMinh.tu_choi);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"{Prefix}/pt-xac-minh")).StatusCode);
-    }
-
-    // ---- Quyền trên dữ liệu học viên (IDOR)
-
-    [Fact]
-    public async Task Pt_reaches_only_own_active_student_by_id()
-    {
-        GivenHoSo(PtHoatDong, LoaiNguoiDung.pt, TrangThaiXacMinh.da_xac_minh);
-        GivenKetNoi(PtHoatDong, HocVienH, TrangThaiKetNoiPt.dang_hoat_dong, PhamViPhuTrach.dinh_duong);
-        using var client = Client(PtHoatDong);
-
-        var own = await client.GetAsync($"{Prefix}/hoc-vien/{HocVienH}/dinh-duong");
-        var other = await client.GetAsync($"{Prefix}/hoc-vien/{HocVienK}/dinh-duong");
-
-        Assert.Equal(HttpStatusCode.OK, own.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, other.StatusCode);
-        Assert.Equal("CONNECTION_NOT_ACTIVE", await CodeOf(other));
-    }
-
-    [Fact]
-    public async Task Pt_is_rejected_outside_assigned_scope_with_specific_code()
-    {
-        GivenHoSo(PtHoatDong, LoaiNguoiDung.pt, TrangThaiXacMinh.da_xac_minh);
-        GivenKetNoi(PtHoatDong, HocVienH, TrangThaiKetNoiPt.dang_hoat_dong, PhamViPhuTrach.tap_luyen);
-        using var client = Client(PtHoatDong);
-
-        var response = await client.GetAsync($"{Prefix}/hoc-vien/{HocVienH}/dinh-duong");
-
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("SCOPE_NOT_ALLOWED", await CodeOf(response));
     }
 
     // ---- Endpoint cho client

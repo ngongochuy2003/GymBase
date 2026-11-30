@@ -1,3 +1,4 @@
+using GymBase.Entities.Auth;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,7 @@ public sealed class CuocTroChuyenConfiguration : IEntityTypeConfiguration<cuoc_t
         builder.ToTable(nameof(cuoc_tro_chuyen), table =>
         {
             table.HasEnumCheck(e => e.loai_cuoc_tro_chuyen);
+            table.HasEnumCheck(e => e.trang_thai_hoi_thoai);
             table.HasCheckConstraint(
                 "CK_cuoc_tro_chuyen_ma_hoi_thoai_doi",
                 $"`loai_cuoc_tro_chuyen` <> '{nameof(LoaiCuocTroChuyen.truc_tiep)}' OR `ma_hoi_thoai_doi` IS NOT NULL");
@@ -24,7 +26,11 @@ public sealed class CuocTroChuyenConfiguration : IEntityTypeConfiguration<cuoc_t
         builder.Property(e => e.loai_cuoc_tro_chuyen).AsEnumString(12);
         builder.Property(e => e.ma_hoi_thoai_doi).HasMaxLength(80);
         builder.Property(e => e.ten_nhom).HasMaxLength(120);
+        builder.Property(e => e.trang_thai_hoi_thoai).AsEnumString(20)
+            .HasDefaultValue(TrangThaiHoiThoai.da_chap_nhan).HasSentinel(TrangThaiHoiThoai.da_chap_nhan);
 
         builder.HasIndex(e => e.ma_hoi_thoai_doi).IsUnique();
+
+        builder.HasRestrictForeignKey(typeof(tai_khoan), e => e.nguoi_khoi_tao_id);
     }
 }
