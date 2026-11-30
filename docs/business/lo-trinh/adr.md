@@ -4,7 +4,7 @@ status: in-progress
 
 # Lộ trình: các quyết định đã chốt và còn mở
 
-Ngày 21/11/2026, cập nhật 22/11/2026 (thêm thông tin từ sếp, mục 1b), 25/11/2026 (mục 1c), 26/11/2026 (mục 1d). Ghi lại từng câu hỏi trong lúc chốt phạm vi và mâu thuẫn thiết kế của màn Lộ trình (xem
+Ngày 21/11/2026, cập nhật 22/11/2026 (thêm thông tin từ sếp, mục 1b), 25/11/2026 (mục 1c), 26/11/2026 (mục 1d), 30/11/2026 (mục 1f, 1g). Ghi lại từng câu hỏi trong lúc chốt phạm vi và mâu thuẫn thiết kế của màn Lộ trình (xem
 [luong-man-hinh.md](luong-man-hinh.md)), cùng câu trả lời. Chia hai phần: quyết định nghiệp vụ (người dùng chốt) và
 quyết định kỹ thuật (hệ quả của quyết định nghiệp vụ). Mục nào do Claude suy ra, chưa được người dùng xác nhận, ghi rõ
 "chờ xác nhận".
@@ -404,6 +404,7 @@ ghi "chờ xác nhận".
 
 ### N47. Hạn mức nằm trong bảng, chưa tạo ở bản này
 
+- **Sửa ngày 30/11/2026 (theo N50):** cần làm sẵn nền cho hạn mức; phần "chưa tạo bảng" không còn áp dụng.
 - **Người dùng nêu:** chuẩn bị sẵn bảng cho gói cũng không thừa. Ngày 26/11/2026 người dùng chốt **chưa tạo** bảng, chỉ ghi ADR.
 - **Đề xuất của Claude, chờ xác nhận:**
   - `goi_dich_vu`: `ma` (`free`, `premium`), `ten`, `so_lo_trinh_pt_toi_da`, `so_lo_trinh_tu_tao_toi_da`,
@@ -412,6 +413,78 @@ ghi "chờ xác nhận".
   - Backend gom việc kiểm hạn mức vào một chỗ và trả mã lỗi riêng; mobile nhận danh sách thời gian kèm cờ khóa từ API.
   - Chưa thiết kế bảng giao dịch, thanh toán.
 - **Hệ quả:** thêm hai bảng thì phải sửa quyết định "V1 chỉ làm 21 bảng" trong `database/diagrams/README.md`.
+
+## 1e. Bỏ gói buổi PT (27/11/2026)
+
+### N48. Không làm gói buổi PT; bỏ kết nối PT
+
+- **Chốt:** bỏ hẳn gói buổi PT. Hiện ghi là **không dùng, dự định xóa**: `ket_noi_pt`, `goi_pt_hoc_vien`, `buoi_tap`, `bien_dong_so_buoi`.
+  PT và học viên chỉ làm việc qua lộ trình (`lo_trinh_thanh_vien`).
+- **Hệ quả:** N15 không còn áp dụng; M9 và phần "kết nối PT" của M18 không còn cần trả lời. Những chỗ ở N14, K2, K6, K9 dựa vào
+  `ket_noi_pt_id` bị thay bằng thành viên lộ trình. Lệch với SRS (buổi PT và gói buổi, BR-04, BR-05), SRS chưa sửa.
+- Chi tiết bảng và quy tắc quyền: [12-thay-doi-schema.md](../../../database/diagrams/12-thay-doi-schema.md) phần B mục 5.
+
+## 1f. Lộ trình tự tạo và hạn mức (30/11/2026)
+
+Nguồn: người dùng chốt ngày 30/11/2026. **Chưa làm phần nào trong code.**
+
+### N49. Lộ trình tự tạo: gửi check-in là duyệt luôn
+
+- **Chốt:** lộ trình không có PT (học viên tự tạo cho chính mình, N45) thì check-in gửi xong là được duyệt ngay (trả lời một phần M23).
+- **Cách hiểu của Claude, chờ xác nhận:** `nhat_ky_hoat_dong.trang_thai = dat`, `nguoi_danh_gia_id` để null để phân biệt với bản PT duyệt.
+- **Còn mở:** theo N13, check-in đã duyệt chỉ PT mở lại được, mà lộ trình tự tạo không có PT (M31).
+
+### N50. Hiện chưa giới hạn gì, nhưng làm sẵn nền để xử lý hạn mức
+
+- **Chốt:** bản hiện tại chưa áp giới hạn nào cho lộ trình, kể cả số lần và độ dài của lộ trình tự tạo (trả lời M29). Cần làm sẵn nền móng để xử lý giới hạn về sau.
+- **Bổ sung cùng ngày:** nhiều khả năng làm code kiểm hạn mức luôn, tạm đặt hạn mức cao rồi chỉnh sau (thay ý để `NULL` ở mục dưới).
+- **Cách hiểu của Claude, chờ xác nhận:** "nền móng" là tạo luôn `goi_dich_vu` và `tai_khoan_goi` theo cột đề xuất ở N47; gói `free` ban đầu để mọi hạn mức `NULL` (không giới hạn); backend kiểm hạn mức ở một chỗ.
+- **Hệ quả:** thay phần "chưa tạo bảng" của N47, và ý ở N45 "bản hiện tại phần chọn thời gian chỉ hiện đến 1 tháng". Các mức ở N44, N45 là mức áp khi bật giới hạn.
+
+## 1g. Chốt khi rà schema lộ trình (30/11/2026)
+
+Nguồn: người dùng chốt ngày 30/11/2026 khi rà phần B của [12-thay-doi-schema.md](../../../database/diagrams/12-thay-doi-schema.md). **Chưa làm phần nào trong code.**
+
+### N51. Các tuần độc lập sau khi tạo
+
+- **Chốt:** lúc tạo, các tuần chép từ tuần 1; UI theo dõi tuần nào đã sửa riêng. Lưu rồi thì mỗi tuần có dòng buổi tập riêng và độc lập.
+- **Hệ quả:** thay N29, N37 ở chỗ sửa tuần 1 sau khi tạo không đổi tuần khác (trả lời M21).
+
+### N52. Sửa kế hoạch có hiệu lực từ ngày mai
+
+- **Chốt:** sửa lộ trình áp dụng **từ ngày mai**; quá khứ và hôm nay giữ nguyên. Mỗi dòng `lich_nhiem_vu` có `hieu_luc_tu`, `hieu_luc_den`; sửa thì đóng dòng cũ và tạo dòng mới.
+- **Hệ quả:** thay "áp dụng từ hôm nay" ở N5.
+
+### N53. Nháp lưu ở bảng riêng, mỗi người một nháp
+
+- **Chốt:** nháp lưu ở server, bảng `lo_trinh_nhap`, mỗi người một nháp, có "Bắt đầu lại" để xóa (trả lời M15; thay hướng (b) ở K8).
+
+### N54. Một loại thông báo cho đóng và sửa lộ trình
+
+- **Chốt:** dùng chung `cap_nhat_lo_trinh`. Thông báo sửa kế hoạch gộp tối đa một lần mỗi lộ trình mỗi ngày; thông báo đóng gửi riêng.
+
+### N55. Trạng thái thành viên khi đóng; học viên không được tự rời
+
+- **Chốt:** lộ trình đóng thì thành viên đang tham gia chuyển `da_ket_thuc`; hoàn thành hay thất bại đọc ở lộ trình. Học viên **không có quyền tự rời**.
+- **Hệ quả:** bỏ trạng thái "Đã rời" (`da_roi`) ở N38, `luong-man-hinh.md` và mobile; câu "rời giữa chừng" của M16 không còn.
+- **Cách hiểu của Claude, chờ xác nhận:** lời mời còn chờ khi đóng thì thành `da_huy`. Chặn tài khoản vẫn chấm dứt tham gia (`cham_dut`).
+
+### N56. Nhắn tin nhóm và gửi thẻ vào chat làm sau
+
+- **Chốt:** không làm ở đợt này.
+
+### N57. Tên giá trị
+
+- **Chốt:** quyền xem ảnh cơ thể dùng `rieng_tu`, `cho_pt`; lộ trình đang chạy dùng `dang_hoat_dong`. Trạng thái `tam_dung` giữ lại nhưng chưa dùng.
+
+### N58. Mục tiêu số không chỉ là cân nặng
+
+- **Chốt:** mỗi thành viên có `chi_so_muc_tieu` (`can_nang`, `ty_le_mo`), `gia_tri_bat_dau`, `gia_tri_muc_tieu`, đều cho phép trống.
+- **Còn mở:** chưa có màn đặt, nhập và vẽ biểu đồ cho tỷ lệ mỡ.
+
+### N59. Bỏ trạng thái "đã chấp nhận" của thành viên
+
+- **Chốt:** đồng ý lời mời thì vào thẳng `tham_gia`. Thành viên có sáu trạng thái: `cho_chap_nhan`, `tham_gia`, `tu_choi`, `da_huy`, `da_ket_thuc`, `cham_dut`.
 
 ## 2. Quyết định kỹ thuật
 
@@ -527,23 +600,21 @@ Các câu hỏi chưa hỏi hoặc chưa trả lời:
 | M9 | Luồng mở rộng phạm vi kết nối PT sang đủ cả hai phạm vi (N15): thuộc module kết nối PT, cần thiết kế riêng. | N15 |
 | M12 | Học viên đã có một lộ trình đang chạy với cùng PT thì PT có được tạo lộ trình thứ hai không? Sếp chỉ nói giới hạn 5 lộ trình đang hoạt động ở gói Free (N36); đề xuất V1 không chặn. | N36 |
 | M14 | PT-02b còn lại: tên bài lấy từ danh sách có sẵn hay PT tự gõ? (Lặp theo thứ và theo tuần đã trả lời ở N29.) V1 đang cho PT tự gõ (N37), chưa có danh sách bài có sẵn. | N20, N29, N37 |
-| M15 | Nháp: mỗi PT một hay nhiều bản; muốn tạo lộ trình mới khi đang có nháp thì có nút "Bắt đầu lại / xóa nháp" không; nháp lưu ở server hay thiết bị (K8). | N22, K8 |
-| M16 | Lộ trình nhóm: một người từ chối lời mời thì lộ trình vẫn chạy với những người còn lại? Có mời thêm người khi lộ trình đã chạy không, người vào muộn bắt đầu từ tuần nào? Học viên rời giữa chừng thì sao? | N23, N24 |
+| M16 | Lộ trình nhóm: một người từ chối lời mời thì lộ trình vẫn chạy với những người còn lại? Có mời thêm người khi lộ trình đã chạy không, người vào muộn bắt đầu từ tuần nào? | N23, N24, N55 |
 | M17 | Lộ trình đơn và nhóm dùng chung một cấu trúc (đơn là nhóm một người) hay tách hai loại? | N24, K9 |
 | M18 | "Kết bạn" và "kết nối PT" có phải cùng một thứ không? Nếu khác thì kết bạn là tính năng nào (chưa có trong schema); N15 (đủ hai phạm vi) còn áp dụng không? | N25, N15 |
 | M19 | Đóng sớm: PT tự chọn "hoàn thành" hay "thất bại", hay hệ thống suy ra? Hết hạn mà không đóng thì tự chuyển trạng thái gì? | N28 |
 | M20 | Lộ trình "sắp hết" là còn bao nhiêu ngày? | N27 |
-| M21 | Sửa tuần 1 sau khi đã sửa riêng tuần khác: ghi đè các tuần sau hay chỉ tuần chưa sửa riêng? Đang làm theo "chỉ tuần chưa sửa riêng" (N37), chờ xác nhận. | N29, N37 |
 | M22 | Calo bữa ăn nhập tay: còn hiển thị P, C, F (đạm, tinh bột, béo) không, hay chỉ calo? Đang làm chỉ calo (N37), chờ xác nhận. | N30, N37 |
-| M23 | Học viên tự tạo lộ trình được (đã chốt ở N45). Còn mở: khác gì lộ trình PT tạo; không có PT thì check-in có cần duyệt không (đề xuất: gửi là hoàn thành). | N32, N45 |
+| M23 | Học viên tự tạo lộ trình được (N45), check-in gửi là duyệt luôn (N49). Còn mở: ngoài việc duyệt thì khác gì lộ trình PT tạo. | N32, N45, N49 |
 | M24 | Ảnh cơ thể mặc định "chỉ mình tôi"; chế độ chọn theo từng ảnh hay một cài đặt chung cho lộ trình? | N33 |
 | M25 | "Kế hoạch dinh dưỡng thêm buổi" có đúng là thêm bữa/ca ăn không? Giới hạn 6 bữa có ổn không? | N40 |
 | M26 | Hướng dẫn gắn theo từng bài tập (đang làm) hay cho cả buổi? | N41 |
 | M27 | Có cần PT tải video lên không, hay link là đủ? | N41 |
 | M28 | Có cho duyệt hàng loạt (đang làm, có xác nhận) hay bắt xem từng bản? | N43 |
-| M29 | Bản hiện tại, học viên tự tạo lộ trình có bị giới hạn một lần chưa, hay chỉ giới hạn thời gian 1 tháng? | N45 |
 | M30 | Hạn mức của gói Premium (số lộ trình, độ dài) là bao nhiêu? | N44, N45, N47 |
+| M31 | Lộ trình tự tạo: check-in đã duyệt ngay thì chủ lộ trình còn sửa được không? Đề xuất: cho sửa. | N13, N49 |
 
-Đã chốt từ các câu hỏi trước: M13 (N30, ngày 22/11/2026), M1 (N2 và N8 xác nhận ngày 21/11/2026), M2 (N2 sau sửa), M3 (N12), M4 (N13), M5 (N14), M7 (N16, N17, K7), M8 (N15), M10 (N19), M11 (N18).
+Đã chốt từ các câu hỏi trước: M15 (N53), M21 (N51), M29 (N50, ngày 30/11/2026), M13 (N30, ngày 22/11/2026), M1 (N2 và N8 xác nhận ngày 21/11/2026), M2 (N2 sau sửa), M3 (N12), M4 (N13), M5 (N14), M7 (N16, N17, K7), M8 (N15), M10 (N19), M11 (N18).
 
 Mâu thuẫn thiết kế số 1 đến 9 ở `luong-man-hinh.md` mục 7 đã chốt hết (N2 đến N11, thêm N14 đến N17); số 10 (số liệu mẫu) không cần chốt.
