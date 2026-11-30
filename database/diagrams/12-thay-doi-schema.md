@@ -1,6 +1,6 @@
 # 12. Thay đổi schema: hồ sơ, kết nối, lộ trình
 
-> **Ngày viết:** 27/11/2026 · **Cập nhật:** 30/11/2026 · **Trạng thái:** thiết kế đã chốt (trừ các mục "Còn mở"; chưa sửa entity, cấu hình EF hay migration trong repo này)
+> **Ngày viết:** 27/11/2026 · **Cập nhật:** 30/11/2026 · **Trạng thái:** đã triển khai (phần A: entity, cấu hình EF và migration `TachHoSoPtVaKetBan`, chưa áp lên database đang dùng; chưa làm phần B và API cho các bảng, cột mới) · **Đối chiếu code:** d989783 (+ thay đổi chưa commit)
 
 
 ## Phần A. Hồ sơ người dùng và kết bạn
@@ -120,7 +120,7 @@ Hiện bảng chỉ biết hội thoại 1-1 hay nhóm, không phân biệt đư
 | Cột thêm | Kiểu | Null | Ghi chú |
 | --- | --- | --- | --- |
 | `trang_thai_hoi_thoai` | `varchar(20)`, mặc định `da_chap_nhan` | không | `dang_cho` (tin nhắn chờ), `da_chap_nhan`, `tu_choi` |
-| `nguoi_khoi_tao_id` | `varchar(36)`, FK `tai_khoan`, `RESTRICT` | chưa chốt | Người gửi tin chờ đầu tiên; chỉ người còn lại được chấp nhận hoặc từ chối |
+| `nguoi_khoi_tao_id` | `varchar(36)`, FK `tai_khoan`, `RESTRICT` | có | Người gửi tin chờ đầu tiên; chỉ người còn lại được chấp nhận hoặc từ chối |
 | `ngay_chap_nhan` | `datetime(6)` | có | Lúc chấp nhận tin nhắn chờ, UTC |
 
 Quy tắc do service kiểm tra, để người lạ không làm phiền được người nhận:

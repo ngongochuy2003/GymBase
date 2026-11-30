@@ -11,7 +11,7 @@
 | Lớp | Câu hỏi | Nguồn dữ liệu | Cách dùng |
 | --- | --- | --- | --- |
 | 1. Vai trò hệ thống | Có phải quản trị không? | `vai_tro` (`Admin` hoặc `User`) trong token | `[Authorize(Policy = AppPolicies.RequireAdmin)]` |
-| 2. Năng lực theo hồ sơ | Được dùng chức năng này không? | `ho_so_nguoi_dung` và `tai_khoan.dang_hoat_dong`, **đọc DB mỗi request** | `[Authorize(Policy = AppPolicies.RequirePtProfile)]`... |
+| 2. Năng lực theo hồ sơ | Được dùng chức năng này không? | `ho_so_nguoi_dung`, `ho_so_pt.trang_thai_xac_minh` và `tai_khoan.dang_hoat_dong`, **đọc DB mỗi request** | `[Authorize(Policy = AppPolicies.RequirePtProfile)]`... |
 | 3. Quyền trên bản ghi | Có quyền với đúng bản ghi này không? | `ket_noi_pt` | Gọi `TruyCapService` trong hàm BL |
 
 Không lớp nào thay được lớp khác. Policy chỉ cho biết "là PT đã xác minh", không cho biết PT đó có phải PT của học viên này.

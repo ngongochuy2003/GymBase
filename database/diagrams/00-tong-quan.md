@@ -18,6 +18,8 @@ flowchart LR
     end
     subgraph Profile["01 Hồ sơ"]
         ho_so_nguoi_dung
+        ho_so_pt
+        chung_chi_pt
     end
     subgraph Media["02 File"]
         tep_tin
@@ -26,6 +28,7 @@ flowchart LR
         bai_viet
         tuong_tac_bai_viet
         theo_doi
+        ket_ban
     end
     subgraph Connect["04 Kết nối PT"]
         ket_noi_pt

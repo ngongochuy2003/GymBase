@@ -1,7 +1,7 @@
 # Hồ sơ sau onboarding
 
 Sau khi chọn vai trò ở onboarding, app gửi một lần "Lưu thiết lập" chứa **cả khối học viên và khối PT**. Backend ghi
-`ho_so_nguoi_dung` và `chi_so_co_the` trong **một transaction**; chỉ thêm dòng chỉ số cơ thể khi số đo thay đổi.
+`ho_so_nguoi_dung`, `ho_so_pt`, `chung_chi_pt` và `chi_so_co_the` trong **một transaction**; chỉ thêm dòng chỉ số cơ thể khi số đo thay đổi.
 
 Khối nào bắt buộc tùy `loai_nguoi_dung`: `hoc_vien` gửi khối học viên, `pt` gửi khối PT, `ca_hai` gửi cả hai. Trên
 app, màn thiết lập theo vai trò hiện đúng khối đó: một khối khi chọn học viên hoặc PT, hai tab khi chọn cả hai.
@@ -14,12 +14,18 @@ bản nháp phía app và gửi **một lần** ở cuối, nên API vẫn là m
 | Bảng | Vai trò | Ghi chú |
 | --- | --- | --- |
 | `ho_so_nguoi_dung` | Hồ sơ duy nhất của mỗi tài khoản | Khóa chính là `tai_khoan_id` (kiêm khóa ngoại), nên không dùng CRUD chung |
+| `ho_so_pt` | Chuyên môn, kinh nghiệm, xác minh PT | Chỉ tạo khi chọn `pt` hoặc `ca_hai`; đổi lại `hoc_vien` thì chuyên môn và số năm thành trống, kết quả xác minh giữ nguyên |
+| `chung_chi_pt` | Chứng chỉ của PT | API mới nhận một tệp nên tối đa một dòng, `ten` tạm lấy tên tệp |
 | `chi_so_co_the` | Lịch sử chiều cao, cân nặng | Bảng chỉ thêm; đọc bản mới nhất theo `ngay_do`, rồi `ngay_tao` |
 | `tai_khoan` | Nguồn `ten_hien_thi` khi tạo hồ sơ | Đọc qua `ITaiKhoanHoTenProvider` ở `GymBase.Base.Auth` (BLBiz không đọc entity của Auth) |
 | `danh_muc` | Kiểm tra mã mục tiêu, khu vực, trình độ tập, chuyên môn (giới tính là enum cố định, không qua đây) | Đọc qua `IDanhMucTraCuu` ở `GymBase.ModuleContracts.DanhMuc` (BLBiz không tham chiếu BLDI) |
 
-Cột được ghi: `loai_nguoi_dung`, `ten_hien_thi` (khi có gửi), `ngay_sinh`, `gioi_tinh`, `trinh_do_tap`,
-`muc_tieu_tap_luyen`, `khu_vuc_hoat_dong`, `chuyen_mon` (JSON), `so_nam_kinh_nghiem`, `gioi_thieu`, bốn cột audit của hồ sơ; và `hoc_vien_id`, `nguoi_nhap_id`, `ngay_do`, `chieu_cao_cm`, `can_nang_kg`,
+API nhận và trả **mã** danh mục (`trinh_do_tap`, `muc_tieu_tap_luyen`, `khu_vuc_hoat_dong`); database lưu ID ở các cột
+cùng tên thêm `_id`.
+
+Cột được ghi: `loai_nguoi_dung`, `ten_hien_thi` (khi có gửi), `ngay_sinh`, `gioi_tinh`, `trinh_do_tap_id`,
+`muc_tieu_tap_luyen_id`, `khu_vuc_hoat_dong_id`, `gioi_thieu`, bốn cột audit của hồ sơ; `chuyen_mon` (JSON),
+`so_nam_kinh_nghiem` ở `ho_so_pt`; và `hoc_vien_id`, `nguoi_nhap_id`, `ngay_do`, `chieu_cao_cm`, `can_nang_kg`,
 `ngay_tao` của chỉ số cơ thể.
 
 ## 2. API

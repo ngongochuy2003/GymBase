@@ -14,7 +14,11 @@ erDiagram
     tai_khoan ||--o| ho_so_nguoi_dung : "có hồ sơ"
     tep_tin |o--o{ ho_so_nguoi_dung : "ảnh đại diện"
     thiet_bi |o--o{ phien_dang_nhap : "đăng nhập từ"
-    tai_khoan |o--o{ ho_so_nguoi_dung : "xác minh PT"
+    danh_muc |o--o{ ho_so_nguoi_dung : "mục tiêu, trình độ, khu vực"
+    ho_so_nguoi_dung ||--o| ho_so_pt : "phần PT"
+    ho_so_pt ||--o{ chung_chi_pt : "có chứng chỉ"
+    tep_tin ||--o| chung_chi_pt : "tệp chứng chỉ"
+    tai_khoan |o--o{ ho_so_pt : "xác minh PT"
 
     tai_khoan {
         guid Id PK
@@ -58,15 +62,27 @@ erDiagram
         text gioi_thieu
         date ngay_sinh "NULL, riêng tư: không hiện ở hồ sơ công khai"
         string gioi_tinh "NULL, nam / nu / khac / khong_muon_noi (enum cố định, CHECK), riêng tư"
-        string trinh_do_tap "NULL, mã danh mục trinh_do_tap, của học viên"
+        string ten_nguoi_dung UK "NULL"
         guid anh_dai_dien_tep_tin_id FK
-        text muc_tieu_tap_luyen
+        guid anh_bia_tep_tin_id FK
+        guid muc_tieu_tap_luyen_id FK "NULL, mục danh_muc, của học viên"
+        guid trinh_do_tap_id FK "NULL, mục danh_muc, của học viên"
+        guid khu_vuc_hoat_dong_id FK "NULL, phường/xã hoặc tỉnh/thành"
+        json lien_ket
+        bool cong_khai_chi_so "mặc định 0"
+        string che_do_hien_thi "cong_khai, nguoi_theo_doi, rieng_tu"
+        bool cho_phep_ket_ban "mặc định 1"
+        bool cho_phep_theo_doi "mặc định 1"
+        datetime ngay_tao
+        string nguoi_tao
+        datetime ngay_chinh_sua
+        string nguoi_chinh_sua
+    }
+    ho_so_pt {
+        guid ho_so_id PK, FK "PK kiêm FK 1-1"
         json chuyen_mon "mảng mã chuyên môn"
         smallint so_nam_kinh_nghiem
-        string khu_vuc_hoat_dong
-        decimal vi_do
-        decimal kinh_do
-        smallint ban_kinh_phuc_vu_km
+        string hinh_thuc_huan_luyen "NULL, online / offline / ca_hai"
         string trang_thai_xac_minh "chua_xac_minh, dang_xem_xet, da_xac_minh, tu_choi"
         datetime ngay_xac_minh "NULL, lần Admin duyệt hoặc từ chối gần nhất"
         guid nguoi_xac_minh_id FK "NULL, Admin xử lý"
@@ -75,6 +91,18 @@ erDiagram
         string nguoi_tao
         datetime ngay_chinh_sua
         string nguoi_chinh_sua
+    }
+    chung_chi_pt {
+        guid Id PK
+        guid ho_so_id FK
+        string ten
+        string don_vi_cap
+        smallint nam_cap
+        guid tep_tin_id FK, UK
+        int thu_tu
+    }
+    danh_muc {
+        guid Id PK
     }
     tep_tin {
         guid Id PK
@@ -129,7 +157,7 @@ sequenceDiagram
 flowchart TD
     A[Tài khoản đã chọn nhóm] --> B{loai_nguoi_dung}
     B -- hoc_vien --> C[Chỉ là học viên]
-    B -- pt hoặc ca_hai --> D{trang_thai_xac_minh}
+    B -- pt hoặc ca_hai --> D{ho_so_pt.trang_thai_xac_minh}
     D -- da_xac_minh --> E[Được nhận học viên và lập kế hoạch qua ket_noi_pt]
     D -- chua_xac_minh, dang_xem_xet, tu_choi --> F[Chưa được nhận học viên]
 ```
@@ -157,6 +185,8 @@ flowchart TD
   `gioi_tinh` là enum cố định (`GioiTinh`, migration `GioiTinhCoDinh` thêm `CHECK`), không dùng danh mục;
   API bắt buộc gửi khi lưu. Ngày sinh và giới tính là riêng tư, không đưa vào DTO hiển thị người khác (xem
   [ho-so.md](../../docs/api/ho-so.md) mục Quyền riêng tư).
-- Index đề xuất: `ho_so_nguoi_dung(loai_nguoi_dung, trang_thai_xac_minh)`.
+- Index: `ho_so_nguoi_dung(loai_nguoi_dung, khu_vuc_hoat_dong_id)`, `ho_so_pt(trang_thai_xac_minh)`.
+- Phần PT tách sang `ho_so_pt` và chứng chỉ sang `chung_chi_pt` ở migration `TachHoSoPtVaKetBan`, lý do ở
+  [12-thay-doi-schema.md](12-thay-doi-schema.md) phần A. `ho_so_pt` chỉ có dòng khi tài khoản từng chọn `pt` hoặc `ca_hai`.
 - `phien_dang_nhap` và `system_log` được mô tả trong [logging.md](../../docs/api/logging.md) và
   [xac-thuc.md](../../docs/api/xac-thuc.md).
