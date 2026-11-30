@@ -11,6 +11,8 @@ export interface NguoiLoTrinh {
   id: string;
   ten: string;
   anh?: string;
+  /** Tên công khai dạng `@ten`. */
+  tenNguoiDung?: string;
 }
 
 export interface NhiemVuHomNay {

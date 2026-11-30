@@ -1,41 +1,245 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { FlatList, Modal, Pressable, TextInput, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
+import { useBanBe } from '../../hooks/use-ban-be';
 import type { NguoiLoTrinh } from '../../types';
 import { AnhDaiDien } from '../anh-nguoi';
 import { HopKiem } from './thanh-phan-form';
 
 export interface ChonHocVienProps {
-  /** Danh sách bạn của PT để chọn. */
-  banBe: readonly NguoiLoTrinh[];
+  /** Chính người đang tạo lộ trình, hiện thành dòng "Tôi". */
+  toi: NguoiLoTrinh;
+  /**
+   * true: PT đã xác minh, chọn được từ danh sách bạn. false: ô cố định là chính mình. undefined: chưa biết quyền.
+   */
+  choChonBanBe: boolean | undefined;
+  /** Không kiểm tra được quyền. */
+  loiQuyen: boolean;
+  onThuLaiQuyen(): void;
   daChon: readonly NguoiLoTrinh[];
   onDoi(daChon: NguoiLoTrinh[]): void;
   coLoi?: boolean;
 }
 
-/** Ô "Học viên tham gia": hiện người đã chọn dưới dạng chip có nút xóa; bấm ô để mở danh sách chọn thêm. */
-export function ChonHocVien({ banBe, daChon, onDoi, coLoi = false }: ChonHocVienProps) {
-  const { colors } = useTheme();
-  const [mo, setMo] = useState(false);
+const LOP_O =
+  'min-h-[52px] flex-row items-center gap-2 rounded-xl border bg-background px-2 py-1.5';
 
-  const bo = (id: string) => onDoi(daChon.filter((n) => n.id !== id));
-  const bat = (nguoi: NguoiLoTrinh) => {
-    const co = daChon.some((n) => n.id === nguoi.id);
-    onDoi(co ? daChon.filter((n) => n.id !== nguoi.id) : [...daChon, nguoi]);
+/** Chip người đã chọn; không có `onBo` thì chỉ đọc. */
+function ChipNguoi({ nguoi, onBo }: { nguoi: NguoiLoTrinh; onBo?(): void }) {
+  const { colors } = useTheme();
+  return (
+    <View className="flex-row items-center gap-1.5 rounded-full bg-secondary py-1 pl-1 pr-2">
+      <AnhDaiDien uri={nguoi.anh} ten={nguoi.ten} className="h-7 w-7" />
+      <Text className="text-sm font-bold text-foreground">{nguoi.ten}</Text>
+      {onBo ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Bỏ ${nguoi.ten}`}
+          hitSlop={8}
+          onPress={onBo}
+        >
+          <Icon name="close" size={16} color={colors.muted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function DongNguoi({
+  nguoi,
+  phu,
+  chon,
+  khoa,
+  onBat,
+}: {
+  nguoi: NguoiLoTrinh;
+  phu?: string;
+  chon: boolean;
+  khoa: boolean;
+  onBat(): void;
+}) {
+  // Chặn trong hàm thay vì prop `disabled`: dòng bị khóa vẫn phải nhận chạm, không để chạm lọt ra lớp nền.
+  const bat = () => {
+    if (!khoa) onBat();
+  };
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={nguoi.ten}
+      accessibilityState={{ checked: chon, disabled: khoa }}
+      onPress={bat}
+      className={cn(
+        'min-h-14 flex-row items-center gap-3 border-b border-border py-2',
+        khoa && 'opacity-50',
+      )}
+    >
+      <AnhDaiDien uri={nguoi.anh} ten={nguoi.ten} className="h-10 w-10" />
+      <View className="flex-1">
+        <Text className="text-base text-foreground">{nguoi.ten}</Text>
+        {phu ? <Text className="text-sm text-muted-foreground">{phu}</Text> : null}
+      </View>
+      <HopKiem chon={chon} onDoi={bat} nhan={`Chọn ${nguoi.ten}`} />
+    </Pressable>
+  );
+}
+
+/**
+ * Bảng chọn: dòng "Tôi" ở đầu rồi tới bạn bè, tải dần và tìm theo tên. "Tôi" và bạn bè loại trừ nhau, vì lộ trình tự
+ * duyệt không trộn với lộ trình cần PT duyệt.
+ */
+function BangChon({
+  toi,
+  daChon,
+  onDoi,
+  onDong,
+}: Pick<ChonHocVienProps, 'toi' | 'daChon' | 'onDoi'> & { onDong(): void }) {
+  const { colors } = useTheme();
+  const [tuKhoa, setTuKhoa] = useState('');
+  const { banBe, dangTim, isPending, isError, thuLai, taiThem } = useBanBe(tuKhoa, true);
+
+  const daCo = (id: string) => daChon.some((n) => n.id === id);
+  const chonToi = daCo(toi.id);
+  const chonBan = daChon.some((n) => n.id !== toi.id);
+  const bat = (nguoi: NguoiLoTrinh) =>
+    onDoi(daCo(nguoi.id) ? daChon.filter((n) => n.id !== nguoi.id) : [...daChon, nguoi]);
+
+  const cuoiDanhSach = () => {
+    if (isError) {
+      return (
+        <View className="items-center gap-2 py-4">
+          <Text accessibilityRole="alert" className="text-sm text-destructive">
+            Không tải được danh sách bạn bè.
+          </Text>
+          <Button variant="outline" shape="pill" accessibilityLabel="Thử lại" onPress={thuLai}>
+            <Text>Thử lại</Text>
+          </Button>
+        </View>
+      );
+    }
+    const thongBao = isPending
+      ? 'Đang tải…'
+      : banBe.length > 0
+        ? null
+        : dangTim
+          ? 'Không tìm thấy bạn bè nào.'
+          : 'Bạn chưa có bạn bè nào.';
+    return thongBao ? (
+      <Text className="py-4 text-center text-sm text-muted-foreground">{thongBao}</Text>
+    ) : null;
   };
 
   return (
-    <>
-      <View
-        className={cn(
-          'min-h-[52px] flex-row items-center gap-2 rounded-xl border bg-background px-2 py-1.5',
-          coLoi ? 'border-destructive' : 'border-border',
-        )}
+    <Modal visible transparent animationType="slide" onRequestClose={onDong}>
+      <Pressable
+        accessibilityLabel="Đóng"
+        onPress={onDong}
+        className="flex-1 justify-end bg-black/40"
       >
+        <Pressable className="max-h-[75%] rounded-t-3xl bg-background px-5 pb-8 pt-5">
+          <Text className="text-lg font-bold text-foreground">Học viên tham gia</Text>
+          <Text className="pb-2 text-sm text-muted-foreground">
+            Chỉ hiện người đã kết bạn với bạn. Chọn một người cho lộ trình đơn, nhiều người cho lộ
+            trình nhóm.
+          </Text>
+          <TextInput
+            accessibilityLabel="Tìm bạn theo tên"
+            value={tuKhoa}
+            onChangeText={setTuKhoa}
+            placeholder="Tìm theo tên"
+            placeholderTextColor={colors.muted}
+            className="rounded-xl border border-border bg-background px-3 py-2 text-base text-foreground"
+          />
+          <FlatList
+            testID="danh-sach-ban-be"
+            data={banBe}
+            keyExtractor={(n) => n.id}
+            keyboardShouldPersistTaps="handled"
+            onEndReached={taiThem}
+            onEndReachedThreshold={0.5}
+            ListHeaderComponent={
+              <DongNguoi nguoi={toi} chon={chonToi} khoa={chonBan} onBat={() => bat(toi)} />
+            }
+            renderItem={({ item }) => (
+              <DongNguoi
+                nguoi={item}
+                phu={item.tenNguoiDung ? `@${item.tenNguoiDung}` : undefined}
+                chon={daCo(item.id)}
+                khoa={chonToi}
+                onBat={() => bat(item)}
+              />
+            )}
+            ListFooterComponent={cuoiDanhSach() ?? undefined}
+          />
+          <Button
+            shape="pill"
+            accessibilityLabel="Xong"
+            onPress={onDong}
+            className="mt-4 min-h-0 border-0 px-0 py-3"
+          >
+            <Text>Xong{daChon.length > 0 ? ` (${daChon.length})` : ''}</Text>
+          </Button>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+/**
+ * Ô "Học viên tham gia". PT đã xác minh: hiện người đã chọn dưới dạng chip có nút xóa, bấm ô để mở bảng chọn. Người khác:
+ * ô chỉ đọc, cố định là chính mình.
+ */
+export function ChonHocVien({
+  toi,
+  choChonBanBe,
+  loiQuyen,
+  onThuLaiQuyen,
+  daChon,
+  onDoi,
+  coLoi = false,
+}: ChonHocVienProps) {
+  const { colors } = useTheme();
+  const [mo, setMo] = useState(false);
+  const vien = coLoi ? 'border-destructive' : 'border-border';
+
+  if (choChonBanBe === undefined) {
+    return (
+      <View className={cn(LOP_O, vien)}>
+        {loiQuyen ? (
+          <>
+            <Text accessibilityRole="alert" className="flex-1 px-1 text-sm text-destructive">
+              Không kiểm tra được quyền của bạn.
+            </Text>
+            <Button
+              variant="outline"
+              shape="pill"
+              accessibilityLabel="Thử lại"
+              onPress={onThuLaiQuyen}
+            >
+              <Text>Thử lại</Text>
+            </Button>
+          </>
+        ) : (
+          <Text className="px-1 text-base text-muted-foreground">Đang tải…</Text>
+        )}
+      </View>
+    );
+  }
+
+  if (!choChonBanBe) {
+    return (
+      <View className={cn(LOP_O, vien)}>
+        <ChipNguoi nguoi={toi} />
+      </View>
+    );
+  }
+
+  return (
+    <>
+      <View className={cn(LOP_O, vien)}>
         <View className="flex-1 flex-row flex-wrap gap-1.5">
           {daChon.length === 0 ? (
             <Pressable
@@ -47,21 +251,11 @@ export function ChonHocVien({ banBe, daChon, onDoi, coLoi = false }: ChonHocVien
             </Pressable>
           ) : (
             daChon.map((n) => (
-              <View
+              <ChipNguoi
                 key={n.id}
-                className="flex-row items-center gap-1.5 rounded-full bg-secondary py-1 pl-1 pr-2"
-              >
-                <AnhDaiDien uri={n.anh} ten={n.ten} className="h-7 w-7" />
-                <Text className="text-sm font-bold text-foreground">{n.ten}</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Bỏ ${n.ten}`}
-                  hitSlop={8}
-                  onPress={() => bo(n.id)}
-                >
-                  <Icon name="close" size={16} color={colors.muted} />
-                </Pressable>
-              </View>
+                nguoi={n}
+                onBo={() => onDoi(daChon.filter((d) => d.id !== n.id))}
+              />
             ))
           )}
         </View>
@@ -75,48 +269,7 @@ export function ChonHocVien({ banBe, daChon, onDoi, coLoi = false }: ChonHocVien
         </Pressable>
       </View>
 
-      <Modal visible={mo} transparent animationType="slide" onRequestClose={() => setMo(false)}>
-        <Pressable
-          accessibilityLabel="Đóng"
-          onPress={() => setMo(false)}
-          className="flex-1 justify-end bg-black/40"
-        >
-          <Pressable className="max-h-[75%] rounded-t-3xl bg-background px-5 pb-8 pt-5">
-            <Text className="text-lg font-bold text-foreground">Học viên tham gia</Text>
-            <Text className="pb-2 text-sm text-muted-foreground">
-              Chỉ hiện người đã kết bạn với bạn. Chọn một người cho lộ trình đơn, nhiều người cho lộ
-              trình nhóm.
-            </Text>
-            <ScrollView>
-              {banBe.map((n) => {
-                const chon = daChon.some((d) => d.id === n.id);
-                return (
-                  <Pressable
-                    key={n.id}
-                    accessibilityRole="checkbox"
-                    accessibilityLabel={n.ten}
-                    accessibilityState={{ checked: chon }}
-                    onPress={() => bat(n)}
-                    className="min-h-14 flex-row items-center gap-3 border-b border-border py-2"
-                  >
-                    <AnhDaiDien uri={n.anh} ten={n.ten} className="h-10 w-10" />
-                    <Text className="flex-1 text-base text-foreground">{n.ten}</Text>
-                    <HopKiem chon={chon} onDoi={() => bat(n)} nhan={`Chọn ${n.ten}`} />
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-            <Button
-              shape="pill"
-              accessibilityLabel="Xong"
-              onPress={() => setMo(false)}
-              className="mt-4 min-h-0 border-0 px-0 py-3"
-            >
-              <Text>Xong{daChon.length > 0 ? ` (${daChon.length})` : ''}</Text>
-            </Button>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      {mo ? <BangChon toi={toi} daChon={daChon} onDoi={onDoi} onDong={() => setMo(false)} /> : null}
     </>
   );
 }

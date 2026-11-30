@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -11,8 +11,10 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSession } from '@/core/auth/session';
 import { SelectField, type SelectOption } from '@/shared/components/select-field';
 import { TextField } from '@/shared/components/ui';
+import { useQuyenHan } from '@/shared/hooks/use-quyen-han';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import { ChonHocVien } from '../components/form/chon-hoc-vien';
@@ -27,7 +29,6 @@ import {
   themBua,
   useBanNhapLoTrinh,
 } from '../data/ban-nhap-lo-trinh-store';
-import { taoBanBeMau } from '../data/seed';
 import type { NguoiLoTrinh } from '../types';
 
 const SO_KY_TU_GHI_CHU = 300;
@@ -65,12 +66,17 @@ export function TaoLoTrinhScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const banBe = useMemo(() => taoBanBeMau(), []);
+  const { user } = useSession();
+  const quyenHan = useQuyenHan();
+  const laPtDaXacMinh = quyenHan.data?.la_pt_da_xac_minh;
+  const toi: NguoiLoTrinh = { id: user?.id ?? '', ten: 'Tôi' };
 
   const [ten, setTen] = useState('Tăng 10 kg trong 3 tháng');
   const [mucTieu, setMucTieu] = useState<string | null>('tang_can');
   const [thoiGian, setThoiGian] = useState<string | null>('12');
-  const [hocVien, setHocVien] = useState<NguoiLoTrinh[]>(() => banBe.slice(0, 1));
+  const [hocVienDaChon, setHocVienDaChon] = useState<NguoiLoTrinh[]>([]);
+  // Người chưa phải PT đã xác minh chỉ tạo được lộ trình cho chính mình.
+  const hocVien = laPtDaXacMinh === false ? [toi] : hocVienDaChon;
   // Bữa ăn và lịch tập nằm trong bản nháp dùng chung để hai màn con PT-02a, PT-02b cùng sửa được.
   const { buaAn, lichTap } = useBanNhapLoTrinh();
   const [tuanDangSua, setTuanDangSua] = useState(1);
@@ -180,9 +186,12 @@ export function TaoLoTrinhScreen() {
           </HangForm>
           <HangForm nhan="Học viên tham gia" batBuoc loi={loi.hocVien} canTren>
             <ChonHocVien
-              banBe={banBe}
+              toi={toi}
+              choChonBanBe={laPtDaXacMinh}
+              loiQuyen={quyenHan.isError}
+              onThuLaiQuyen={() => void quyenHan.refetch()}
               daChon={hocVien}
-              onDoi={setHocVien}
+              onDoi={setHocVienDaChon}
               coLoi={Boolean(loi.hocVien)}
             />
           </HangForm>

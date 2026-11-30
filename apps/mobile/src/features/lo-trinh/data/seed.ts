@@ -366,23 +366,6 @@ export function taoLoiMoiMau(homNay: Date): LoiMoiLoTrinh[] {
   ];
 }
 
-/**
- * Danh sách bạn của PT để mời vào lộ trình (form tạo lộ trình).
- */
-// TODO(ROUTE): lấy từ API danh sách bạn, chỉ người đã kết bạn với PT, tải dần và phân trang (adr.md, N25, N26).
-export function taoBanBeMau(): NguoiLoTrinh[] {
-  return [
-    nguoi('hv-10', 'Minh Khôi', 12),
-    nguoi('hv-1', 'Nguyễn Văn Minh', 14),
-    nguoi('hv-2', 'Trần Thị Lan', 45),
-    nguoi('hv-3', 'Lê Hoàng Nam', 8),
-    nguoi('hv-4', 'Phạm Thu Hà', 44),
-    nguoi('hv-5', 'Đỗ Quốc Bảo', 52),
-    nguoi('hv-6', 'Vũ Khánh Linh', 49),
-    nguoi('hv-7', 'Ngô Tuấn Kiệt', 60),
-  ];
-}
-
 /** Số lần cân mỗi tuần trong dữ liệu mẫu. */
 const LAN_CAN_MOI_TUAN = 2;
 
