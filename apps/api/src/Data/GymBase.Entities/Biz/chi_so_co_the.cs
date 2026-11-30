@@ -1,17 +1,25 @@
 using GymBase.Base.Entities;
 
+using GymBase.Entities.Biz.Enums;
+
 namespace GymBase.Entities.Biz;
 
 /// <summary>
-/// Cân nặng, chiều cao và chỉ số cơ thể. Không chia sẻ mặc định cho mọi PT, chỉ chia sẻ khi gắn ket_noi_pt_id.
+/// Cân nặng, chiều cao và chỉ số cơ thể. Không chia sẻ mặc định cho mọi PT, chỉ xét chia sẻ khi gắn lo_trinh_thanh_vien_id.
 /// </summary>
 public sealed class chi_so_co_the : BaseEntity
 {
     /// <summary>Chủ sở hữu chỉ số.</summary>
     public Guid hoc_vien_id { get; set; }
 
-    /// <summary>Kết nối PT được chia sẻ.</summary>
-    public Guid? ket_noi_pt_id { get; set; }
+    /// <summary>Số đo thuộc lộ trình nào; null là học viên tự ghi.</summary>
+    public Guid? lo_trinh_thanh_vien_id { get; set; }
+
+    /// <summary>Nhiệm vụ cân hoặc chụp ảnh mà lần ghi này hoàn thành.</summary>
+    public Guid? lich_nhiem_vu_id { get; set; }
+
+    /// <summary>Mặc định riêng tư; học viên tự quyết PT có được xem ảnh không.</summary>
+    public CheDoXemAnh che_do_xem_anh { get; set; } = CheDoXemAnh.rieng_tu;
 
     public DateTime ngay_do { get; set; }
 

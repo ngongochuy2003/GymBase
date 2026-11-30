@@ -16,6 +16,28 @@ public sealed class InMemoryHoSoNguoiDungStore
     public void Set(ho_so_nguoi_dung hoSo) => _rows[hoSo.tai_khoan_id] = hoSo;
 
     public ho_so_nguoi_dung? Find(Guid taiKhoanId) => _rows.GetValueOrDefault(taiKhoanId);
+
+    private readonly ConcurrentDictionary<Guid, ho_so_pt> _pt = new();
+    private readonly ConcurrentDictionary<Guid, chung_chi_pt> _chungChi = new();
+
+    public void SetPt(ho_so_pt hoSoPt) => _pt[hoSoPt.ho_so_id] = hoSoPt;
+
+    public ho_so_pt? FindPt(Guid taiKhoanId) => _pt.GetValueOrDefault(taiKhoanId);
+
+    public chung_chi_pt? FindChungChi(Guid taiKhoanId) => _chungChi.GetValueOrDefault(taiKhoanId);
+
+    /// <summary>Đặt hoặc gỡ chứng chỉ, giữ dòng cũ khi cùng tệp như DL thật.</summary>
+    public void SetChungChi(Guid taiKhoanId, chung_chi_pt? chungChi)
+    {
+        if (chungChi is null)
+        {
+            _chungChi.TryRemove(taiKhoanId, out _);
+        }
+        else if (FindChungChi(taiKhoanId)?.tep_tin_id != chungChi.tep_tin_id)
+        {
+            _chungChi[taiKhoanId] = chungChi;
+        }
+    }
 }
 
 /// <summary>"Bảng" chỉ số cơ thể trong bộ nhớ: bảng chỉ thêm, giữ nguyên thứ tự chèn.</summary>
@@ -35,9 +57,23 @@ public sealed class InMemoryHoSoNguoiDungRepository(
     public Task<ho_so_nguoi_dung?> DLFindByTaiKhoanIdAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
         Task.FromResult(hoSoStore.Find(taiKhoanId) is { } hoSo ? Copy(hoSo) : null);
 
-    public Task DLUpsertAsync(ho_so_nguoi_dung hoSo, chi_so_co_the? chiSoMoi, CancellationToken cancellationToken)
+    public Task<ho_so_pt?> DLFindPtByTaiKhoanIdAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
+        Task.FromResult(hoSoStore.FindPt(taiKhoanId) is { } hoSoPt ? Copy(hoSoPt) : null);
+
+    public Task DLUpsertAsync(
+        ho_so_nguoi_dung hoSo,
+        ho_so_pt? hoSoPt,
+        chung_chi_pt? chungChi,
+        chi_so_co_the? chiSoMoi,
+        CancellationToken cancellationToken)
     {
         hoSoStore.Set(Copy(hoSo));
+        if (hoSoPt is not null)
+        {
+            hoSoStore.SetPt(Copy(hoSoPt));
+            hoSoStore.SetChungChi(hoSoPt.ho_so_id, chungChi);
+        }
+
         if (chiSoMoi is not null)
         {
             chiSoStore.Add(chiSoMoi);
@@ -52,26 +88,40 @@ public sealed class InMemoryHoSoNguoiDungRepository(
         tai_khoan_id = hoSo.tai_khoan_id,
         loai_nguoi_dung = hoSo.loai_nguoi_dung,
         ten_hien_thi = hoSo.ten_hien_thi,
+        ten_nguoi_dung = hoSo.ten_nguoi_dung,
         gioi_thieu = hoSo.gioi_thieu,
-        anh_dai_dien_tep_tin_id = hoSo.anh_dai_dien_tep_tin_id,
-        muc_tieu_tap_luyen = hoSo.muc_tieu_tap_luyen,
         ngay_sinh = hoSo.ngay_sinh,
         gioi_tinh = hoSo.gioi_tinh,
-        trinh_do_tap = hoSo.trinh_do_tap,
-        chuyen_mon = hoSo.chuyen_mon,
-        so_nam_kinh_nghiem = hoSo.so_nam_kinh_nghiem,
-        khu_vuc_hoat_dong = hoSo.khu_vuc_hoat_dong,
-        vi_do = hoSo.vi_do,
-        kinh_do = hoSo.kinh_do,
-        ban_kinh_phuc_vu_km = hoSo.ban_kinh_phuc_vu_km,
-        trang_thai_xac_minh = hoSo.trang_thai_xac_minh,
-        ngay_xac_minh = hoSo.ngay_xac_minh,
-        nguoi_xac_minh_id = hoSo.nguoi_xac_minh_id,
-        ly_do_tu_choi = hoSo.ly_do_tu_choi,
+        anh_dai_dien_tep_tin_id = hoSo.anh_dai_dien_tep_tin_id,
+        anh_bia_tep_tin_id = hoSo.anh_bia_tep_tin_id,
+        muc_tieu_tap_luyen_id = hoSo.muc_tieu_tap_luyen_id,
+        trinh_do_tap_id = hoSo.trinh_do_tap_id,
+        khu_vuc_hoat_dong_id = hoSo.khu_vuc_hoat_dong_id,
+        lien_ket = hoSo.lien_ket,
+        cong_khai_chi_so = hoSo.cong_khai_chi_so,
+        che_do_hien_thi = hoSo.che_do_hien_thi,
+        cho_phep_ket_ban = hoSo.cho_phep_ket_ban,
+        cho_phep_theo_doi = hoSo.cho_phep_theo_doi,
         ngay_tao = hoSo.ngay_tao,
         nguoi_tao = hoSo.nguoi_tao,
         ngay_chinh_sua = hoSo.ngay_chinh_sua,
         nguoi_chinh_sua = hoSo.nguoi_chinh_sua,
+    };
+
+    private static ho_so_pt Copy(ho_so_pt hoSoPt) => new()
+    {
+        ho_so_id = hoSoPt.ho_so_id,
+        chuyen_mon = hoSoPt.chuyen_mon,
+        so_nam_kinh_nghiem = hoSoPt.so_nam_kinh_nghiem,
+        hinh_thuc_huan_luyen = hoSoPt.hinh_thuc_huan_luyen,
+        trang_thai_xac_minh = hoSoPt.trang_thai_xac_minh,
+        ngay_xac_minh = hoSoPt.ngay_xac_minh,
+        nguoi_xac_minh_id = hoSoPt.nguoi_xac_minh_id,
+        ly_do_tu_choi = hoSoPt.ly_do_tu_choi,
+        ngay_tao = hoSoPt.ngay_tao,
+        nguoi_tao = hoSoPt.nguoi_tao,
+        ngay_chinh_sua = hoSoPt.ngay_chinh_sua,
+        nguoi_chinh_sua = hoSoPt.nguoi_chinh_sua,
     };
 }
 

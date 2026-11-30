@@ -14,8 +14,12 @@ export const KENH_ANDROID: Record<LoaiThongBao, { name: string; importance: numb
   tin_nhan: { name: 'Tin nhắn', importance: MAX, vibrationPattern: [0, 250, 250, 250] },
   nhac_tap: { name: 'Nhắc tập', importance: MAX, vibrationPattern: [0, 500, 250, 500] },
   nhac_an: { name: 'Nhắc ăn', importance: MAX, vibrationPattern: [0, 500, 250, 500] },
-  ket_noi_pt: { name: 'Kết nối PT', importance: MAC_DINH },
   danh_gia: { name: 'Đánh giá', importance: MAC_DINH },
+  loi_moi_lo_trinh: { name: 'Lời mời lộ trình', importance: MAC_DINH },
+  check_in: { name: 'Check-in', importance: MAC_DINH },
+  nhac_can_nang: { name: 'Nhắc cân', importance: MAX, vibrationPattern: [0, 500, 250, 500] },
+  nhac_anh_co_the: { name: 'Nhắc chụp ảnh cơ thể', importance: MAX, vibrationPattern: [0, 500, 250, 500] },
+  cap_nhat_lo_trinh: { name: 'Cập nhật lộ trình', importance: MAC_DINH },
 };
 
 /**

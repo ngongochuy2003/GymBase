@@ -37,6 +37,9 @@ public sealed class InMemoryDanhMucRepository : InMemoryBaseRepository<danh_muc>
     public Task<bool> DLExistsByMaAsync(string maDinhDanh, string ma, CancellationToken cancellationToken) =>
         Task.FromResult(Store.All().Any(e => e.ma_dinh_danh == maDinhDanh && e.ma == ma && e.tinh_trang));
 
+    public Task<Guid?> DLFindIdByMaAsync(string maDinhDanh, string ma, CancellationToken cancellationToken) =>
+        Task.FromResult(Store.All().FirstOrDefault(e => e.ma_dinh_danh == maDinhDanh && e.ma == ma && e.tinh_trang)?.Id);
+
     private static IEnumerable<danh_muc> CreateMockCategories() =>
     [
         CreateMock(1, "muc_tieu_tap_luyen", "tang_co", "Tăng cơ"),

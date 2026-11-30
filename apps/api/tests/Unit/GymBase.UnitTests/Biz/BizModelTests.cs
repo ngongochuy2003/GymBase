@@ -13,11 +13,11 @@ public class BizModelTests
 {
     private static readonly string[] NewTables =
     [
-        nameof(dang_nhap_ngoai), nameof(ho_so_nguoi_dung), nameof(tep_tin), nameof(bai_viet), nameof(tuong_tac_bai_viet),
-        nameof(theo_doi), nameof(ket_noi_pt), nameof(cuoc_tro_chuyen), nameof(thanh_vien_cuoc_tro_chuyen), nameof(tin_nhan),
-        nameof(ke_hoach), nameof(muc_ke_hoach), nameof(nhat_ky_hoat_dong), nameof(lich_su_chinh_sua), nameof(chi_so_co_the),
-        nameof(goi_pt_hoc_vien), nameof(buoi_tap), nameof(bien_dong_so_buoi), nameof(thiet_bi), nameof(thong_bao),
-        nameof(bao_cao_vi_pham), nameof(chan_tai_khoan),
+        nameof(dang_nhap_ngoai), nameof(ho_so_nguoi_dung), nameof(ho_so_pt), nameof(chung_chi_pt), nameof(ket_ban), nameof(tep_tin),
+        nameof(bai_viet), nameof(tuong_tac_bai_viet), nameof(theo_doi), nameof(cuoc_tro_chuyen), nameof(thanh_vien_cuoc_tro_chuyen),
+        nameof(tin_nhan), nameof(lo_trinh), nameof(lich_nhiem_vu), nameof(lo_trinh_thanh_vien), nameof(lo_trinh_nhap),
+        nameof(nhat_ky_hoat_dong), nameof(lich_su_chinh_sua), nameof(chi_so_co_the), nameof(thiet_bi), nameof(thong_bao),
+        nameof(bao_cao_vi_pham), nameof(chan_tai_khoan), nameof(goi_dich_vu), nameof(tai_khoan_goi),
     ];
 
     private static AppDbContext CreateContext()
@@ -87,13 +87,13 @@ public class BizModelTests
     {
         using var db = CreateContext();
 
-        var property = DesignModel(db).FindEntityType(typeof(ket_noi_pt))!.FindProperty(nameof(ket_noi_pt.trang_thai))!;
+        var property = DesignModel(db).FindEntityType(typeof(lo_trinh))!.FindProperty(nameof(lo_trinh.trang_thai))!;
         var script = db.Database.GenerateCreateScript();
 
-        Assert.Equal("varchar(20)", property.GetColumnType());
+        Assert.Equal("varchar(16)", property.GetColumnType());
         Assert.Equal(typeof(string), property.GetProviderClrType());
         Assert.Contains(
-            "`trang_thai` IN ('cho_phan_hoi', 'dang_hoat_dong', 'tu_choi', 'da_huy', 'da_ket_thuc')",
+            "`trang_thai` IN ('dang_hoat_dong', 'tam_dung', 'hoan_thanh', 'that_bai')",
             script);
     }
 
@@ -102,21 +102,19 @@ public class BizModelTests
     {
         using var db = CreateContext();
 
-        var property = DesignModel(db).FindEntityType(typeof(ket_noi_pt))!.FindProperty(nameof(ket_noi_pt.pham_vi_phu_trach))!;
+        var property = DesignModel(db).FindEntityType(typeof(lich_nhiem_vu))!.FindProperty(nameof(lich_nhiem_vu.cac_thu_trong_tuan))!;
         var converter = property.GetValueConverter()!;
-        var stored = (string)converter.ConvertToProvider(new List<PhamViPhuTrach> { PhamViPhuTrach.tap_luyen, PhamViPhuTrach.dinh_duong })!;
-        var back = (List<PhamViPhuTrach>)converter.ConvertFromProvider(stored)!;
+        var stored = (string)converter.ConvertToProvider(new List<int> { 1, 3 })!;
 
         Assert.Equal("json", property.GetColumnType());
-        Assert.Equal("[\"tap_luyen\",\"dinh_duong\"]", stored);
-        Assert.Equal([PhamViPhuTrach.tap_luyen, PhamViPhuTrach.dinh_duong], back);
+        Assert.Equal("[1,3]", stored);
+        Assert.Equal([1, 3], (List<int>)converter.ConvertFromProvider(stored)!);
     }
 
     [Theory]
-    [InlineData("ket_noi_pt", "cap_dang_mo")]
+    [InlineData("ket_ban", "cap_dang_mo")]
     [InlineData("tuong_tac_bai_viet", "thich_hieu_luc")]
-    [InlineData("bien_dong_so_buoi", "tru_buoi_hieu_luc")]
-    [InlineData("bien_dong_so_buoi", "hoan_buoi_hieu_luc")]
+    [InlineData("lo_trinh_thanh_vien", "cap_thanh_vien_dang_mo")]
     public void Partial_unique_rules_use_computed_column_with_unique_index(string table, string column)
     {
         using var db = CreateContext();
@@ -131,22 +129,25 @@ public class BizModelTests
     }
 
     [Fact]
-    public void Open_connection_rule_only_counts_pending_and_active()
+    public void Open_member_rule_only_counts_invited_and_joined()
     {
         using var db = CreateContext();
 
-        var sql = DesignModel(db).FindEntityType(typeof(ket_noi_pt))!.FindProperty("cap_dang_mo")!.GetComputedColumnSql();
+        var sql = DesignModel(db).FindEntityType(typeof(lo_trinh_thanh_vien))!.FindProperty("cap_thanh_vien_dang_mo")!.GetComputedColumnSql();
 
         Assert.Equal(
-            "IF(`trang_thai` IN ('cho_phan_hoi', 'dang_hoat_dong'), CONCAT(`pt_id`, '|', `hoc_vien_id`), NULL)",
+            "IF(`trang_thai` IN ('cho_chap_nhan', 'tham_gia'), CONCAT(`lo_trinh_id`, '|', `hoc_vien_id`), NULL)",
             sql);
     }
 
     [Theory]
     [InlineData("tep_tin", "s3_key")]
     [InlineData("thiet_bi", "push_token")]
-    [InlineData("bien_dong_so_buoi", "ma_chong_trung")]
+    [InlineData("lo_trinh_nhap", "nguoi_tao_id")]
+    [InlineData("goi_dich_vu", "ma")]
     [InlineData("cuoc_tro_chuyen", "ma_hoi_thoai_doi")]
+    [InlineData("ho_so_nguoi_dung", "ten_nguoi_dung")]
+    [InlineData("chung_chi_pt", "tep_tin_id")]
     public void Single_column_unique_indexes_exist(string table, string column)
     {
         using var db = CreateContext();
@@ -176,10 +177,10 @@ public class BizModelTests
     [Theory]
     [InlineData("theo_doi", "CK_theo_doi_khong_tu_theo_doi")]
     [InlineData("chan_tai_khoan", "CK_chan_tai_khoan_khong_tu_chan")]
-    [InlineData("ket_noi_pt", "CK_ket_noi_pt_khac_tai_khoan")]
-    [InlineData("bien_dong_so_buoi", "CK_bien_dong_so_buoi_dau")]
-    [InlineData("buoi_tap", "CK_buoi_tap_tu_tap_khong_goi")]
-    [InlineData("goi_pt_hoc_vien", "CK_goi_pt_hoc_vien_so_buoi_mua")]
+    [InlineData("ket_ban", "CK_ket_ban_khac_tai_khoan")]
+    [InlineData("lich_nhiem_vu", "CK_lich_nhiem_vu_chu_ky")]
+    [InlineData("tai_khoan_goi", "CK_tai_khoan_goi_ngay")]
+    [InlineData("lo_trinh_thanh_vien", "CK_lo_trinh_thanh_vien_pham_vi")]
     [InlineData("tuong_tac_bai_viet", "CK_tuong_tac_bai_viet_noi_dung")]
     [InlineData("cuoc_tro_chuyen", "CK_cuoc_tro_chuyen_ma_hoi_thoai_doi")]
     public void Business_rules_are_check_constraints(string table, string constraint)

@@ -24,14 +24,11 @@ public class QuyenHanServiceTests
     private QuyenHanService CreateService(bool taiKhoanHoatDong = true) =>
         new(new InMemoryHoSoNguoiDungRepository(_store, new InMemoryChiSoCoTheStore()), new FakeTrangThai(taiKhoanHoatDong));
 
-    private void GivenHoSo(LoaiNguoiDung loai, TrangThaiXacMinh xacMinh) =>
-        _store.Set(new ho_so_nguoi_dung
-        {
-            tai_khoan_id = TaiKhoanId,
-            loai_nguoi_dung = loai,
-            ten_hien_thi = "Người dùng thử",
-            trang_thai_xac_minh = xacMinh,
-        });
+    private void GivenHoSo(LoaiNguoiDung loai, TrangThaiXacMinh xacMinh)
+    {
+        _store.Set(new ho_so_nguoi_dung { tai_khoan_id = TaiKhoanId, loai_nguoi_dung = loai, ten_hien_thi = "Người dùng thử" });
+        _store.SetPt(new ho_so_pt { ho_so_id = TaiKhoanId, trang_thai_xac_minh = xacMinh });
+    }
 
     [Fact]
     public async Task User_without_profile_has_no_permission()

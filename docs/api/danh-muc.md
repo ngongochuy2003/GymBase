@@ -43,7 +43,7 @@ và `chuyen_mon_pt`).
 | `trinh_do_tap` | `moi_bat_dau` (Mới bắt đầu), `co_nen_tang` (Có nền tảng), `lau_nam` (Tập lâu năm) |
 
 Sửa `ten` hoặc `tinh_trang` trực tiếp trong DB là app đổi theo ngay, không cần build lại. Đổi **mã** thì phải thêm
-migration mới (mã đã lưu trong `ho_so_nguoi_dung`).
+migration mới (`ho_so_pt.chuyen_mon` lưu mã; `ho_so_nguoi_dung` lưu ID nên không bị ảnh hưởng).
 
 Thêm một mục:
 

@@ -35,4 +35,9 @@ public sealed class DanhMucRepository(AppDbContext db) : BaseRepository<danh_muc
 
     public Task<bool> DLExistsByMaAsync(string maDinhDanh, string ma, CancellationToken cancellationToken) =>
         Set.AnyAsync(e => e.ma_dinh_danh == maDinhDanh && e.ma == ma && e.tinh_trang, cancellationToken);
+
+    public Task<Guid?> DLFindIdByMaAsync(string maDinhDanh, string ma, CancellationToken cancellationToken) =>
+        Set.Where(e => e.ma_dinh_danh == maDinhDanh && e.ma == ma && e.tinh_trang)
+            .Select(e => (Guid?)e.Id)
+            .FirstOrDefaultAsync(cancellationToken);
 }

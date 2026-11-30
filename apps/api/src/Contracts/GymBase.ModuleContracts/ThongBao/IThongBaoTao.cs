@@ -1,7 +1,7 @@
 namespace GymBase.ModuleContracts.ThongBao;
 
 /// <summary>
-/// Cách các nhóm khác (tin nhắn, kết nối PT, đánh giá, lịch tập) tạo một thông báo mà không phải tham chiếu BLThongBao.
+/// Cách các nhóm khác (tin nhắn, lộ trình, đánh giá) tạo một thông báo mà không phải tham chiếu BLThongBao.
 /// Hiện thực nằm ở BLThongBao và được host đăng ký. Chỉ ghi dòng hộp thư (<c>thong_bao</c>); việc đẩy push do worker nền lo.
 /// </summary>
 public interface IThongBaoTao
@@ -15,7 +15,7 @@ public interface IThongBaoTao
 }
 
 /// <param name="TaiKhoanId">Người nhận.</param>
-/// <param name="LoaiThongBao">Tên <c>LoaiThongBao</c> (snake_case): nhac_an, nhac_tap, tin_nhan, danh_gia, ket_noi_pt.</param>
+/// <param name="LoaiThongBao">Tên <c>LoaiThongBao</c> (snake_case), xem enum đó.</param>
 /// <param name="TieuDe">Tiêu đề ngắn, hiện cả trên màn hình khóa nên giữ trung tính (không ghi dữ liệu sức khỏe).</param>
 /// <param name="NoiDung">Chi tiết cho hộp thư trong app; không đi qua push.</param>
 /// <param name="LoaiDoiTuong">Nguồn phát sinh, ví dụ <c>tin_nhan</c>; cùng <paramref name="DoiTuongId"/> để app mở đúng màn hình.</param>

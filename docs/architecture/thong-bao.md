@@ -91,8 +91,8 @@ sequenceDiagram
 
 | `kenh` | Khi nào | Worker | Hiện ở hộp thư |
 | --- | --- | --- | --- |
-| `push` | Loại thông báo mặc định (`tin_nhan`, `danh_gia`, `ket_noi_pt`) | Gửi qua FCM | Có |
-| `local` | `nhac_an`, `nhac_tap`: app tự đặt lịch trên máy | Bỏ qua | Có, từ `thoi_diem_du_kien` |
+| `push` | Loại thông báo mặc định (`tin_nhan`, `danh_gia`, `loi_moi_lo_trinh`, `check_in`, `cap_nhat_lo_trinh`) | Gửi qua FCM | Có |
+| `local` | `nhac_an`, `nhac_tap`, `nhac_can_nang`, `nhac_anh_co_the`: app tự đặt lịch trên máy (hai loại sau app chưa làm) | Bỏ qua | Có, từ `thoi_diem_du_kien` |
 | `chi_hop_thu` | Người dùng đã tắt loại này (bảng `cai_dat_thong_bao`) | Bỏ qua | Có, không chuông |
 
 ```mermaid
@@ -183,7 +183,11 @@ Bảng này nằm ở **một nơi duy nhất** trong BL: `ThongBaoPolicy`.
 | `nhac_an` | `local` | cao | 10 phút | `nhac_an` |
 | `tin_nhan` | `push` | cao | 1 giờ | `tin_nhan` |
 | `danh_gia` | `push` | thường | 1 ngày | `danh_gia` |
-| `ket_noi_pt` | `push` | thường | 1 ngày | `ket_noi_pt` |
+| `loi_moi_lo_trinh` | `push` | thường | 1 ngày | `loi_moi_lo_trinh` |
+| `check_in` | `push` | thường | 1 ngày | `check_in` |
+| `cap_nhat_lo_trinh` | `push` | thường | 1 ngày | `cap_nhat_lo_trinh` |
+| `nhac_can_nang` | `local` | cao | 10 phút | `nhac_can_nang` |
+| `nhac_anh_co_the` | `local` | cao | 10 phút | `nhac_anh_co_the` |
 
 - Thông báo có giờ giấc dùng TTL ngắn: quá giờ thì thôi, không giao muộn (ADR-2, quyết định 8). Ưu tiên cao ánh xạ sang `priority: HIGH` (Android) và `apns-priority: 10`.
 - Người dùng đã tắt loại nào trong `cai_dat_thong_bao` thì dòng mới của loại đó có `kenh = chi_hop_thu` (quyết định 19). Chưa có API để người dùng đổi cài đặt, nên hiện bảng luôn rỗng và mọi loại theo kênh mặc định.
