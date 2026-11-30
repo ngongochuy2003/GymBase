@@ -1,12 +1,11 @@
 namespace GymBase.Entities.Biz.Enums;
 
-/// <summary>Vòng đời gói buổi PT.</summary>
+/// <summary>Vòng đời lộ trình. <c>tam_dung</c> giữ chỗ, chưa dùng.</summary>
 /// <remarks>Tên thành viên trùng giá trị lưu trong DB (snake_case), lưu dạng chuỗi bằng <c>HasConversion&lt;string&gt;()</c>.</remarks>
-public enum TrangThaiGoiPt
+public enum TrangThaiLoTrinh
 {
-    cho_kich_hoat,
-    dang_su_dung,
+    dang_hoat_dong,
     tam_dung,
-    hoan_tat,
-    huy,
+    hoan_thanh,
+    that_bai,
 }

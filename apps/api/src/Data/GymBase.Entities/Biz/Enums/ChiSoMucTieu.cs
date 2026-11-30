@@ -1,11 +1,9 @@
 namespace GymBase.Entities.Biz.Enums;
 
-/// <summary>Vòng đời kế hoạch.</summary>
+/// <summary>Chỉ số dùng làm mục tiêu số của thành viên.</summary>
 /// <remarks>Tên thành viên trùng giá trị lưu trong DB (snake_case), lưu dạng chuỗi bằng <c>HasConversion&lt;string&gt;()</c>.</remarks>
-public enum TrangThaiKeHoach
+public enum ChiSoMucTieu
 {
-    nhap,
-    dang_ap_dung,
-    tam_dung,
-    ket_thuc,
+    can_nang,
+    ty_le_mo,
 }

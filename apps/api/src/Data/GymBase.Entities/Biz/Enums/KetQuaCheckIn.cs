@@ -1,9 +1,12 @@
 namespace GymBase.Entities.Biz.Enums;
 
-/// <summary>Buổi có PT trực tiếp (được trừ gói) hay tự tập (không bao giờ trừ).</summary>
+/// <summary>Kết quả học viên báo khi check-in.</summary>
 /// <remarks>Tên thành viên trùng giá trị lưu trong DB (snake_case), lưu dạng chuỗi bằng <c>HasConversion&lt;string&gt;()</c>.</remarks>
-public enum LoaiBuoi
+public enum KetQuaCheckIn
 {
-    pt_truc_tiep,
-    tu_tap,
+    da_an,
+    bo_bua,
+    da_tap,
+    tap_mot_phan,
+    nghi_tap,
 }

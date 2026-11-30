@@ -17,7 +17,7 @@ public sealed class thong_bao : BaseEntity
 
     public string? noi_dung { get; set; }
 
-    /// <summary>Nguồn phát sinh, ví dụ muc_ke_hoach, tin_nhan. Danh sách chưa chốt.</summary>
+    /// <summary>Nguồn phát sinh, ví dụ lich_nhiem_vu, tin_nhan. Danh sách chưa chốt.</summary>
     public string? loai_doi_tuong { get; set; }
 
     /// <summary>Đa hình, không có khóa ngoại.</summary>

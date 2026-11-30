@@ -5,9 +5,7 @@ namespace GymBase.Entities.Biz.Enums;
 public enum LoaiDoiTuongLichSu
 {
     nhat_ky_hoat_dong,
-    ke_hoach,
-    muc_ke_hoach,
-    buoi_tap,
-    goi_pt_hoc_vien,
+    lo_trinh,
+    lich_nhiem_vu,
     bao_cao_vi_pham,
 }
