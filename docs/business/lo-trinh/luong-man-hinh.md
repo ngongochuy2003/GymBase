@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 30/11/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** 460cdb6
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 30/11/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách ở HV-01 và HV-01a dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** 009cead
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -93,7 +93,7 @@ nét chấm giữa hai vai trò là tác động chéo (kèm thông báo, xem m�
 | HV-07c | Lịch sử check-in | `lich-su-check-in-screen.tsx` | Tự dựng |
 | HV-08a | Ghi cân nặng | `ghi-can-nang-screen.tsx` | Tự dựng |
 | HV-08b | Ghi ảnh cơ thể | `ghi-anh-co-the-screen.tsx` | Tự dựng |
-| HV-09 | Lộ trình tự tạo | Dùng PT-02, PT-03, HV-01 | Tạo được qua PT-02 và hiện ở PT-01, PT-03; chưa hiện ở HV-01; xem mục HV-09 |
+| HV-09 | Lộ trình tự tạo | Dùng PT-02, PT-03, HV-01 | Tạo được qua PT-02 và hiện ở PT-01, PT-03, HV-01; xem mục HV-09 |
 | PT-01 | Lộ trình tôi quản lý | `lo-trinh-screen.tsx` (sub-tab sau) | Theo thiết kế phần 12; bộ lọc, thẻ lộ trình nhóm, nhãn "Tự tạo", nút "Xem thêm" tự dựng; đọc từ API; thẻ chưa có nhiệm vụ tiếp theo và cảnh báo quá hạn |
 | PT-02 | Tạo lộ trình | `tao-lo-trinh-screen.tsx` | Theo thiết kế phần 13; khối "Kế hoạch tập luyện" và bộ chọn ngày tự dựng; tạo qua API; lưu nháp và "Bắt đầu lại" (nút tự dựng) |
 | PT-02a | Chi tiết bữa ăn | `dat-bua-an-screen.tsx` | Tự dựng |
@@ -136,7 +136,7 @@ chuyển vào HV-02. Học viên có thể có nhiều lộ trình từ nhiều 
 | Chuyển sub-tab "Lộ trình tôi quản lý" | PT-01 |
 
 Trạng thái trống: "Chưa có lộ trình đang thực hiện" kèm lời giải thích lộ trình sẽ hiện khi học viên chấp nhận lời mời. Chưa có:
-trạng thái đang tải, lỗi tải; gộp nhiệm vụ hôm nay của nhiều lộ trình (khối chỉ lấy lộ trình đầu tiên); lối vào HV-09.
+gộp nhiệm vụ hôm nay của nhiều lộ trình (khối chỉ lấy lộ trình đầu tiên); lối vào HV-09. Khối "Nhiệm vụ hôm nay" của lộ trình thật chưa có API nên đang ẩn; HV-02 của lộ trình thật mới hiện tên.
 
 ### HV-01a Chi tiết lời mời (N23, chưa có thiết kế chính thức)
 
@@ -148,7 +148,7 @@ trạng thái đang tải, lỗi tải; gộp nhiệm vụ hôm nay của nhiề
 | "Từ chối", rồi xác nhận | Về HV-01; thẻ lời mời mất |
 | "Hủy" ở hộp xác nhận | Ở lại HV-01a, chưa trả lời |
 
-Chưa làm: báo cho PT, thông báo mời (`loi_moi_lo_trinh`) bấm vào mở màn này, lý do từ chối.
+Học viên nhận thông báo `loi_moi_lo_trinh`; PT được báo khi có người trả lời. Lộ trình đã đóng hoặc đã trả lời thì không còn hai nút. Chưa làm: bấm thông báo mời mở đúng màn này (hiện mở tab Lộ trình), lý do từ chối.
 
 ### HV-02 Chi tiết lộ trình
 
@@ -404,7 +404,7 @@ API. Một form cuộn, năm khối:
 
 | Thao tác | Đích |
 | --- | --- |
-| "Tạo lộ trình" | Kiểm các ô bắt buộc (báo dưới từng ô). Hợp lệ thì tạo lộ trình và **gửi lời mời** cho học viên đã chọn; học viên chấp nhận mới tham gia (N23). Không mời thêm được sau khi tạo (N63). Lộ trình tự tạo thì người tạo vào thẳng, không có lời mời. Đích: PT-03 của lộ trình vừa tạo. Trên app đã làm vậy; chưa gửi thông báo lời mời |
+| "Tạo lộ trình" | Kiểm các ô bắt buộc (báo dưới từng ô). Hợp lệ thì tạo lộ trình và **gửi lời mời** cho học viên đã chọn; học viên chấp nhận mới tham gia (N23). Không mời thêm được sau khi tạo (N63). Lộ trình tự tạo thì người tạo vào thẳng, không có lời mời. Đích: PT-03 của lộ trình vừa tạo. Trên app đã làm vậy |
 | "Lưu nháp" ở góc phải | Lưu nháp lên server, mỗi người một nháp (N53), **ở lại PT-02**. Nháp chỉ người soạn thấy. Giữ cả form và ảnh đã chọn; lưu xong hiện "Đã lưu nháp lúc HH:mm" |
 | "Bắt đầu lại" | Hỏi xác nhận rồi xóa nháp để soạn lộ trình mới (N53). Chỉ hiện khi có nháp. Chưa có thiết kế chỗ đặt nút: app đặt đầu form, bên phải |
 | Mũi tên `>` ở từng bữa | PT-02a |
@@ -545,7 +545,7 @@ Gom lại để thống nhất tên khi làm giao diện. Đây là chữ trên 
 | Đối tượng | Nhãn |
 | --- | --- |
 | Lộ trình | Đang thực hiện; Hoàn thành (PT đóng, hoặc tự đóng khi hết hạn với lý do "Hết thời gian", N72); Thất bại (PT đóng, hoặc tự đóng khi không còn ai với lý do "Không còn học viên tham gia", N71). Tạm dừng chưa dùng (N57). Nhãn "Tự tạo" cho lộ trình tự tạo |
-| Thành viên của lộ trình (PT) | Chờ chấp nhận, Đang tham gia, Đã từ chối, Đã hủy (lời mời bị hủy khi lộ trình đóng), Đã kết thúc (lộ trình đã đóng), Chấm dứt (bị chặn tài khoản) (N55, N59). App đang dùng Đã tham gia, Chờ chấp nhận, Đã từ chối, Đã rời: cần đổi |
+| Thành viên của lộ trình (PT) | Chờ chấp nhận, Đang tham gia, Đã từ chối, Đã hủy (lời mời bị hủy khi lộ trình đóng), Đã kết thúc (lộ trình đã đóng), Chấm dứt (bị chặn tài khoản) (N55, N59). App dùng đúng sáu nhãn này |
 | Nhiệm vụ chung của lộ trình (PT) | Đã hoàn thành (cả nhóm), Chờ check-in, Sắp tới HH:mm, Ngày mai, Quá hạn |
 | Nhiệm vụ bữa ăn, buổi tập (học viên) | Thiết kế: Sắp tới, Đến giờ check-in, Chờ check-in, Chưa tập, Đã gửi, Đã duyệt. App (khối ở HV-01): nút "Check-in ngay", dấu tick, dấu chéo |
 | Nhiệm vụ cân nặng, ảnh cơ thể (học viên) | Thiết kế: Tối nay, Ngày mai (tùy thời điểm), Đã ghi. App: nút "Ghi ngay", dấu tick |

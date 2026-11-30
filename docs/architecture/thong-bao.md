@@ -250,7 +250,7 @@ Mount trong nhóm đã đăng nhập, không vẽ gì, đăng xuất thì tự g
 
 - Vào app: tạo kênh Android (mỗi loại một kênh cùng id, `lockscreenVisibility: PUBLIC`), cài cách hiện thông báo khi app đang mở, xin quyền (không hỏi lại nếu đã có, hoặc người dùng đã từ chối hẳn), đăng ký thiết bị.
 - Quay lại foreground, token đổi: đăng ký lại thiết bị. Các lần đồng bộ đến chồng nhau được gộp (`gopLanGoi`) để không bắn nhiều request cùng lúc.
-- Nhận push, quay lại foreground, bấm push: tải lại hộp thư (invalidate cache). Bấm push thì mở màn tương ứng.
+- Nhận push, quay lại foreground, bấm push: tải lại hộp thư và dữ liệu lộ trình (invalidate cache). Bấm push thì mở màn tương ứng.
 - Đăng ký thiết bị lấy token bằng `getDevicePushTokenAsync` (token FCM trên Android). Chưa có quyền hoặc không lấy được token thì vẫn đăng ký thiết bị, chỉ không có `push_token`.
 - Đăng xuất (`session.tsx`): hủy mọi nhắc local, gỡ token của thiết bị trên server, xóa cache ảnh; lỗi từng bước bị bỏ qua để đăng xuất vẫn xong.
 

@@ -48,7 +48,9 @@ policy hồ sơ tốn một đến hai truy vấn nhẹ theo khóa chính.
 ## 4. Quyền trên bản ghi (lớp 3)
 
 `TruyCapService` (`GymBase.BLBiz`) có `BLKiemTraPtDaXacMinhAsync(ptId)`, ném `ForbiddenException` (403) mã `PT_NOT_VERIFIED`,
-và `BLLaNguoiQuanLy` / `BLKiemTraNguoiQuanLy(loTrinh, taiKhoanId)`: người quản lý lộ trình là người tạo, người khác nhận 403. Mọi hàm nhận id người gọi từ nơi đáng tin (token, bản ghi trong DB), **không bao giờ lấy từ body**.
+và `BLLaNguoiQuanLy` / `BLKiemTraNguoiQuanLy(loTrinh, taiKhoanId)`: người quản lý lộ trình là người tạo, người khác nhận 403. Riêng đầu màn và kế hoạch của một lộ trình thì thành viên
+đang được mời, đang tham gia hoặc đã kết thúc cũng xem được (chỉ thấy dòng thành viên của mình); trả lời lời mời chỉ
+người được mời (`LoiMoiService`). Mọi hàm nhận id người gọi từ nơi đáng tin (token, bản ghi trong DB), **không bao giờ lấy từ body**.
 
 `TODO(PT)`: kiểm quyền đọc và ghi dữ liệu học viên theo `lo_trinh_thanh_vien`. Cần chốt trước các giá trị của
 `pham_vi_chia_se` và quyền đọc lại sau khi lộ trình kết thúc.
