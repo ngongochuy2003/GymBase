@@ -1,5 +1,8 @@
 # 07. Gói PT và buổi tập
 
+> **Không dùng, dự định xóa (27/11/2026):** bỏ gói buổi PT, quan hệ PT và học viên đi qua `lo_trinh_thanh_vien`. Bảng và code vẫn còn
+> cho đến migration lộ trình, xem [12-thay-doi-schema.md](12-thay-doi-schema.md) phần B mục 5.
+
 Gói buổi giữa một PT với học viên, từng buổi tập, và sổ cái biến động số buổi. Số buổi còn lại **không lưu**,
 luôn tính bằng `SUM(bien_dong_so_buoi.so_buoi_thay_doi)` của gói.
 

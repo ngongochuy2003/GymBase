@@ -1,5 +1,8 @@
 # 04. Kết nối PT
 
+> **Không dùng, dự định xóa (27/11/2026):** bỏ gói buổi PT, quan hệ PT và học viên đi qua `lo_trinh_thanh_vien`. Bảng và code vẫn còn
+> cho đến migration lộ trình, xem [12-thay-doi-schema.md](12-thay-doi-schema.md) phần B mục 5.
+
 `ket_noi_pt` gộp yêu cầu thuê PT và quan hệ huấn luyện. Mỗi lần hợp tác là một dòng, nên giữ được lịch sử.
 Bảng này là gốc phân quyền: PT chỉ quản lý dữ liệu thuộc kết nối `dang_hoat_dong` của mình.
 

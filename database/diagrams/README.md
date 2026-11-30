@@ -25,6 +25,7 @@ Nguồn thiết kế: `Tài liệu dự án/GymBase_V1_Thiet_ke_Database_21_bang
 | [09-an-toan.md](09-an-toan.md) | Báo cáo vi phạm, chặn tài khoản | `bao_cao_vi_pham`, `chan_tai_khoan` |
 | [10-lien-ket-da-hinh.md](10-lien-ket-da-hinh.md) | Các liên kết không có khóa ngoại thật | `tep_tin`, `lich_su_chinh_sua`, `thong_bao`, `bao_cao_vi_pham` |
 | [11-danh-muc.md](11-danh-muc.md) | Danh mục dùng chung cho dropdown và kiểm tra mã (đã có migration) | `danh_muc` |
+| [12-thay-doi-schema.md](12-thay-doi-schema.md) | Thay đổi đã thiết kế: hồ sơ, kết nối (phần A), lộ trình (phần B), kèm lý do (chưa triển khai) | Nhiều bảng |
 
 ## Quy ước trong sơ đồ
 
