@@ -17,4 +17,8 @@ public interface IKetBanRepository
     /// <c>Normalize</c>.
     /// </summary>
     Task<PagingResult<BanBe>> DLGetBanBePagingAsync(Guid taiKhoanId, PagingRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Những id trong <paramref name="nguoiKhacIds"/> là bạn (quan hệ <c>da_chap_nhan</c>) của tài khoản.</summary>
+    Task<IReadOnlyList<Guid>> DLFindBanIdsAsync(
+        Guid taiKhoanId, IReadOnlyCollection<Guid> nguoiKhacIds, CancellationToken cancellationToken);
 }

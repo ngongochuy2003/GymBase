@@ -1,5 +1,7 @@
 using GymBase.Base.Auth;
 using GymBase.BLBiz.BaiViet;
+using GymBase.BLBiz.BLGoiDichVu;
+using GymBase.BLBiz.BLLoTrinh;
 using GymBase.BLBiz.BLHoSo;
 using GymBase.BLBiz.BLKetBan;
 using GymBase.BLBiz.BLQuyenHan;
@@ -22,6 +24,9 @@ public static class BizBusinessExtensions
         services.AddScoped<TruyCapService>();
         services.AddScoped<HoSoService>();
         services.AddScoped<KetBanService>();
+        services.AddScoped<GoiDichVuService>();
+        services.AddScoped<LoTrinhService>();
+        services.AddScoped<IFileTruyCapPolicy, LoTrinhFileTruyCapPolicy>();
         return services;
     }
 }

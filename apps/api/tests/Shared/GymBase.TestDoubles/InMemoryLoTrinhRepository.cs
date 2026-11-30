@@ -1,0 +1,73 @@
+using GymBase.DLBiz.Contract.DLLoTrinh;
+using GymBase.Entities.Biz;
+using GymBase.Entities.Biz.Enums;
+
+namespace GymBase.TestDoubles;
+
+/// <summary>Repository lộ trình giả cho test, cùng luật lọc và thứ tự như DL thật.</summary>
+public sealed class InMemoryLoTrinhRepository(
+    InMemoryStore<lo_trinh> loTrinhs,
+    InMemoryStore<lich_nhiem_vu> lich,
+    InMemoryStore<lo_trinh_thanh_vien> thanhViens,
+    InMemoryStore<nhat_ky_hoat_dong> nhatKys)
+    : ILoTrinhRepository
+{
+    public Task DLInsertAsync(
+        lo_trinh loTrinh,
+        IReadOnlyCollection<lich_nhiem_vu> cacDong,
+        IReadOnlyCollection<lo_trinh_thanh_vien> thanhVien,
+        CancellationToken cancellationToken)
+    {
+        loTrinhs.TryAdd(loTrinh);
+        foreach (var dong in cacDong)
+        {
+            lich.TryAdd(dong);
+        }
+
+        foreach (var nguoi in thanhVien)
+        {
+            thanhViens.TryAdd(nguoi);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<lo_trinh?> DLGetByIdAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(loTrinhs.Find(id));
+
+    public Task<IReadOnlyList<lo_trinh>> DLFindByNguoiTaoAsync(
+        Guid nguoiTaoId, TrangThaiLoTrinh? trangThai, DateOnly? tuNgay, DateOnly? denNgay, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<lo_trinh>>(loTrinhs.All()
+            .Where(l => l.nguoi_tao_id == nguoiTaoId)
+            .Where(l => trangThai is null || l.trang_thai == trangThai)
+            .Where(l => tuNgay is null || l.ngay_ket_thuc is null || l.ngay_ket_thuc >= tuNgay)
+            .Where(l => denNgay is null || l.ngay_bat_dau <= denNgay)
+            .OrderByDescending(l => l.ngay_tao)
+            .ThenByDescending(l => l.Id)
+            .ToList());
+
+    public Task<IReadOnlyList<lo_trinh_thanh_vien>> DLFindThanhVienAsync(
+        IReadOnlyCollection<Guid> loTrinhIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<lo_trinh_thanh_vien>>(thanhViens.All()
+            .Where(t => loTrinhIds.Contains(t.lo_trinh_id))
+            .OrderBy(t => t.ngay_moi)
+            .ThenBy(t => t.Id)
+            .ToList());
+
+    public Task<IReadOnlyList<lich_nhiem_vu>> DLFindLichAsync(
+        IReadOnlyCollection<Guid> loTrinhIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<lich_nhiem_vu>>(lich.All().Where(d => loTrinhIds.Contains(d.lo_trinh_id)).ToList());
+
+    public Task<IReadOnlyDictionary<Guid, int>> DLCountCheckInChoDuyetAsync(
+        IReadOnlyCollection<Guid> thanhVienIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, int>>(nhatKys.All()
+            .Where(n => n.trang_thai == TrangThaiNhatKy.cho_kiem_tra
+                && n.lo_trinh_thanh_vien_id is { } id && thanhVienIds.Contains(id))
+            .GroupBy(n => n.lo_trinh_thanh_vien_id!.Value)
+            .ToDictionary(g => g.Key, g => g.Count()));
+
+    public Task<int> DLCountPtDangHoatDongAsync(Guid ptId, CancellationToken cancellationToken) =>
+        Task.FromResult(loTrinhs.All().Count(l => l.pt_id == ptId && l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong));
+
+    public Task<int> DLCountTuTaoAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
+        Task.FromResult(loTrinhs.All().Count(l => l.nguoi_tao_id == taiKhoanId && l.pt_id is null));
+}

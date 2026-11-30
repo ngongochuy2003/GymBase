@@ -1,0 +1,38 @@
+using GymBase.Base.Hosting;
+using GymBase.Base.Paging;
+using GymBase.BLBiz.BLLoTrinh;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GymBase.API.Mob.Controllers;
+
+/// <summary>Lộ trình trên kênh mobile: <c>/api/v1/mob/lo-trinh</c>. Quyền trên từng lộ trình kiểm ở BL.</summary>
+[Authorize]
+[Route("lo-trinh")]
+public sealed class LoTrinhController(LoTrinhService loTrinhService) : BaseApiController
+{
+    [HttpPost]
+    public async Task<ActionResult<LoTrinhDaTaoDto>> Tao(
+        [FromBody] LoTrinhTaoDto dto, CancellationToken cancellationToken)
+    {
+        var daTao = await loTrinhService.BLTaoLoTrinhAsync(dto, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, daTao);
+    }
+
+    /// <summary><c>trang_thai</c>, <c>thang</c> (<c>yyyy-MM</c>) để lọc; <c>page</c>, <c>page_size</c> phân trang.</summary>
+    [HttpGet("quan-ly")]
+    public async Task<ActionResult<TrangLoTrinhQuanLyDto>> LayQuanLy(
+        [FromQuery(Name = "trang_thai")] string? trangThai,
+        [FromQuery] string? thang,
+        [FromQuery] PagingRequest request,
+        CancellationToken cancellationToken) =>
+        Ok(await loTrinhService.BLLayLoTrinhQuanLyAsync(trangThai, thang, request, cancellationToken));
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<LoTrinhChiTietDto>> Xem(Guid id, CancellationToken cancellationToken) =>
+        Ok(await loTrinhService.BLXemLoTrinhAsync(id, cancellationToken));
+
+    [HttpGet("{id:guid}/ke-hoach")]
+    public async Task<ActionResult<KeHoachDto>> XemKeHoach(Guid id, CancellationToken cancellationToken) =>
+        Ok(await loTrinhService.BLXemKeHoachAsync(id, cancellationToken));
+}

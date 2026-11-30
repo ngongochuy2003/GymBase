@@ -11,6 +11,15 @@ public sealed class InMemoryKetBanRepository(
     InMemoryStore<ket_ban> ketBans, InMemoryHoSoNguoiDungStore hoSos)
     : IKetBanRepository
 {
+    public Task<IReadOnlyList<Guid>> DLFindBanIdsAsync(
+        Guid taiKhoanId, IReadOnlyCollection<Guid> nguoiKhacIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Guid>>(ketBans.All()
+            .Where(k => k.trang_thai == TrangThaiKetBan.da_chap_nhan
+                && (k.nguoi_gui_id == taiKhoanId || k.nguoi_nhan_id == taiKhoanId))
+            .Select(k => k.nguoi_gui_id == taiKhoanId ? k.nguoi_nhan_id : k.nguoi_gui_id)
+            .Where(nguoiKhacIds.Contains)
+            .ToList());
+
     public Task<PagingResult<BanBe>> DLGetBanBePagingAsync(
         Guid taiKhoanId, PagingRequest request, CancellationToken cancellationToken)
     {

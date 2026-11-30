@@ -13,6 +13,10 @@ public sealed class HoSoNguoiDungRepository(AppDbContext db) : IHoSoNguoiDungRep
             .AsNoTracking()
             .FirstOrDefaultAsync(h => h.tai_khoan_id == taiKhoanId, cancellationToken);
 
+    public async Task<IReadOnlyList<ho_so_nguoi_dung>> DLFindByTaiKhoanIdsAsync(
+        IReadOnlyCollection<Guid> taiKhoanIds, CancellationToken cancellationToken) =>
+        await db.Set<ho_so_nguoi_dung>().Where(h => taiKhoanIds.Contains(h.tai_khoan_id)).ToListAsync(cancellationToken);
+
     public Task<ho_so_pt?> DLFindPtByTaiKhoanIdAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
         db.Set<ho_so_pt>()
             .AsNoTracking()

@@ -10,6 +10,15 @@ namespace GymBase.DLBiz.MySql.DLKetBan;
 /// <summary>Truy vấn bảng <c>ket_ban</c> trên MySQL.</summary>
 public sealed class KetBanRepository(AppDbContext db) : IKetBanRepository
 {
+    public async Task<IReadOnlyList<Guid>> DLFindBanIdsAsync(
+        Guid taiKhoanId, IReadOnlyCollection<Guid> nguoiKhacIds, CancellationToken cancellationToken) =>
+        await db.Set<ket_ban>()
+            .Where(k => k.trang_thai == TrangThaiKetBan.da_chap_nhan
+                && ((k.nguoi_gui_id == taiKhoanId && nguoiKhacIds.Contains(k.nguoi_nhan_id))
+                    || (k.nguoi_nhan_id == taiKhoanId && nguoiKhacIds.Contains(k.nguoi_gui_id))))
+            .Select(k => k.nguoi_gui_id == taiKhoanId ? k.nguoi_nhan_id : k.nguoi_gui_id)
+            .ToListAsync(cancellationToken);
+
     public async Task<PagingResult<BanBe>> DLGetBanBePagingAsync(
         Guid taiKhoanId, PagingRequest request, CancellationToken cancellationToken)
     {

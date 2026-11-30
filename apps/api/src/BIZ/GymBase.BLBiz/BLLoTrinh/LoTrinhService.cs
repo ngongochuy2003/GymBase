@@ -1,0 +1,435 @@
+using System.Globalization;
+using System.Text.Json;
+using FluentValidation;
+using GymBase.Base.Auth;
+using GymBase.Base.Entities;
+using GymBase.Base.Exceptions;
+using GymBase.Base.Paging;
+using GymBase.Base.Validation;
+using GymBase.BLBiz.BLGoiDichVu;
+using GymBase.BLBiz.BLTruyCap;
+using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
+using GymBase.DLBiz.Contract.DLKetBan;
+using GymBase.DLBiz.Contract.DLLoTrinh;
+using GymBase.Entities.Biz;
+using GymBase.Entities.Biz.Enums;
+using GymBase.ModuleContracts.DanhMuc;
+using GymBase.ModuleContracts.TepTin;
+
+namespace GymBase.BLBiz.BLLoTrinh;
+
+/// <summary>Tạo lộ trình và đọc lộ trình do mình quản lý.</summary>
+public sealed class LoTrinhService(
+    ILoTrinhRepository loTrinhs,
+    IKetBanRepository ketBans,
+    IHoSoNguoiDungRepository hoSos,
+    ITaiKhoanHoTenProvider hoTens,
+    IDanhMucTraCuu danhMuc,
+    IQuyenHanProvider quyenHan,
+    TruyCapService truyCap,
+    GoiDichVuService goiDichVu,
+    IFileLienKet fileLienKet,
+    IFileUrlProvider fileUrls,
+    IValidator<LoTrinhTaoDto> validator,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
+{
+    private const string MucTieuTapLuyen = "muc_tieu_tap_luyen";
+    private const string MuiGio = "Asia/Ho_Chi_Minh";
+
+    /// <summary>Mục đích upload của ảnh món ăn và ảnh bài tập.</summary>
+    internal const string MucDichAnh = "lo_trinh";
+
+    private static readonly List<int> MoiNgay = [1, 2, 3, 4, 5, 6, 7];
+
+    // Cân nặng và ảnh cơ thể mở cả ngày nên giờ chỉ để sắp xếp.
+    private static readonly TimeOnly GioTheoDoi = new(7, 0);
+
+    /// <summary>
+    /// Lưu lộ trình, lịch nhiệm vụ và thành viên trong một transaction. Người được mời ở trạng thái chờ chấp nhận; lộ trình
+    /// tự tạo thì người tạo vào thẳng trạng thái tham gia.
+    /// </summary>
+    /// <exception cref="ForbiddenException"><see cref="BizErrorCodes.PtNotVerified"/>: tạo cho người khác mà chưa xác minh.</exception>
+    /// <exception cref="BusinessRuleException">
+    /// <see cref="BizErrorCodes.RoadmapNotFriend"/> hoặc <see cref="BizErrorCodes.RoadmapQuotaExceeded"/>.
+    /// </exception>
+    public async Task<LoTrinhDaTaoDto> BLTaoLoTrinhAsync(LoTrinhTaoDto dto, CancellationToken cancellationToken)
+    {
+        var taiKhoanId = TaiKhoanIdHienTai();
+        await validator.ValidateOrThrowAsync(dto, cancellationToken);
+
+        var tuTao = dto.hoc_vien_ids.Contains(taiKhoanId);
+        if (tuTao && dto.hoc_vien_ids.Count > 1)
+        {
+            throw new ValidationFailedException(
+                nameof(LoTrinhTaoDto.hoc_vien_ids), "Lộ trình cho chính mình thì không thêm người khác.");
+        }
+
+        if (!tuTao)
+        {
+            await KiemTraNguoiDuocMoiAsync(taiKhoanId, dto.hoc_vien_ids, cancellationToken);
+        }
+
+        var mucTieuId = await danhMuc.BLTimIdDangDungAsync(MucTieuTapLuyen, dto.muc_tieu, cancellationToken)
+            ?? throw new ValidationFailedException(
+                nameof(LoTrinhTaoDto.muc_tieu), "Mã mục tiêu không hợp lệ.", BizErrorCodes.CategoryInvalid);
+
+        await goiDichVu.BLKiemHanMucTaoLoTrinhAsync(taiKhoanId, tuTao, dto.so_tuan, cancellationToken);
+
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var loTrinh = new lo_trinh
+        {
+            pt_id = tuTao ? null : taiKhoanId,
+            nguoi_tao_id = taiKhoanId,
+            loai_lo_trinh = dto.hoc_vien_ids.Count == 1 ? LoaiLoTrinh.don : LoaiLoTrinh.nhom,
+            ten_lo_trinh = dto.ten_lo_trinh.Trim(),
+            mo_ta = ChuanHoa(dto.mo_ta),
+            muc_tieu_id = mucTieuId,
+            ngay_bat_dau = dto.ngay_bat_dau,
+            ngay_ket_thuc = dto.ngay_bat_dau.AddDays(dto.so_tuan * 7 - 1),
+            phien_ban = 1,
+            trang_thai = TrangThaiLoTrinh.dang_hoat_dong,
+        };
+        var cacDong = TaoLich(loTrinh, dto);
+        var thanhVien = dto.hoc_vien_ids.Select(hocVienId => new lo_trinh_thanh_vien
+        {
+            lo_trinh_id = loTrinh.Id,
+            hoc_vien_id = hocVienId,
+            trang_thai = tuTao ? TrangThaiThanhVien.tham_gia : TrangThaiThanhVien.cho_chap_nhan,
+            ngay_moi = now,
+            ngay_phan_hoi = tuTao ? now : null,
+            ngay_bat_dau = tuTao ? now : null,
+        }).ToList();
+        foreach (var dong in new BaseAuditableEntity[] { loTrinh }.Concat(cacDong).Concat(thanhVien))
+        {
+            dong.MarkCreated(currentUser.UserName, now);
+        }
+
+        // Gắn ảnh trước khi lưu để tệp sai thì không tạo lộ trình dở.
+        // TODO(DB): gắn tệp chưa chung transaction với DLInsertAsync (lưu lỗi thì tệp trỏ vào lộ trình không có), và hạn
+        //   mức đếm rồi mới ghi nên hai request cùng lúc có thể vượt.
+        var anhIds = dto.bua_an.Select(b => b.anh_tep_tin_id)
+            .Concat(dto.lich_tap.SelectMany(t => t.buoi).SelectMany(b => b.bai_tap ?? []).Select(b => b.anh_tep_tin_id))
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+        await fileLienKet.BLGanAsync(
+            taiKhoanId, anhIds, nameof(LoaiDoiTuongTepTin.lo_trinh), loTrinh.Id, [MucDichAnh], cancellationToken);
+
+        await loTrinhs.DLInsertAsync(loTrinh, cacDong, thanhVien, cancellationToken);
+
+        // TODO(ROUTE): gửi thông báo lời mời cho thành viên chờ chấp nhận (issue #49); xóa nháp của người tạo (issue #48).
+        return new LoTrinhDaTaoDto(loTrinh.Id);
+    }
+
+    /// <summary>
+    /// Lộ trình mình tạo, kể cả lộ trình tự tạo, mới tạo trước. <paramref name="thang"/> dạng <c>yyyy-MM</c> lấy lộ trình có
+    /// khoảng chạy giao với tháng đó; <c>search</c>, <c>sort</c>, <c>filter</c> của <paramref name="request"/> không dùng.
+    /// </summary>
+    public async Task<TrangLoTrinhQuanLyDto> BLLayLoTrinhQuanLyAsync(
+        string? trangThai, string? thang, PagingRequest request, CancellationToken cancellationToken)
+    {
+        var taiKhoanId = TaiKhoanIdHienTai();
+        var trang = request.Normalize();
+        var (tuNgay, denNgay) = DocThang(thang);
+        var tatCa = await loTrinhs.DLFindByNguoiTaoAsync(taiKhoanId, DocTrangThai(trangThai), tuNgay, denNgay, cancellationToken);
+        var ids = tatCa.Select(l => l.Id).ToList();
+        var thanhVien = await loTrinhs.DLFindThanhVienAsync(ids, cancellationToken);
+        var choDuyet = await loTrinhs.DLCountCheckInChoDuyetAsync(thanhVien.Select(t => t.Id).ToList(), cancellationToken);
+        var theoLoTrinh = thanhVien.ToLookup(t => t.lo_trinh_id);
+        int SoChoDuyet(Guid loTrinhId) => theoLoTrinh[loTrinhId].Sum(t => choDuyet.GetValueOrDefault(t.Id));
+
+        var trongTrang = tatCa.Skip(trang.Skip).Take(trang.page_size).ToList();
+        var nguoi = await LayNguoiAsync(
+            taiKhoanId, trongTrang.SelectMany(l => theoLoTrinh[l.Id]).Select(t => t.hoc_vien_id), cancellationToken);
+        var bayGio = timeProvider.GetUtcNow();
+        var the = trongTrang.Select(l =>
+        {
+            var hienTren = theoLoTrinh[l.Id].Where(ConTrongLoTrinh).ToList();
+            return new LoTrinhQuanLyDto(
+                l.Id,
+                l.ten_lo_trinh,
+                l.loai_lo_trinh.ToString(),
+                l.trang_thai.ToString(),
+                l.pt_id is null,
+                l.ngay_bat_dau,
+                NgayKetThuc(l),
+                SoTuan(l),
+                TienDo(l, bayGio),
+                l.ly_do_dong,
+                // Không còn ai (mọi người từ chối) thì vẫn hiện người đã mời để thẻ có tên.
+                (hienTren.Count > 0 ? hienTren : theoLoTrinh[l.Id].ToList())
+                    .Select(t => ThanhVien(t, nguoi)).ToList(),
+                SoChoDuyet(l.Id));
+        }).ToList();
+
+        ThongKeQuanLyDto? thongKe = null;
+        if ((await quyenHan.BLLayQuyenHanAsync(taiKhoanId, cancellationToken)).la_pt_da_xac_minh)
+        {
+            thongKe = new ThongKeQuanLyDto(
+                thanhVien
+                    .Where(t => t.hoc_vien_id != taiKhoanId
+                        && t.trang_thai is TrangThaiThanhVien.tham_gia or TrangThaiThanhVien.da_ket_thuc)
+                    .Select(t => t.hoc_vien_id)
+                    .Distinct()
+                    .Count(),
+                tatCa.Where(l => l.pt_id is not null).Sum(l => SoChoDuyet(l.Id)),
+                await DemBuoiTapHomNayAsync(
+                    tatCa.Where(l => l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong
+                        && theoLoTrinh[l.Id].Any(t => t.trang_thai == TrangThaiThanhVien.tham_gia)).ToList(),
+                    bayGio,
+                    cancellationToken));
+        }
+
+        return new TrangLoTrinhQuanLyDto(
+            the, new PagingResult<LoTrinhQuanLyDto>(the, trang.page, trang.page_size, tatCa.Count).meta, thongKe);
+    }
+
+    /// <summary>Đầu màn chi tiết lộ trình, chỉ người quản lý gọi được.</summary>
+    public async Task<LoTrinhChiTietDto> BLXemLoTrinhAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var taiKhoanId = TaiKhoanIdHienTai();
+        var loTrinh = await LayLoTrinhQuanLyAsync(id, taiKhoanId, cancellationToken);
+        var thanhVien = await loTrinhs.DLFindThanhVienAsync([id], cancellationToken);
+        var ids = thanhVien.Select(t => t.hoc_vien_id);
+        var nguoi = await LayNguoiAsync(
+            taiKhoanId, loTrinh.pt_id is { } ptId ? ids.Append(ptId) : ids, cancellationToken);
+        var bayGio = timeProvider.GetUtcNow();
+        var lich = Lich(loTrinh, []);
+
+        return new LoTrinhChiTietDto(
+            loTrinh.Id,
+            loTrinh.ten_lo_trinh,
+            loTrinh.loai_lo_trinh.ToString(),
+            loTrinh.trang_thai.ToString(),
+            loTrinh.pt_id is null,
+            loTrinh.ngay_bat_dau,
+            NgayKetThuc(loTrinh),
+            SoTuan(loTrinh),
+            LichNhiemVuCalculator.BLTinhTuan(lich, LichNhiemVuCalculator.BLNgayVietNam(bayGio.UtcDateTime)),
+            TienDo(loTrinh, bayGio),
+            loTrinh.muc_tieu_id is { } mucTieuId ? await danhMuc.BLTimMaTheoIdAsync(mucTieuId, cancellationToken) : null,
+            loTrinh.mo_ta,
+            loTrinh.ly_do_dong,
+            loTrinh.pt_id is { } pt ? nguoi[pt] : null,
+            thanhVien.Select(t => ThanhVien(t, nguoi)).ToList());
+    }
+
+    /// <summary>
+    /// Kế hoạch đang hiệu lực hôm nay (lộ trình chưa chạy thì của ngày bắt đầu, đã qua thì của ngày cuối), chỉ người quản
+    /// lý gọi được.
+    /// </summary>
+    public async Task<KeHoachDto> BLXemKeHoachAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var taiKhoanId = TaiKhoanIdHienTai();
+        var loTrinh = await LayLoTrinhQuanLyAsync(id, taiKhoanId, cancellationToken);
+        var homNay = LichNhiemVuCalculator.BLNgayVietNam(timeProvider.GetUtcNow().UtcDateTime);
+        var ngayXem = DateOnly.FromDayNumber(
+            Math.Clamp(homNay.DayNumber, loTrinh.ngay_bat_dau.DayNumber, NgayKetThuc(loTrinh).DayNumber));
+        var dong = (await loTrinhs.DLFindLichAsync([id], cancellationToken))
+            .Where(d => d.hieu_luc_tu <= ngayXem && (d.hieu_luc_den is null || ngayXem <= d.hieu_luc_den))
+            .OrderBy(d => d.gio_du_kien)
+            .ThenBy(d => d.Id)
+            .ToList();
+
+        var buaAn = dong.Where(d => d.loai_nhiem_vu == LoaiNhiemVu.bua_an)
+            .Select(d => (Dong: d, ChiTiet: Doc<ChiTietBuaAn>(d)))
+            .ToList();
+        var buoiTap = dong.Where(d => d.loai_nhiem_vu == LoaiNhiemVu.buoi_tap)
+            .Select(d => (Dong: d, ChiTiet: Doc<ChiTietBuoiTap>(d)))
+            .ToList();
+        var anhIds = buaAn.Select(b => b.ChiTiet.anh_tep_tin_id)
+            .Concat(buoiTap.SelectMany(b => b.ChiTiet.bai_tap).Select(b => b.anh_tep_tin_id))
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+        var urls = await fileUrls.BLLayUrlsAsync(taiKhoanId, anhIds, cancellationToken);
+        string? Url(Guid? anhId) => anhId is { } a && urls.TryGetValue(a, out var url) ? url.Url : null;
+
+        return new KeHoachDto(
+            buaAn.Select(b => new BuaAnDto(
+                b.Dong.Id, b.Dong.tieu_de, Gio(b.Dong), b.ChiTiet.mo_ta, b.ChiTiet.kcal, Url(b.ChiTiet.anh_tep_tin_id))).ToList(),
+            buoiTap.GroupBy(b => b.Dong.tuan ?? 1)
+                .OrderBy(t => t.Key)
+                .Select(t => new TuanTapDto(t.Key, t
+                    .SelectMany(b => b.Dong.cac_thu_trong_tuan.Select(thu => (Thu: thu, b.Dong, b.ChiTiet)))
+                    .OrderBy(b => b.Thu)
+                    .Select(b => new BuoiTapDto(
+                        b.Dong.Id,
+                        b.Thu,
+                        b.Dong.tieu_de,
+                        Gio(b.Dong),
+                        b.ChiTiet.nhom_co,
+                        b.ChiTiet.thoi_luong_phut,
+                        b.ChiTiet.bai_tap
+                            .Select(x => new BaiTapDto(x.id, x.ten, x.so_set, x.so_lan, x.link, Url(x.anh_tep_tin_id)))
+                            .ToList()))
+                    .ToList()))
+                .ToList());
+    }
+
+    private async Task KiemTraNguoiDuocMoiAsync(Guid ptId, List<Guid> hocVienIds, CancellationToken cancellationToken)
+    {
+        await truyCap.BLKiemTraPtDaXacMinhAsync(ptId, cancellationToken);
+        var ban = await ketBans.DLFindBanIdsAsync(ptId, hocVienIds, cancellationToken);
+        if (ban.Count < hocVienIds.Count)
+        {
+            throw new BusinessRuleException("Chỉ mời được người đã là bạn bè của bạn.", BizErrorCodes.RoadmapNotFriend);
+        }
+    }
+
+    private static List<lich_nhiem_vu> TaoLich(lo_trinh loTrinh, LoTrinhTaoDto dto)
+    {
+        lich_nhiem_vu Dong(LoaiNhiemVu loai, string tieuDe, TimeOnly gio, List<int> cacThu, object? chiTiet) => new()
+        {
+            lo_trinh_id = loTrinh.Id,
+            loai_nhiem_vu = loai,
+            tieu_de = tieuDe,
+            gio_du_kien = gio,
+            cac_thu_trong_tuan = cacThu,
+            mui_gio = MuiGio,
+            chi_tiet = chiTiet is null ? "{}" : JsonSerializer.Serialize(chiTiet),
+            co_nhac = loai is LoaiNhiemVu.bua_an or LoaiNhiemVu.buoi_tap,
+            trang_thai = TrangThaiNhiemVu.dang_ap_dung,
+            hieu_luc_tu = loTrinh.ngay_bat_dau,
+        };
+
+        var cacDong = dto.bua_an
+            .Select(b => Dong(
+                LoaiNhiemVu.bua_an,
+                b.ten.Trim(),
+                LoTrinhTaoValidator.DocGio(b.gio),
+                [.. MoiNgay],
+                new ChiTietBuaAn(ChuanHoa(b.mo_ta), b.kcal, b.anh_tep_tin_id)))
+            .ToList();
+
+        foreach (var tuan in dto.lich_tap)
+        {
+            foreach (var buoi in tuan.buoi)
+            {
+                var baiTap = (buoi.bai_tap ?? [])
+                    .Select(b => new ChiTietBaiTap(
+                        Guid.CreateVersion7(), b.ten.Trim(), b.so_set, ChuanHoa(b.so_lan), ChuanHoa(b.link), b.anh_tep_tin_id))
+                    .ToList();
+                var dong = Dong(
+                    LoaiNhiemVu.buoi_tap,
+                    buoi.ten.Trim(),
+                    LoTrinhTaoValidator.DocGio(buoi.gio),
+                    [buoi.thu],
+                    new ChiTietBuoiTap(ChuanHoa(buoi.nhom_co), buoi.thoi_luong_phut, baiTap));
+                dong.tuan = tuan.tuan;
+                cacDong.Add(dong);
+            }
+        }
+
+        if (dto.can_nang_moi_tuan is { } soLan)
+        {
+            cacDong.Add(Dong(
+                LoaiNhiemVu.can_nang, "Cân nặng", GioTheoDoi,
+                [.. LichNhiemVuCalculator.BLChiaThuTrongTuan(soLan)], null));
+        }
+
+        if (dto.anh_moi_may_tuan is { } chuKy)
+        {
+            var dong = Dong(
+                LoaiNhiemVu.anh_co_the, "Ảnh cơ thể", GioTheoDoi, [.. LichNhiemVuCalculator.BLChiaThuTrongTuan(1)], null);
+            dong.chu_ky_tuan = chuKy;
+            cacDong.Add(dong);
+        }
+
+        return cacDong;
+    }
+
+    private async Task<lo_trinh> LayLoTrinhQuanLyAsync(Guid id, Guid taiKhoanId, CancellationToken cancellationToken)
+    {
+        var loTrinh = await loTrinhs.DLGetByIdAsync(id, cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy lộ trình.");
+        truyCap.BLKiemTraNguoiQuanLy(loTrinh, taiKhoanId);
+        return loTrinh;
+    }
+
+    // Hồ sơ đọc một lần cho cả nhóm; chỉ người chưa có hồ sơ mới đọc thêm họ tên của tài khoản.
+    private async Task<Dictionary<Guid, NguoiDto>> LayNguoiAsync(
+        Guid nguoiXemId, IEnumerable<Guid> taiKhoanIds, CancellationToken cancellationToken)
+    {
+        var ids = taiKhoanIds.Distinct().ToList();
+        var theoId = (await hoSos.DLFindByTaiKhoanIdsAsync(ids, cancellationToken)).ToDictionary(h => h.tai_khoan_id);
+        var urls = await fileUrls.BLLayUrlsAsync(
+            nguoiXemId, theoId.Values.Select(h => h.anh_dai_dien_tep_tin_id).OfType<Guid>().ToList(), cancellationToken);
+
+        var nguoi = new Dictionary<Guid, NguoiDto>();
+        foreach (var id in ids)
+        {
+            var hoSo = theoId.GetValueOrDefault(id);
+            // Người tự tạo có thể chưa lập hồ sơ nên chưa có tên hiển thị.
+            var ten = hoSo?.ten_hien_thi ?? await hoTens.BLDocHoTenAsync(id, cancellationToken) ?? string.Empty;
+            var anh = hoSo?.anh_dai_dien_tep_tin_id is { } anhId && urls.TryGetValue(anhId, out var url) ? url.Url : null;
+            nguoi[id] = new NguoiDto(id, ten, anh);
+        }
+
+        return nguoi;
+    }
+
+    // Đếm theo lịch chung của lộ trình (nhóm cũng một danh sách nhiệm vụ), không theo từng thành viên.
+    private async Task<int> DemBuoiTapHomNayAsync(
+        List<lo_trinh> dangChay, DateTimeOffset bayGio, CancellationToken cancellationToken)
+    {
+        var dong = (await loTrinhs.DLFindLichAsync(dangChay.Select(l => l.Id).ToList(), cancellationToken))
+            .ToLookup(d => d.lo_trinh_id);
+        var homNay = LichNhiemVuCalculator.BLNgayVietNam(bayGio.UtcDateTime);
+        var tuDau = new HoatDongThanhVien(DateTime.MinValue, null, [], []);
+        return dangChay.Sum(l => LichNhiemVuCalculator
+            .BLTinhNhiemVu(Lich(l, dong[l.Id].ToList()), tuDau, homNay, bayGio)
+            .Count(n => n.dong_lich.loai_nhiem_vu == LoaiNhiemVu.buoi_tap));
+    }
+
+    private Guid TaiKhoanIdHienTai() => currentUser.UserId ?? throw new UnauthorizedException();
+
+    internal static bool ConTrongLoTrinh(lo_trinh_thanh_vien t) => t.trang_thai
+        is TrangThaiThanhVien.cho_chap_nhan or TrangThaiThanhVien.tham_gia or TrangThaiThanhVien.da_ket_thuc;
+
+    private static ThanhVienDto ThanhVien(lo_trinh_thanh_vien t, Dictionary<Guid, NguoiDto> nguoi) =>
+        new(t.hoc_vien_id, nguoi[t.hoc_vien_id].ten_hien_thi, nguoi[t.hoc_vien_id].anh_dai_dien_url, t.trang_thai.ToString());
+
+    private static DateOnly NgayKetThuc(lo_trinh l) => l.ngay_ket_thuc ?? l.ngay_bat_dau;
+
+    private static int SoTuan(lo_trinh l) => (NgayKetThuc(l).DayNumber - l.ngay_bat_dau.DayNumber + 7) / 7;
+
+    private static LichLoTrinh Lich(lo_trinh l, IReadOnlyCollection<lich_nhiem_vu> cacDong) =>
+        new(l.ngay_bat_dau, NgayKetThuc(l), l.ngay_dong, cacDong);
+
+    private static int TienDo(lo_trinh l, DateTimeOffset bayGio) =>
+        (int)Math.Round(LichNhiemVuCalculator.BLTinhTienDo(Lich(l, []), bayGio) * 100);
+
+    private static string Gio(lich_nhiem_vu dong) => dong.gio_du_kien.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    private static T Doc<T>(lich_nhiem_vu dong) => JsonSerializer.Deserialize<T>(dong.chi_tiet)!;
+
+    private static string? ChuanHoa(string? giaTri) => string.IsNullOrWhiteSpace(giaTri) ? null : giaTri.Trim();
+
+    private static TrangThaiLoTrinh? DocTrangThai(string? giaTri)
+    {
+        if (string.IsNullOrWhiteSpace(giaTri))
+        {
+            return null;
+        }
+
+        return Enum.GetValues<TrangThaiLoTrinh>().Cast<TrangThaiLoTrinh?>().FirstOrDefault(t => t.ToString() == giaTri)
+            ?? throw new ValidationFailedException("trang_thai", "Trạng thái lộ trình không hợp lệ.");
+    }
+
+    private static (DateOnly? TuNgay, DateOnly? DenNgay) DocThang(string? thang)
+    {
+        if (string.IsNullOrWhiteSpace(thang))
+        {
+            return (null, null);
+        }
+
+        if (!DateOnly.TryParseExact(thang, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dauThang))
+        {
+            throw new ValidationFailedException("thang", "Tháng dạng yyyy-MM.");
+        }
+
+        return (dauThang, dauThang.AddMonths(1).AddDays(-1));
+    }
+}

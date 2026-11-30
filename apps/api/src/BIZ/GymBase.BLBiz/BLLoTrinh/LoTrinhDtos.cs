@@ -1,0 +1,115 @@
+using GymBase.Base.Paging;
+
+namespace GymBase.BLBiz.BLLoTrinh;
+
+/// <summary>
+/// Body của <c>POST /lo-trinh</c> (quy tắc: <see cref="LoTrinhTaoValidator"/>). Giờ dạng <c>HH:mm</c>, giờ Việt Nam.
+/// <see cref="hoc_vien_ids"/> chỉ gồm chính người gọi là lộ trình tự tạo; loại đơn hay nhóm suy từ số người.
+/// </summary>
+// TODO(ROUTE): nhận ảnh bìa và lời nhắn cho học viên khi PT-02 có hai ô này (spec #44, story 9).
+public sealed class LoTrinhTaoDto
+{
+    public string ten_lo_trinh { get; init; } = string.Empty;
+
+    /// <summary>Mã trong danh mục <c>muc_tieu_tap_luyen</c>.</summary>
+    public string muc_tieu { get; init; } = string.Empty;
+
+    public DateOnly ngay_bat_dau { get; init; }
+
+    public int so_tuan { get; init; }
+
+    /// <summary>Ghi chú cho học viên.</summary>
+    public string? mo_ta { get; init; }
+
+    public List<Guid> hoc_vien_ids { get; init; } = [];
+
+    /// <summary>Các bữa ăn lặp mỗi ngày.</summary>
+    public List<BuaAnTaoDto> bua_an { get; init; } = [];
+
+    /// <summary>Lịch tập từng tuần; tuần vắng mặt thì không có buổi tập. Lưu rồi thì các tuần độc lập.</summary>
+    public List<TuanTapTaoDto> lich_tap { get; init; } = [];
+
+    /// <summary>Số lần cân mỗi tuần (1 đến 3); null là không theo dõi.</summary>
+    public int? can_nang_moi_tuan { get; init; }
+
+    /// <summary>Chu kỳ chụp ảnh cơ thể tính bằng tuần (1, 2 hoặc 4); null là không theo dõi.</summary>
+    public int? anh_moi_may_tuan { get; init; }
+}
+
+public sealed record BuaAnTaoDto(string ten, string gio, string? mo_ta, int? kcal, Guid? anh_tep_tin_id);
+
+public sealed record TuanTapTaoDto(int tuan, List<BuoiTapTaoDto> buoi);
+
+/// <summary><c>thu</c> từ 1 (Thứ Hai) đến 7 (Chủ nhật).</summary>
+public sealed record BuoiTapTaoDto(
+    int thu, string ten, string gio, string? nhom_co, int? thoi_luong_phut, List<BaiTapTaoDto>? bai_tap);
+
+public sealed record BaiTapTaoDto(string ten, int so_set, string? so_lan, string? link, Guid? anh_tep_tin_id);
+
+public sealed record LoTrinhDaTaoDto(Guid id);
+
+/// <summary>Một người trong lộ trình. <c>trang_thai</c> là trạng thái thành viên.</summary>
+public sealed record ThanhVienDto(Guid tai_khoan_id, string ten_hien_thi, string? anh_dai_dien_url, string trang_thai);
+
+public sealed record NguoiDto(Guid tai_khoan_id, string ten_hien_thi, string? anh_dai_dien_url);
+
+/// <summary>Thẻ lộ trình ở "Lộ trình tôi quản lý". <c>tien_do</c> từ 0 đến 100 theo thời gian.</summary>
+// TODO(ROUTE): thêm nhiệm vụ tiếp theo và cảnh báo quá hạn khi có nhiệm vụ hôm nay và check-in (issue #50, #51).
+public sealed record LoTrinhQuanLyDto(
+    Guid id,
+    string ten_lo_trinh,
+    string loai_lo_trinh,
+    string trang_thai,
+    bool tu_tao,
+    DateOnly ngay_bat_dau,
+    DateOnly ngay_ket_thuc,
+    int so_tuan,
+    int tien_do,
+    string? ly_do_dong,
+    IReadOnlyList<ThanhVienDto> thanh_vien,
+    int so_check_in_cho_duyet);
+
+/// <summary>Ba ô thống kê, tính trên cả danh sách đang lọc chứ không chỉ trang đang trả.</summary>
+public sealed record ThongKeQuanLyDto(int so_hoc_vien, int so_check_in_cho_duyet, int so_buoi_tap_hom_nay);
+
+/// <summary><c>thong_ke</c> null với người chưa phải PT đã xác minh.</summary>
+public sealed record TrangLoTrinhQuanLyDto(
+    IReadOnlyList<LoTrinhQuanLyDto> data, PagingMeta meta, ThongKeQuanLyDto? thong_ke);
+
+/// <summary>Đầu màn chi tiết lộ trình. <c>pt</c> null là lộ trình tự tạo.</summary>
+public sealed record LoTrinhChiTietDto(
+    Guid id,
+    string ten_lo_trinh,
+    string loai_lo_trinh,
+    string trang_thai,
+    bool tu_tao,
+    DateOnly ngay_bat_dau,
+    DateOnly ngay_ket_thuc,
+    int so_tuan,
+    int tuan_hien_tai,
+    int tien_do,
+    string? muc_tieu,
+    string? mo_ta,
+    string? ly_do_dong,
+    NguoiDto? pt,
+    IReadOnlyList<ThanhVienDto> thanh_vien);
+
+/// <summary>Kế hoạch đang hiệu lực: bữa ăn xếp theo giờ, lịch tập theo tuần.</summary>
+public sealed record KeHoachDto(IReadOnlyList<BuaAnDto> bua_an, IReadOnlyList<TuanTapDto> lich_tap);
+
+public sealed record BuaAnDto(Guid id, string ten, string gio, string? mo_ta, int? kcal, string? anh_url);
+
+public sealed record TuanTapDto(int tuan, IReadOnlyList<BuoiTapDto> buoi);
+
+public sealed record BuoiTapDto(
+    Guid id, int thu, string ten, string gio, string? nhom_co, int? thoi_luong_phut, IReadOnlyList<BaiTapDto> bai_tap);
+
+public sealed record BaiTapDto(Guid id, string ten, int so_set, string? so_lan, string? link, string? anh_url);
+
+/// <summary>Nội dung <c>lich_nhiem_vu.chi_tiet</c> của bữa ăn.</summary>
+internal sealed record ChiTietBuaAn(string? mo_ta, int? kcal, Guid? anh_tep_tin_id);
+
+/// <summary>Nội dung <c>lich_nhiem_vu.chi_tiet</c> của buổi tập.</summary>
+internal sealed record ChiTietBuoiTap(string? nhom_co, int? thoi_luong_phut, List<ChiTietBaiTap> bai_tap);
+
+internal sealed record ChiTietBaiTap(Guid id, string ten, int so_set, string? so_lan, string? link, Guid? anh_tep_tin_id);

@@ -57,6 +57,11 @@ public sealed class InMemoryHoSoNguoiDungRepository(
     public Task<ho_so_nguoi_dung?> DLFindByTaiKhoanIdAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
         Task.FromResult(hoSoStore.Find(taiKhoanId) is { } hoSo ? Copy(hoSo) : null);
 
+    public Task<IReadOnlyList<ho_so_nguoi_dung>> DLFindByTaiKhoanIdsAsync(
+        IReadOnlyCollection<Guid> taiKhoanIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ho_so_nguoi_dung>>(
+            taiKhoanIds.Select(hoSoStore.Find).OfType<ho_so_nguoi_dung>().Select(Copy).ToList());
+
     public Task<ho_so_pt?> DLFindPtByTaiKhoanIdAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
         Task.FromResult(hoSoStore.FindPt(taiKhoanId) is { } hoSoPt ? Copy(hoSoPt) : null);
 

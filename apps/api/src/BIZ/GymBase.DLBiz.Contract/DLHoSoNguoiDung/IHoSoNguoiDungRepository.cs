@@ -11,6 +11,10 @@ public interface IHoSoNguoiDungRepository
     /// <summary>Hồ sơ của tài khoản; null nếu tài khoản chưa chọn nhóm.</summary>
     Task<ho_so_nguoi_dung?> DLFindByTaiKhoanIdAsync(Guid taiKhoanId, CancellationToken cancellationToken);
 
+    /// <summary>Hồ sơ của nhiều tài khoản; tài khoản chưa có hồ sơ thì vắng mặt.</summary>
+    Task<IReadOnlyList<ho_so_nguoi_dung>> DLFindByTaiKhoanIdsAsync(
+        IReadOnlyCollection<Guid> taiKhoanIds, CancellationToken cancellationToken);
+
     /// <summary>Phần PT của hồ sơ; null nếu tài khoản chưa từng chọn <c>pt</c> hoặc <c>ca_hai</c>.</summary>
     Task<ho_so_pt?> DLFindPtByTaiKhoanIdAsync(Guid taiKhoanId, CancellationToken cancellationToken);
 

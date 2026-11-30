@@ -1,0 +1,85 @@
+using System.Globalization;
+using FluentValidation;
+using GymBase.Base.Validation;
+
+namespace GymBase.BLBiz.BLLoTrinh;
+
+/// <summary>
+/// Quy tắc dữ liệu nhập của <see cref="LoTrinhTaoDto"/> không cần đọc database. Mã mục tiêu, bạn bè, quyền PT và hạn mức do
+/// <see cref="LoTrinhService"/> kiểm sau bước này.
+/// </summary>
+public sealed class LoTrinhTaoValidator : AppValidator<LoTrinhTaoDto>
+{
+    public const int SoTuanNhoNhat = 4;
+    public const int SoTuanLonNhat = 24;
+    public const int BuaAnToiDa = 6;
+    private const int ThanhVienToiDa = 100;
+    private const int BaiTapToiDa = 30;
+
+    public LoTrinhTaoValidator(TimeProvider timeProvider)
+    {
+        RuleFor(x => x.ten_lo_trinh).NotEmpty().WithMessage("Nhập tên lộ trình.").MaximumLength(100);
+        RuleFor(x => x.muc_tieu).NotEmpty().WithMessage("Chọn mục tiêu.");
+        RuleFor(x => x.mo_ta).MaximumLength(300);
+        RuleFor(x => x.so_tuan).InclusiveBetween(SoTuanNhoNhat, SoTuanLonNhat)
+            .WithMessage($"Số tuần từ {SoTuanNhoNhat} đến {SoTuanLonNhat}.");
+
+        // Chặn trên để ngày kết thúc không tràn kiểu DateOnly.
+        RuleFor(x => x.ngay_bat_dau)
+            .Must(ngay => ngay >= LichNhiemVuCalculator.BLNgayVietNam(timeProvider.GetUtcNow().UtcDateTime))
+            .WithMessage("Ngày bắt đầu từ hôm nay trở đi.")
+            .Must(ngay => ngay.Year < 3000).WithMessage("Ngày bắt đầu không hợp lệ.");
+
+        RuleFor(x => x.hoc_vien_ids).NotEmpty().WithMessage("Chọn ít nhất một học viên.")
+            .Must(ids => ids.Count <= ThanhVienToiDa).WithMessage($"Tối đa {ThanhVienToiDa} học viên.")
+            .Must(ids => ids.Distinct().Count() == ids.Count).WithMessage("Danh sách học viên bị trùng.");
+
+        RuleFor(x => x.can_nang_moi_tuan).InclusiveBetween(1, 3);
+        RuleFor(x => x.anh_moi_may_tuan).Must(chuKy => chuKy is null or 1 or 2 or 4).WithMessage("Chu kỳ chụp ảnh là 1, 2 hoặc 4 tuần.");
+
+        RuleFor(x => x.bua_an).NotNull().Must(bua => bua.Count <= BuaAnToiDa).WithMessage($"Tối đa {BuaAnToiDa} bữa.");
+        RuleForEach(x => x.bua_an).ChildRules(bua =>
+        {
+            bua.RuleFor(b => b.ten).NotEmpty().MaximumLength(40);
+            bua.RuleFor(b => b.gio).Must(LaGio).WithMessage("Giờ dạng HH:mm.");
+            bua.RuleFor(b => b.mo_ta).MaximumLength(300);
+            bua.RuleFor(b => b.kcal).InclusiveBetween(0, 9999);
+        });
+
+        RuleFor(x => x.lich_tap).NotNull()
+            .Must(tuan => tuan.Select(t => t.tuan).Distinct().Count() == tuan.Count).WithMessage("Lịch tập bị trùng tuần.");
+        RuleFor(x => x).Must(x => x.lich_tap is null || x.lich_tap.All(t => t.tuan >= 1 && t.tuan <= x.so_tuan))
+            .OverridePropertyName(nameof(LoTrinhTaoDto.lich_tap)).WithMessage("Tuần tập nằm ngoài lộ trình.");
+        RuleForEach(x => x.lich_tap).ChildRules(tuan =>
+        {
+            tuan.RuleFor(t => t.buoi).NotNull()
+                .Must(buoi => buoi.Select(b => b.thu).Distinct().Count() == buoi.Count).WithMessage("Mỗi thứ chỉ một buổi tập.");
+            tuan.RuleForEach(t => t.buoi).ChildRules(buoi =>
+            {
+                buoi.RuleFor(b => b.thu).InclusiveBetween(1, 7);
+                buoi.RuleFor(b => b.ten).NotEmpty().MaximumLength(60);
+                buoi.RuleFor(b => b.gio).Must(LaGio).WithMessage("Giờ dạng HH:mm.");
+                buoi.RuleFor(b => b.nhom_co).MaximumLength(100);
+                buoi.RuleFor(b => b.thoi_luong_phut).InclusiveBetween(1, 600);
+                buoi.RuleFor(b => b.bai_tap).Must(bai => bai is null || bai.Count <= BaiTapToiDa)
+                    .WithMessage($"Tối đa {BaiTapToiDa} bài tập mỗi buổi.");
+                buoi.RuleForEach(b => b.bai_tap).ChildRules(bai =>
+                {
+                    bai.RuleFor(b => b.ten).NotEmpty().WithMessage("Nhập tên bài tập.").MaximumLength(100);
+                    bai.RuleFor(b => b.so_set).InclusiveBetween(1, 99);
+                    bai.RuleFor(b => b.so_lan).MaximumLength(40);
+                    bai.RuleFor(b => b.link).MaximumLength(500).Must(LaLinkHttps).WithMessage("Link phải bắt đầu bằng https.");
+                });
+            });
+        });
+    }
+
+    /// <summary>Đọc giờ <c>HH:mm</c> đã qua validator.</summary>
+    internal static TimeOnly DocGio(string gio) => TimeOnly.ParseExact(gio, "HH:mm", CultureInfo.InvariantCulture);
+
+    private static bool LaGio(string? gio) =>
+        TimeOnly.TryParseExact(gio, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+
+    private static bool LaLinkHttps(string? link) =>
+        string.IsNullOrWhiteSpace(link) || (Uri.TryCreate(link.Trim(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps);
+}

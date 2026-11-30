@@ -1,8 +1,12 @@
 using GymBase.DLBiz.Contract;
 using GymBase.DLBiz.Contract.DLChiSoCoThe;
+using GymBase.DLBiz.Contract.DLGoiDichVu;
+using GymBase.DLBiz.Contract.DLLoTrinh;
 using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
 using GymBase.DLBiz.Contract.DLKetBan;
 using GymBase.DLBiz.MySql.DLChiSoCoThe;
+using GymBase.DLBiz.MySql.DLGoiDichVu;
+using GymBase.DLBiz.MySql.DLLoTrinh;
 using GymBase.DLBiz.MySql.DLHoSoNguoiDung;
 using GymBase.DLBiz.MySql.DLKetBan;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +26,8 @@ public static class BizDataExtensions
         services.AddScoped<IHoSoNguoiDungRepository, HoSoNguoiDungRepository>();
         services.AddScoped<IChiSoCoTheRepository, ChiSoCoTheRepository>();
         services.AddScoped<IKetBanRepository, KetBanRepository>();
+        services.AddScoped<ILoTrinhRepository, LoTrinhRepository>();
+        services.AddScoped<IGoiDichVuRepository, GoiDichVuRepository>();
         return services;
     }
 }

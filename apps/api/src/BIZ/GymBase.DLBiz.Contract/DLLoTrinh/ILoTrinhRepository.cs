@@ -1,0 +1,41 @@
+using GymBase.Entities.Biz;
+using GymBase.Entities.Biz.Enums;
+
+namespace GymBase.DLBiz.Contract.DLLoTrinh;
+
+/// <summary>Đọc và ghi lộ trình cùng thành viên và lịch nhiệm vụ.</summary>
+public interface ILoTrinhRepository
+{
+    /// <summary>Ghi lộ trình, lịch nhiệm vụ và thành viên trong một transaction.</summary>
+    Task DLInsertAsync(
+        lo_trinh loTrinh,
+        IReadOnlyCollection<lich_nhiem_vu> cacDong,
+        IReadOnlyCollection<lo_trinh_thanh_vien> thanhVien,
+        CancellationToken cancellationToken);
+
+    Task<lo_trinh?> DLGetByIdAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Lộ trình do <paramref name="nguoiTaoId"/> tạo, mới tạo trước. Có <paramref name="tuNgay"/>, <paramref name="denNgay"/>
+    /// thì chỉ lấy lộ trình có khoảng chạy giao với khoảng đó.
+    /// </summary>
+    Task<IReadOnlyList<lo_trinh>> DLFindByNguoiTaoAsync(
+        Guid nguoiTaoId, TrangThaiLoTrinh? trangThai, DateOnly? tuNgay, DateOnly? denNgay, CancellationToken cancellationToken);
+
+    /// <summary>Thành viên của các lộ trình, theo thứ tự được mời.</summary>
+    Task<IReadOnlyList<lo_trinh_thanh_vien>> DLFindThanhVienAsync(
+        IReadOnlyCollection<Guid> loTrinhIds, CancellationToken cancellationToken);
+
+    /// <summary>Mọi dòng lịch của các lộ trình, gồm cả dòng đã đóng.</summary>
+    Task<IReadOnlyList<lich_nhiem_vu>> DLFindLichAsync(IReadOnlyCollection<Guid> loTrinhIds, CancellationToken cancellationToken);
+
+    /// <summary>Số check-in đang chờ duyệt theo từng thành viên; thành viên không có thì vắng mặt.</summary>
+    Task<IReadOnlyDictionary<Guid, int>> DLCountCheckInChoDuyetAsync(
+        IReadOnlyCollection<Guid> thanhVienIds, CancellationToken cancellationToken);
+
+    /// <summary>Số lộ trình đang hoạt động mà PT đang phụ trách.</summary>
+    Task<int> DLCountPtDangHoatDongAsync(Guid ptId, CancellationToken cancellationToken);
+
+    /// <summary>Số lộ trình tự tạo của tài khoản, tính cả lộ trình đã đóng.</summary>
+    Task<int> DLCountTuTaoAsync(Guid taiKhoanId, CancellationToken cancellationToken);
+}

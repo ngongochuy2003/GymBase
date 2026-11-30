@@ -18,6 +18,12 @@ public static class BizErrorCodes
     /// <summary>400: mã danh mục không tồn tại hoặc đã bị ẩn.</summary>
     public const string CategoryInvalid = "CATEGORY_INVALID";
 
+    /// <summary>422: mời người chưa phải bạn bè đã chấp nhận kết bạn vào lộ trình.</summary>
+    public const string RoadmapNotFriend = "ROADMAP_NOT_FRIEND";
+
+    /// <summary>422: gói của tài khoản không cho tạo thêm lộ trình.</summary>
+    public const string RoadmapQuotaExceeded = "ROADMAP_QUOTA_EXCEEDED";
+
     /// <summary>400: vai trò sử dụng không hợp lệ, hoặc gửi thông tin PT khi không phải PT.</summary>
     public const string RoleInvalid = "ROLE_INVALID";
 }

@@ -1,17 +1,29 @@
 using GymBase.Base.Auth;
 using GymBase.Base.Exceptions;
+using GymBase.Entities.Biz;
 
 namespace GymBase.BLBiz.BLTruyCap;
 
-// TODO(PT): thêm kiểm tra quyền trên dữ liệu học viên theo lo_trinh_thanh_vien khi làm API lộ trình (chờ chốt các giá trị
-//   của pham_vi_chia_se); nối vào các endpoint PT quản lý học viên.
+// TODO(PT): thêm "được đọc dữ liệu của thành viên này" khi có API check-in và tiến độ (issue #51 đến #55).
 /// <summary>
-/// Quyền trên từng bản ghi. Hiện chỉ còn kiểm PT đã xác minh; phần theo quan hệ PT và học viên chờ API lộ trình.
+/// Quyền trên từng bản ghi: PT đã xác minh và người quản lý lộ trình; quyền đọc dữ liệu học viên chưa có.
 /// Hàm nhận id người gọi từ nơi tin được (token, bản ghi trong DB), không bao giờ từ body request.
 /// Thiết kế: docs/api/phan-quyen.md.
 /// </summary>
 public sealed class TruyCapService(IQuyenHanProvider quyenHan)
 {
+    /// <summary>Người quản lý lộ trình là người tạo. <paramref name="loTrinh"/> là bản ghi đã đọc từ database.</summary>
+    public bool BLLaNguoiQuanLy(lo_trinh loTrinh, Guid taiKhoanId) => loTrinh.nguoi_tao_id == taiKhoanId;
+
+    /// <exception cref="ForbiddenException">Không phải người quản lý lộ trình.</exception>
+    public void BLKiemTraNguoiQuanLy(lo_trinh loTrinh, Guid taiKhoanId)
+    {
+        if (!BLLaNguoiQuanLy(loTrinh, taiKhoanId))
+        {
+            throw new ForbiddenException("Chỉ người quản lý lộ trình xem được.");
+        }
+    }
+
     /// <exception cref="ForbiddenException"><see cref="BizErrorCodes.PtNotVerified"/>: chưa phải PT đã xác minh.</exception>
     public async Task BLKiemTraPtDaXacMinhAsync(Guid ptId, CancellationToken cancellationToken)
     {

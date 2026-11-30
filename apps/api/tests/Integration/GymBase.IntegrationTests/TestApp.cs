@@ -91,6 +91,8 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<IChiSoCoTheRepository, InMemoryChiSoCoTheRepository>();
             
             builder.Services.AddScoped<IKetBanRepository, InMemoryKetBanRepository>();
+            builder.Services.AddScoped<DLBiz.Contract.DLLoTrinh.ILoTrinhRepository, InMemoryLoTrinhRepository>();
+            builder.Services.AddScoped<DLBiz.Contract.DLGoiDichVu.IGoiDichVuRepository, InMemoryGoiDichVuRepository>();
 
             builder.Services.AddDIBusiness();
             builder.Services.AddScoped<IDanhMucRepository, InMemoryDanhMucRepository>();
