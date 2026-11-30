@@ -1,5 +1,8 @@
 # Phân quyền
 
+> **Dự định đổi (27/11/2026):** `ket_noi_pt` không còn được dùng và sẽ xóa; quyền PT trên dữ liệu học viên sẽ dựa vào thành viên lộ trình.
+> Phần dưới mô tả code hiện tại, xem thiết kế mới ở [12-thay-doi-schema.md](../../database/diagrams/12-thay-doi-schema.md) phần B mục 5.
+
 > **Trạng thái:** phần nền đã làm: policy theo hồ sơ, hàm kiểm tra quyền trên dữ liệu học viên, endpoint `GET /auth/quyen-han`.
 > Chưa có endpoint nghiệp vụ nào dùng chúng (chưa có CRUD cho bảng Biz). Đăng nhập và token: [xac-thuc.md](xac-thuc.md).
 
