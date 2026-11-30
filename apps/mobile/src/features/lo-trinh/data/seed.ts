@@ -32,7 +32,7 @@ const ptTranDucAnh = nguoi('pt-1', 'Trần Đức Anh', 33);
 /**
  * Dữ liệu mẫu cho màn Lộ trình; ngày tính theo `homNay` để màn luôn có dữ liệu ở tháng hiện tại.
  */
-// TODO(ROUTE): thay bằng API lộ trình (danh sách của tôi, danh sách tôi quản lý) khi backend có bảng lộ trình; bỏ file seed này.
+// TODO(ROUTE): chỉ còn cho nhiệm vụ, check-in và tiến độ chưa có API (issue #50 đến #55); nối xong thì bỏ file seed này.
 export function taoDuLieuMau(homNay: Date): {
   cuaToi: LoTrinhCuaToi[];
   quanLy: LoTrinhQuanLy[];

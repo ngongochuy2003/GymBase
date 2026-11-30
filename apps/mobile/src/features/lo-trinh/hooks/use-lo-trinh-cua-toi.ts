@@ -26,14 +26,19 @@ export function useLoTrinhChiTiet(id: string | undefined) {
   });
 }
 
-/** Chi tiết lời mời (HV-01a): thông tin lộ trình, kế hoạch và trạng thái của chính người xem. */
-export function useLoiMoi(id: string | undefined) {
-  const chiTiet = useLoTrinhChiTiet(id);
-  const keHoach = useQuery({
+/** Kế hoạch ăn, lịch tập và theo dõi định kỳ của một lộ trình. */
+export function useKeHoachLoTrinh(id: string | undefined) {
+  return useQuery({
     queryKey: ['lo-trinh', 'ke-hoach', id],
     queryFn: () => loTrinhApi.keHoach(id!),
     enabled: Boolean(id),
   });
+}
+
+/** Chi tiết lời mời (HV-01a): thông tin lộ trình, kế hoạch và trạng thái của chính người xem. */
+export function useLoiMoi(id: string | undefined) {
+  const chiTiet = useLoTrinhChiTiet(id);
+  const keHoach = useKeHoachLoTrinh(id);
   const dto = chiTiet.data;
   return {
     duLieu:

@@ -1,14 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
-import {
-  loTrinhApi,
-  thanhKeHoach,
-  thanhLoTrinhChiTiet,
-  thanhPt,
-  thanhThanhVien,
-} from '../api/lo-trinh-api';
+import { thanhKeHoach, thanhLoTrinhChiTiet, thanhPt, thanhThanhVien } from '../api/lo-trinh-api';
 import { useLoTrinhDaDong } from '../data/dong-lo-trinh-store';
 import type { ChiTietQuanLy } from '../types';
 import { useChiTietQuanLy } from './use-lo-trinh';
+import { useKeHoachLoTrinh, useLoTrinhChiTiet } from './use-lo-trinh-cua-toi';
 
 /**
  * Chi tiết lộ trình của PT-03: đầu màn và tab Kế hoạch đọc từ API. Ba tab còn lại chưa có API nên lấy dữ liệu mẫu khi id
@@ -17,16 +11,8 @@ import { useChiTietQuanLy } from './use-lo-trinh';
 // TODO(ROUTE): công việc hôm nay (issue #50), check-in (#52), tiến độ (#55), đóng lộ trình (#56) lấy từ API; bỏ phần ghép
 //   dữ liệu mẫu.
 export function useChiTietQuanLyApi(id: string | undefined) {
-  const chiTiet = useQuery({
-    queryKey: ['lo-trinh', 'chi-tiet', id],
-    queryFn: () => loTrinhApi.chiTiet(id!),
-    enabled: Boolean(id),
-  });
-  const keHoach = useQuery({
-    queryKey: ['lo-trinh', 'ke-hoach', id],
-    queryFn: () => loTrinhApi.keHoach(id!),
-    enabled: Boolean(id),
-  });
+  const chiTiet = useLoTrinhChiTiet(id);
+  const keHoach = useKeHoachLoTrinh(id);
   const mau = useChiTietQuanLy(id);
   const dong = useLoTrinhDaDong()[id ?? ''];
 

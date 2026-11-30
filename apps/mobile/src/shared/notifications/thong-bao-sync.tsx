@@ -21,7 +21,11 @@ export function ThongBaoSync() {
 
   useEffect(() => {
     let dangChay = true;
-    const lamMoi = () => void client.invalidateQueries({ queryKey: THONG_BAO_QUERY_KEY });
+    const lamMoi = () => {
+      void client.invalidateQueries({ queryKey: THONG_BAO_QUERY_KEY });
+      // Lời mời và câu trả lời lời mời đến bằng thông báo, nên tải lại cả dữ liệu lộ trình.
+      void client.invalidateQueries({ queryKey: ['lo-trinh'] });
+    };
     // Các lần đồng bộ đến chồng nhau (vào app, foreground, token đổi) được gộp, tránh nhiều request đăng ký cùng lúc.
     const dongBoMotLan = gopLanGoi(() => dongBoThietBiAsync());
     const dongBo = () => void dongBoMotLan();

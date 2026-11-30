@@ -4,7 +4,6 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { ApiError } from '@/core/api/api-error';
 import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
@@ -13,6 +12,7 @@ import { HopThoaiLoiMoi } from '../components/hop-thoai-loi-moi';
 import { KhungThe } from '../components/khung-the';
 import { TabKeHoach } from '../components/quan-ly/tab-ke-hoach';
 import { useLoiMoi, useTraLoiLoiMoi, type TraLoiLoiMoi } from '../hooks/use-lo-trinh-cua-toi';
+import { laKhongXemDuoc } from '../utils/loi-xem';
 import { ngayNganGon } from '../utils/ngay';
 
 /**
@@ -45,14 +45,15 @@ export function LoiMoiLoTrinhScreen({ id }: { id?: string }) {
     </View>
   );
 
-  if (!duLieu) {
+  // Mất quyền xem (lời mời vừa bị hủy) thì bỏ cả dữ liệu cũ còn trong cache.
+  if (!duLieu || laKhongXemDuoc(loi)) {
     return (
       <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
         {dau}
         <View className="items-center gap-3 p-8">
           {dangTai ? (
             <Text variant="muted">Đang tải…</Text>
-          ) : !loi || (loi instanceof ApiError && (loi.status === 403 || loi.status === 404)) ? (
+          ) : !loi || laKhongXemDuoc(loi) ? (
             <Text variant="muted">Không tìm thấy lời mời.</Text>
           ) : (
             <>
