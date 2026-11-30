@@ -22,4 +22,27 @@ public interface IFileLienKet
         Guid doiTuongId,
         IReadOnlyCollection<string> mucDichChoPhep,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Như <see cref="BLGanAsync"/> nhưng nhận thêm file đang gắn vào <paramref name="nguon"/>, để chuyển file từ bản nháp sang
+    /// đối tượng thật hoặc lưu lại chính bản nháp đó.
+    /// </summary>
+    Task BLGanLaiAsync(
+        Guid nguoiDungId,
+        IReadOnlyCollection<Guid> fileIds,
+        string loaiDoiTuong,
+        Guid doiTuongId,
+        IReadOnlyCollection<string> mucDichChoPhep,
+        DoiTuongTep nguon,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Gỡ khỏi <paramref name="doiTuong"/> mọi file mang <paramref name="mucDich"/> không nằm trong <paramref name="giuLaiIds"/>.
+    /// File gỡ ra trở về trạng thái chưa gắn, để job dọn file xóa nếu không được dùng lại.
+    /// </summary>
+    Task BLGoAsync(
+        DoiTuongTep doiTuong, string mucDich, IReadOnlyCollection<Guid> giuLaiIds, CancellationToken ct = default);
 }
+
+/// <summary>Đối tượng sở hữu file: <c>tep_tin.loai_doi_tuong</c> (snake_case) và <c>doi_tuong_id</c>.</summary>
+public sealed record DoiTuongTep(string Loai, Guid Id);

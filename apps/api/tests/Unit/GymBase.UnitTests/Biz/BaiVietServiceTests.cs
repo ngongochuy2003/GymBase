@@ -25,6 +25,15 @@ internal sealed class FakeFileLienKet : IFileLienKet
         Calls.Add((nguoiDungId, fileIds, loaiDoiTuong, doiTuongId, mucDichChoPhep));
         return Task.CompletedTask;
     }
+
+    public Task BLGanLaiAsync(
+        Guid nguoiDungId, IReadOnlyCollection<Guid> fileIds, string loaiDoiTuong, Guid doiTuongId,
+        IReadOnlyCollection<string> mucDichChoPhep, DoiTuongTep nguon, CancellationToken ct = default) =>
+        BLGanAsync(nguoiDungId, fileIds, loaiDoiTuong, doiTuongId, mucDichChoPhep, ct);
+
+    public Task BLGoAsync(
+        DoiTuongTep doiTuong, string mucDich, IReadOnlyCollection<Guid> giuLaiIds, CancellationToken ct = default) =>
+        Task.CompletedTask;
 }
 
 internal sealed class FakeFileUrlProvider : IFileUrlProvider

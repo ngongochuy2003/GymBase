@@ -25,6 +25,9 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
             db.Add(loTrinh);
             db.AddRange(cacDong);
             db.AddRange(thanhVien);
+            db.RemoveRange(await db.Set<lo_trinh_nhap>()
+                .Where(n => n.nguoi_tao_id == loTrinh.nguoi_tao_id)
+                .ToListAsync(cancellationToken));
 
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);

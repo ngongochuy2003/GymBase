@@ -419,6 +419,129 @@ public sealed class LoTrinhTests : IAsyncLifetime
         Assert.Empty(Bang<lo_trinh>().All());
     }
 
+    private async Task LuuNhap(Guid nguoi, object duLieu, params Guid[] anhIds)
+    {
+        var response = await Client(nguoi).PutAsJsonAsync($"{LoTrinh}/nhap", new { du_lieu = duLieu, anh_tep_tin_ids = anhIds });
+        Assert.True(response.StatusCode == HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
+    }
+
+    private Task<JsonElement> DocNhap(Guid nguoi) => Doc(nguoi, "/nhap");
+
+    private Guid TaoTep(Guid chu)
+    {
+        var tep = new tep_tin
+        {
+            nguoi_tai_len_id = chu,
+            muc_dich = "lo_trinh",
+            loai_mime = "image/jpeg",
+            s3_bucket = "FAKE",
+            s3_key = $"lo_trinh/{Guid.NewGuid()}.jpg",
+            trang_thai = TrangThaiTepTin.da_tai_len,
+        };
+        Bang<tep_tin>().TryAdd(tep);
+        return tep.Id;
+    }
+
+    [Fact]
+    public async Task Nhap_luu_ghi_de_va_moi_nguoi_chi_thay_nhap_cua_minh()
+    {
+        Assert.Equal(JsonValueKind.Null, (await DocNhap(_pt)).GetProperty("du_lieu").ValueKind);
+
+        await LuuNhap(_pt, new { ten = "Nháp đầu" });
+        await LuuNhap(_pt, new { ten = "Nháp sau" });
+
+        Assert.Equal("Nháp sau", (await DocNhap(_pt)).GetProperty("du_lieu").GetProperty("ten").GetString());
+        Assert.Single(Bang<lo_trinh_nhap>().All());
+        Assert.Equal(JsonValueKind.Null, (await DocNhap(_hocVien)).GetProperty("du_lieu").ValueKind);
+    }
+
+    [Fact]
+    public async Task Xoa_nhap_chi_xoa_cua_nguoi_goi_va_goi_lai_khong_loi()
+    {
+        await LuuNhap(_pt, new { ten = "Của PT" });
+        await LuuNhap(_hocVien, new { ten = "Của học viên" });
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Client(_pt).DeleteAsync($"{LoTrinh}/nhap")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Client(_pt).DeleteAsync($"{LoTrinh}/nhap")).StatusCode);
+
+        Assert.Equal(JsonValueKind.Null, (await DocNhap(_pt)).GetProperty("du_lieu").ValueKind);
+        Assert.Equal("Của học viên", (await DocNhap(_hocVien)).GetProperty("du_lieu").GetProperty("ten").GetString());
+    }
+
+    [Theory]
+    [InlineData("""{ "anh_tep_tin_ids": [] }""")]
+    [InlineData("""{ "du_lieu": "chuỗi", "anh_tep_tin_ids": [] }""")]
+    [InlineData("""{ "du_lieu": {}, "anh_tep_tin_ids": null }""")]
+    public async Task Nhap_khong_phai_doi_tuong_json_thi_400(string body)
+    {
+        var response = await Client(_pt).PutAsync(
+            $"{LoTrinh}/nhap", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Anh_cua_nhap_gan_vao_nhap_luu_lai_duoc_va_anh_bo_ra_thi_duoc_go()
+    {
+        var giu = TaoTep(_pt);
+        var bo = TaoTep(_pt);
+        await LuuNhap(_pt, new { ten = "1" }, giu, bo);
+        var nhapId = Assert.Single(Bang<lo_trinh_nhap>().All()).Id;
+        var daGan = Bang<tep_tin>().Find(giu)!;
+        Assert.Equal((LoaiDoiTuongTepTin.lo_trinh_nhap, nhapId), (daGan.loai_doi_tuong!.Value, daGan.doi_tuong_id!.Value));
+
+        await LuuNhap(_pt, new { ten = "2" }, giu);
+
+        var anh = Assert.Single((await DocNhap(_pt)).GetProperty("anh").EnumerateArray().ToList());
+        Assert.Equal(giu, anh.GetProperty("tep_tin_id").GetGuid());
+        Assert.StartsWith("https://fake.test/get/", anh.GetProperty("url").GetString());
+        Assert.Equal(TrangThaiTepTin.da_tai_len, Bang<tep_tin>().Find(bo)!.trang_thai);
+        Assert.Null(Bang<tep_tin>().Find(bo)!.doi_tuong_id);
+    }
+
+    [Fact]
+    public async Task Anh_cua_nguoi_khac_thi_400_va_giu_nguyen_nhap_cu()
+    {
+        await LuuNhap(_pt, new { ten = "Cũ" });
+
+        var response = await Client(_pt).PutAsJsonAsync(
+            $"{LoTrinh}/nhap", new { du_lieu = new { ten = "Mới" }, anh_tep_tin_ids = new[] { TaoTep(_hocVien) } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("Cũ", (await DocNhap(_pt)).GetProperty("du_lieu").GetProperty("ten").GetString());
+    }
+
+    [Fact]
+    public async Task Tao_lo_trinh_thi_xoa_nhap_va_chuyen_anh_cua_nhap_sang_lo_trinh()
+    {
+        var dung = TaoTep(_pt);
+        var thua = TaoTep(_pt);
+        await LuuNhap(_pt, new { ten = "Nháp" }, dung, thua);
+        await LuuNhap(_hocVien, new { ten = "Của học viên" });
+        var body = Body(_hocVien);
+        body["bua_an"] = new[] { new { ten = "Bữa sáng", gio = "07:00", anh_tep_tin_id = dung } };
+
+        var id = (await Tao(_pt, body)).GetProperty("id").GetGuid();
+
+        Assert.Equal(JsonValueKind.Null, (await DocNhap(_pt)).GetProperty("du_lieu").ValueKind);
+        Assert.Equal("Của học viên", (await DocNhap(_hocVien)).GetProperty("du_lieu").GetProperty("ten").GetString());
+        var daChuyen = Bang<tep_tin>().Find(dung)!;
+        Assert.Equal((LoaiDoiTuongTepTin.lo_trinh, id), (daChuyen.loai_doi_tuong!.Value, daChuyen.doi_tuong_id!.Value));
+        Assert.Equal(TrangThaiTepTin.da_tai_len, Bang<tep_tin>().Find(thua)!.trang_thai);
+    }
+
+    [Fact]
+    public async Task Tao_lo_trinh_loi_thi_nhap_con_nguyen()
+    {
+        await LuuNhap(_pt, new { ten = "Nháp" });
+        var body = Body(_hocVien);
+        body["so_tuan"] = 3;
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await ThuTao(_pt, body)).Status);
+
+        Assert.Equal("Nháp", (await DocNhap(_pt)).GetProperty("du_lieu").GetProperty("ten").GetString());
+    }
+
     [Fact]
     public async Task Chua_dang_nhap_thi_401()
     {

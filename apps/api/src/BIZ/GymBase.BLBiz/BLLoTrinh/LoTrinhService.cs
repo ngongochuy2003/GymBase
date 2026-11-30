@@ -21,6 +21,7 @@ namespace GymBase.BLBiz.BLLoTrinh;
 /// <summary>Tạo lộ trình và đọc lộ trình do mình quản lý.</summary>
 public sealed class LoTrinhService(
     ILoTrinhRepository loTrinhs,
+    ILoTrinhNhapRepository nhaps,
     IKetBanRepository ketBans,
     IHoSoNguoiDungRepository hoSos,
     ITaiKhoanHoTenProvider hoTens,
@@ -113,12 +114,28 @@ public sealed class LoTrinhService(
             .OfType<Guid>()
             .Distinct()
             .ToList();
-        await fileLienKet.BLGanAsync(
-            taiKhoanId, anhIds, nameof(LoaiDoiTuongTepTin.lo_trinh), loTrinh.Id, [MucDichAnh], cancellationToken);
+        // Ảnh đã tải lên lúc soạn nháp đang gắn vào nháp nên phải cho phép chuyển sang lộ trình.
+        var nhap = await nhaps.DLFindByNguoiTaoAsync(taiKhoanId, cancellationToken);
+        var tuNhap = nhap is null ? null : LoTrinhNhapTep.DoiTuong(nhap.Id);
+        if (tuNhap is null)
+        {
+            await fileLienKet.BLGanAsync(
+                taiKhoanId, anhIds, nameof(LoaiDoiTuongTepTin.lo_trinh), loTrinh.Id, [MucDichAnh], cancellationToken);
+        }
+        else
+        {
+            await fileLienKet.BLGanLaiAsync(
+                taiKhoanId, anhIds, nameof(LoaiDoiTuongTepTin.lo_trinh), loTrinh.Id, [MucDichAnh], tuNhap,
+                cancellationToken);
+        }
 
         await loTrinhs.DLInsertAsync(loTrinh, cacDong, thanhVien, cancellationToken);
+        if (tuNhap is not null)
+        {
+            await fileLienKet.BLGoAsync(tuNhap, MucDichAnh, [], cancellationToken);
+        }
 
-        // TODO(ROUTE): gửi thông báo lời mời cho thành viên chờ chấp nhận (issue #49); xóa nháp của người tạo (issue #48).
+        // TODO(ROUTE): gửi thông báo lời mời cho thành viên chờ chấp nhận (issue #49).
         return new LoTrinhDaTaoDto(loTrinh.Id);
     }
 

@@ -6,7 +6,7 @@ namespace GymBase.DLBiz.Contract.DLLoTrinh;
 /// <summary>Đọc và ghi lộ trình cùng thành viên và lịch nhiệm vụ.</summary>
 public interface ILoTrinhRepository
 {
-    /// <summary>Ghi lộ trình, lịch nhiệm vụ và thành viên trong một transaction.</summary>
+    /// <summary>Ghi lộ trình, lịch nhiệm vụ, thành viên và xóa nháp của người tạo trong một transaction.</summary>
     Task DLInsertAsync(
         lo_trinh loTrinh,
         IReadOnlyCollection<lich_nhiem_vu> cacDong,

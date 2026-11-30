@@ -26,6 +26,7 @@ public static class BizBusinessExtensions
         services.AddScoped<KetBanService>();
         services.AddScoped<GoiDichVuService>();
         services.AddScoped<LoTrinhService>();
+        services.AddScoped<LoTrinhNhapService>();
         services.AddScoped<IFileTruyCapPolicy, LoTrinhFileTruyCapPolicy>();
         return services;
     }

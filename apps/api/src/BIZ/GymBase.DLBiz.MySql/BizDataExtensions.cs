@@ -27,6 +27,7 @@ public static class BizDataExtensions
         services.AddScoped<IChiSoCoTheRepository, ChiSoCoTheRepository>();
         services.AddScoped<IKetBanRepository, KetBanRepository>();
         services.AddScoped<ILoTrinhRepository, LoTrinhRepository>();
+        services.AddScoped<ILoTrinhNhapRepository, LoTrinhNhapRepository>();
         services.AddScoped<IGoiDichVuRepository, GoiDichVuRepository>();
         return services;
     }

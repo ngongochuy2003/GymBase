@@ -9,8 +9,26 @@ namespace GymBase.API.Mob.Controllers;
 /// <summary>Lộ trình trên kênh mobile: <c>/api/v1/mob/lo-trinh</c>. Quyền trên từng lộ trình kiểm ở BL.</summary>
 [Authorize]
 [Route("lo-trinh")]
-public sealed class LoTrinhController(LoTrinhService loTrinhService) : BaseApiController
+public sealed class LoTrinhController(LoTrinhService loTrinhService, LoTrinhNhapService nhapService) : BaseApiController
 {
+    [HttpGet("nhap")]
+    public async Task<ActionResult<LoTrinhNhapDto>> XemNhap(CancellationToken cancellationToken) =>
+        Ok(await nhapService.BLXemNhapAsync(cancellationToken));
+
+    [HttpPut("nhap")]
+    public async Task<IActionResult> LuuNhap([FromBody] LoTrinhNhapLuuDto dto, CancellationToken cancellationToken)
+    {
+        await nhapService.BLLuuNhapAsync(dto, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpDelete("nhap")]
+    public async Task<IActionResult> XoaNhap(CancellationToken cancellationToken)
+    {
+        await nhapService.BLXoaNhapAsync(cancellationToken);
+        return NoContent();
+    }
+
     [HttpPost]
     public async Task<ActionResult<LoTrinhDaTaoDto>> Tao(
         [FromBody] LoTrinhTaoDto dto, CancellationToken cancellationToken)

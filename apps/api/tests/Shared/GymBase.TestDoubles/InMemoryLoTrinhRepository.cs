@@ -9,7 +9,8 @@ public sealed class InMemoryLoTrinhRepository(
     InMemoryStore<lo_trinh> loTrinhs,
     InMemoryStore<lich_nhiem_vu> lich,
     InMemoryStore<lo_trinh_thanh_vien> thanhViens,
-    InMemoryStore<nhat_ky_hoat_dong> nhatKys)
+    InMemoryStore<nhat_ky_hoat_dong> nhatKys,
+    InMemoryStore<lo_trinh_nhap> nhaps)
     : ILoTrinhRepository
 {
     public Task DLInsertAsync(
@@ -27,6 +28,11 @@ public sealed class InMemoryLoTrinhRepository(
         foreach (var nguoi in thanhVien)
         {
             thanhViens.TryAdd(nguoi);
+        }
+
+        foreach (var nhap in nhaps.All().Where(n => n.nguoi_tao_id == loTrinh.nguoi_tao_id))
+        {
+            nhaps.TryRemove(nhap.Id);
         }
 
         return Task.CompletedTask;

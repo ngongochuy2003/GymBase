@@ -211,23 +211,62 @@ public sealed class TepTinService(
         return duocXem;
     }
 
-    public async Task BLGanAsync(
+    public Task BLGanAsync(
         Guid nguoiDungId,
         IReadOnlyCollection<Guid> fileIds,
         string loaiDoiTuong,
         Guid doiTuongId,
         IReadOnlyCollection<string> mucDichChoPhep,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        GanAsync(nguoiDungId, fileIds, loaiDoiTuong, doiTuongId, mucDichChoPhep, null, ct);
+
+    public Task BLGanLaiAsync(
+        Guid nguoiDungId,
+        IReadOnlyCollection<Guid> fileIds,
+        string loaiDoiTuong,
+        Guid doiTuongId,
+        IReadOnlyCollection<string> mucDichChoPhep,
+        DoiTuongTep nguon,
+        CancellationToken ct = default) =>
+        GanAsync(nguoiDungId, fileIds, loaiDoiTuong, doiTuongId, mucDichChoPhep, nguon, ct);
+
+    public async Task BLGoAsync(
+        DoiTuongTep doiTuong, string mucDich, IReadOnlyCollection<Guid> giuLaiIds, CancellationToken ct = default)
+    {
+        var daGan = await tepTins.DLFindLinkedAsync(DocLoai(doiTuong.Loai), doiTuong.Id, mucDich, ct);
+        foreach (var tep in daGan.Where(t => !giuLaiIds.Contains(t.Id)))
+        {
+            tep.loai_doi_tuong = null;
+            tep.doi_tuong_id = null;
+            tep.thu_tu_hien_thi = 0;
+            tep.trang_thai = TrangThaiTepTin.da_tai_len;
+            // Job dọn tính tuổi file chưa gắn từ mốc này: tính lại để file vừa gỡ không bị xóa ngay.
+            tep.ngay_xac_nhan = timeProvider.GetUtcNow().UtcDateTime;
+            await tepTins.DLUpdateAsync(tep, ct);
+        }
+    }
+
+    private static LoaiDoiTuongTepTin DocLoai(string loaiDoiTuong) =>
+        Enum.TryParse<LoaiDoiTuongTepTin>(loaiDoiTuong, ignoreCase: false, out var loai)
+            ? loai
+            : throw new ArgumentException($"Loại đối tượng '{loaiDoiTuong}' không hợp lệ.", nameof(loaiDoiTuong));
+
+    private async Task GanAsync(
+        Guid nguoiDungId,
+        IReadOnlyCollection<Guid> fileIds,
+        string loaiDoiTuong,
+        Guid doiTuongId,
+        IReadOnlyCollection<string> mucDichChoPhep,
+        DoiTuongTep? nguon,
+        CancellationToken ct)
     {
         if (fileIds.Count == 0)
         {
             return;
         }
 
-        if (!Enum.TryParse<LoaiDoiTuongTepTin>(loaiDoiTuong, ignoreCase: false, out var loai))
-        {
-            throw new ArgumentException($"Loại đối tượng '{loaiDoiTuong}' không hợp lệ.", nameof(loaiDoiTuong));
-        }
+        var loai = DocLoai(loaiDoiTuong);
+        var loaiNguon = nguon is null ? (LoaiDoiTuongTepTin?)null : DocLoai(nguon.Loai);
 
         var thuTu = fileIds.ToList();
         if (thuTu.Distinct().Count() != thuTu.Count)
@@ -243,7 +282,9 @@ public sealed class TepTinService(
 
         foreach (var tep in caTep.Values)
         {
-            if (tep.trang_thai != TrangThaiTepTin.da_tai_len)
+            var cuaNguon = tep.trang_thai == TrangThaiTepTin.da_lien_ket && nguon is not null
+                && tep.loai_doi_tuong == loaiNguon && tep.doi_tuong_id == nguon.Id;
+            if (tep.trang_thai != TrangThaiTepTin.da_tai_len && !cuaNguon)
             {
                 throw new ValidationFailedException(
                     "file_ids", "Tệp đính kèm chưa tải lên xong hoặc đã được dùng ở nơi khác.", FileErrorCodes.InvalidState);
