@@ -12,7 +12,7 @@ const ICON_THEO_LOAI: Record<string, string> = {
   nhac_tap: 'dumbbell',
   nhac_an: 'meal',
   danh_gia: 'thumbs-up',
-  ket_noi_pt: 'user',
+  loi_moi_lo_trinh: 'user',
 };
 
 export interface DongThongBaoProps {
