@@ -17,7 +17,7 @@ public class BizModelTests
         nameof(bai_viet), nameof(tuong_tac_bai_viet), nameof(theo_doi), nameof(cuoc_tro_chuyen), nameof(thanh_vien_cuoc_tro_chuyen),
         nameof(tin_nhan), nameof(lo_trinh), nameof(lich_nhiem_vu), nameof(lo_trinh_thanh_vien), nameof(lo_trinh_nhap),
         nameof(nhat_ky_hoat_dong), nameof(lich_su_chinh_sua), nameof(chi_so_co_the), nameof(thiet_bi), nameof(thong_bao),
-        nameof(bao_cao_vi_pham), nameof(chan_tai_khoan),
+        nameof(bao_cao_vi_pham), nameof(chan_tai_khoan), nameof(goi_dich_vu), nameof(tai_khoan_goi),
     ];
 
     private static AppDbContext CreateContext()
@@ -144,6 +144,7 @@ public class BizModelTests
     [InlineData("tep_tin", "s3_key")]
     [InlineData("thiet_bi", "push_token")]
     [InlineData("lo_trinh_nhap", "nguoi_tao_id")]
+    [InlineData("goi_dich_vu", "ma")]
     [InlineData("cuoc_tro_chuyen", "ma_hoi_thoai_doi")]
     [InlineData("ho_so_nguoi_dung", "ten_nguoi_dung")]
     [InlineData("chung_chi_pt", "tep_tin_id")]
@@ -178,6 +179,7 @@ public class BizModelTests
     [InlineData("chan_tai_khoan", "CK_chan_tai_khoan_khong_tu_chan")]
     [InlineData("ket_ban", "CK_ket_ban_khac_tai_khoan")]
     [InlineData("lich_nhiem_vu", "CK_lich_nhiem_vu_chu_ky")]
+    [InlineData("tai_khoan_goi", "CK_tai_khoan_goi_ngay")]
     [InlineData("lo_trinh_thanh_vien", "CK_lo_trinh_thanh_vien_pham_vi")]
     [InlineData("tuong_tac_bai_viet", "CK_tuong_tac_bai_viet_noi_dung")]
     [InlineData("cuoc_tro_chuyen", "CK_cuoc_tro_chuyen_ma_hoi_thoai_doi")]
