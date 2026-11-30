@@ -8,7 +8,6 @@ using GymBase.BLAuth.BLTaiKhoan;
 using GymBase.BLBiz;
 using GymBase.BLBiz.BaiViet;
 using GymBase.DLBiz.Contract;
-using GymBase.BLBiz.BLTruyCap;
 using GymBase.BLDI;
 using GymBase.BLFile.BLFiles;
 using GymBase.BLFile.BLProcessing;
@@ -20,7 +19,6 @@ using GymBase.DLAuth.Contract.DLPhienDangNhap;
 using GymBase.DLAuth.Contract.DLTaiKhoan;
 using GymBase.DLBiz.Contract.DLChiSoCoThe;
 using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
-using GymBase.DLBiz.Contract.DLKetNoiPt;
 using GymBase.DLDI.Contract.DLDanhMuc;
 using GymBase.Entities.Auth;
 using GymBase.Entities.Biz.Enums;
@@ -90,7 +88,6 @@ namespace GymBase.IntegrationTests
             builder.Services.AddSingleton<InMemoryChiSoCoTheStore>();
             builder.Services.AddScoped<IHoSoNguoiDungRepository, InMemoryHoSoNguoiDungRepository>();
             builder.Services.AddScoped<IChiSoCoTheRepository, InMemoryChiSoCoTheRepository>();
-            builder.Services.AddScoped<IKetNoiPtRepository, InMemoryKetNoiPtRepository>();
             
             builder.Services.AddDIBusiness();
             builder.Services.AddScoped<IDanhMucRepository, InMemoryDanhMucRepository>();
@@ -173,7 +170,7 @@ namespace GymBase.IntegrationTests.Controllers
         public IActionResult XacNhan(Guid id) => Ok(new { id });
     }
 
-    /// <summary>Mỗi endpoint dùng một policy phân quyền, và một endpoint kiểm tra quyền trên dữ liệu học viên: /api/v1/web/phan-quyen/...</summary>
+    /// <summary>Mỗi endpoint dùng một policy phân quyền: /api/v1/web/phan-quyen/...</summary>
     [Route("phan-quyen")]
     public sealed class PhanQuyenTestController : BaseApiController
     {
@@ -192,16 +189,6 @@ namespace GymBase.IntegrationTests.Controllers
         [HttpGet("pt-xac-minh")]
         [Authorize(Policy = AppPolicies.RequireVerifiedPt)]
         public IActionResult PtXacMinh() => Ok();
-
-        /// <summary>Policy cho biết "là PT đã xác minh"; hàm BL mới biết "đúng học viên của PT này".</summary>
-        [HttpGet("hoc-vien/{hocVienId:guid}/dinh-duong")]
-        [Authorize(Policy = AppPolicies.RequireVerifiedPt)]
-        public async Task<IActionResult> DinhDuong(
-            Guid hocVienId, [FromServices] TruyCapService truyCap, [FromServices] ICurrentUser currentUser, CancellationToken cancellationToken)
-        {
-            await truyCap.BLKiemTraQuanLyHocVienAsync(currentUser.UserId!.Value, hocVienId, PhamViPhuTrach.dinh_duong, cancellationToken);
-            return Ok();
-        }
     }
 
     /// <summary>Lớp con rỗng như <c>AuthController</c>: route lấy từ lớp gốc trung gian, không phải từ tên controller.</summary>

@@ -23,7 +23,11 @@ public sealed class ThongBaoServiceTests
     [Theory]
     [InlineData("tin_nhan", KenhThongBao.push)]
     [InlineData("danh_gia", KenhThongBao.push)]
-    [InlineData("ket_noi_pt", KenhThongBao.push)]
+    [InlineData("loi_moi_lo_trinh", KenhThongBao.push)]
+    [InlineData("check_in", KenhThongBao.push)]
+    [InlineData("cap_nhat_lo_trinh", KenhThongBao.push)]
+    [InlineData("nhac_can_nang", KenhThongBao.local)]
+    [InlineData("nhac_anh_co_the", KenhThongBao.local)]
     [InlineData("nhac_an", KenhThongBao.local)]
     [InlineData("nhac_tap", KenhThongBao.local)]
     public async Task Create_ChoosesTheChannelByType(string loai, KenhThongBao kenh)
