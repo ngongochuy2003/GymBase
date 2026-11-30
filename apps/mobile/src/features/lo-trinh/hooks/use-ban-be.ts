@@ -5,7 +5,7 @@ import { banBeApi, thanhNguoiLoTrinh } from '../api/ban-be-api';
 const TRE_TIM_KIEM_MS = 300;
 
 /** Danh sách bạn tải dần theo trang; từ khóa chỉ gửi đi khi người dùng ngừng gõ một lúc. */
-export function useBanBe(tuKhoa: string, bat: boolean) {
+export function useBanBe(tuKhoa: string) {
   const [tuKhoaGui, setTuKhoaGui] = useState('');
   useEffect(() => {
     const hen = setTimeout(() => setTuKhoaGui(tuKhoa.trim()), TRE_TIM_KIEM_MS);
@@ -18,7 +18,6 @@ export function useBanBe(tuKhoa: string, bat: boolean) {
     initialPageParam: 1,
     getNextPageParam: ({ meta }) => (meta.page < meta.total_page ? meta.page + 1 : undefined),
     placeholderData: keepPreviousData,
-    enabled: bat,
   });
 
   return {

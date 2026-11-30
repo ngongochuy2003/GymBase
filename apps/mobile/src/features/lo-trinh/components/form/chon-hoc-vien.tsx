@@ -1,10 +1,11 @@
+import { useColorScheme } from 'nativewind';
 import { useState } from 'react';
 import { FlatList, Modal, Pressable, TextInput, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
-import { useTheme } from '@/shared/theme/theme';
+import { palette } from '@/shared/theme/palette';
 import { useBanBe } from '../../hooks/use-ban-be';
 import type { NguoiLoTrinh } from '../../types';
 import { AnhDaiDien } from '../anh-nguoi';
@@ -28,9 +29,29 @@ export interface ChonHocVienProps {
 const LOP_O =
   'min-h-[52px] flex-row items-center gap-2 rounded-xl border bg-background px-2 py-1.5';
 
+/** Màu cho prop không nhận class. */
+function useMau() {
+  const { colorScheme } = useColorScheme();
+  return palette[colorScheme === 'dark' ? 'dark' : 'light'];
+}
+
+/** Câu báo lỗi kèm nút "Thử lại". */
+function LoiThuLai({ loi, onThuLai }: { loi: string; onThuLai(): void }) {
+  return (
+    <>
+      <Text accessibilityRole="alert" className="px-1 text-sm text-destructive">
+        {loi}
+      </Text>
+      <Button variant="outline" shape="pill" accessibilityLabel="Thử lại" onPress={onThuLai}>
+        <Text>Thử lại</Text>
+      </Button>
+    </>
+  );
+}
+
 /** Chip người đã chọn; không có `onBo` thì chỉ đọc. */
 function ChipNguoi({ nguoi, onBo }: { nguoi: NguoiLoTrinh; onBo?(): void }) {
-  const { colors } = useTheme();
+  const colors = useMau();
   return (
     <View className="flex-row items-center gap-1.5 rounded-full bg-secondary py-1 pl-1 pr-2">
       <AnhDaiDien uri={nguoi.anh} ten={nguoi.ten} className="h-7 w-7" />
@@ -97,9 +118,9 @@ function BangChon({
   onDoi,
   onDong,
 }: Pick<ChonHocVienProps, 'toi' | 'daChon' | 'onDoi'> & { onDong(): void }) {
-  const { colors } = useTheme();
+  const colors = useMau();
   const [tuKhoa, setTuKhoa] = useState('');
-  const { banBe, dangTim, isPending, isError, thuLai, taiThem } = useBanBe(tuKhoa, true);
+  const { banBe, dangTim, isPending, isError, thuLai, taiThem } = useBanBe(tuKhoa);
 
   const daCo = (id: string) => daChon.some((n) => n.id === id);
   const chonToi = daCo(toi.id);
@@ -111,12 +132,7 @@ function BangChon({
     if (isError) {
       return (
         <View className="items-center gap-2 py-4">
-          <Text accessibilityRole="alert" className="text-sm text-destructive">
-            Không tải được danh sách bạn bè.
-          </Text>
-          <Button variant="outline" shape="pill" accessibilityLabel="Thử lại" onPress={thuLai}>
-            <Text>Thử lại</Text>
-          </Button>
+          <LoiThuLai loi="Không tải được danh sách bạn bè." onThuLai={thuLai} />
         </View>
       );
     }
@@ -201,7 +217,7 @@ export function ChonHocVien({
   onDoi,
   coLoi = false,
 }: ChonHocVienProps) {
-  const { colors } = useTheme();
+  const colors = useMau();
   const [mo, setMo] = useState(false);
   const vien = coLoi ? 'border-destructive' : 'border-border';
 
@@ -209,19 +225,9 @@ export function ChonHocVien({
     return (
       <View className={cn(LOP_O, vien)}>
         {loiQuyen ? (
-          <>
-            <Text accessibilityRole="alert" className="flex-1 px-1 text-sm text-destructive">
-              Không kiểm tra được quyền của bạn.
-            </Text>
-            <Button
-              variant="outline"
-              shape="pill"
-              accessibilityLabel="Thử lại"
-              onPress={onThuLaiQuyen}
-            >
-              <Text>Thử lại</Text>
-            </Button>
-          </>
+          <View className="flex-1 flex-row items-center justify-between gap-2">
+            <LoiThuLai loi="Không kiểm tra được quyền của bạn." onThuLai={onThuLaiQuyen} />
+          </View>
         ) : (
           <Text className="px-1 text-base text-muted-foreground">Đang tải…</Text>
         )}
