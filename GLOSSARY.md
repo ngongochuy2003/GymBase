@@ -29,3 +29,54 @@ _Avoid_: Trainer, huấn luyện viên (trong giao diện dùng "PT")
 **Học viên**:
 Người tập luyện, được PT đồng hành theo lộ trình.
 _Avoid_: Trainee, khách hàng
+
+**Bạn bè**:
+Hai tài khoản đã đồng ý kết bạn với nhau. PT chỉ mời được bạn bè vào lộ trình.
+_Avoid_: Kết nối PT, người theo dõi
+
+### Lộ trình
+
+**Lộ trình**:
+Chương trình tập luyện và dinh dưỡng có thời hạn tính bằng tuần, gồm lịch bữa ăn, buổi tập và lịch theo dõi cân nặng, ảnh cơ thể.
+_Avoid_: Kế hoạch, chương trình, plan
+
+**Lộ trình đơn**:
+Lộ trình PT lập cho đúng một học viên.
+
+**Lộ trình nhóm**:
+Một lộ trình PT lập chung cho nhiều học viên; mỗi người vẫn có check-in và tiến độ riêng.
+
+**Lộ trình tự tạo**:
+Lộ trình một người lập cho chính mình, không có PT; ai cũng tạo được.
+_Avoid_: Lộ trình cá nhân
+
+**Thành viên**:
+Một học viên trong một lộ trình, kể cả khi còn đang chờ trả lời lời mời.
+_Avoid_: Người tham gia, lượt tham gia
+
+**Lời mời**:
+Đề nghị PT gửi cho bạn bè vào lộ trình; chỉ gửi lúc tạo lộ trình, học viên chấp nhận mới thành người tham gia.
+
+**Tuần (của lộ trình)**:
+Mỗi khoảng 7 ngày tính từ ngày bắt đầu của lộ trình, không theo tuần lịch.
+
+**Nhiệm vụ**:
+Một việc học viên phải làm vào một ngày của lộ trình: một bữa ăn, một buổi tập, một lần cân hoặc một lần chụp ảnh cơ thể.
+_Avoid_: Task, mục kế hoạch
+
+**Check-in**:
+Bản học viên báo đã ăn một bữa hoặc tập một buổi, gửi PT duyệt. Cân nặng và ảnh cơ thể không phải check-in.
+_Avoid_: Nhật ký, báo cáo
+
+**Khung check-in**:
+Khoảng thời gian học viên được gửi check-in lần đầu cho một nhiệm vụ: từ 15 phút trước giờ dự kiến đến giờ của nhiệm vụ kế tiếp trong ngày, hoặc hết ngày nếu là nhiệm vụ cuối. Qua khung mà chưa gửi thì nhiệm vụ là bỏ lỡ.
+
+**Ghi nhận**:
+Việc học viên ghi cân nặng hoặc ảnh cơ thể vào tiến độ, không qua PT duyệt.
+
+**Tiến độ lộ trình**:
+Phần thời gian của lộ trình đã trôi qua.
+_Avoid_: % hoàn thành
+
+**Tuân thủ kế hoạch**:
+Mức học viên đã check-in các bữa ăn, buổi tập đến hạn kể từ ngày tham gia.
