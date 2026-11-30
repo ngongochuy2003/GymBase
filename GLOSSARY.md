@@ -69,7 +69,7 @@ Bản học viên báo đã ăn một bữa hoặc tập một buổi, gửi PT 
 _Avoid_: Nhật ký, báo cáo
 
 **Khung check-in**:
-Khoảng thời gian học viên được gửi check-in lần đầu cho một nhiệm vụ: từ 15 phút trước giờ dự kiến đến giờ của nhiệm vụ kế tiếp trong ngày, hoặc hết ngày nếu là nhiệm vụ cuối. Qua khung mà chưa gửi thì nhiệm vụ là bỏ lỡ.
+Khoảng thời gian học viên được gửi check-in lần đầu cho một nhiệm vụ: từ 15 phút trước giờ dự kiến đến giờ của bữa ăn hoặc buổi tập kế tiếp trong ngày, hoặc hết ngày nếu là nhiệm vụ cuối. Qua khung mà chưa gửi thì nhiệm vụ là bỏ lỡ.
 
 **Ghi nhận**:
 Việc học viên ghi cân nặng hoặc ảnh cơ thể vào tiến độ, không qua PT duyệt.
