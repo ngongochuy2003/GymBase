@@ -97,6 +97,9 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<DLBiz.Contract.DLGoiDichVu.IGoiDichVuRepository, InMemoryGoiDichVuRepository>();
 
             builder.Services.AddDIBusiness();
+            builder.Services.AddScoped<GymBase.DLThongBao.Contract.IThongBaoRepository, InMemoryThongBaoRepository>();
+            builder.Services.AddScoped<GymBase.DLThongBao.Contract.ICaiDatThongBaoRepository, InMemoryCaiDatThongBaoRepository>();
+            builder.Services.AddScoped<GymBase.ModuleContracts.ThongBao.IThongBaoTao, GymBase.BLThongBao.BLThongBao.ThongBaoService>();
             builder.Services.AddScoped<IDanhMucRepository, InMemoryDanhMucRepository>();
 
             var app = builder.Build();

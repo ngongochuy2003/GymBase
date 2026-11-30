@@ -1,0 +1,84 @@
+using GymBase.Base.Auth;
+using GymBase.Base.Entities;
+using GymBase.Base.Exceptions;
+using GymBase.DLBiz.Contract.DLLoTrinh;
+using GymBase.Entities.Biz;
+using GymBase.Entities.Biz.Enums;
+
+namespace GymBase.BLBiz.BLLoTrinh;
+
+/// <summary>Học viên trả lời lời mời; lộ trình không còn ai thì tự thất bại.</summary>
+public sealed class LoiMoiService(
+    ILoTrinhRepository loTrinhs,
+    LoTrinhThongBaoService thongBao,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
+{
+    private const string LyDoKhongConHocVien = "Không còn học viên tham gia";
+
+    /// <summary>Nhiệm vụ của người tham gia tính từ lúc này.</summary>
+    /// <exception cref="ForbiddenException">Người gọi không được mời vào lộ trình.</exception>
+    /// <exception cref="BusinessRuleException"><see cref="BizErrorCodes.RoadmapClosed"/>.</exception>
+    /// <exception cref="ConflictException">Lời mời đã được trả lời.</exception>
+    public Task BLThamGiaAsync(Guid loTrinhId, CancellationToken cancellationToken) =>
+        TraLoiAsync(loTrinhId, TrangThaiThanhVien.tham_gia, cancellationToken);
+
+    /// <inheritdoc cref="BLThamGiaAsync"/>
+    public Task BLTuChoiAsync(Guid loTrinhId, CancellationToken cancellationToken) =>
+        TraLoiAsync(loTrinhId, TrangThaiThanhVien.tu_choi, cancellationToken);
+
+    private async Task TraLoiAsync(Guid loTrinhId, TrangThaiThanhVien traLoi, CancellationToken cancellationToken)
+    {
+        var taiKhoanId = currentUser.UserId ?? throw new UnauthorizedException();
+        var loTrinh = await loTrinhs.DLGetByIdAsync(loTrinhId, cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy lộ trình.");
+        var thanhVien = (await loTrinhs.DLFindThanhVienAsync([loTrinhId], cancellationToken))
+            .FirstOrDefault(t => t.hoc_vien_id == taiKhoanId)
+            ?? throw new ForbiddenException("Bạn không được mời vào lộ trình này.");
+        if (loTrinh.trang_thai != TrangThaiLoTrinh.dang_hoat_dong)
+        {
+            throw new BusinessRuleException("Lộ trình đã đóng nên không trả lời được nữa.", BizErrorCodes.RoadmapClosed);
+        }
+
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var dangCho = thanhVien.trang_thai == TrangThaiThanhVien.cho_chap_nhan;
+        thanhVien.trang_thai = traLoi;
+        thanhVien.ngay_phan_hoi = now;
+        thanhVien.ngay_bat_dau = traLoi == TrangThaiThanhVien.tham_gia ? now : null;
+        thanhVien.MarkUpdated(currentUser.UserName, now);
+        // DL chỉ ghi khi dòng còn chờ, nên hai request trả lời cùng lúc chỉ một cái được.
+        if (!dangCho || !await loTrinhs.DLUpdatePhanHoiAsync(thanhVien, cancellationToken))
+        {
+            throw new ConflictException("Lời mời này đã được trả lời.", ErrorCodes.ConcurrencyConflict);
+        }
+
+        await thongBao.BLBaoTraLoiAsync(loTrinh, thanhVien);
+        if (traLoi == TrangThaiThanhVien.tu_choi)
+        {
+            await DongNeuKhongConHocVienAsync(loTrinh, now);
+        }
+    }
+
+    // Đọc lại sau khi đã ghi câu trả lời: hai người cuối cùng từ chối cùng lúc thì request đọc sau vẫn thấy không còn ai.
+    // TODO(DB): ghi câu trả lời và đóng lộ trình chưa chung transaction; lỗi giữa hai bước thì lộ trình còn chạy mà không còn ai.
+    // TODO(ROUTE): chấm dứt thành viên vì chặn tài khoản (chưa có API) cũng phải gọi bước này (adr.md, N71).
+    private async Task DongNeuKhongConHocVienAsync(lo_trinh loTrinh, DateTime now)
+    {
+        var conNguoi = (await loTrinhs.DLFindThanhVienAsync([loTrinh.Id], CancellationToken.None))
+            .Any(t => t.trang_thai is TrangThaiThanhVien.cho_chap_nhan or TrangThaiThanhVien.tham_gia);
+        if (conNguoi)
+        {
+            return;
+        }
+
+        loTrinh.trang_thai = TrangThaiLoTrinh.that_bai;
+        loTrinh.ly_do_dong = LyDoKhongConHocVien;
+        loTrinh.nguoi_dong_id = null;
+        loTrinh.ngay_dong = now;
+        loTrinh.MarkUpdated(currentUser.UserName, now);
+        if (await loTrinhs.DLUpdateDongAsync(loTrinh, CancellationToken.None))
+        {
+            await thongBao.BLBaoTuDongAsync(loTrinh);
+        }
+    }
+}

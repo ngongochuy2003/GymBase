@@ -9,7 +9,8 @@ namespace GymBase.API.Mob.Controllers;
 /// <summary>Lộ trình trên kênh mobile: <c>/api/v1/mob/lo-trinh</c>. Quyền trên từng lộ trình kiểm ở BL.</summary>
 [Authorize]
 [Route("lo-trinh")]
-public sealed class LoTrinhController(LoTrinhService loTrinhService, LoTrinhNhapService nhapService) : BaseApiController
+public sealed class LoTrinhController(
+    LoTrinhService loTrinhService, LoTrinhNhapService nhapService, LoiMoiService loiMoiService) : BaseApiController
 {
     [HttpGet("nhap")]
     public async Task<ActionResult<LoTrinhNhapDto>> XemNhap(CancellationToken cancellationToken) =>
@@ -45,6 +46,24 @@ public sealed class LoTrinhController(LoTrinhService loTrinhService, LoTrinhNhap
         [FromQuery] PagingRequest request,
         CancellationToken cancellationToken) =>
         Ok(await loTrinhService.BLLayLoTrinhQuanLyAsync(trangThai, thang, request, cancellationToken));
+
+    [HttpGet("cua-toi")]
+    public async Task<ActionResult<LoTrinhCuaToiDanhSachDto>> LayCuaToi(CancellationToken cancellationToken) =>
+        Ok(await loTrinhService.BLLayLoTrinhCuaToiAsync(cancellationToken));
+
+    [HttpPost("{id:guid}/tham-gia")]
+    public async Task<IActionResult> ThamGia(Guid id, CancellationToken cancellationToken)
+    {
+        await loiMoiService.BLThamGiaAsync(id, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("{id:guid}/tu-choi")]
+    public async Task<IActionResult> TuChoi(Guid id, CancellationToken cancellationToken)
+    {
+        await loiMoiService.BLTuChoiAsync(id, cancellationToken);
+        return NoContent();
+    }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<LoTrinhChiTietDto>> Xem(Guid id, CancellationToken cancellationToken) =>

@@ -15,6 +15,19 @@ public interface ILoTrinhRepository
 
     Task<lo_trinh?> DLGetByIdAsync(Guid id, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<lo_trinh>> DLFindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>Mọi dòng thành viên của một học viên, theo thứ tự được mời.</summary>
+    Task<IReadOnlyList<lo_trinh_thanh_vien>> DLFindThanhVienByHocVienAsync(Guid hocVienId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ghi câu trả lời lời mời (trạng thái, ngày phản hồi, ngày bắt đầu) chỉ khi dòng còn chờ chấp nhận; false là không ghi.
+    /// </summary>
+    Task<bool> DLUpdatePhanHoiAsync(lo_trinh_thanh_vien thanhVien, CancellationToken cancellationToken);
+
+    /// <summary>Ghi việc đóng lộ trình (trạng thái, lý do, người và lúc đóng) chỉ khi còn đang hoạt động; false là không ghi.</summary>
+    Task<bool> DLUpdateDongAsync(lo_trinh loTrinh, CancellationToken cancellationToken);
+
     /// <summary>
     /// Lộ trình do <paramref name="nguoiTaoId"/> tạo, mới tạo trước. Có <paramref name="tuNgay"/>, <paramref name="denNgay"/>
     /// thì chỉ lấy lộ trình có khoảng chạy giao với khoảng đó.

@@ -76,7 +76,29 @@ public sealed record ThongKeQuanLyDto(int so_hoc_vien, int so_check_in_cho_duyet
 public sealed record TrangLoTrinhQuanLyDto(
     IReadOnlyList<LoTrinhQuanLyDto> data, PagingMeta meta, ThongKeQuanLyDto? thong_ke);
 
-/// <summary>Đầu màn chi tiết lộ trình. <c>pt</c> null là lộ trình tự tạo.</summary>
+/// <summary>Thẻ lộ trình ở "Lộ trình của tôi". <c>pt</c> null là lộ trình tự tạo.</summary>
+public sealed record LoTrinhCuaToiDto(
+    Guid id,
+    string ten_lo_trinh,
+    string loai_lo_trinh,
+    string trang_thai,
+    bool tu_tao,
+    DateOnly ngay_bat_dau,
+    DateOnly ngay_ket_thuc,
+    int so_tuan,
+    int tuan_hien_tai,
+    int tien_do,
+    string? ly_do_dong,
+    NguoiDto? pt);
+
+public sealed record LoTrinhCuaToiDanhSachDto(
+    IReadOnlyList<LoTrinhCuaToiDto> loi_moi,
+    IReadOnlyList<LoTrinhCuaToiDto> dang_thuc_hien,
+    IReadOnlyList<LoTrinhCuaToiDto> da_ket_thuc);
+
+/// <summary>
+/// Đầu màn chi tiết lộ trình. <c>pt</c> null là lộ trình tự tạo; <c>loi_nhan</c> là lời nhắn PT gửi cho người gọi.
+/// </summary>
 public sealed record LoTrinhChiTietDto(
     Guid id,
     string ten_lo_trinh,
@@ -92,10 +114,18 @@ public sealed record LoTrinhChiTietDto(
     string? mo_ta,
     string? ly_do_dong,
     NguoiDto? pt,
-    IReadOnlyList<ThanhVienDto> thanh_vien);
+    IReadOnlyList<ThanhVienDto> thanh_vien,
+    string? loi_nhan);
 
-/// <summary>Kế hoạch đang hiệu lực: bữa ăn xếp theo giờ, lịch tập theo tuần.</summary>
-public sealed record KeHoachDto(IReadOnlyList<BuaAnDto> bua_an, IReadOnlyList<TuanTapDto> lich_tap);
+/// <summary>
+/// Kế hoạch đang hiệu lực: bữa ăn xếp theo giờ, lịch tập theo tuần, số lần cân mỗi tuần và chu kỳ ảnh cơ thể tính bằng
+/// tuần (null là không theo dõi).
+/// </summary>
+public sealed record KeHoachDto(
+    IReadOnlyList<BuaAnDto> bua_an,
+    IReadOnlyList<TuanTapDto> lich_tap,
+    int? can_nang_moi_tuan,
+    int? anh_moi_may_tuan);
 
 public sealed record BuaAnDto(Guid id, string ten, string gio, string? mo_ta, int? kcal, string? anh_url);
 

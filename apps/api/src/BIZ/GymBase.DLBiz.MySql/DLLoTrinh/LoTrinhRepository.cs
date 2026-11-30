@@ -37,6 +37,43 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
     public Task<lo_trinh?> DLGetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         db.Set<lo_trinh>().FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
 
+    public async Task<IReadOnlyList<lo_trinh>> DLFindByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        await db.Set<lo_trinh>().Where(l => ids.Contains(l.Id)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<lo_trinh_thanh_vien>> DLFindThanhVienByHocVienAsync(
+        Guid hocVienId, CancellationToken cancellationToken) =>
+        await db.Set<lo_trinh_thanh_vien>()
+            .Where(t => t.hoc_vien_id == hocVienId)
+            .OrderBy(t => t.ngay_moi)
+            .ThenBy(t => t.Id)
+            .ToListAsync(cancellationToken);
+
+    public async Task<bool> DLUpdatePhanHoiAsync(lo_trinh_thanh_vien thanhVien, CancellationToken cancellationToken) =>
+        await db.Set<lo_trinh_thanh_vien>()
+            .Where(t => t.Id == thanhVien.Id && t.trang_thai == TrangThaiThanhVien.cho_chap_nhan)
+            .ExecuteUpdateAsync(
+                update => update
+                    .SetProperty(t => t.trang_thai, thanhVien.trang_thai)
+                    .SetProperty(t => t.ngay_phan_hoi, thanhVien.ngay_phan_hoi)
+                    .SetProperty(t => t.ngay_bat_dau, thanhVien.ngay_bat_dau)
+                    .SetProperty(t => t.ngay_chinh_sua, thanhVien.ngay_chinh_sua)
+                    .SetProperty(t => t.nguoi_chinh_sua, thanhVien.nguoi_chinh_sua),
+                cancellationToken) > 0;
+
+    public async Task<bool> DLUpdateDongAsync(lo_trinh loTrinh, CancellationToken cancellationToken) =>
+        await db.Set<lo_trinh>()
+            .Where(l => l.Id == loTrinh.Id && l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong)
+            .ExecuteUpdateAsync(
+                update => update
+                    .SetProperty(l => l.trang_thai, loTrinh.trang_thai)
+                    .SetProperty(l => l.ly_do_dong, loTrinh.ly_do_dong)
+                    .SetProperty(l => l.nguoi_dong_id, loTrinh.nguoi_dong_id)
+                    .SetProperty(l => l.ngay_dong, loTrinh.ngay_dong)
+                    .SetProperty(l => l.ngay_chinh_sua, loTrinh.ngay_chinh_sua)
+                    .SetProperty(l => l.nguoi_chinh_sua, loTrinh.nguoi_chinh_sua),
+                cancellationToken) > 0;
+
     public async Task<IReadOnlyList<lo_trinh>> DLFindByNguoiTaoAsync(
         Guid nguoiTaoId, TrangThaiLoTrinh? trangThai, DateOnly? tuNgay, DateOnly? denNgay, CancellationToken cancellationToken)
     {

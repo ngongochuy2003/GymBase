@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging;
 
 namespace GymBase.BLBiz.BLLoTrinh;
 
-/// <summary>Tạo lộ trình và đọc lộ trình do mình quản lý.</summary>
+/// <summary>Tạo lộ trình và đọc lộ trình mình quản lý hoặc tham gia.</summary>
 public sealed class LoTrinhService(
     ILoTrinhRepository loTrinhs,
     ILoTrinhNhapRepository nhaps,
@@ -32,6 +32,7 @@ public sealed class LoTrinhService(
     GoiDichVuService goiDichVu,
     IFileLienKet fileLienKet,
     IFileUrlProvider fileUrls,
+    LoTrinhThongBaoService thongBao,
     IValidator<LoTrinhTaoDto> validator,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
@@ -157,7 +158,7 @@ public sealed class LoTrinhService(
             await GoAnhThuaCuaNhapAsync(tuNhap);
         }
 
-        // TODO(ROUTE): gửi thông báo lời mời cho thành viên chờ chấp nhận (issue #49).
+        await thongBao.BLBaoLoiMoiAsync(loTrinh, thanhVien);
         return new LoTrinhDaTaoDto(loTrinh.Id);
     }
 
@@ -224,12 +225,71 @@ public sealed class LoTrinhService(
             the, new PagingResult<LoTrinhQuanLyDto>(the, trang.page, trang.page_size, tatCa.Count).meta, thongKe);
     }
 
-    /// <summary>Đầu màn chi tiết lộ trình, chỉ người quản lý gọi được.</summary>
+    /// <summary>
+    /// "Lộ trình của tôi": lời mời đang chờ (mới mời trước), lộ trình đang thực hiện (tham gia trước đứng trước) và đã kết
+    /// thúc (kết thúc muộn trước). Lời mời đã từ chối hoặc đã hủy không có ở đây.
+    /// </summary>
+    public async Task<LoTrinhCuaToiDanhSachDto> BLLayLoTrinhCuaToiAsync(CancellationToken cancellationToken)
+    {
+        var taiKhoanId = TaiKhoanIdHienTai();
+        var cuaToi = (await loTrinhs.DLFindThanhVienByHocVienAsync(taiKhoanId, cancellationToken))
+            .Where(ConTrongLoTrinh)
+            .ToList();
+        var theoId = (await loTrinhs.DLFindByIdsAsync(cuaToi.Select(t => t.lo_trinh_id).ToList(), cancellationToken))
+            .ToDictionary(l => l.Id);
+        var nguoi = await LayNguoiAsync(
+            taiKhoanId, theoId.Values.Select(l => l.pt_id).OfType<Guid>(), cancellationToken);
+        var bayGio = timeProvider.GetUtcNow();
+        var homNay = LichNhiemVuCalculator.BLNgayVietNam(bayGio.UtcDateTime);
+
+        bool DangChay(lo_trinh_thanh_vien t) => theoId[t.lo_trinh_id].trang_thai == TrangThaiLoTrinh.dang_hoat_dong;
+        LoTrinhCuaToiDto The(lo_trinh_thanh_vien t)
+        {
+            var l = theoId[t.lo_trinh_id];
+            return new LoTrinhCuaToiDto(
+                l.Id,
+                l.ten_lo_trinh,
+                l.loai_lo_trinh.ToString(),
+                l.trang_thai.ToString(),
+                l.pt_id is null,
+                l.ngay_bat_dau,
+                NgayKetThuc(l),
+                SoTuan(l),
+                LichNhiemVuCalculator.BLTinhTuan(Lich(l, []), homNay),
+                TienDo(l, bayGio),
+                l.ly_do_dong,
+                l.pt_id is { } ptId ? nguoi[ptId] : null);
+        }
+
+        return new LoTrinhCuaToiDanhSachDto(
+            cuaToi.Where(t => t.trang_thai == TrangThaiThanhVien.cho_chap_nhan && DangChay(t))
+                .Reverse()
+                .Select(The)
+                .ToList(),
+            cuaToi.Where(t => t.trang_thai == TrangThaiThanhVien.tham_gia && DangChay(t))
+                .OrderBy(t => t.ngay_bat_dau)
+                .Select(The)
+                .ToList(),
+            cuaToi.Where(t => t.trang_thai != TrangThaiThanhVien.cho_chap_nhan && !DangChay(t))
+                .Select(The)
+                .OrderByDescending(l => l.ngay_ket_thuc)
+                .ToList());
+    }
+
+    /// <summary>
+    /// Đầu màn chi tiết lộ trình, cho người quản lý và thành viên đang được mời, đang tham gia hoặc đã kết thúc. Người không
+    /// quản lý chỉ thấy dòng thành viên của mình.
+    /// </summary>
     public async Task<LoTrinhChiTietDto> BLXemLoTrinhAsync(Guid id, CancellationToken cancellationToken)
     {
         var taiKhoanId = TaiKhoanIdHienTai();
-        var loTrinh = await LayLoTrinhQuanLyAsync(id, taiKhoanId, cancellationToken);
-        var thanhVien = await loTrinhs.DLFindThanhVienAsync([id], cancellationToken);
+        var (loTrinh, thanhVien) = await LayLoTrinhXemDuocAsync(id, taiKhoanId, cancellationToken);
+        var loiNhan = thanhVien.FirstOrDefault(t => t.hoc_vien_id == taiKhoanId)?.loi_nhan;
+        if (!truyCap.BLLaNguoiQuanLy(loTrinh, taiKhoanId))
+        {
+            thanhVien = thanhVien.Where(t => t.hoc_vien_id == taiKhoanId).ToList();
+        }
+
         var ids = thanhVien.Select(t => t.hoc_vien_id);
         var nguoi = await LayNguoiAsync(
             taiKhoanId, loTrinh.pt_id is { } ptId ? ids.Append(ptId) : ids, cancellationToken);
@@ -251,17 +311,18 @@ public sealed class LoTrinhService(
             loTrinh.mo_ta,
             loTrinh.ly_do_dong,
             loTrinh.pt_id is { } pt ? nguoi[pt] : null,
-            thanhVien.Select(t => ThanhVien(t, nguoi)).ToList());
+            thanhVien.Select(t => ThanhVien(t, nguoi)).ToList(),
+            loiNhan);
     }
 
     /// <summary>
-    /// Kế hoạch đang hiệu lực hôm nay (lộ trình chưa chạy thì của ngày bắt đầu, đã qua thì của ngày cuối), chỉ người quản
-    /// lý gọi được.
+    /// Kế hoạch đang hiệu lực hôm nay (lộ trình chưa chạy thì của ngày bắt đầu, đã qua thì của ngày cuối), cùng người xem
+    /// được như <see cref="BLXemLoTrinhAsync"/>.
     /// </summary>
     public async Task<KeHoachDto> BLXemKeHoachAsync(Guid id, CancellationToken cancellationToken)
     {
         var taiKhoanId = TaiKhoanIdHienTai();
-        var loTrinh = await LayLoTrinhQuanLyAsync(id, taiKhoanId, cancellationToken);
+        var (loTrinh, _) = await LayLoTrinhXemDuocAsync(id, taiKhoanId, cancellationToken);
         var homNay = LichNhiemVuCalculator.BLNgayVietNam(timeProvider.GetUtcNow().UtcDateTime);
         var ngayXem = DateOnly.FromDayNumber(
             Math.Clamp(homNay.DayNumber, loTrinh.ngay_bat_dau.DayNumber, NgayKetThuc(loTrinh).DayNumber));
@@ -304,7 +365,9 @@ public sealed class LoTrinhService(
                             .Select(x => new BaiTapDto(x.id, x.ten, x.so_set, x.so_lan, x.link, Url(x.anh_tep_tin_id)))
                             .ToList()))
                     .ToList()))
-                .ToList());
+                .ToList(),
+            dong.FirstOrDefault(d => d.loai_nhiem_vu == LoaiNhiemVu.can_nang)?.cac_thu_trong_tuan.Count,
+            dong.FirstOrDefault(d => d.loai_nhiem_vu == LoaiNhiemVu.anh_co_the)?.chu_ky_tuan);
     }
 
     // Lộ trình đã ghi xong nên dọn ảnh lỗi không được báo thành tạo lỗi: người dùng bấm lại sẽ tạo trùng.
@@ -393,12 +456,18 @@ public sealed class LoTrinhService(
         return cacDong;
     }
 
-    private async Task<lo_trinh> LayLoTrinhQuanLyAsync(Guid id, Guid taiKhoanId, CancellationToken cancellationToken)
+    private async Task<(lo_trinh LoTrinh, IReadOnlyList<lo_trinh_thanh_vien> ThanhVien)> LayLoTrinhXemDuocAsync(
+        Guid id, Guid taiKhoanId, CancellationToken cancellationToken)
     {
         var loTrinh = await loTrinhs.DLGetByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException("Không tìm thấy lộ trình.");
-        truyCap.BLKiemTraNguoiQuanLy(loTrinh, taiKhoanId);
-        return loTrinh;
+        var thanhVien = await loTrinhs.DLFindThanhVienAsync([id], cancellationToken);
+        if (!thanhVien.Any(t => t.hoc_vien_id == taiKhoanId && ConTrongLoTrinh(t)))
+        {
+            truyCap.BLKiemTraNguoiQuanLy(loTrinh, taiKhoanId);
+        }
+
+        return (loTrinh, thanhVien);
     }
 
     // Hồ sơ đọc một lần cho cả nhóm; chỉ người chưa có hồ sơ mới đọc thêm họ tên của tài khoản.

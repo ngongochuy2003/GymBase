@@ -24,6 +24,9 @@ public static class BizErrorCodes
     /// <summary>422: gói của tài khoản không cho tạo thêm lộ trình.</summary>
     public const string RoadmapQuotaExceeded = "ROADMAP_QUOTA_EXCEEDED";
 
+    /// <summary>422: lộ trình đã đóng nên không làm được thao tác này nữa.</summary>
+    public const string RoadmapClosed = "ROADMAP_CLOSED";
+
     /// <summary>400: vai trò sử dụng không hợp lệ, hoặc gửi thông tin PT khi không phải PT.</summary>
     public const string RoleInvalid = "ROLE_INVALID";
 }

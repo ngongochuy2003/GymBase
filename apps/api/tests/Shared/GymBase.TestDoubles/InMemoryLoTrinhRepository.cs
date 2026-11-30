@@ -46,6 +46,25 @@ public sealed class InMemoryLoTrinhRepository(
 
     public Task<lo_trinh?> DLGetByIdAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(loTrinhs.Find(id));
 
+    public Task<IReadOnlyList<lo_trinh>> DLFindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<lo_trinh>>(loTrinhs.All().Where(l => ids.Contains(l.Id)).ToList());
+
+    public Task<IReadOnlyList<lo_trinh_thanh_vien>> DLFindThanhVienByHocVienAsync(
+        Guid hocVienId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<lo_trinh_thanh_vien>>(thanhViens.All()
+            .Where(t => t.hoc_vien_id == hocVienId)
+            .OrderBy(t => t.ngay_moi)
+            .ThenBy(t => t.Id)
+            .ToList());
+
+    public Task<bool> DLUpdatePhanHoiAsync(lo_trinh_thanh_vien thanhVien, CancellationToken cancellationToken) =>
+        Task.FromResult(thanhViens.Find(thanhVien.Id)?.trang_thai == TrangThaiThanhVien.cho_chap_nhan
+            && thanhViens.TryReplace(thanhVien));
+
+    public Task<bool> DLUpdateDongAsync(lo_trinh loTrinh, CancellationToken cancellationToken) =>
+        Task.FromResult(loTrinhs.Find(loTrinh.Id)?.trang_thai == TrangThaiLoTrinh.dang_hoat_dong
+            && loTrinhs.TryReplace(loTrinh));
+
     public Task<IReadOnlyList<lo_trinh>> DLFindByNguoiTaoAsync(
         Guid nguoiTaoId, TrangThaiLoTrinh? trangThai, DateOnly? tuNgay, DateOnly? denNgay, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<lo_trinh>>(loTrinhs.All()

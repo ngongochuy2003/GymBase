@@ -13,7 +13,7 @@ namespace GymBase.IntegrationTests;
 /// <summary>
 /// Tạo và xem lộ trình trên kênh mobile: <c>/api/v1/mob/lo-trinh</c>. Mỗi quy tắc một test, dữ liệu trong bộ nhớ.
 /// </summary>
-public sealed class LoTrinhTests : IAsyncLifetime
+public sealed partial class LoTrinhTests : IAsyncLifetime
 {
     private const string LoTrinh = "/api/v1/mob/lo-trinh";
 
