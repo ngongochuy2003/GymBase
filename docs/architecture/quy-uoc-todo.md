@@ -18,6 +18,8 @@ viết cùng lúc với code. Extension Todo Tree (cấu hình ở `.vscode/sett
 
 | Chủ đề | Việc chờ |
 | --- | --- |
+| `PT` | Quyền của PT trên dữ liệu từng học viên theo `lo_trinh_thanh_vien` (làm cùng API lộ trình) |
+| `GOI` | Đọc gói của tài khoản và kiểm hạn mức lộ trình |
 | `DB` | Nối MySQL bằng EF Core: `DbContext`, `BaseRepository` dùng EF Core, migrations, bỏ DL mock `InMemory*`, seed, health check DB |
 | `ERROR` | Exception nghiệp vụ + ProblemDetails, chặn dữ liệu trùng |
 | `PAGING` | Sort, filter theo danh sách cột cho phép |

@@ -1,6 +1,6 @@
 # 12. Thay đổi schema: hồ sơ, kết nối, lộ trình
 
-> **Ngày viết:** 27/11/2026 · **Cập nhật:** 30/11/2026 · **Trạng thái:** đã triển khai (phần A: migration `TachHoSoPtVaKetBan`; phần B: migration `ChuyenSangLoTrinh` và `ThemGoiDichVu`; chưa áp lên database đang dùng; chưa làm kiểm hạn mức và API cho các bảng, cột mới) · **Đối chiếu code:** 66e8bde (+ thay đổi chưa commit)
+> **Ngày viết:** 27/11/2026 · **Cập nhật:** 30/11/2026 · **Trạng thái:** đã triển khai (phần A: migration `TachHoSoPtVaKetBan`; phần B: migration `ChuyenSangLoTrinh` và `ThemGoiDichVu`; chưa áp lên database đang dùng; chưa làm kiểm hạn mức và API cho các bảng, cột mới) · **Đối chiếu code:** da588ae
 
 
 ## Phần A. Hồ sơ người dùng và kết bạn
