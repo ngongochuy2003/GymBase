@@ -4,7 +4,7 @@ status: in-progress
 
 # Lộ trình: các quyết định đã chốt và còn mở
 
-Ngày 21/11/2026, cập nhật 22/11/2026 (thêm thông tin từ sếp, mục 1b), 25/11/2026 (mục 1c), 26/11/2026 (mục 1d), 27/11/2026 (mục 1e), 30/11/2026 (mục 1f, 1g, 1h; đánh dấu các mục cũ đã bị thay). Ghi lại từng câu hỏi trong lúc chốt phạm vi và mâu thuẫn thiết kế của màn Lộ trình (xem
+Ngày 21/11/2026, cập nhật 22/11/2026 (thêm thông tin từ sếp, mục 1b), 25/11/2026 (mục 1c), 26/11/2026 (mục 1d), 27/11/2026 (mục 1e), 30/11/2026 (mục 1f, 1g, 1h, 1i; đánh dấu các mục cũ đã bị thay). Ghi lại từng câu hỏi trong lúc chốt phạm vi và mâu thuẫn thiết kế của màn Lộ trình (xem
 [luong-man-hinh.md](luong-man-hinh.md)), cùng câu trả lời. Chia hai phần: quyết định nghiệp vụ (người dùng chốt) và
 quyết định kỹ thuật (hệ quả của quyết định nghiệp vụ). Mục nào do Claude suy ra, chưa được người dùng xác nhận, ghi rõ
 "chờ xác nhận".
@@ -576,6 +576,19 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
 ### N76. Thông báo còn mở
 
 - **Chốt:** PT được báo khi học viên chấp nhận và khi từ chối lời mời. PT không được báo khi học viên ghi cân nặng hoặc ảnh. Học viên không được nhắc khi bỏ lỡ nhiệm vụ. Học viên sửa check-in đang chờ thì PT không nhận thông báo mới.
+
+## 1i. Chốt khi làm bộ tính lịch nhiệm vụ (30/11/2026)
+
+Nguồn: review bộ tính lịch nhiệm vụ cho thấy tính theo ngày thì sai ở ngày tham gia và ngày dừng; người dùng đồng ý quy tắc dưới đây ngày 30/11/2026. **Code:** đã làm trong `LichNhiemVuCalculator` (`GymBase.BLBiz/BLLoTrinh`), có test; chưa có API gọi.
+
+### N77. Nhiệm vụ tính theo giờ tham gia và giờ dừng
+
+- **Chốt:**
+  - Nhiệm vụ đã đóng khung trước lúc chấp nhận lời mời thì không tính; nhiệm vụ còn trong khung thì vẫn làm và vẫn tính.
+  - Lộ trình đóng, hoặc thành viên thôi tham gia, thì nhiệm vụ chưa đóng khung lúc đó không tính, trừ khi đã gửi check-in hoặc đã ghi.
+  - Tiến độ lộ trình giữ ngày kết thúc dự kiến làm mẫu số và ngừng tăng từ ngày đóng.
+- **Lý do:** chấp nhận lúc tối mà bữa sáng cùng ngày hiện "bỏ lỡ" là tính lỗi cho phần chưa tham gia. Đóng sớm mà nhiệm vụ vẫn sinh ra thì tuân thủ của lộ trình đã đóng tiếp tục tụt.
+- **Hệ quả:** làm rõ "tính từ ngày chấp nhận" ở N68 thành tính từ lúc chấp nhận.
 
 ## 2. Quyết định kỹ thuật
 
