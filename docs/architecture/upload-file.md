@@ -1,6 +1,6 @@
 # Upload file: thiết kế chi tiết
 
-> **Ngày viết:** 24/11/2026 · **Trạng thái:** đã triển khai (upload hai bước, bài viết gắn `file_ids`, URL đọc ký sẵn, job dọn file, xử lý ảnh nền); chưa làm: ảnh xem trước của video, kiểm duyệt Rekognition, policy xem cho check-in và ảnh cơ thể, nối upload cho màn check-in và ảnh cơ thể của lộ trình, rate limit riêng cho file, lifecycle `tmp/` và SSE ở bucket, xin lại URL xem khi hết hạn · **Đối chiếu code:** b46be95 · **Cập nhật:** 30/11/2026 (thêm mục đích upload `lo_trinh`); 24/11/2026 (mobile kiểm dung lượng, thu ảnh theo cạnh dài 1600px, nén video, blurhash và cache theo `file_id` cho ảnh bài viết, xóa cache khi đăng xuất; rà soát lại toàn bộ với code)
+> **Ngày viết:** 24/11/2026 · **Trạng thái:** đã triển khai (upload hai bước, bài viết gắn `file_ids`, URL đọc ký sẵn, job dọn file, xử lý ảnh nền); chưa làm: ảnh xem trước của video, kiểm duyệt Rekognition, policy xem cho check-in và ảnh cơ thể, nối upload cho màn check-in và ảnh cơ thể của lộ trình, rate limit riêng cho file, lifecycle `tmp/` và SSE ở bucket, xin lại URL xem khi hết hạn · **Đối chiếu code:** 4094427 · **Cập nhật:** 30/11/2026 (thêm mục đích upload `lo_trinh`; chuyển và gỡ file của nháp lộ trình); 24/11/2026 (mobile kiểm dung lượng, thu ảnh theo cạnh dài 1600px, nén video, blurhash và cache theo `file_id` cho ảnh bài viết, xóa cache khi đăng xuất; rà soát lại toàn bộ với code)
 
 Quyết định và lý do: [ADR-0003](../adr/0003-upload-file-presigned-minio-s3.md). Tài liệu này mô tả cách làm. Bảng `tep_tin`
 và vòng đời file: [database/diagrams/02-tep-tin.md](../../database/diagrams/02-tep-tin.md).
@@ -213,6 +213,10 @@ Không có endpoint riêng. API tạo đối tượng nhận `file_id`; BL của
 `ModuleContracts/TepTin`, đã có `IChungChiPtLienKet` làm mẫu) để kiểm: file của đúng người gọi, trạng thái `da_tai_len`,
 `muc_dich` khớp, chưa gắn nơi khác; rồi đặt `loai_doi_tuong`, `doi_tuong_id`, `da_lien_ket`. Gắn trong cùng transaction với
 việc tạo đối tượng.
+
+Nháp lộ trình cần thêm hai thao tác: `BLGanLaiAsync` nhận cả file đang gắn vào một đối tượng nguồn (lưu lại nháp, chuyển ảnh
+từ nháp sang lộ trình), `BLGoAsync` trả file không còn dùng về `da_tai_len` và tính lại tuổi để job dọn không xóa ngay. Ảnh
+của nháp (`lo_trinh_nhap`) chưa có policy nên chỉ chủ xem được.
 
 ### 3.5 Xóa file chưa gắn: `DELETE /{id}`
 

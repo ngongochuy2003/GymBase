@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 30/11/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** b46be95
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 30/11/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** 4094427
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -95,7 +95,7 @@ nét chấm giữa hai vai trò là tác động chéo (kèm thông báo, xem m�
 | HV-08b | Ghi ảnh cơ thể | `ghi-anh-co-the-screen.tsx` | Tự dựng |
 | HV-09 | Lộ trình tự tạo | Dùng PT-02, PT-03, HV-01 | Tạo được qua PT-02 và hiện ở PT-01, PT-03; chưa hiện ở HV-01; xem mục HV-09 |
 | PT-01 | Lộ trình tôi quản lý | `lo-trinh-screen.tsx` (sub-tab sau) | Theo thiết kế phần 12; bộ lọc, thẻ lộ trình nhóm, nhãn "Tự tạo", nút "Xem thêm" tự dựng; đọc từ API; thẻ chưa có nhiệm vụ tiếp theo và cảnh báo quá hạn |
-| PT-02 | Tạo lộ trình | `tao-lo-trinh-screen.tsx` | Theo thiết kế phần 13; khối "Kế hoạch tập luyện" và bộ chọn ngày tự dựng; tạo qua API; chưa có lưu nháp |
+| PT-02 | Tạo lộ trình | `tao-lo-trinh-screen.tsx` | Theo thiết kế phần 13; khối "Kế hoạch tập luyện" và bộ chọn ngày tự dựng; tạo qua API; lưu nháp và "Bắt đầu lại" (nút tự dựng) |
 | PT-02a | Chi tiết bữa ăn | `dat-bua-an-screen.tsx` | Tự dựng |
 | PT-02b | Chi tiết buổi tập | `dat-buoi-tap-screen.tsx` | Tự dựng |
 | PT-03 | Chi tiết lộ trình học viên | `chi-tiet-lo-trinh-hoc-vien-screen.tsx` | Đầu màn và tab Hôm nay theo thiết kế phần 14; ba tab còn lại, danh sách thành viên, đóng lộ trình tự dựng; chỉ đầu màn và tab Kế hoạch đọc từ API |
@@ -376,7 +376,7 @@ Ngưỡng "sắp hết" trên app tạm là 7 ngày, chờ quyết định (M20)
 
 | Thao tác | Đích |
 | --- | --- |
-| "Tạo lộ trình" | PT-02; có nháp thì PT-02 nạp sẵn nháp (N22, N53). Trên app chưa nạp |
+| "Tạo lộ trình" | PT-02; có nháp thì PT-02 nạp sẵn nháp (N22, N53) |
 | "Xem chi tiết" trên thẻ | PT-03 |
 | Bấm ô "check-in cần duyệt" | PT-05, mọi lộ trình đang chạy (N43) |
 | Đổi trạng thái hoặc tháng | Lọc lại danh sách và ba ô thống kê |
@@ -405,8 +405,8 @@ API. Một form cuộn, năm khối:
 | Thao tác | Đích |
 | --- | --- |
 | "Tạo lộ trình" | Kiểm các ô bắt buộc (báo dưới từng ô). Hợp lệ thì tạo lộ trình và **gửi lời mời** cho học viên đã chọn; học viên chấp nhận mới tham gia (N23). Không mời thêm được sau khi tạo (N63). Lộ trình tự tạo thì người tạo vào thẳng, không có lời mời. Đích: PT-03 của lộ trình vừa tạo. Trên app đã làm vậy; chưa gửi thông báo lời mời |
-| "Lưu nháp" ở góc phải | Lưu nháp lên server, mỗi người một nháp (N53), **ở lại PT-02**. Nháp chỉ người soạn thấy. Trên app nút chưa làm gì |
-| "Bắt đầu lại" | Xóa nháp để soạn lộ trình mới (N53). Chưa có trên app, chưa có thiết kế chỗ đặt nút |
+| "Lưu nháp" ở góc phải | Lưu nháp lên server, mỗi người một nháp (N53), **ở lại PT-02**. Nháp chỉ người soạn thấy. Giữ cả form và ảnh đã chọn; lưu xong hiện "Đã lưu nháp lúc HH:mm" |
+| "Bắt đầu lại" | Hỏi xác nhận rồi xóa nháp để soạn lộ trình mới (N53). Chỉ hiện khi có nháp. Chưa có thiết kế chỗ đặt nút: app đặt đầu form, bên phải |
 | Mũi tên `>` ở từng bữa | PT-02a |
 | "Thêm bữa" | Tạo bữa mới rồi mở PT-02a |
 | Bật một thứ, hoặc mũi tên `>` ở một buổi | PT-02b |
