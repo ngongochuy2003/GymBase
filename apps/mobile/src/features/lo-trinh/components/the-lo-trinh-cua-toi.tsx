@@ -3,13 +3,13 @@ import { useRouter } from 'expo-router';
 import { Text } from '@/components/ui/text';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
-import type { LoTrinhCuaToi } from '../types';
+import type { TheCuaToi } from '../types';
 import { ngayNganGon } from '../utils/ngay';
 import { AnhDaiDien, AnhVuong } from './anh-nguoi';
-import { NhanTrangThai, ThanhTienDo } from './thanh-phan-nho';
+import { NhanTrangThai, NhanTuTao, ThanhTienDo } from './thanh-phan-nho';
 
 /** Thẻ lộ trình ở sub-tab "Lộ trình của tôi" (HV-01). */
-export function TheLoTrinhCuaToi({ loTrinh }: { loTrinh: LoTrinhCuaToi }) {
+export function TheLoTrinhCuaToi({ loTrinh }: { loTrinh: TheCuaToi }) {
   const { colors } = useTheme();
   const router = useRouter();
   const dangChay = loTrinh.trangThai === 'dang_hoat_dong';
@@ -30,12 +30,19 @@ export function TheLoTrinhCuaToi({ loTrinh }: { loTrinh: LoTrinhCuaToi }) {
           <Text className="text-lg font-bold leading-6 text-foreground" numberOfLines={2}>
             {loTrinh.ten}
           </Text>
-          <View className="flex-row items-center gap-1.5">
-            <AnhDaiDien uri={loTrinh.pt.anh} ten={loTrinh.pt.ten} className="size-5" />
-            <Text className="flex-1 text-sm text-muted-foreground" numberOfLines={1}>
-              PT {loTrinh.pt.ten}
-            </Text>
-          </View>
+          {loTrinh.pt ? (
+            <View className="flex-row items-center gap-1.5">
+              <AnhDaiDien uri={loTrinh.pt.anh} ten={loTrinh.pt.ten} className="size-5" />
+              <Text className="flex-1 text-sm text-muted-foreground" numberOfLines={1}>
+                PT {loTrinh.pt.ten}
+              </Text>
+            </View>
+          ) : null}
+          {loTrinh.tuTao ? (
+            <View className="self-start">
+              <NhanTuTao />
+            </View>
+          ) : null}
           <View className="flex-row items-center gap-1.5">
             <Icon name="calendar" size={16} color={colors.muted} />
             <Text className="flex-1 text-sm text-muted-foreground" numberOfLines={1}>

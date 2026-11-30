@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
@@ -25,6 +25,7 @@ import { TheLoTrinhCuaToi } from '../components/the-lo-trinh-cua-toi';
 import { TheLoTrinhQuanLy } from '../components/the-lo-trinh-quan-ly';
 import { useQuyenHan } from '@/shared/hooks/use-quyen-han';
 import { useLoTrinh } from '../hooks/use-lo-trinh';
+import { useLoTrinhCuaToi } from '../hooks/use-lo-trinh-cua-toi';
 import { useLoTrinhQuanLy } from '../hooks/use-lo-trinh-quan-ly';
 import { useToastCheckIn } from '../hooks/use-toast-check-in';
 import type { ThangLoc, TrangThaiLoTrinh } from '../types';
@@ -153,7 +154,10 @@ export function LoTrinhScreen() {
   const { user } = useSession();
   const thongBao = useThongBaoHeader();
   const { colors } = useTheme();
-  const { homNay, cuaToi, loiMoi } = useLoTrinh();
+  // TODO(ROUTE): nhiệm vụ hôm nay lấy từ API (issue #50); hiện chỉ lộ trình trùng id dữ liệu mẫu mới có.
+  const { homNay, cuaToi: mau } = useLoTrinh();
+  const cuaToi = useLoTrinhCuaToi();
+  const { loiMoi, dangChay, daKetThuc } = cuaToi;
   const toast = useToastCheckIn();
   const [subTab, setSubTab] = useState<SubTab>('cua_toi');
   const [trangThai, setTrangThai] = useState<TrangThaiLoTrinh>('dang_hoat_dong');
@@ -162,15 +166,7 @@ export function LoTrinhScreen() {
   // Quyền đọc riêng để ba ô không nhấp nháy khi đổi bộ lọc; số liệu vẫn theo `thong_ke` của server.
   const laPtDaXacMinh = useQuyenHan().data?.la_pt_da_xac_minh;
 
-  const dangChay = useMemo(
-    () => cuaToi.filter((lo) => lo.trangThai === 'dang_hoat_dong'),
-    [cuaToi],
-  );
-  const daKetThuc = useMemo(
-    () => cuaToi.filter((lo) => lo.trangThai !== 'dang_hoat_dong'),
-    [cuaToi],
-  );
-  const nhiemVuHomNay = dangChay[0]?.nhiemVuHomNay ?? [];
+  const nhiemVuHomNay = mau.find((lo) => lo.id === dangChay[0]?.id)?.nhiemVuHomNay ?? [];
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -187,10 +183,21 @@ export function LoTrinhScreen() {
         <SubTabs chon={subTab} onChon={setSubTab} />
 
         <Animated.View key={subTab} entering={FadeInDown.duration(250)} className="gap-4">
-          {subTab === 'cua_toi' ? (
+          {subTab === 'cua_toi' && cuaToi.dangTai ? (
+            <Text className="px-1 text-sm text-muted-foreground">Đang tải…</Text>
+          ) : subTab === 'cua_toi' && cuaToi.loi ? (
+            <View className="items-center gap-3 py-6">
+              <Text accessibilityRole="alert" className="text-sm text-destructive">
+                Không tải được lộ trình của bạn.
+              </Text>
+              <Button variant="outline" accessibilityLabel="Thử lại" onPress={cuaToi.thuLai}>
+                <Text>Thử lại</Text>
+              </Button>
+            </View>
+          ) : subTab === 'cua_toi' ? (
             <>
-              {loiMoi.map((m) => (
-                <TheLoiMoi key={m.loTrinh.id} loiMoi={m} />
+              {loiMoi.map((lo) => (
+                <TheLoiMoi key={lo.id} loTrinh={lo} />
               ))}
               {dangChay.length > 0 ? (
                 <>

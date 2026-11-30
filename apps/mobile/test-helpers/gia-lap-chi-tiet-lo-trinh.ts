@@ -48,6 +48,8 @@ export function gaLapChiTietLoTrinh() {
             })),
           })),
         })),
+        can_nang_moi_tuan: 2,
+        anh_moi_may_tuan: 2,
       };
       return { data: keHoach };
     }
@@ -64,6 +66,7 @@ export function gaLapChiTietLoTrinh() {
       tien_do: lo.tienDo,
       muc_tieu: null,
       mo_ta: null,
+      loi_nhan: null,
       ly_do_dong: lo.lyDoDong ?? null,
       pt: { tai_khoan_id: mau.pt!.id, ten_hien_thi: mau.pt!.ten, anh_dai_dien_url: null },
       thanh_vien: mau.thanhVien.map((t) => ({

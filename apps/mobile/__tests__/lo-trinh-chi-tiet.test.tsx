@@ -1,4 +1,6 @@
 import { act, render, screen } from '@testing-library/react-native';
+import { ApiError } from '@/core/api/api-error';
+import { getMobClient } from '@/core/api/mobile-client';
 import { taoDuLieuMau, taoTienDoMau } from '@/features/lo-trinh/data/seed';
 import { ChiTietLoTrinhScreen } from '@/features/lo-trinh/screens/chi-tiet-lo-trinh-screen';
 import { khoangTrucY, phanTramMucTieu, soThapPhan } from '@/features/lo-trinh/utils/tien-do';
@@ -9,6 +11,12 @@ import { AppProviders } from '@/providers/app-providers';
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), canGoBack: () => true }),
+}));
+
+// Phiên thật sẽ về "khách" và xóa cache query giữa chừng.
+jest.mock('@/core/auth/session', () => ({
+  SessionProvider: ({ children }: { children: React.ReactNode }) => children,
+  useSession: () => ({ status: 'authenticated', user: { id: 'toi' } }),
 }));
 
 describe('tính toán tiến độ lộ trình', () => {
@@ -75,11 +83,17 @@ describe('ChiTietLoTrinhScreen', () => {
   });
 
   test('id không tồn tại thì báo không tìm thấy', async () => {
+    jest
+      .spyOn(getMobClient(), 'get')
+      .mockRejectedValue(new ApiError('Không tìm thấy dữ liệu.', 404));
     await render(
       <AppProviders>
         <ChiTietLoTrinhScreen id="khong-co" />
       </AppProviders>,
     );
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(3000);
+    });
     expect(screen.getByText('Không tìm thấy lộ trình.')).toBeTruthy();
   });
 });

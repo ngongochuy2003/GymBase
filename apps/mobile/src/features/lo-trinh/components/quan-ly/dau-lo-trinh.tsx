@@ -86,6 +86,11 @@ export function DauLoTrinh({ chiTiet }: { chiTiet: ChiTietQuanLy }) {
               <Text variant="muted" className="text-xs">
                 Học viên
               </Text>
+              {dau && !loTrinh.tuTao ? (
+                <View className="mt-1 self-start">
+                  <NhanThamGia trangThai={dau.thamGia} />
+                </View>
+              ) : null}
             </View>
           </View>
         )}

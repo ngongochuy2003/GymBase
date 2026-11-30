@@ -63,7 +63,7 @@ export function NhanDuyet({ trangThai }: { trangThai: TrangThaiDuyet }) {
 export function NhanThamGia({ trangThai }: { trangThai: TrangThaiThamGia }) {
   switch (trangThai) {
     case 'tham_gia':
-      return <VienNhan nhan="Đã tham gia" nen="bg-success/15" chu="text-success" />;
+      return <VienNhan nhan="Đang tham gia" nen="bg-success/15" chu="text-success" />;
     case 'cho_chap_nhan':
       return <VienNhan nhan="Chờ chấp nhận" nen="bg-warning/15" chu="text-warning" />;
     case 'tu_choi':

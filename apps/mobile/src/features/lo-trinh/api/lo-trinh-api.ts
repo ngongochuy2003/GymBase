@@ -8,6 +8,7 @@ import type {
   ThanhVienLoTrinh,
   TrangThaiLoTrinh,
   TrangThaiThamGia,
+  TheCuaToi,
 } from '../types';
 import type { FormNhap } from '../utils/nhap';
 
@@ -16,6 +17,34 @@ export type ThanhVienDto = {
   ten_hien_thi: string;
   anh_dai_dien_url: string | null;
   trang_thai: TrangThaiThamGia;
+};
+
+export type NguoiDto = {
+  tai_khoan_id: string;
+  ten_hien_thi: string;
+  anh_dai_dien_url: string | null;
+};
+
+/** Một thẻ của `GET /api/v1/mob/lo-trinh/cua-toi`; `pt` null là lộ trình tự tạo. */
+export type TheCuaToiDto = {
+  id: string;
+  ten_lo_trinh: string;
+  loai_lo_trinh: LoaiLoTrinh;
+  trang_thai: TrangThaiLoTrinh;
+  tu_tao: boolean;
+  ngay_bat_dau: string;
+  ngay_ket_thuc: string;
+  so_tuan: number;
+  tuan_hien_tai: number;
+  tien_do: number;
+  ly_do_dong: string | null;
+  pt: NguoiDto | null;
+};
+
+export type CuaToiDto = {
+  loi_moi: TheCuaToiDto[];
+  dang_thuc_hien: TheCuaToiDto[];
+  da_ket_thuc: TheCuaToiDto[];
 };
 
 /** Một thẻ của `GET /api/v1/mob/lo-trinh/quan-ly`. */
@@ -50,7 +79,9 @@ export type LoTrinhChiTietDto = Omit<TheQuanLyDto, 'so_check_in_cho_duyet'> & {
   tuan_hien_tai: number;
   muc_tieu: string | null;
   mo_ta: string | null;
-  pt: { tai_khoan_id: string; ten_hien_thi: string; anh_dai_dien_url: string | null } | null;
+  pt: NguoiDto | null;
+  /** Lời nhắn PT gửi cho người gọi. */
+  loi_nhan: string | null;
 };
 
 export type KeHoachDto = {
@@ -81,6 +112,8 @@ export type KeHoachDto = {
       }[];
     }[];
   }[];
+  can_nang_moi_tuan: number | null;
+  anh_moi_may_tuan: number | null;
 };
 
 /** Body của `POST /api/v1/mob/lo-trinh`. */
@@ -136,6 +169,16 @@ export const loTrinhApi = {
     const { data } = await getMobClient().post<{ id: string }>('/lo-trinh', body);
     return data;
   },
+  async cuaToi(): Promise<CuaToiDto> {
+    const { data } = await getMobClient().get<CuaToiDto>('/lo-trinh/cua-toi');
+    return data;
+  },
+  async thamGia(id: string): Promise<void> {
+    await getMobClient().post(`/lo-trinh/${id}/tham-gia`);
+  },
+  async tuChoi(id: string): Promise<void> {
+    await getMobClient().post(`/lo-trinh/${id}/tu-choi`);
+  },
   async quanLy(loc: {
     trangThai: TrangThaiLoTrinh;
     thang: string;
@@ -177,11 +220,11 @@ export function thanhThanhVien(dto: ThanhVienDto): ThanhVienLoTrinh {
   return { ...thanhNguoi(dto), thamGia: dto.trang_thai };
 }
 
-export function thanhPt(dto: LoTrinhChiTietDto['pt']): NguoiLoTrinh | undefined {
+export function thanhPt(dto: NguoiDto | null): NguoiLoTrinh | undefined {
   return dto ? thanhNguoi(dto) : undefined;
 }
 
-function thongTinChung(dto: TheQuanLyDto | LoTrinhChiTietDto) {
+function thongTinChung(dto: TheQuanLyDto | TheCuaToiDto | LoTrinhChiTietDto) {
   return {
     id: dto.id,
     ten: dto.ten_lo_trinh,
@@ -193,6 +236,14 @@ function thongTinChung(dto: TheQuanLyDto | LoTrinhChiTietDto) {
     tongTuan: dto.so_tuan,
     tienDo: dto.tien_do,
     lyDoDong: dto.ly_do_dong ?? undefined,
+  };
+}
+
+export function thanhTheCuaToi(dto: TheCuaToiDto | LoTrinhChiTietDto): TheCuaToi {
+  return {
+    ...thongTinChung(dto),
+    tuanHienTai: dto.tuan_hien_tai,
+    pt: thanhPt(dto.pt),
   };
 }
 
@@ -212,7 +263,10 @@ export function thanhLoTrinhChiTiet(dto: LoTrinhChiTietDto): LoTrinhQuanLy {
   };
 }
 
-/** Kế hoạch từ API sang hình của form: tuần 1 là bản chung, mọi tuần sau ghi riêng vì đã độc lập (adr.md, N51). */
+/**
+ * Kế hoạch từ API sang hình của form: tuần 1 là bản chung; tuần sau chỉ ghi riêng khi khác tuần 1 (so cả nội dung, bỏ id vì
+ * mỗi tuần là các dòng độc lập, adr.md, N51), để chấm "tuần sửa riêng" đúng chỗ.
+ */
 export function thanhKeHoach(dto: KeHoachDto, soTuan: number): KeHoachLoTrinh {
   const tuan = (so: number) =>
     (dto.lich_tap.find((t) => t.tuan === so)?.buoi ?? []).map((b) => ({
@@ -239,8 +293,13 @@ export function thanhKeHoach(dto: KeHoachDto, soTuan: number): KeHoachLoTrinh {
     kcal: b.kcal ?? undefined,
     anh: b.anh_url ?? undefined,
   }));
+  const noiDung = (so: number) =>
+    JSON.stringify(tuan(so), (khoa, giaTri: unknown) => (khoa === 'id' ? undefined : giaTri));
+  const tuanDau = noiDung(1);
   const rieng = Object.fromEntries(
-    Array.from({ length: Math.max(0, soTuan - 1) }, (_, i) => [i + 2, tuan(i + 2)]),
+    Array.from({ length: Math.max(0, soTuan - 1) }, (_, i) => i + 2)
+      .filter((so) => noiDung(so) !== tuanDau)
+      .map((so) => [so, tuan(so)]),
   );
   return { buaAn, lichTap: { chung: tuan(1), rieng } };
 }

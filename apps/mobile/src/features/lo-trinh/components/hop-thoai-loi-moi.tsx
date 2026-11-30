@@ -1,7 +1,7 @@
 import { Modal, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import type { TraLoiLoiMoi } from '../data/loi-moi-store';
+import type { TraLoiLoiMoi } from '../hooks/use-lo-trinh-cua-toi';
 
 const NOI_DUNG: Record<TraLoiLoiMoi, { tieuDe: string; moTa: string; nut: string }> = {
   tham_gia: {

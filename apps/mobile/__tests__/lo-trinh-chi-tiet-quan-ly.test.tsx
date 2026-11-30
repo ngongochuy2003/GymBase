@@ -151,7 +151,7 @@ describe('PT-03 lộ trình nhóm', () => {
     await fireEvent.press(screen.getByLabelText('Thành viên, nhóm 5 người'));
     expect(screen.getByText('Ngô Tuấn Kiệt')).toBeTruthy();
     expect(screen.getByText('Chờ chấp nhận')).toBeTruthy();
-    expect(screen.getAllByText('Đã tham gia')).toHaveLength(4);
+    expect(screen.getAllByText('Đang tham gia')).toHaveLength(4);
   });
 
   test('tab Tiến độ chọn từng thành viên và chỉ hiện ảnh học viên cho PT xem (N33)', async () => {

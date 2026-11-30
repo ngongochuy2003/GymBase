@@ -332,14 +332,17 @@ export interface ChiTietQuanLy {
   chuaCoSoLieu?: boolean;
 }
 
-/** Lời mời tham gia lộ trình PT gửi cho học viên, chờ chấp nhận hoặc từ chối (N23). */
-export interface LoiMoiLoTrinh {
-  /** Lộ trình sẽ vào "Lộ trình của tôi" nếu học viên tham gia; `id` của nó cũng là id lời mời. */
-  loTrinh: LoTrinhCuaToi;
-  loiNhan?: string;
-  keHoach: KeHoachLoTrinh;
-  /** Số lần cân mỗi tuần. */
-  canMoiTuan: number;
-  /** Chu kỳ chụp ảnh cơ thể, tính bằng tuần. */
-  chuKyAnhTuan: number;
-}
+/** Phần của thẻ và đầu màn ở góc nhìn học viên mà API đã có; `pt` vắng là lộ trình tự tạo. */
+export type TheCuaToi = Pick<
+  LoTrinhCuaToi,
+  | 'id'
+  | 'ten'
+  | 'loai'
+  | 'trangThai'
+  | 'ngayBatDau'
+  | 'ngayKetThuc'
+  | 'tongTuan'
+  | 'tienDo'
+  | 'tuanHienTai'
+  | 'anhBia'
+> & { pt?: NguoiLoTrinh; tuTao?: boolean; lyDoDong?: string };

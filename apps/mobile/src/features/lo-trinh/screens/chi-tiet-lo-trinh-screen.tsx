@@ -2,6 +2,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/text';
+import { ApiError } from '@/core/api/api-error';
 import { Icon } from '@/shared/icons';
 import { Rise } from '@/shared/motion';
 import { useTheme } from '@/shared/theme/theme';
@@ -13,6 +14,7 @@ import {
   KhoiMucTieu,
 } from '../components/chi-tiet-tien-do';
 import { useChiTietLoTrinh } from '../hooks/use-lo-trinh';
+import { useLoTrinhChiTiet } from '../hooks/use-lo-trinh-cua-toi';
 
 /**
  * Chi tiết lộ trình của học viên: tiến độ mục tiêu, biểu đồ cân nặng, chỉ số tuân thủ, ảnh cơ thể theo mốc và đánh giá
@@ -25,6 +27,8 @@ export function ChiTietLoTrinhScreen({ id }: { id?: string }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const chiTiet = useChiTietLoTrinh(id);
+  // TODO(ROUTE): lộ trình thật chưa có API tiến độ (issue #55) nên mới hiện tên; lộ trình trùng id mẫu dùng số liệu mẫu.
+  const that = useLoTrinhChiTiet(chiTiet ? undefined : id);
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -96,9 +100,22 @@ export function ChiTietLoTrinhScreen({ id }: { id?: string }) {
             </>
           )}
         </ScrollView>
+      ) : that.data ? (
+        <View className="items-center gap-3 p-8">
+          <Text className="text-center text-xl font-bold">{that.data.ten_lo_trinh}</Text>
+          <Text variant="muted" className="text-center text-sm">
+            Chưa có số liệu tiến độ.
+          </Text>
+        </View>
       ) : (
         <View className="items-center p-8">
-          <Text variant="muted">Không tìm thấy lộ trình.</Text>
+          <Text variant="muted">
+            {!id || (that.error instanceof ApiError && [403, 404].includes(that.error.status ?? 0))
+              ? 'Không tìm thấy lộ trình.'
+              : that.error
+                ? 'Không tải được lộ trình.'
+                : 'Đang tải…'}
+          </Text>
         </View>
       )}
     </View>
