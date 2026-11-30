@@ -2,15 +2,24 @@ using GymBase.Entities.Biz;
 
 namespace GymBase.BLBiz.BLLoTrinh;
 
-/// <summary>Lịch của một lộ trình: ngày chạy và mọi dòng <c>lich_nhiem_vu</c>, gồm cả dòng đã đóng.</summary>
-public sealed record LichLoTrinh(DateOnly ngay_bat_dau, DateOnly ngay_ket_thuc, IReadOnlyCollection<lich_nhiem_vu> cac_dong);
+/// <summary>
+/// Lịch của một lộ trình: ngày chạy và mọi dòng <c>lich_nhiem_vu</c>, gồm cả dòng đã đóng.
+/// <paramref name="ngay_dong"/> là lúc đóng thực tế (UTC), null khi đang chạy.
+/// </summary>
+public sealed record LichLoTrinh(
+    DateOnly ngay_bat_dau,
+    DateOnly ngay_ket_thuc,
+    DateTime? ngay_dong,
+    IReadOnlyCollection<lich_nhiem_vu> cac_dong);
 
 /// <summary>
 /// Phần riêng của một thành viên trong lộ trình. Bên gọi chỉ truyền check-in và ghi nhận của đúng thành viên đó.
-/// <paramref name="ngay_tham_gia"/> là ngày theo giờ Việt Nam.
+/// <paramref name="ngay_tham_gia"/> là lúc chấp nhận, <paramref name="ngay_ket_thuc"/> là lúc thôi tham gia (UTC, null
+/// khi còn tham gia).
 /// </summary>
 public sealed record HoatDongThanhVien(
-    DateOnly ngay_tham_gia,
+    DateTime ngay_tham_gia,
+    DateTime? ngay_ket_thuc,
     IReadOnlyCollection<nhat_ky_hoat_dong> check_in,
     IReadOnlyCollection<chi_so_co_the> ghi_nhan);
 

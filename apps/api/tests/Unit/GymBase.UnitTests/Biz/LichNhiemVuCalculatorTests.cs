@@ -39,13 +39,16 @@ public class LichNhiemVuCalculatorTests
             hieu_luc_den = den,
         };
 
-    private static LichLoTrinh Lich(params lich_nhiem_vu[] dong) => new(BatDau, KetThuc, dong);
+    private static LichLoTrinh Lich(params lich_nhiem_vu[] dong) => new(BatDau, KetThuc, null, dong);
 
     private static HoatDongThanhVien ThanhVien(
         int thamGia = 2,
         nhat_ky_hoat_dong[]? checkIn = null,
         chi_so_co_the[]? ghiNhan = null) =>
-        new(Ngay(thamGia), checkIn ?? [], ghiNhan ?? []);
+        new(Utc(thamGia, 0), null, checkIn ?? [], ghiNhan ?? []);
+
+    /// <summary>Mốc UTC ứng với giờ Việt Nam đã cho.</summary>
+    private static DateTime Utc(int day, int gio, int phut = 0) => Luc(day, gio, phut).UtcDateTime;
 
     private static IReadOnlyList<NhiemVuTrongNgay> NhiemVu(
         LichLoTrinh lich, int ngay, HoatDongThanhVien? thanhVien = null, DateTimeOffset? bayGio = null) =>
@@ -299,5 +302,58 @@ public class LichNhiemVuCalculatorTests
         var nhiemVu = NhiemVu(Lich(can), 7, ThanhVien(ghiNhan: [Ghi(1), moiNhat, Ghi(3)]));
 
         Assert.Same(moiNhat, Assert.Single(nhiemVu).ghi_nhan);
+    }
+
+    [Fact]
+    public void Joining_midday_drops_tasks_whose_window_already_closed()
+    {
+        var sang = Dong("07:00");
+        var trua = Dong("12:00");
+        var toi = Dong("19:00");
+        var can = Dong("07:00", LoaiNhiemVu.can_nang);
+        var thanhVien = ThanhVien() with { ngay_tham_gia = Utc(7, 12, 30) };
+
+        var nhiemVu = NhiemVu(Lich(sang, trua, toi, can), 7, thanhVien, Luc(7, 13));
+
+        // Bữa sáng đóng lúc 12:00, trước khi vào. Bữa trưa còn trong khung, cân nặng mở cả ngày.
+        Assert.Equal(new[] { trua.Id, toi.Id, can.Id }.Order(), Ids(nhiemVu).Order());
+    }
+
+    [Theory]
+    [InlineData(12, 0, true)] // còn trong phút đóng của bữa sáng
+    [InlineData(12, 1, false)]
+    public void Joining_keeps_a_task_until_its_closing_minute_ends(int gio, int phut, bool con)
+    {
+        var sang = Dong("07:00");
+        var thanhVien = ThanhVien() with { ngay_tham_gia = Utc(7, gio, phut) };
+
+        Assert.Equal(con, Ids(NhiemVu(Lich(sang, Dong("12:00")), 7, thanhVien)).Contains(sang.Id));
+    }
+
+    [Theory]
+    [InlineData(true)] // lộ trình đóng
+    [InlineData(false)] // thành viên bị chấm dứt
+    public void Stopping_keeps_closed_windows_and_sent_tasks_only(bool dongLoTrinh)
+    {
+        var sang = Dong("07:00");
+        var trua = Dong("12:00");
+        var chieu = Dong("15:00", LoaiNhiemVu.buoi_tap);
+        var toi = Dong("19:00");
+        DateTime dung = Utc(7, 13);
+        var lich = Lich(sang, trua, chieu, toi) with { ngay_dong = dongLoTrinh ? dung : null };
+        // Đã gửi bữa trưa; bữa sáng đã qua khung; hai việc sau chưa tới hạn lúc dừng.
+        var thanhVien = ThanhVien(7, [CheckIn(trua, 7)]) with { ngay_ket_thuc = dongLoTrinh ? null : dung };
+
+        Assert.Equal([sang.Id, trua.Id], Ids(NhiemVu(lich, 7, thanhVien, Luc(20, 0))));
+        Assert.Empty(NhiemVu(lich, 8, thanhVien, Luc(20, 0)));
+        Assert.Equal(0.5, LichNhiemVuCalculator.BLTinhTuanThu(lich, thanhVien, Luc(20, 0)));
+    }
+
+    [Fact]
+    public void Progress_stops_on_the_day_the_route_is_closed()
+    {
+        var lich = Lich() with { ngay_dong = Utc(16, 9) };
+
+        Assert.Equal(0.5, LichNhiemVuCalculator.BLTinhTienDo(lich, Luc(29, 12)));
     }
 }
