@@ -180,7 +180,6 @@ public sealed class BaiVietServiceTests
             tai_khoan_id = TestUserId,
             loai_nguoi_dung = LoaiNguoiDung.pt,
             ten_hien_thi = "Minh Khôi",
-            trang_thai_xac_minh = TrangThaiXacMinh.da_xac_minh,
             ngay_tao = DateTime.UtcNow,
         });
 
@@ -214,8 +213,7 @@ public sealed class BaiVietServiceTests
             ten_hien_thi = "Minh Khôi",
             ngay_sinh = new DateOnly(1998, 5, 20),
             gioi_tinh = GioiTinh.nam,
-            trinh_do_tap = "lau_nam",
-            trang_thai_xac_minh = TrangThaiXacMinh.chua_xac_minh,
+            trinh_do_tap_id = Guid.NewGuid(),
             ngay_tao = DateTime.UtcNow,
         });
         var service = CreateService();

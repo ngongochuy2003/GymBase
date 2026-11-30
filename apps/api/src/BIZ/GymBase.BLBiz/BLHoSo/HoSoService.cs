@@ -32,6 +32,9 @@ public sealed class HoSoService(
     private const string ChuyenMonPt = "chuyen_mon_pt";
 
     private const string TrinhDoTap = "trinh_do_tap";
+    private const int TenChungChiToiDa = 160;
+
+    private sealed record DanhMucHoSo(Guid? KhuVucId, Guid? MucTieuId, Guid? TrinhDoTapId);
 
     /// <summary>Hồ sơ hiện tại kèm chỉ số cơ thể mới nhất.</summary>
     /// <exception cref="NotFoundException"><see cref="BizErrorCodes.ProfileNotFound"/>: tài khoản chưa thiết lập hồ sơ.</exception>
@@ -41,9 +44,10 @@ public sealed class HoSoService(
         var hoSo = await hoSoRepository.DLFindByTaiKhoanIdAsync(taiKhoanId, cancellationToken)
             ?? throw new NotFoundException(
                 "Bạn chưa thiết lập hồ sơ. Hãy thiết lập hồ sơ trước.", BizErrorCodes.ProfileNotFound);
+        var hoSoPt = await hoSoRepository.DLFindPtByTaiKhoanIdAsync(taiKhoanId, cancellationToken);
         var chiSo = await chiSoRepository.DLFindMoiNhatAsync(taiKhoanId, cancellationToken);
         var chungChi = await chungChiLienKet.BLLayChungChiAsync(taiKhoanId, cancellationToken);
-        return ToDto(hoSo, chiSo, chungChi);
+        return await ToDtoAsync(hoSo, hoSoPt, chiSo, chungChi, cancellationToken);
     }
 
     /// <summary>
@@ -59,7 +63,7 @@ public sealed class HoSoService(
         var loaiNguoiDung = HoSoLuuValidator.DocLoaiNguoiDung(dto.loai_nguoi_dung)!.Value;
         var gioiTinh = HoSoLuuValidator.DocGioiTinh(dto.gioi_tinh);
         var tenHienThi = dto.ten_hien_thi?.Trim();
-        await KiemTraDanhMucAsync(dto, loaiNguoiDung, cancellationToken);
+        var danhMuc = await KiemTraDanhMucAsync(dto, loaiNguoiDung, cancellationToken);
 
         var taiKhoanId = TaiKhoanIdHienTai();
 
@@ -74,7 +78,6 @@ public sealed class HoSoService(
                     ?? await hoTenProvider.BLDocHoTenAsync(taiKhoanId, cancellationToken)
                     ?? currentUser.UserName
                     ?? string.Empty,
-                trang_thai_xac_minh = TrangThaiXacMinh.chua_xac_minh,
 
                 // Bảng này khai báo bốn cột audit bằng tay (không kế thừa BaseAuditableEntity) nên tự gán.
                 ngay_tao = now,
@@ -94,11 +97,9 @@ public sealed class HoSoService(
         hoSo.loai_nguoi_dung = loaiNguoiDung;
         hoSo.ngay_sinh = dto.ngay_sinh;
         hoSo.gioi_tinh = gioiTinh;
-        hoSo.trinh_do_tap = ChuanHoaChuoi(dto.trinh_do_tap);
-        hoSo.muc_tieu_tap_luyen = ChuanHoaChuoi(dto.muc_tieu_tap_luyen);
-        hoSo.khu_vuc_hoat_dong = ChuanHoaChuoi(dto.khu_vuc_hoat_dong);
-        hoSo.chuyen_mon = dto.chuyen_mon is null ? null : HoSoLuuValidator.ChuanHoaChuyenMon(dto.chuyen_mon);
-        hoSo.so_nam_kinh_nghiem = dto.so_nam_kinh_nghiem;
+        hoSo.trinh_do_tap_id = danhMuc.TrinhDoTapId;
+        hoSo.muc_tieu_tap_luyen_id = danhMuc.MucTieuId;
+        hoSo.khu_vuc_hoat_dong_id = danhMuc.KhuVucId;
         hoSo.gioi_thieu = ChuanHoaChuoi(dto.gioi_thieu);
 
         var moiNhat = await chiSoRepository.DLFindMoiNhatAsync(taiKhoanId, cancellationToken);
@@ -128,13 +129,37 @@ public sealed class HoSoService(
         var chungChi = await chungChiLienKet.BLDatChungChiAsync(
             taiKhoanId, laPt ? dto.chung_chi_tep_tin_id : null, cancellationToken);
 
+        // Phần PT chỉ tạo khi chọn pt hoặc ca_hai; đã có rồi thì cập nhật (đổi sang học viên thì các ô PT thành trống).
+        var hoSoPt = await hoSoRepository.DLFindPtByTaiKhoanIdAsync(taiKhoanId, cancellationToken);
+        if (hoSoPt is null && laPt)
+        {
+            hoSoPt = new ho_so_pt
+            {
+                ho_so_id = taiKhoanId,
+                trang_thai_xac_minh = TrangThaiXacMinh.chua_xac_minh,
+                ngay_tao = now,
+                nguoi_tao = currentUser.UserName,
+            };
+        }
+        else if (hoSoPt is not null)
+        {
+            hoSoPt.ngay_chinh_sua = now;
+            hoSoPt.nguoi_chinh_sua = currentUser.UserName;
+        }
+
+        if (hoSoPt is not null)
+        {
+            hoSoPt.chuyen_mon = dto.chuyen_mon is null ? null : HoSoLuuValidator.ChuanHoaChuyenMon(dto.chuyen_mon);
+            hoSoPt.so_nam_kinh_nghiem = dto.so_nam_kinh_nghiem;
+        }
+
         if (dto.anh_dai_dien_tep_tin_id is { } anhMoiId)
         {
             await anhDaiDienLienKet.BLGanAnhDaiDienAsync(taiKhoanId, anhMoiId, cancellationToken);
             hoSo.anh_dai_dien_tep_tin_id = anhMoiId;
         }
 
-        await hoSoRepository.DLUpsertAsync(hoSo, chiSoMoi, cancellationToken);
+        await hoSoRepository.DLUpsertAsync(hoSo, hoSoPt, TaoDongChungChi(taiKhoanId, chungChi, now), chiSoMoi, cancellationToken);
 
         // Xóa ảnh cũ sau khi hồ sơ đã trỏ sang ảnh mới, để lưu lỗi giữa chừng không làm mất ảnh đang hiện.
         if (dto.anh_dai_dien_tep_tin_id is { } anhGiuLaiId)
@@ -142,7 +167,28 @@ public sealed class HoSoService(
             await anhDaiDienLienKet.BLGoAnhCuAsync(taiKhoanId, anhGiuLaiId, cancellationToken);
         }
 
-        return ToDto(hoSo, chiSoMoi ?? moiNhat, chungChi);
+        return await ToDtoAsync(hoSo, hoSoPt, chiSoMoi ?? moiNhat, chungChi, cancellationToken);
+    }
+
+    /// <summary>
+    /// Dòng <c>chung_chi_pt</c> cho tệp đang gắn. API mới chỉ nhận một tệp, chưa nhận tên, đơn vị cấp và năm, nên tên tạm
+    /// lấy tên tệp.
+    /// </summary>
+    private chung_chi_pt? TaoDongChungChi(Guid taiKhoanId, ChungChiPtDto? chungChi, DateTime now)
+    {
+        if (chungChi is null)
+        {
+            return null;
+        }
+
+        var dong = new chung_chi_pt
+        {
+            ho_so_id = taiKhoanId,
+            tep_tin_id = chungChi.FileId,
+            ten = chungChi.TenTep.Length > TenChungChiToiDa ? chungChi.TenTep[..TenChungChiToiDa] : chungChi.TenTep,
+        };
+        dong.MarkCreated(currentUser.UserName, now);
+        return dong;
     }
 
     private Guid TaiKhoanIdHienTai() => currentUser.UserId ?? throw new UnauthorizedException();
@@ -167,59 +213,73 @@ public sealed class HoSoService(
             : new ValidationFailedException(errors);
     }
 
-    /// <summary>Mã danh mục phải tồn tại và đang dùng; dữ liệu đã qua <see cref="HoSoLuuValidator"/> nên chỉ còn tra DB.</summary>
-    private async Task KiemTraDanhMucAsync(HoSoLuuDto dto, LoaiNguoiDung loaiNguoiDung, CancellationToken cancellationToken)
+    /// <summary>
+    /// Mã danh mục phải tồn tại và đang dùng; dữ liệu đã qua <see cref="HoSoLuuValidator"/> nên chỉ còn tra DB.
+    /// Trả ID của các mục mà hồ sơ lưu bằng khóa ngoại.
+    /// </summary>
+    private async Task<DanhMucHoSo> KiemTraDanhMucAsync(HoSoLuuDto dto, LoaiNguoiDung loaiNguoiDung, CancellationToken cancellationToken)
     {
-        await KiemTraMaTuyChonAsync(dto.khu_vuc_hoat_dong, KhuVuc, nameof(HoSoLuuDto.khu_vuc_hoat_dong), "khu vực", cancellationToken);
-        await KiemTraMaTuyChonAsync(
+        var khuVucId = await KiemTraMaTuyChonAsync(
+            dto.khu_vuc_hoat_dong, KhuVuc, nameof(HoSoLuuDto.khu_vuc_hoat_dong), "khu vực", cancellationToken);
+        var mucTieuId = await KiemTraMaTuyChonAsync(
             dto.muc_tieu_tap_luyen, MucTieuTapLuyen, nameof(HoSoLuuDto.muc_tieu_tap_luyen), "mục tiêu tập luyện", cancellationToken);
-        await KiemTraMaTuyChonAsync(dto.trinh_do_tap, TrinhDoTap, nameof(HoSoLuuDto.trinh_do_tap), "trình độ tập", cancellationToken);
+        var trinhDoTapId = await KiemTraMaTuyChonAsync(dto.trinh_do_tap, TrinhDoTap, nameof(HoSoLuuDto.trinh_do_tap), "trình độ tập", cancellationToken);
 
         if (loaiNguoiDung is LoaiNguoiDung.pt or LoaiNguoiDung.ca_hai)
         {
             foreach (var ma in HoSoLuuValidator.ChuanHoaChuyenMon(dto.chuyen_mon))
             {
-                await KiemTraMaAsync(ma, ChuyenMonPt, nameof(HoSoLuuDto.chuyen_mon), "chuyên môn PT", cancellationToken);
+                if (!await danhMucTraCuu.BLKiemTraDangDungAsync(ChuyenMonPt, ma, cancellationToken))
+                {
+                    throw MaKhongHopLe(nameof(HoSoLuuDto.chuyen_mon), "chuyên môn PT");
+                }
             }
         }
+
+        return new DanhMucHoSo(khuVucId, mucTieuId, trinhDoTapId);
     }
 
     /// <summary>Bỏ trống thì qua (khối bắt buộc đã được validator kiểm tra), có giá trị thì phải là mã đang dùng.</summary>
-    private async Task KiemTraMaTuyChonAsync(
+    private async Task<Guid?> KiemTraMaTuyChonAsync(
         string? ma, string maDinhDanh, string field, string tenLoai, CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrWhiteSpace(ma))
+        if (string.IsNullOrWhiteSpace(ma))
         {
-            await KiemTraMaAsync(ma, maDinhDanh, field, tenLoai, cancellationToken);
+            return null;
         }
+
+        return await danhMucTraCuu.BLTimIdDangDungAsync(maDinhDanh, ma.Trim(), cancellationToken)
+            ?? throw MaKhongHopLe(field, tenLoai);
     }
 
-    private async Task KiemTraMaAsync(
-        string ma, string maDinhDanh, string field, string tenLoai, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(ma)
-            || !await danhMucTraCuu.BLKiemTraDangDungAsync(maDinhDanh, ma.Trim(), cancellationToken))
-        {
-            throw new ValidationFailedException(field, $"Mã {tenLoai} không hợp lệ.", BizErrorCodes.CategoryInvalid);
-        }
-    }
+    private static ValidationFailedException MaKhongHopLe(string field, string tenLoai) =>
+        new(field, $"Mã {tenLoai} không hợp lệ.", BizErrorCodes.CategoryInvalid);
+
+    private async Task<string?> DocMaAsync(Guid? id, CancellationToken cancellationToken) =>
+        id is { } giaTri ? await danhMucTraCuu.BLTimMaTheoIdAsync(giaTri, cancellationToken) : null;
 
     private static string? ChuanHoaChuoi(string? giaTri) =>
         string.IsNullOrWhiteSpace(giaTri) ? null : giaTri.Trim();
 
-    private static HoSoDto ToDto(ho_so_nguoi_dung hoSo, chi_so_co_the? chiSo, ChungChiPtDto? chungChi) =>
+    /// <summary>API vẫn nhận và trả mã danh mục, còn database lưu ID.</summary>
+    private async Task<HoSoDto> ToDtoAsync(
+        ho_so_nguoi_dung hoSo,
+        ho_so_pt? hoSoPt,
+        chi_so_co_the? chiSo,
+        ChungChiPtDto? chungChi,
+        CancellationToken cancellationToken) =>
         new(
             hoSo.loai_nguoi_dung.ToString(),
             hoSo.ten_hien_thi,
             hoSo.ngay_sinh,
             hoSo.gioi_tinh?.ToString(),
-            hoSo.trinh_do_tap,
-            hoSo.muc_tieu_tap_luyen,
-            hoSo.khu_vuc_hoat_dong,
-            hoSo.chuyen_mon,
-            hoSo.so_nam_kinh_nghiem,
+            await DocMaAsync(hoSo.trinh_do_tap_id, cancellationToken),
+            await DocMaAsync(hoSo.muc_tieu_tap_luyen_id, cancellationToken),
+            await DocMaAsync(hoSo.khu_vuc_hoat_dong_id, cancellationToken),
+            hoSoPt?.chuyen_mon,
+            hoSoPt?.so_nam_kinh_nghiem,
             hoSo.gioi_thieu,
-            hoSo.trang_thai_xac_minh.ToString(),
+            (hoSoPt?.trang_thai_xac_minh ?? TrangThaiXacMinh.chua_xac_minh).ToString(),
             chiSo is null ? null : new ChiSoCoTheDto(chiSo.ngay_do, chiSo.chieu_cao_cm, chiSo.can_nang_kg),
             chungChi);
 }

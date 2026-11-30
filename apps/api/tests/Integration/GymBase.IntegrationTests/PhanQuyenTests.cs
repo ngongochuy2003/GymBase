@@ -36,14 +36,12 @@ public sealed class PhanQuyenTests : IAsyncLifetime
 
     private HttpClient Client(Guid userId, string role = "User") => TestApp.ClientFor(_app, userId, role);
 
-    private void GivenHoSo(Guid taiKhoanId, LoaiNguoiDung loai, TrangThaiXacMinh xacMinh) =>
-        _app.Services.GetRequiredService<InMemoryHoSoNguoiDungStore>().Set(new ho_so_nguoi_dung
-        {
-            tai_khoan_id = taiKhoanId,
-            loai_nguoi_dung = loai,
-            ten_hien_thi = "Người dùng thử",
-            trang_thai_xac_minh = xacMinh,
-        });
+    private void GivenHoSo(Guid taiKhoanId, LoaiNguoiDung loai, TrangThaiXacMinh xacMinh)
+    {
+        var store = _app.Services.GetRequiredService<InMemoryHoSoNguoiDungStore>();
+        store.Set(new ho_so_nguoi_dung { tai_khoan_id = taiKhoanId, loai_nguoi_dung = loai, ten_hien_thi = "Người dùng thử" });
+        store.SetPt(new ho_so_pt { ho_so_id = taiKhoanId, trang_thai_xac_minh = xacMinh });
+    }
 
     private void GivenKetNoi(Guid pt, Guid hocVien, TrangThaiKetNoiPt trangThai, params PhamViPhuTrach[] phamVi) =>
         _app.Services.GetRequiredService<InMemoryStore<ket_noi_pt>>().TryAdd(new ket_noi_pt

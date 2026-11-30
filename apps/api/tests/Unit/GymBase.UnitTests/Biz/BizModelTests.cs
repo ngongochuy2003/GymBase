@@ -17,7 +17,7 @@ public class BizModelTests
         nameof(theo_doi), nameof(ket_noi_pt), nameof(cuoc_tro_chuyen), nameof(thanh_vien_cuoc_tro_chuyen), nameof(tin_nhan),
         nameof(ke_hoach), nameof(muc_ke_hoach), nameof(nhat_ky_hoat_dong), nameof(lich_su_chinh_sua), nameof(chi_so_co_the),
         nameof(goi_pt_hoc_vien), nameof(buoi_tap), nameof(bien_dong_so_buoi), nameof(thiet_bi), nameof(thong_bao),
-        nameof(bao_cao_vi_pham), nameof(chan_tai_khoan),
+        nameof(bao_cao_vi_pham), nameof(chan_tai_khoan), nameof(ho_so_pt), nameof(chung_chi_pt), nameof(ket_ban),
     ];
 
     private static AppDbContext CreateContext()
@@ -114,6 +114,7 @@ public class BizModelTests
 
     [Theory]
     [InlineData("ket_noi_pt", "cap_dang_mo")]
+    [InlineData("ket_ban", "cap_dang_mo")]
     [InlineData("tuong_tac_bai_viet", "thich_hieu_luc")]
     [InlineData("bien_dong_so_buoi", "tru_buoi_hieu_luc")]
     [InlineData("bien_dong_so_buoi", "hoan_buoi_hieu_luc")]
@@ -147,6 +148,8 @@ public class BizModelTests
     [InlineData("thiet_bi", "push_token")]
     [InlineData("bien_dong_so_buoi", "ma_chong_trung")]
     [InlineData("cuoc_tro_chuyen", "ma_hoi_thoai_doi")]
+    [InlineData("ho_so_nguoi_dung", "ten_nguoi_dung")]
+    [InlineData("chung_chi_pt", "tep_tin_id")]
     public void Single_column_unique_indexes_exist(string table, string column)
     {
         using var db = CreateContext();
@@ -177,6 +180,7 @@ public class BizModelTests
     [InlineData("theo_doi", "CK_theo_doi_khong_tu_theo_doi")]
     [InlineData("chan_tai_khoan", "CK_chan_tai_khoan_khong_tu_chan")]
     [InlineData("ket_noi_pt", "CK_ket_noi_pt_khac_tai_khoan")]
+    [InlineData("ket_ban", "CK_ket_ban_khac_tai_khoan")]
     [InlineData("bien_dong_so_buoi", "CK_bien_dong_so_buoi_dau")]
     [InlineData("buoi_tap", "CK_buoi_tap_tu_tap_khong_goi")]
     [InlineData("goi_pt_hoc_vien", "CK_goi_pt_hoc_vien_so_buoi_mua")]

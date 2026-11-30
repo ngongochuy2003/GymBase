@@ -35,10 +35,10 @@ public class TruyCapServiceTests
 
     public TruyCapServiceTests()
     {
-        _hoSos.Set(HoSo(_ptA, LoaiNguoiDung.pt, TrangThaiXacMinh.da_xac_minh));
-        _hoSos.Set(HoSo(_ptB, LoaiNguoiDung.pt, TrangThaiXacMinh.da_xac_minh));
-        _hoSos.Set(HoSo(_hocVienH, LoaiNguoiDung.hoc_vien, TrangThaiXacMinh.chua_xac_minh));
-        _hoSos.Set(HoSo(_hocVienK, LoaiNguoiDung.hoc_vien, TrangThaiXacMinh.chua_xac_minh));
+        GivenHoSo(_ptA, LoaiNguoiDung.pt, TrangThaiXacMinh.da_xac_minh);
+        GivenHoSo(_ptB, LoaiNguoiDung.pt, TrangThaiXacMinh.da_xac_minh);
+        GivenHoSo(_hocVienH, LoaiNguoiDung.hoc_vien, TrangThaiXacMinh.chua_xac_minh);
+        GivenHoSo(_hocVienK, LoaiNguoiDung.hoc_vien, TrangThaiXacMinh.chua_xac_minh);
 
         // A phụ trách dinh_duong của H (đang hoạt động) và đã kết thúc với K; B mới gửi lời mời cho H, chưa được chấp nhận.
         _ketNois.TryAdd(KetNoi(_ketNoiAH, _ptA, _hocVienH, TrangThaiKetNoiPt.dang_hoat_dong, PhamViPhuTrach.dinh_duong));
@@ -53,13 +53,11 @@ public class TruyCapServiceTests
         return new TruyCapService(quyenHan, new InMemoryKetNoiPtRepository(_ketNois));
     }
 
-    private static ho_so_nguoi_dung HoSo(Guid taiKhoanId, LoaiNguoiDung loai, TrangThaiXacMinh xacMinh) => new()
+    private void GivenHoSo(Guid taiKhoanId, LoaiNguoiDung loai, TrangThaiXacMinh xacMinh)
     {
-        tai_khoan_id = taiKhoanId,
-        loai_nguoi_dung = loai,
-        ten_hien_thi = "Người dùng thử",
-        trang_thai_xac_minh = xacMinh,
-    };
+        _hoSos.Set(new ho_so_nguoi_dung { tai_khoan_id = taiKhoanId, loai_nguoi_dung = loai, ten_hien_thi = "Người dùng thử" });
+        _hoSos.SetPt(new ho_so_pt { ho_so_id = taiKhoanId, trang_thai_xac_minh = xacMinh });
+    }
 
     private static ket_noi_pt KetNoi(Guid id, Guid pt, Guid hocVien, TrangThaiKetNoiPt trangThai, params PhamViPhuTrach[] phamVi) => new()
     {
@@ -107,7 +105,7 @@ public class TruyCapServiceTests
     [Fact]
     public async Task Unverified_pt_cannot_manage_even_with_active_connection()
     {
-        _hoSos.Set(HoSo(_ptA, LoaiNguoiDung.pt, TrangThaiXacMinh.dang_xem_xet));
+        GivenHoSo(_ptA, LoaiNguoiDung.pt, TrangThaiXacMinh.dang_xem_xet);
 
         await AssertForbidden(BizErrorCodes.PtNotVerified, () =>
             CreateService().BLKiemTraQuanLyHocVienAsync(_ptA, _hocVienH, PhamViPhuTrach.dinh_duong, CancellationToken.None));
@@ -188,7 +186,7 @@ public class TruyCapServiceTests
     [Fact]
     public async Task Pt_who_lost_verification_cannot_read_active_connection_data()
     {
-        _hoSos.Set(HoSo(_ptA, LoaiNguoiDung.pt, TrangThaiXacMinh.tu_choi));
+        GivenHoSo(_ptA, LoaiNguoiDung.pt, TrangThaiXacMinh.tu_choi);
 
         await AssertForbidden(BizErrorCodes.PtNotVerified, () =>
             CreateService().BLKiemTraDocDuLieuHocVienAsync(_ptA, _hocVienH, _ketNoiAH, CancellationToken.None));
