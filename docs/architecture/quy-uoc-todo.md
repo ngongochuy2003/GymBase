@@ -18,8 +18,7 @@ viết cùng lúc với code. Extension Todo Tree (cấu hình ở `.vscode/sett
 
 | Chủ đề | Việc chờ |
 | --- | --- |
-| `PT` | Quyền của PT trên dữ liệu từng học viên theo `lo_trinh_thanh_vien` (làm cùng API lộ trình) |
-| `GOI` | Đọc gói của tài khoản và kiểm hạn mức lộ trình |
+| `PT` | Quyền của PT trên dữ liệu từng học viên theo `lo_trinh_thanh_vien` (làm cùng API check-in và tiến độ) |
 | `DB` | Nối MySQL bằng EF Core: `DbContext`, `BaseRepository` dùng EF Core, migrations, bỏ DL mock `InMemory*`, seed, health check DB |
 | `ERROR` | Exception nghiệp vụ + ProblemDetails, chặn dữ liệu trùng |
 | `PAGING` | Sort, filter theo danh sách cột cho phép |
@@ -30,7 +29,7 @@ viết cùng lúc với code. Extension Todo Tree (cấu hình ở `.vscode/sett
 | `VERIFY` | Xác minh email, số điện thoại (OTP hoặc link) và quên mật khẩu qua email |
 | `PROFILE` | Màn thiết lập hồ sơ và chọn nhóm người dùng (hiện là màn giữ chỗ) |
 | `ASSET` | Logo, ảnh hero, carousel của màn chào mừng (hiện là khối màu giữ chỗ) |
-| `ROUTE` | Màn Lộ trình ở mobile đang dùng dữ liệu mẫu (`features/lo-trinh/data/seed.ts`) và các nút chưa có màn đích; thay bằng API và điều hướng thật |
+| `ROUTE` | Phần lộ trình chưa có API hoặc còn dùng dữ liệu mẫu (`features/lo-trinh/data/seed.ts`) và các nút chưa có màn đích |
 | `UI` | `AppHeader` và `BottomTabBar` trong ui-kit còn dùng token cũ (chỉ sáng); gộp `main-header.tsx`, `main-tab-bar.tsx` vào đó khi ui-kit chuyển sang NativeWind |
 | `LINK-GOOGLE` | Liên kết Google vào tài khoản mật khẩu có sẵn từ tab Cá nhân (backend và mobile) |
 | `IOS` | Đăng nhập Google trên iOS (plugin `iosUrlScheme`, client ID iOS) và Sign in with Apple |

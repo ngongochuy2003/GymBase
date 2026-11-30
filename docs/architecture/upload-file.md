@@ -1,6 +1,6 @@
 # Upload file: thiết kế chi tiết
 
-> **Ngày viết:** 24/11/2026 · **Trạng thái:** đã triển khai (upload hai bước, bài viết gắn `file_ids`, URL đọc ký sẵn, job dọn file, xử lý ảnh nền); chưa làm: ảnh xem trước của video, kiểm duyệt Rekognition, policy xem cho check-in và ảnh cơ thể, nối upload cho màn hình lộ trình, rate limit riêng cho file, lifecycle `tmp/` và SSE ở bucket, xin lại URL xem khi hết hạn · **Đối chiếu code:** fd9ffa9 · **Cập nhật:** 24/11/2026 (mobile kiểm dung lượng, thu ảnh theo cạnh dài 1600px, nén video, blurhash và cache theo `file_id` cho ảnh bài viết, xóa cache khi đăng xuất; rà soát lại toàn bộ với code)
+> **Ngày viết:** 24/11/2026 · **Trạng thái:** đã triển khai (upload hai bước, bài viết gắn `file_ids`, URL đọc ký sẵn, job dọn file, xử lý ảnh nền); chưa làm: ảnh xem trước của video, kiểm duyệt Rekognition, policy xem cho check-in và ảnh cơ thể, nối upload cho màn check-in và ảnh cơ thể của lộ trình, rate limit riêng cho file, lifecycle `tmp/` và SSE ở bucket, xin lại URL xem khi hết hạn · **Đối chiếu code:** b46be95 · **Cập nhật:** 30/11/2026 (thêm mục đích upload `lo_trinh`); 24/11/2026 (mobile kiểm dung lượng, thu ảnh theo cạnh dài 1600px, nén video, blurhash và cache theo `file_id` cho ảnh bài viết, xóa cache khi đăng xuất; rà soát lại toàn bộ với code)
 
 Quyết định và lý do: [ADR-0003](../adr/0003-upload-file-presigned-minio-s3.md). Tài liệu này mô tả cách làm. Bảng `tep_tin`
 và vòng đời file: [database/diagrams/02-tep-tin.md](../../database/diagrams/02-tep-tin.md).
@@ -227,6 +227,7 @@ Chủ file xóa file chưa gắn vào đâu (ví dụ người dùng bỏ ảnh 
 | `post` (mạng xã hội) | ảnh, video | ảnh như trên; mp4, quicktime | 10MB ảnh, 100MB video | công khai |
 | `progress` (ảnh cơ thể) | ảnh | ảnh | 10MB | chủ chọn: `chi_minh_toi` hoặc `chia_se_pt` |
 | `check_in` (bữa ăn, buổi tập) | ảnh, video | ảnh; mp4, quicktime | 10MB / 100MB | chủ và PT đang kèm |
+| `lo_trinh` (ảnh món, ảnh bài tập) | ảnh | ảnh | 10MB | người quản lý và thành viên của lộ trình |
 | `chung_chi_pt` | PDF | application/pdf | 10MB | chủ hồ sơ và vai trò được phép (xem [ho-so.md](../api/ho-so.md)) |
 | `gym_photo` | ảnh | ảnh | 10MB | chưa rõ, xác nhận khi làm |
 

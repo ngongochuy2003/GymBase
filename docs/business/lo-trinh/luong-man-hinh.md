@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 30/11/2026 · **Trạng thái:** PoC (mobile dựng các màn ở mục 2 bằng dữ liệu mẫu; chưa có API; chưa làm HV-02 đủ bốn tab, HV-03, lộ trình tự tạo, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** c1759cd
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 30/11/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** b46be95
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -93,18 +93,19 @@ nét chấm giữa hai vai trò là tác động chéo (kèm thông báo, xem m�
 | HV-07c | Lịch sử check-in | `lich-su-check-in-screen.tsx` | Tự dựng |
 | HV-08a | Ghi cân nặng | `ghi-can-nang-screen.tsx` | Tự dựng |
 | HV-08b | Ghi ảnh cơ thể | `ghi-anh-co-the-screen.tsx` | Tự dựng |
-| HV-09 | Lộ trình tự tạo | Dùng PT-02, PT-03, HV-01 | Chưa làm: tạo qua PT-02 với ô học viên là chính mình; xem mục HV-09 |
-| PT-01 | Lộ trình tôi quản lý | `lo-trinh-screen.tsx` (sub-tab sau) | Theo thiết kế phần 12; bộ lọc, thẻ lộ trình nhóm tự dựng; chưa ẩn ba ô thống kê với người chưa phải PT đã xác minh, chưa có lộ trình tự tạo |
-| PT-02 | Tạo lộ trình | `tao-lo-trinh-screen.tsx` | Theo thiết kế phần 13; khối "Kế hoạch tập luyện" tự dựng; còn thiếu ngày bắt đầu, dòng "Tôi", ô học viên chỉ đọc cho người chưa phải PT đã xác minh |
+| HV-09 | Lộ trình tự tạo | Dùng PT-02, PT-03, HV-01 | Tạo được qua PT-02 và hiện ở PT-01, PT-03; chưa hiện ở HV-01; xem mục HV-09 |
+| PT-01 | Lộ trình tôi quản lý | `lo-trinh-screen.tsx` (sub-tab sau) | Theo thiết kế phần 12; bộ lọc, thẻ lộ trình nhóm, nhãn "Tự tạo", nút "Xem thêm" tự dựng; đọc từ API; thẻ chưa có nhiệm vụ tiếp theo và cảnh báo quá hạn |
+| PT-02 | Tạo lộ trình | `tao-lo-trinh-screen.tsx` | Theo thiết kế phần 13; khối "Kế hoạch tập luyện" và bộ chọn ngày tự dựng; tạo qua API; chưa có lưu nháp |
 | PT-02a | Chi tiết bữa ăn | `dat-bua-an-screen.tsx` | Tự dựng |
 | PT-02b | Chi tiết buổi tập | `dat-buoi-tap-screen.tsx` | Tự dựng |
-| PT-03 | Chi tiết lộ trình học viên | `chi-tiet-lo-trinh-hoc-vien-screen.tsx` | Đầu màn và tab Hôm nay theo thiết kế phần 14; ba tab còn lại, danh sách thành viên, đóng lộ trình tự dựng |
+| PT-03 | Chi tiết lộ trình học viên | `chi-tiet-lo-trinh-hoc-vien-screen.tsx` | Đầu màn và tab Hôm nay theo thiết kế phần 14; ba tab còn lại, danh sách thành viên, đóng lộ trình tự dựng; chỉ đầu màn và tab Kế hoạch đọc từ API |
 | PT-04 | Đánh giá check-in | `danh-gia-check-in-screen.tsx` | Bữa ăn theo thiết kế phần 14; buổi tập và trạng thái xem lại tự dựng |
 | PT-05 | Duyệt nhanh check-in | `duyet-nhanh-screen.tsx` | Tự dựng |
 | PT-06 | Chỉnh sửa kế hoạch | Không có | Chưa có thiết kế, chưa làm; nút ở PT-03 chưa dẫn đi đâu |
 
-Mọi màn đọc dữ liệu mẫu (`features/lo-trinh/data/seed.ts` và các store cùng thư mục); hai phía học viên và PT không dùng chung dữ
-liệu nên thao tác ở phía này chưa hiện ở phía kia.
+PT-01 (sub-tab "tôi quản lý"), PT-02, đầu màn và tab Kế hoạch của PT-03 dùng API lộ trình. Phần còn lại đọc dữ liệu mẫu
+(`features/lo-trinh/data/seed.ts` và các store cùng thư mục) nên thao tác ở phía này chưa hiện ở phía kia; với lộ trình thật,
+các tab Hôm nay, Tiến độ, Check-in của PT-03 để trống và chưa có "Đóng lộ trình".
 
 ## 3. Luồng học viên
 
@@ -388,24 +389,22 @@ tự tạo (HV-09).
 
 ### PT-02 Tạo lộ trình
 
-Điểm vào: PT-01 nút "Tạo lộ trình" (nạp sẵn bản nháp nếu có). **Trên app:** `tao-lo-trinh-screen.tsx`, chỉ giữ dữ liệu trên máy,
-chưa gọi API. Một form cuộn, năm khối:
+Điểm vào: PT-01 nút "Tạo lộ trình" (nạp sẵn bản nháp nếu có). **Trên app:** `tao-lo-trinh-screen.tsx`, tạo qua
+API. Một form cuộn, năm khối:
 
 | Khối | Trường | Ghi chú |
 | --- | --- | --- |
-| Thông tin cơ bản | Tên lộ trình (tối đa 100 ký tự), Mục tiêu, Ngày bắt đầu, Thời gian, Học viên tham gia (đều bắt buộc) | Mục tiêu chọn từ danh sách (tăng cân, giảm cân, tăng cơ, giảm mỡ, duy trì thể trạng, tăng sức bền). Ngày bắt đầu từ hôm nay trở đi, bộ chọn ngày hiện thứ (N34, N67). Thời gian: 1, 2, 3, 4 hoặc 6 tháng (4 đến 24 tuần); dưới ô hiện ngày kết thúc tự tính, không sửa (N67). Học viên tham gia (N60 đến N62): người chưa phải PT đã xác minh thấy cố định chính mình, chỉ đọc; PT đã xác minh chọn từ **danh sách bạn bè** (N25, N63) có dòng "Tôi" ở đầu, hiện dạng chip có nút xóa. Chọn "Tôi" thì không chọn thêm ai. Một người là lộ trình đơn, từ hai người là nhóm; không có ô chọn loại |
+| Thông tin cơ bản | Tên lộ trình (tối đa 100 ký tự), Mục tiêu, Ngày bắt đầu, Thời gian, Học viên tham gia (đều bắt buộc) | Mục tiêu chọn từ danh mục `muc_tieu_tap_luyen`. Ngày bắt đầu từ hôm nay trở đi, bộ chọn ngày hiện thứ (N34, N67). Thời gian: 1, 2, 3, 4 hoặc 6 tháng (4 đến 24 tuần); dưới ô hiện ngày kết thúc tự tính, không sửa (N67). Học viên tham gia (N60 đến N62): người chưa phải PT đã xác minh thấy cố định chính mình, chỉ đọc; PT đã xác minh chọn từ **danh sách bạn bè** (N25, N63) có dòng "Tôi" ở đầu, hiện dạng chip có nút xóa. Chọn "Tôi" thì không chọn thêm ai. Một người là lộ trình đơn, từ hai người là nhóm; không có ô chọn loại |
 | Kế hoạch dinh dưỡng | Hộp tick và giờ cho từng bữa (mặc định sáng, trưa, tối; nút "Thêm bữa", tối đa 6, xếp theo giờ, N40); dưới tên bữa là tóm tắt "~550 kcal • món ăn" hoặc nhắc "Chưa đặt món" | Mũi tên `>` ở mỗi bữa mở PT-02a (N21) |
 | Kế hoạch tập luyện | Hàng chip chọn tuần (số tuần theo Thời gian; tuần đã sửa riêng có chấm). Dải giải thích: Tuần 1 là bản các tuần sau tự theo; tuần khác đang theo Tuần 1 hoặc đã sửa riêng (kèm nút "Đặt lại" về theo Tuần 1). Hàng thứ T2 đến CN để bật buổi tập. Mỗi buổi: thứ, tên buổi (tối đa 60 ký tự), giờ; dưới là tóm tắt "3 bài • 60 phút • nhóm cơ" hoặc "Chưa đặt bài tập" | Mũi tên `>` ở mỗi buổi mở PT-02b (N20, N29). Thay hàng "Buổi tập" trong "Kế hoạch hằng ngày" của thiết kế gốc |
 | Theo dõi định kỳ | Hộp tick bật, tắt từng mục; cân nặng 1, 2 hoặc 3 lần mỗi tuần; ảnh cơ thể mỗi tuần, mỗi 2 tuần hoặc mỗi 4 tuần | Mặc định cân nặng 2 lần/tuần, ảnh mỗi 2 tuần (N4). PT không chọn thứ, hệ thống tự chia (N17) |
 | Ghi chú cho học viên | Văn bản, tối đa 300 ký tự, có bộ đếm | Học viên thấy ở lộ trình và ở HV-01a |
 
-**Còn thiếu so với quyết định (chưa có trên app):** ô ngày bắt đầu và dòng ngày kết thúc (N67); dòng "Tôi" và ô học viên chỉ đọc cho
-người chưa phải PT đã xác minh (N60, N61); danh sách bạn tải dần, có tìm theo tên (N26); lời nhắn cho học viên và ảnh bìa (HV-01a có
-hiện, form chưa có ô).
+**Còn thiếu so với quyết định (chưa có trên app):** lời nhắn cho học viên và ảnh bìa (HV-01a có hiện, form chưa có ô).
 
 | Thao tác | Đích |
 | --- | --- |
-| "Tạo lộ trình" | Kiểm các ô bắt buộc (báo dưới từng ô). Hợp lệ thì tạo lộ trình và **gửi lời mời** cho học viên đã chọn; học viên chấp nhận mới tham gia (N23). Không mời thêm được sau khi tạo (N63). Lộ trình tự tạo thì người tạo vào thẳng, không có lời mời. Đích: PT-03 của lộ trình vừa tạo. Trên app: xóa form rồi quay về PT-01 |
+| "Tạo lộ trình" | Kiểm các ô bắt buộc (báo dưới từng ô). Hợp lệ thì tạo lộ trình và **gửi lời mời** cho học viên đã chọn; học viên chấp nhận mới tham gia (N23). Không mời thêm được sau khi tạo (N63). Lộ trình tự tạo thì người tạo vào thẳng, không có lời mời. Đích: PT-03 của lộ trình vừa tạo. Trên app đã làm vậy; chưa gửi thông báo lời mời |
 | "Lưu nháp" ở góc phải | Lưu nháp lên server, mỗi người một nháp (N53), **ở lại PT-02**. Nháp chỉ người soạn thấy. Trên app nút chưa làm gì |
 | "Bắt đầu lại" | Xóa nháp để soạn lộ trình mới (N53). Chưa có trên app, chưa có thiết kế chỗ đặt nút |
 | Mũi tên `>` ở từng bữa | PT-02a |
@@ -458,7 +457,7 @@ Chưa có: tải tệp video hướng dẫn (N29, N41), danh sách bài tập c�
 
 Điểm vào: PT-01 "Xem chi tiết", PT-02 sau khi tạo, thông báo check-in. Trên app: `chi-tiet-lo-trinh-hoc-vien-screen.tsx` (route `/chi-tiet-hoc-vien`). Dùng chung cho **lộ trình đơn và nhóm** (M17). Nút `...` ở góc phải; bốn tab Hôm nay, Kế hoạch, Tiến độ, Check-in; thanh hành động dưới cùng.
 
-**Đầu màn:** tên lộ trình; học viên và PT phụ trách (lộ trình đơn: ảnh, tên học viên | ảnh, tên PT); "Tuần n / tổng" kèm thanh và phần trăm tiến độ. Lộ trình nhóm thay phần học viên bằng "Nhóm n người" (ảnh đại diện xếp chồng, "m đang tham gia"); bấm vào mở danh sách thành viên, mỗi người có nhãn trạng thái thành viên (mục 5; N59). Học viên không tự rời được (N55) nên không có nhãn "Đã rời"; app còn nhãn này, cần bỏ. Lộ trình đã đóng thêm nhãn trạng thái và dải thông báo "chỉ xem" kèm lý do đóng (N28).
+**Đầu màn:** tên lộ trình; học viên và PT phụ trách (lộ trình đơn: ảnh, tên học viên | ảnh, tên PT); "Tuần n / tổng" kèm thanh và phần trăm tiến độ. Lộ trình nhóm thay phần học viên bằng "Nhóm n người" (ảnh đại diện xếp chồng, "m đang tham gia"); bấm vào mở danh sách thành viên, mỗi người có nhãn trạng thái thành viên (mục 5; N59). Học viên không tự rời được (N55) nên không có nhãn "Đã rời". Lộ trình đã đóng thêm nhãn trạng thái và dải thông báo "chỉ xem" kèm lý do đóng (N28).
 
 **Tab Hôm nay** (N38):
 

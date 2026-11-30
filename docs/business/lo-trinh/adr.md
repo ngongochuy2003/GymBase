@@ -496,7 +496,7 @@ Nguồn: người dùng chốt ngày 30/11/2026 khi rà phần B của [12-thay-
 
 ## 1h. Chốt khi chuẩn bị làm API (30/11/2026)
 
-Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trước khi nối API thật cho các màn đã dựng. **Chưa làm phần nào trong code.**
+Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trước khi nối API thật cho các màn đã dựng. **Code:** đã làm phần tạo và xem lộ trình (N60 đến N62, N65 đến N67, N63 phần mời lúc tạo); các phần còn lại chưa làm.
 
 ### N60. Ai cũng tạo được lộ trình; chỉ PT đã xác minh tạo cho người khác
 

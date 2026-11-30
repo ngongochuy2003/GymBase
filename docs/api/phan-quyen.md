@@ -1,7 +1,7 @@
 # Phân quyền
 
-> **Trạng thái:** đã làm: policy theo hồ sơ, kiểm tra PT đã xác minh, endpoint `GET /auth/quyen-han`. Quyền trên dữ liệu của
-> từng học viên chưa có: quan hệ PT và học viên đi qua `lo_trinh_thanh_vien`, làm cùng API lộ trình. Đăng nhập và token:
+> **Trạng thái:** đã làm: policy theo hồ sơ, kiểm tra PT đã xác minh, kiểm người quản lý lộ trình, endpoint
+> `GET /auth/quyen-han`. Quyền trên dữ liệu của từng học viên chưa có: quan hệ PT và học viên đi qua `lo_trinh_thanh_vien`. Đăng nhập và token:
 > [xac-thuc.md](xac-thuc.md).
 
 ## 1. Ba lớp, mỗi lớp trả lời một câu hỏi
@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 1. Vai trò hệ thống | Có phải quản trị không? | `vai_tro` (`Admin` hoặc `User`) trong token | `[Authorize(Policy = AppPolicies.RequireAdmin)]` |
 | 2. Năng lực theo hồ sơ | Được dùng chức năng này không? | `ho_so_nguoi_dung`, `ho_so_pt.trang_thai_xac_minh` và `tai_khoan.dang_hoat_dong`, **đọc DB mỗi request** | `[Authorize(Policy = AppPolicies.RequirePtProfile)]`... |
-| 3. Quyền trên bản ghi | Có quyền với đúng bản ghi này không? | `lo_trinh_thanh_vien` (chưa làm) | Gọi `TruyCapService` trong hàm BL |
+| 3. Quyền trên bản ghi | Có quyền với đúng bản ghi này không? | `lo_trinh.nguoi_tao_id`; `lo_trinh_thanh_vien` (chưa làm) | Gọi `TruyCapService` trong hàm BL |
 
 Không lớp nào thay được lớp khác. Policy chỉ cho biết "là PT đã xác minh", không cho biết PT đó có phải PT của học viên này.
 Ẩn nút trên app không phải bảo mật: backend luôn kiểm tra lại.
@@ -47,8 +47,8 @@ policy hồ sơ tốn một đến hai truy vấn nhẹ theo khóa chính.
 
 ## 4. Quyền trên bản ghi (lớp 3)
 
-`TruyCapService` (`GymBase.BLBiz`) hiện chỉ có `BLKiemTraPtDaXacMinhAsync(ptId)`, ném `ForbiddenException` (403) mã
-`PT_NOT_VERIFIED`. Mọi hàm nhận id người gọi từ nơi đáng tin (token, bản ghi trong DB), **không bao giờ lấy từ body**.
+`TruyCapService` (`GymBase.BLBiz`) có `BLKiemTraPtDaXacMinhAsync(ptId)`, ném `ForbiddenException` (403) mã `PT_NOT_VERIFIED`,
+và `BLLaNguoiQuanLy` / `BLKiemTraNguoiQuanLy(loTrinh, taiKhoanId)`: người quản lý lộ trình là người tạo, người khác nhận 403. Mọi hàm nhận id người gọi từ nơi đáng tin (token, bản ghi trong DB), **không bao giờ lấy từ body**.
 
 `TODO(PT)`: kiểm quyền đọc và ghi dữ liệu học viên theo `lo_trinh_thanh_vien`. Cần chốt trước các giá trị của
 `pham_vi_chia_se` và quyền đọc lại sau khi lộ trình kết thúc.
