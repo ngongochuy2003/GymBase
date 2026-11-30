@@ -19,13 +19,16 @@ Nguồn thiết kế: `Tài liệu dự án/GymBase_V1_Thiet_ke_Database_21_bang
 | [03-mang-xa-hoi.md](03-mang-xa-hoi.md) | Bài viết, thích và bình luận, theo dõi | `bai_viet`, `tuong_tac_bai_viet`, `theo_doi` |
 | [04-ket-noi-pt.md](04-ket-noi-pt.md) | Đã bỏ | |
 | [05-nhan-tin.md](05-nhan-tin.md) | Chat 1–1 | `cuoc_tro_chuyen`, `thanh_vien_cuoc_tro_chuyen`, `tin_nhan` |
-| [06-huan-luyen.md](06-huan-luyen.md) | Lộ trình, check-in, lịch sử chỉnh sửa, chỉ số cơ thể | `lo_trinh`, `lich_nhiem_vu`, `lo_trinh_thanh_vien`, `lo_trinh_nhap`, `nhat_ky_hoat_dong`, `lich_su_chinh_sua`, `chi_so_co_the` |
+| [06-huan-luyen.md](06-huan-luyen.md) | Lộ trình, check-in, lịch sử chỉnh sửa, chỉ số cơ thể | `lo_trinh`, `lich_nhiem_vu`, `lo_trinh_thanh_vien`, `lo_trinh_nhap`, `nhat_ky_hoat_dong`, `lich_su_chinh_sua`, `chi_so_co_the`, `goi_dich_vu`, `tai_khoan_goi` |
 | [07-goi-pt-buoi-tap.md](07-goi-pt-buoi-tap.md) | Đã bỏ | |
 | [08-thong-bao.md](08-thong-bao.md) | Thiết bị, thông báo, luồng nhắc giờ | `thiet_bi`, `thong_bao` |
 | [09-an-toan.md](09-an-toan.md) | Báo cáo vi phạm, chặn tài khoản | `bao_cao_vi_pham`, `chan_tai_khoan` |
 | [10-lien-ket-da-hinh.md](10-lien-ket-da-hinh.md) | Các liên kết không có khóa ngoại thật | `tep_tin`, `lich_su_chinh_sua`, `thong_bao`, `bao_cao_vi_pham` |
 | [11-danh-muc.md](11-danh-muc.md) | Danh mục dùng chung cho dropdown và kiểm tra mã (đã có migration) | `danh_muc` |
 | [12-thay-doi-schema.md](12-thay-doi-schema.md) | Thay đổi đã thiết kế: hồ sơ, kết nối (phần A), lộ trình (phần B), kèm lý do (đã có migration cho phần A và các bảng lộ trình) | Nhiều bảng |
+
+Số bảng "21 bảng nghiệp vụ" ở trên là của thiết kế ban đầu. Sau các migration theo tài liệu 12 thì có thêm bảng (hồ sơ PT,
+chứng chỉ, kết bạn, thành viên và nháp lộ trình, gói) và bỏ bảng (kết nối PT, gói buổi, buổi tập, sổ cái số buổi).
 
 ## Quy ước trong sơ đồ
 

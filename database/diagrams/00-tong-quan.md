@@ -40,6 +40,8 @@ flowchart LR
         lich_nhiem_vu
         lo_trinh_thanh_vien
         lo_trinh_nhap
+        goi_dich_vu
+        tai_khoan_goi
         nhat_ky_hoat_dong
         lich_su_chinh_sua
         chi_so_co_the
@@ -102,6 +104,8 @@ erDiagram
     lo_trinh ||--o{ lo_trinh_thanh_vien : "gồm"
     tai_khoan ||--o{ lo_trinh_thanh_vien : "tham gia"
     tai_khoan ||--o| lo_trinh_nhap : "đang soạn"
+    goi_dich_vu ||--o{ tai_khoan_goi : "được dùng"
+    tai_khoan ||--o{ tai_khoan_goi : "đăng ký"
     lo_trinh_thanh_vien |o--o{ nhat_ky_hoat_dong : "check-in"
     lich_nhiem_vu |o--o{ nhat_ky_hoat_dong : "căn cứ"
     lo_trinh_thanh_vien |o--o{ chi_so_co_the : "số đo"

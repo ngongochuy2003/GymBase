@@ -143,6 +143,32 @@ erDiagram
     }
 ```
 
+## Gói và hạn mức
+
+Có migration `ThemGoiDichVu`, seed sẵn gói `free` không giới hạn. Chưa có code đọc gói hay kiểm hạn mức.
+
+```mermaid
+erDiagram
+    goi_dich_vu ||--o{ tai_khoan_goi : "được dùng"
+    tai_khoan ||--o{ tai_khoan_goi : "đăng ký"
+
+    goi_dich_vu {
+        guid Id PK "bảng mới"
+        string ma UK "free, premium"
+        string ten
+        int so_lo_trinh_pt_toi_da "NULL là không giới hạn"
+        int so_lo_trinh_tu_tao_toi_da
+        int so_tuan_tu_tao_toi_da
+    }
+    tai_khoan_goi {
+        guid Id PK "bảng mới"
+        guid tai_khoan_id FK
+        guid goi_dich_vu_id FK
+        datetime ngay_bat_dau
+        datetime ngay_ket_thuc
+    }
+```
+
 ## Vòng đời nhật ký
 
 ```mermaid
