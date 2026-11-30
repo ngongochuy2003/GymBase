@@ -19,7 +19,7 @@ public sealed class LoiMoiService(
     /// <summary>Nhiệm vụ của người tham gia tính từ lúc này.</summary>
     /// <exception cref="ForbiddenException">Người gọi không được mời vào lộ trình.</exception>
     /// <exception cref="BusinessRuleException"><see cref="BizErrorCodes.RoadmapClosed"/>.</exception>
-    /// <exception cref="ConflictException">Lời mời đã được trả lời.</exception>
+    /// <exception cref="ConcurrencyException">Lời mời đã được trả lời.</exception>
     public Task BLThamGiaAsync(Guid loTrinhId, CancellationToken cancellationToken) =>
         TraLoiAsync(loTrinhId, TrangThaiThanhVien.tham_gia, cancellationToken);
 
@@ -41,6 +41,12 @@ public sealed class LoiMoiService(
         }
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
+        // Lần từ chối trước có thể đã ghi câu trả lời mà chưa kịp đóng lộ trình; bấm lại thì làm nốt.
+        if (thanhVien.trang_thai == TrangThaiThanhVien.tu_choi)
+        {
+            await DongNeuKhongConHocVienAsync(loTrinh, now);
+        }
+
         var dangCho = thanhVien.trang_thai == TrangThaiThanhVien.cho_chap_nhan;
         thanhVien.trang_thai = traLoi;
         thanhVien.ngay_phan_hoi = now;
@@ -49,7 +55,7 @@ public sealed class LoiMoiService(
         // DL chỉ ghi khi dòng còn chờ, nên hai request trả lời cùng lúc chỉ một cái được.
         if (!dangCho || !await loTrinhs.DLUpdatePhanHoiAsync(thanhVien, cancellationToken))
         {
-            throw new ConflictException("Lời mời này đã được trả lời.", ErrorCodes.ConcurrencyConflict);
+            throw new ConcurrencyException("Lời mời này đã được trả lời.");
         }
 
         await thongBao.BLBaoTraLoiAsync(loTrinh, thanhVien);
@@ -60,7 +66,8 @@ public sealed class LoiMoiService(
     }
 
     // Đọc lại sau khi đã ghi câu trả lời: hai người cuối cùng từ chối cùng lúc thì request đọc sau vẫn thấy không còn ai.
-    // TODO(DB): ghi câu trả lời và đóng lộ trình chưa chung transaction; lỗi giữa hai bước thì lộ trình còn chạy mà không còn ai.
+    // TODO(DB): ghi câu trả lời và đóng lộ trình chưa chung transaction; lỗi giữa hai bước thì lộ trình còn chạy mà không
+    //   còn ai cho tới khi người đó gửi từ chối lần nữa.
     // TODO(ROUTE): chấm dứt thành viên vì chặn tài khoản (chưa có API) cũng phải gọi bước này (adr.md, N71).
     private async Task DongNeuKhongConHocVienAsync(lo_trinh loTrinh, DateTime now)
     {

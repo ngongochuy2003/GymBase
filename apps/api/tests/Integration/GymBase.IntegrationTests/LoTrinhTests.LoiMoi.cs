@@ -199,6 +199,19 @@ public sealed partial class LoTrinhTests
     }
 
     [Fact]
+    public async Task Tu_choi_lai_sau_khi_buoc_dong_bi_lo_thi_lo_trinh_van_that_bai()
+    {
+        var id = await TaoId(_pt, _hocVien);
+        var thanhVien = ThanhVienCua(id, _hocVien);
+        thanhVien.trang_thai = TrangThaiThanhVien.tu_choi;
+        Bang<lo_trinh_thanh_vien>().TryReplace(thanhVien);
+
+        Assert.Equal(HttpStatusCode.Conflict, (await TraLoi(_hocVien, id, "tu-choi")).Status);
+
+        Assert.Equal(TrangThaiLoTrinh.that_bai, Bang<lo_trinh>().Find(id)!.trang_thai);
+    }
+
+    [Fact]
     public async Task Con_nguoi_dang_tham_gia_thi_lo_trinh_van_chay()
     {
         var id = await TaoId(_pt, _hocVien, _hocVien2);
