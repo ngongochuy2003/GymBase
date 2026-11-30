@@ -75,8 +75,28 @@ export function datKeHoach(keHoach: BanNhap) {
   capNhat(keHoach);
 }
 
+// Kế hoạch trong kho là của ai, và có phải lấy từ nháp trên server không.
+let chuKho: string | null = null;
+let tuNhap = false;
+
+/**
+ * Gọi khi mở PT-02, trước khi nạp nháp. Đặt lại kho khi nó là của tài khoản khác, hoặc lấy từ một nháp mà server không còn
+ * giữ (đã xóa hay đã tạo lộ trình ở máy khác). Kế hoạch đang soạn chưa lưu của cùng người thì giữ.
+ */
+export function nhanKho(nguoiDungId: string | null, coNhap: boolean) {
+  if ((chuKho !== null && chuKho !== nguoiDungId) || (tuNhap && !coNhap)) datLaiBanNhap();
+  chuKho = nguoiDungId;
+  tuNhap = coNhap;
+}
+
+/** Kế hoạch trong kho vừa được lưu thành nháp. */
+export function danhDauDaLuuNhap() {
+  tuNhap = true;
+}
+
 /** Đưa bản nháp về giá trị ban đầu. */
 export function datLaiBanNhap() {
   xoaAnhDaTai();
+  tuNhap = false;
   capNhat(macDinh());
 }

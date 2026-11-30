@@ -24,9 +24,13 @@ jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: jest.fn(),
 }));
 jest.mock('@/shared/file/file-uploader', () => ({ uploadMultipartFile: jest.fn() }));
+let mockNguoiDung = 'toi';
 jest.mock('@/core/auth/session', () => ({
   SessionProvider: ({ children }: PropsWithChildren) => children,
-  useSession: () => ({ status: 'authenticated', user: { id: 'toi', ho_ten: 'Trần Đức Anh' } }),
+  useSession: () => ({
+    status: 'authenticated',
+    user: { id: mockNguoiDung, ho_ten: 'Trần Đức Anh' },
+  }),
 }));
 
 const NHAP_TRONG = { du_lieu: null, anh: [] };
@@ -207,5 +211,44 @@ describe('PT-02 "Bắt đầu lại"', () => {
     expect(xoa).toHaveBeenCalledWith('/lo-trinh/nhap');
     expect(layBanNhap().buaAn.map((b) => b.ten)).toEqual(['Bữa sáng', 'Bữa trưa', 'Bữa tối']);
     expect(screen.queryByLabelText('Bắt đầu lại')).toBeNull();
+  });
+});
+
+describe('PT-02 không giữ kế hoạch của nháp không còn', () => {
+  test('nháp đã bị xóa ở máy khác thì mở lại thấy form trống', async () => {
+    let nhap: unknown = NHAP;
+    gaLapGet(() => nhap);
+    const lan1 = await render(
+      <AppProviders>
+        <TaoLoTrinhScreen />
+      </AppProviders>,
+    );
+    await oTen();
+    await lan1.unmount();
+
+    nhap = NHAP_TRONG;
+    await moMan();
+    await oTen();
+
+    expect(layBanNhap().buaAn.map((b) => b.ten)).toEqual(['Bữa sáng', 'Bữa trưa', 'Bữa tối']);
+  });
+
+  test('đổi tài khoản thì không thấy kế hoạch người trước đang soạn dở', async () => {
+    gaLapGet();
+    const lan1 = await render(
+      <AppProviders>
+        <TaoLoTrinhScreen />
+      </AppProviders>,
+    );
+    await oTen();
+    await act(() => datBuaAn([{ id: 'sang', ten: 'Bữa của A', gio: '07:00', bat: true }]));
+    await lan1.unmount();
+
+    mockNguoiDung = 'nguoi-khac';
+    await moMan();
+    await oTen();
+    mockNguoiDung = 'toi';
+
+    expect(layBanNhap().buaAn.map((b) => b.ten)).toEqual(['Bữa sáng', 'Bữa trưa', 'Bữa tối']);
   });
 });

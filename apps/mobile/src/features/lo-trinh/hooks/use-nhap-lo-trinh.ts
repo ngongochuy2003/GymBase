@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSession } from '@/core/auth/session';
 import { loTrinhApi, type NhapDto } from '../api/lo-trinh-api';
 import {
   datAnhTrongNhap,
@@ -7,14 +8,21 @@ import {
   napAnhCuaNhap,
   taiAnhConThieu,
 } from '../data/anh-da-tai';
-import { datKeHoach, datLaiBanNhap } from '../data/ban-nhap-lo-trinh-store';
+import {
+  danhDauDaLuuNhap,
+  datKeHoach,
+  datLaiBanNhap,
+  nhanKho,
+} from '../data/ban-nhap-lo-trinh-store';
 import { doiAnh, moiAnh, type FormNhap } from '../utils/nhap';
 
 // Không nằm dưới khóa ['lo-trinh']: làm mới danh sách lộ trình không được nạp đè lên form đang mở.
 const KHOA = ['lo-trinh-nhap'];
 
 /** Nạp kế hoạch và ảnh của nháp vào kho dùng chung, trả form với ảnh là URL xem được. */
-function napNhap({ du_lieu, anh }: NhapDto): FormNhap | null {
+// TODO(FILE): URL ảnh của nháp có hạn; để form mở lâu thì ảnh chưa vào cache không hiện (file_id gửi đi vẫn đúng).
+function napNhap({ du_lieu, anh }: NhapDto, nguoiDungId: string | null): FormNhap | null {
+  nhanKho(nguoiDungId, du_lieu !== null);
   if (!du_lieu) return null;
   napAnhCuaNhap(anh);
   const url = new Map(anh.map((a) => [a.tep_tin_id, a.url]));
@@ -25,9 +33,10 @@ function napNhap({ du_lieu, anh }: NhapDto): FormNhap | null {
 
 /** Nháp lúc mở form, đọc một lần mỗi lần mở. `data` null là chưa có nháp. */
 export function useNhapLoTrinh() {
+  const nguoiDungId = useSession().user?.id ?? null;
   return useQuery({
     queryKey: KHOA,
-    queryFn: async () => napNhap(await loTrinhApi.nhap()),
+    queryFn: async () => napNhap(await loTrinhApi.nhap(), nguoiDungId),
     gcTime: 0,
     staleTime: Infinity,
     refetchOnReconnect: false,
@@ -51,6 +60,7 @@ export function useLuuNhap() {
         throw loi;
       }
       datAnhTrongNhap(cacAnh);
+      danhDauDaLuuNhap();
       return new Date();
     },
   });

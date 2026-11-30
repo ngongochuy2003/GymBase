@@ -1,9 +1,5 @@
+import type { MucTheoDoi } from '../components/form/theo-doi-dinh-ky';
 import type { BuaAnKeHoach, LichTapTheoTuan, NguoiLoTrinh } from '../types';
-
-export interface MucTheoDoiNhap {
-  bat: boolean;
-  tanSuat: string;
-}
 
 /** Cả form tạo lộ trình, đúng hình lưu trong `du_lieu` của nháp. Ảnh ghi bằng `file_id` thay cho đường dẫn. */
 export interface FormNhap {
@@ -15,8 +11,8 @@ export interface FormNhap {
   hocVien: NguoiLoTrinh[];
   buaAn: BuaAnKeHoach[];
   lichTap: LichTapTheoTuan;
-  canNang: MucTheoDoiNhap;
-  anhCoThe: MucTheoDoiNhap;
+  canNang: MucTheoDoi;
+  anhCoThe: MucTheoDoi;
   ghiChu: string;
 }
 
