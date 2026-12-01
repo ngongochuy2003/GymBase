@@ -46,11 +46,8 @@ export function KhoiHomNay({
   const { colors } = useTheme();
   const router = useRouter();
 
-  // TODO(ROUTE): các màn check-in và ghi số đo còn đọc dữ liệu mẫu nên nhiệm vụ thật mở ra "không tìm thấy" (issue #51,
-  //   #54).
-  /**
-   * Nhiệm vụ đang trong khung mở form (bữa ăn HV-04, buổi tập HV-06); đã gửi thì mở chi tiết.
-   */
+  // TODO(ROUTE): màn ghi cân nặng và ảnh cơ thể còn đọc dữ liệu mẫu nên nhiệm vụ thật mở ra "không tìm thấy" (issue #53).
+  /** Nhiệm vụ đang trong khung mở form (bữa ăn HV-04, buổi tập HV-06); đã gửi thì mở chi tiết (HV-05). */
   const moNhiemVu = (nv: NhiemVuHomNay) => {
     // Chưa tới khung hoặc đã bỏ lỡ thì không mở gì (N69).
     if (nv.boLo) return;
@@ -64,7 +61,10 @@ export function KhoiHomNay({
     const params = { loTrinhId, nhiemVuId: nv.id };
     if (nv.trangThai === 'check_in_ngay') router.push({ pathname: duongDan[nv.loai].form, params });
     else if (nv.trangThai === 'da_check' || nv.trangThai === 'khong_hoan_thanh') {
-      router.push({ pathname: duongDan[nv.loai].chiTiet, params });
+      router.push({
+        pathname: duongDan[nv.loai].chiTiet,
+        params: nv.checkInId ? { checkInId: nv.checkInId } : params,
+      });
     }
   };
 

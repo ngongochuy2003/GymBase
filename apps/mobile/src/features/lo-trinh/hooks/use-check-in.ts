@@ -1,0 +1,153 @@
+import { useRef } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { uploadMultipartFile } from '@/shared/file/file-uploader';
+import {
+  loTrinhApi,
+  thanhKeHoachBuaAn,
+  thanhKeHoachBuoiTap,
+  type CheckInDto,
+  type KetQuaCheckInDto,
+} from '../api/lo-trinh-api';
+import { datThongBaoCheckIn } from '../data/check-in-store';
+import type { KeHoachBuaAn, KeHoachBuoiTap } from '../types';
+import { useKeHoachLoTrinh, useLoTrinhChiTiet } from './use-lo-trinh-cua-toi';
+
+/** Một check-in đã gửi (HV-05). */
+export function useCheckIn(id: string | undefined) {
+  return useQuery({
+    queryKey: ['lo-trinh', 'check-in', id],
+    queryFn: () => loTrinhApi.checkIn(id!),
+    enabled: Boolean(id),
+  });
+}
+
+/** Thứ form check-in cần: kế hoạch của mục lịch và, khi sửa, nội dung đã gửi. */
+export interface FormCheckIn<TKeHoach> {
+  loTrinhId: string;
+  tenLoTrinh: string;
+  tuTao: boolean;
+  nhiemVuId: string;
+  keHoach: TKeHoach;
+  daGui?: CheckInDto;
+}
+
+type ThamSoForm = { loTrinhId?: string; nhiemVuId?: string; checkInId?: string };
+
+/**
+ * Có `checkInId` là đang sửa: lấy bản chụp kế hoạch lúc gửi. Không thì gửi mới: lấy mục `nhiemVuId` trong kế hoạch đang
+ * hiệu lực của lộ trình.
+ */
+function useDuLieuForm<TKeHoach>(
+  { loTrinhId, nhiemVuId, checkInId }: ThamSoForm,
+  loai: CheckInDto['loai'],
+  tuBanChup: (keHoach: CheckInDto['ke_hoach']) => TKeHoach,
+  tuKeHoach: (
+    keHoach: NonNullable<ReturnType<typeof useKeHoachLoTrinh>['data']>,
+    id: string,
+  ) => TKeHoach | undefined,
+) {
+  const daGui = useCheckIn(checkInId);
+  const idGuiMoi = checkInId ? undefined : loTrinhId;
+  const chiTiet = useLoTrinhChiTiet(idGuiMoi);
+  const keHoach = useKeHoachLoTrinh(idGuiMoi);
+
+  let du: FormCheckIn<TKeHoach> | undefined;
+  if (daGui.data?.loai === loai) {
+    du = {
+      loTrinhId: daGui.data.lo_trinh_id,
+      tenLoTrinh: daGui.data.ten_lo_trinh,
+      tuTao: daGui.data.tu_tao,
+      nhiemVuId: daGui.data.lich_nhiem_vu_id,
+      keHoach: tuBanChup(daGui.data.ke_hoach),
+      daGui: daGui.data,
+    };
+  } else if (!checkInId && chiTiet.data && keHoach.data && nhiemVuId) {
+    const muc = tuKeHoach(keHoach.data, nhiemVuId);
+    if (muc) {
+      du = {
+        loTrinhId: chiTiet.data.id,
+        tenLoTrinh: chiTiet.data.ten_lo_trinh,
+        tuTao: chiTiet.data.tu_tao,
+        nhiemVuId,
+        keHoach: muc,
+      };
+    }
+  }
+
+  const can = checkInId ? [daGui] : [chiTiet, keHoach];
+  return {
+    du,
+    dangTai: !du && can.some((q) => q.isLoading),
+    loi: du ? null : (can.find((q) => q.error)?.error ?? null),
+    thuLai: () => can.forEach((q) => void q.refetch()),
+  };
+}
+
+export function useFormCheckInBuaAn(thamSo: ThamSoForm) {
+  return useDuLieuForm<KeHoachBuaAn>(
+    thamSo,
+    'bua_an',
+    (k) => thanhKeHoachBuaAn({ ...k, ten: k.tieu_de }),
+    (k, id) => {
+      const bua = k.bua_an.find((b) => b.id === id);
+      return bua && thanhKeHoachBuaAn(bua);
+    },
+  );
+}
+
+export function useFormCheckInBuoiTap(thamSo: ThamSoForm) {
+  return useDuLieuForm<KeHoachBuoiTap>(
+    thamSo,
+    'buoi_tap',
+    (k) => thanhKeHoachBuoiTap({ ...k, ten: k.tieu_de }),
+    (k, id) => {
+      const buoi = k.lich_tap.flatMap((t) => t.buoi).find((b) => b.id === id);
+      return buoi && thanhKeHoachBuoiTap(buoi);
+    },
+  );
+}
+
+export type YeuCauCheckIn = {
+  ketQua: KetQuaCheckInDto;
+  ghiChu: string;
+  /** Đường dẫn ảnh theo thứ tự trên form: ảnh đã gửi (URL của server) hoặc ảnh mới trên máy. */
+  anh: readonly string[];
+  baiTapXong: readonly string[];
+  /** Câu toast khi chờ PT duyệt và khi được duyệt ngay (lộ trình tự tạo). */
+  thongBao: { choDuyet: string; daDuyet: string };
+};
+
+/** Tải ảnh mới lên rồi gửi check-in, hoặc sửa check-in đã gửi. */
+export function useLuuCheckIn(du: FormCheckIn<unknown>) {
+  const client = useQueryClient();
+  // Ảnh đã tải lên của form này, để bấm gửi lại không tải trùng.
+  const daTai = useRef(new Map<string, string>());
+  return useMutation({
+    mutationFn: async ({ ketQua, ghiChu, anh, baiTapXong }: YeuCauCheckIn) => {
+      const anhIds: string[] = [];
+      for (const uri of anh) {
+        let id = du.daGui?.anh.find((a) => a.url === uri)?.tep_tin_id ?? daTai.current.get(uri);
+        if (!id) {
+          id = (await uploadMultipartFile(uri, 'check_in')).file_id;
+          daTai.current.set(uri, id);
+        }
+        anhIds.push(id);
+      }
+      const noiDung = {
+        ket_qua: ketQua,
+        ghi_chu: ghiChu.trim(),
+        anh_tep_tin_ids: anhIds,
+        bai_tap_xong_ids: [...baiTapXong],
+      };
+      return du.daGui
+        ? loTrinhApi.suaCheckIn(du.daGui.id, noiDung)
+        : loTrinhApi.guiCheckIn(du.loTrinhId, { lich_nhiem_vu_id: du.nhiemVuId, ...noiDung });
+    },
+    onSuccess: (daLuu, { thongBao }) =>
+      datThongBaoCheckIn(
+        daLuu.trang_thai === 'cho_kiem_tra' ? thongBao.choDuyet : thongBao.daDuyet,
+      ),
+    // Kể cả lỗi (đã gửi rồi, đã duyệt, khung đã đóng) thì trạng thái trên server có thể đã khác.
+    onSettled: () => void client.invalidateQueries({ queryKey: ['lo-trinh'] }),
+  });
+}

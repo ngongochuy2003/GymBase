@@ -50,6 +50,7 @@ export function thanhNhiemVuHomNay(dto: NhiemVuDto): NhiemVuHomNay {
     moTa: moTaNhiemVu(dto),
     trangThai: trangThaiCuaToi(dto),
     boLo: dto.trang_thai === 'bo_lo',
+    checkInId: dto.check_in_id ?? undefined,
   };
 }
 

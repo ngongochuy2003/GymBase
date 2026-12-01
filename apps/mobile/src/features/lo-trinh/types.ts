@@ -21,6 +21,8 @@ export interface NhiemVuHomNay {
   tieuDe: string;
   moTa: string;
   trangThai: TrangThaiNhiemVu;
+  /** Check-in đã gửi của nhiệm vụ này, để mở HV-05. */
+  checkInId?: string;
   /** Qua khung mà chưa gửi: không mở form nữa (N69). */
   boLo?: boolean;
   /** Chỉ có ở nhiệm vụ bữa ăn. */
@@ -154,8 +156,8 @@ export interface KeHoachBuaAn {
   ten: string;
   /** `HH:mm`. */
   gio: string;
-  moTa: string;
-  kcal: number;
+  moTa?: string;
+  kcal?: number;
   anh?: string;
 }
 
@@ -199,8 +201,8 @@ export interface KeHoachBuoiTap {
   ten: string;
   /** `HH:mm`. */
   gio: string;
-  nhomCo: string;
-  thoiLuongPhut: number;
+  nhomCo?: string;
+  thoiLuongPhut?: number;
   anh?: string;
   baiTap: BaiTap[];
 }

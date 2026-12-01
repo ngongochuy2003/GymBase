@@ -50,6 +50,7 @@ function nhiemVu(id: string, loai: NhiemVuDto['loai'], phan: Partial<NhiemVuDto>
     so_bai_tap: null,
     thanh_vien_ids: null,
     da_lam_ids: null,
+    check_in_id: null,
     ...phan,
   };
 }

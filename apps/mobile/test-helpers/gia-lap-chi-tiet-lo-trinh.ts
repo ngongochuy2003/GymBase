@@ -43,6 +43,7 @@ export function gaLapChiTietLoTrinh() {
           so_bai_tap: null,
           thanh_vien_ids: dangThamGia,
           da_lam_ids: nv.daCheckIn,
+          check_in_id: null,
         }));
       return { data: { cac_ngay: [{ ngay: homNayVietNam(), nhiem_vu: nhiemVu }] } };
     }

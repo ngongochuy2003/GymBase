@@ -1,7 +1,11 @@
 import { getMobClient } from '@/core/api/mobile-client';
 import type {
+  BaiTap,
   BuaAnKeHoach,
+  KeHoachBuaAn,
+  KeHoachBuoiTap,
   KeHoachLoTrinh,
+  TrangThaiDuyet,
   LoaiLoTrinh,
   LoaiNhiemVu,
   LoTrinhQuanLy,
@@ -140,6 +144,57 @@ export type NhiemVuDto = {
   so_bai_tap: number | null;
   thanh_vien_ids: string[] | null;
   da_lam_ids: string[] | null;
+  /** Check-in của người gọi cho nhiệm vụ này; null khi chưa gửi. */
+  check_in_id: string | null;
+};
+
+export type KetQuaCheckInDto = NonNullable<NhiemVuDto['ket_qua']>;
+export type TrangThaiCheckInDto = 'cho_kiem_tra' | 'dat' | 'can_dieu_chinh' | 'hoan_thanh';
+
+/** Nội dung học viên tự điền; `anh_tep_tin_ids` là file upload với mục đích `check_in`. */
+export type NoiDungCheckInDto = {
+  ket_qua: KetQuaCheckInDto;
+  ghi_chu: string;
+  anh_tep_tin_ids: string[];
+  bai_tap_xong_ids: string[];
+};
+
+export type CheckInDaLuuDto = { id: string; trang_thai: TrangThaiCheckInDto };
+
+/** `GET /api/v1/mob/check-in/{id}`; `ke_hoach` là bản chụp mục kế hoạch lúc gửi. */
+export type CheckInDto = {
+  id: string;
+  lo_trinh_id: string;
+  ten_lo_trinh: string;
+  tu_tao: boolean;
+  lich_nhiem_vu_id: string;
+  loai: 'bua_an' | 'buoi_tap';
+  ngay: string;
+  trang_thai: TrangThaiCheckInDto;
+  ket_qua: KetQuaCheckInDto;
+  ghi_chu: string | null;
+  phien_ban: number;
+  /** UTC. */
+  gui_luc: string;
+  sua_duoc: boolean;
+  ke_hoach: {
+    tieu_de: string;
+    gio: string;
+    mo_ta: string | null;
+    kcal: number | null;
+    anh_url: string | null;
+    nhom_co: string | null;
+    thoi_luong_phut: number | null;
+    bai_tap: KeHoachDto['lich_tap'][number]['buoi'][number]['bai_tap'];
+  };
+  bai_tap_xong_ids: string[];
+  anh: { tep_tin_id: string; url: string }[];
+  danh_gia: {
+    ten_nguoi_danh_gia: string;
+    nhan_xet: string | null;
+    /** UTC. */
+    ngay_danh_gia: string;
+  } | null;
 };
 
 export type NhiemVuNgayDto = { ngay: string; nhiem_vu: NhiemVuDto[] };
@@ -229,6 +284,24 @@ export const loTrinhApi = {
     const { data } = await getMobClient().get<NhiemVuDanhSachDto>(`/lo-trinh/${id}/nhiem-vu`, {
       params: { so_ngay: soNgay },
     });
+    return data;
+  },
+  async guiCheckIn(
+    loTrinhId: string,
+    body: NoiDungCheckInDto & { lich_nhiem_vu_id: string },
+  ): Promise<CheckInDaLuuDto> {
+    const { data } = await getMobClient().post<CheckInDaLuuDto>(
+      `/lo-trinh/${loTrinhId}/check-in`,
+      body,
+    );
+    return data;
+  },
+  async suaCheckIn(id: string, body: NoiDungCheckInDto): Promise<CheckInDaLuuDto> {
+    const { data } = await getMobClient().put<CheckInDaLuuDto>(`/check-in/${id}`, body);
+    return data;
+  },
+  async checkIn(id: string): Promise<CheckInDto> {
+    const { data } = await getMobClient().get<CheckInDto>(`/check-in/${id}`);
     return data;
   },
   async chiTiet(id: string): Promise<LoTrinhChiTietDto> {
@@ -339,4 +412,54 @@ export function thanhKeHoach(dto: KeHoachDto, soTuan: number): KeHoachLoTrinh {
       .map((so) => [so, tuan(so)]),
   );
   return { buaAn, lichTap: { chung: tuan(1), rieng } };
+}
+
+type BaiTapDto = CheckInDto['ke_hoach']['bai_tap'][number];
+
+function thanhBaiTap(x: BaiTapDto): BaiTap {
+  return {
+    id: x.id,
+    ten: x.ten,
+    soSet: x.so_set,
+    soLan: x.so_lan ?? '',
+    link: x.link ?? undefined,
+    anh: x.anh_url ?? undefined,
+  };
+}
+
+export function thanhKeHoachBuaAn(dto: {
+  ten: string;
+  gio: string;
+  mo_ta: string | null;
+  kcal: number | null;
+  anh_url: string | null;
+}): KeHoachBuaAn {
+  return {
+    ten: dto.ten,
+    gio: dto.gio,
+    moTa: dto.mo_ta ?? undefined,
+    kcal: dto.kcal ?? undefined,
+    anh: dto.anh_url ?? undefined,
+  };
+}
+
+export function thanhKeHoachBuoiTap(dto: {
+  ten: string;
+  gio: string;
+  nhom_co: string | null;
+  thoi_luong_phut: number | null;
+  bai_tap: BaiTapDto[];
+}): KeHoachBuoiTap {
+  return {
+    ten: dto.ten,
+    gio: dto.gio,
+    nhomCo: dto.nhom_co ?? undefined,
+    thoiLuongPhut: dto.thoi_luong_phut ?? undefined,
+    baiTap: dto.bai_tap.map(thanhBaiTap),
+  };
+}
+
+export function thanhTrangThaiDuyet(trangThai: TrangThaiCheckInDto): TrangThaiDuyet {
+  if (trangThai === 'cho_kiem_tra') return 'cho_duyet';
+  return trangThai === 'can_dieu_chinh' ? 'can_bo_sung' : 'da_duyet';
 }

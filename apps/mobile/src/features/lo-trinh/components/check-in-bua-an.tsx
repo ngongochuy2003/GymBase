@@ -84,10 +84,12 @@ export function TheBuaAn({ keHoach }: { keHoach: KeHoachBuaAn }) {
             </Pressable>
           </View>
           <View className="gap-0.5">
-            <Text className="text-base leading-6">{keHoach.moTa}</Text>
-            <Text variant="muted" className="text-sm font-medium">
-              ~ {keHoach.kcal} kcal
-            </Text>
+            {keHoach.moTa ? <Text className="text-base leading-6">{keHoach.moTa}</Text> : null}
+            {keHoach.kcal != null ? (
+              <Text variant="muted" className="text-sm font-medium">
+                ~ {keHoach.kcal} kcal
+              </Text>
+            ) : null}
           </View>
         </View>
       </View>

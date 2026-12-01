@@ -1,18 +1,11 @@
 import { useMemo } from 'react';
-import {
-  useAnhCoTheDaGhi,
-  useCanNangDaGhi,
-  useCheckInBuoiTapDaGui,
-  useCheckInDaGui,
-} from '../data/check-in-store';
+import { useAnhCoTheDaGhi, useCanNangDaGhi } from '../data/check-in-store';
 import { useDanhGiaCheckIn } from '../data/danh-gia-check-in-store';
 import { useLoTrinhDaDong } from '../data/dong-lo-trinh-store';
 import { taoLichSuMau } from '../data/lich-su-check-in';
 import { taoChiTietQuanLyMau, taoDuLieuMau, taoTienDoMau } from '../data/seed';
 import { apDanhGia, demDaDanhGia } from '../utils/danh-gia-check-in';
 import type {
-  CheckInBuaAn,
-  CheckInBuoiTap,
   CheckInQuanLy,
   ChiTietQuanLy,
   GhiAnhCoThe,
@@ -20,32 +13,7 @@ import type {
   LoTrinhCuaToi,
   LoTrinhQuanLy,
   NhiemVuHomNay,
-  TrangThaiNhiemVu,
 } from '../types';
-
-/** Áp check-in bữa ăn vừa gửi lên nhiệm vụ: Đã ăn thành "hoàn thành", Bỏ bữa thành "không hoàn thành". */
-function apCheckInBuaAn(nhiemVu: NhiemVuHomNay, checkIn: CheckInBuaAn | undefined): NhiemVuHomNay {
-  if (!checkIn || !nhiemVu.buaAn) return nhiemVu;
-  return {
-    ...nhiemVu,
-    trangThai: checkIn.trangThaiBua === 'da_an' ? 'da_check' : 'khong_hoan_thanh',
-    buaAn: { ...nhiemVu.buaAn, checkIn },
-  };
-}
-
-/**
- * Áp check-in buổi tập vừa gửi lên nhiệm vụ: Nghỉ tập là "không hoàn thành"; Đã tập và Tập một phần đều đã gửi check-in
- * nên tính là "đã check" (tập một phần không phải thất bại).
- */
-function apCheckInBuoiTap(
-  nhiemVu: NhiemVuHomNay,
-  checkIn: CheckInBuoiTap | undefined,
-): NhiemVuHomNay {
-  if (!checkIn || !nhiemVu.buoiTap) return nhiemVu;
-  const trangThai: TrangThaiNhiemVu =
-    checkIn.trangThaiBuoi === 'nghi_tap' ? 'khong_hoan_thanh' : 'da_check';
-  return { ...nhiemVu, trangThai, buoiTap: { ...nhiemVu.buoiTap, checkIn } };
-}
 
 /** Áp cân nặng vừa ghi lên nhiệm vụ cân nặng: ghi xong là "đã check" (không qua PT duyệt, N16). */
 function apCanNang(nhiemVu: NhiemVuHomNay, ghi: GhiCanNang | undefined): NhiemVuHomNay {
@@ -60,13 +28,11 @@ function apAnhCoThe(nhiemVu: NhiemVuHomNay, ghi: GhiAnhCoThe | undefined): Nhiem
 }
 
 /**
- * Nguồn dữ liệu của màn Lộ trình. Hiện trả dữ liệu mẫu đồng bộ (kèm check-in vừa gửi trong phiên); giữ hình dạng của một
+ * Nguồn dữ liệu của màn Lộ trình. Hiện trả dữ liệu mẫu đồng bộ (kèm số đo vừa ghi trong phiên); giữ hình dạng của một
  * query để sau đổi sang API mà màn hình không phải sửa.
  */
 // TODO(ROUTE): chuyển sang useQuery gọi API lộ trình; thêm isPending, isError, phân trang theo bộ lọc (trạng thái, tháng).
 export function useLoTrinh() {
-  const daGuiBuaAn = useCheckInDaGui();
-  const daGuiBuoiTap = useCheckInBuoiTapDaGui();
   const canNangDaGhi = useCanNangDaGhi();
   const anhDaGhi = useAnhCoTheDaGhi();
   const daDong = useLoTrinhDaDong();
@@ -81,13 +47,7 @@ export function useLoTrinh() {
       cuaToi: goc.cuaToi.map((lo): LoTrinhCuaToi => ({
         ...lo,
         nhiemVuHomNay: lo.nhiemVuHomNay.map((nv) =>
-          apAnhCoThe(
-            apCanNang(
-              apCheckInBuoiTap(apCheckInBuaAn(nv, daGuiBuaAn[nv.id]), daGuiBuoiTap[nv.id]),
-              canNangDaGhi[nv.id],
-            ),
-            anhDaGhi[nv.id],
-          ),
+          apAnhCoThe(apCanNang(nv, canNangDaGhi[nv.id]), anhDaGhi[nv.id]),
         ),
       })),
       // Lộ trình PT vừa đóng trong phiên: đổi trạng thái và ghi lý do (N28).
@@ -99,7 +59,7 @@ export function useLoTrinh() {
         return dong ? { ...capNhat, trangThai: dong.trangThai, lyDoDong: dong.lyDo } : capNhat;
       }),
     }),
-    [goc, daGuiBuaAn, daGuiBuoiTap, canNangDaGhi, anhDaGhi, daDong, danhGia],
+    [goc, canNangDaGhi, anhDaGhi, daDong, danhGia],
   );
 }
 
@@ -182,30 +142,6 @@ export function useLichSuCheckIn(id: string | undefined) {
         : null,
     [chiTiet],
   );
-}
-
-/** Tìm nhiệm vụ trong hôm nay, không có thì trong lịch sử (mở check-in cũ từ màn Lịch sử). */
-function useNhiemVu(loTrinhId: string | undefined, nhiemVuId: string | undefined) {
-  const lichSu = useLichSuCheckIn(loTrinhId);
-  const loTrinh = lichSu?.loTrinh;
-  const nhiemVu =
-    loTrinh?.nhiemVuHomNay.find((nv) => nv.id === nhiemVuId) ??
-    lichSu?.muc.find((m) => m.nhiemVu.id === nhiemVuId)?.nhiemVu;
-  return { loTrinh, nhiemVu };
-}
-
-/** Nhiệm vụ bữa ăn của một lộ trình (kế hoạch và check-in nếu có); `null` khi không tìm thấy hoặc không phải bữa ăn. */
-// TODO(ROUTE): chuyển sang useQuery gọi API chi tiết nhiệm vụ (kế hoạch của đúng ngày, N31) theo id.
-export function useNhiemVuBuaAn(loTrinhId: string | undefined, nhiemVuId: string | undefined) {
-  const { loTrinh, nhiemVu } = useNhiemVu(loTrinhId, nhiemVuId);
-  return loTrinh && nhiemVu?.buaAn ? { loTrinh, nhiemVu, buaAn: nhiemVu.buaAn } : null;
-}
-
-/** Nhiệm vụ buổi tập của một lộ trình (kế hoạch và check-in nếu có); `null` khi không tìm thấy hoặc không phải buổi tập. */
-// TODO(ROUTE): chuyển sang useQuery gọi API chi tiết nhiệm vụ (bài tập của đúng ngày, N31) theo id.
-export function useNhiemVuBuoiTap(loTrinhId: string | undefined, nhiemVuId: string | undefined) {
-  const { loTrinh, nhiemVu } = useNhiemVu(loTrinhId, nhiemVuId);
-  return loTrinh && nhiemVu?.buoiTap ? { loTrinh, nhiemVu, buoiTap: nhiemVu.buoiTap } : null;
 }
 
 /**

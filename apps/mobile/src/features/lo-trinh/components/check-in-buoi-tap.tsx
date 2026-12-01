@@ -20,7 +20,7 @@ export const KET_QUA_BUOI_TAP = {
 
 /** Chữ mô tả một bài: số set và số lần, ví dụ "4 set × 8–10 rep". */
 export function nhanBaiTap(bai: BaiTap): string {
-  return `${bai.soSet} set × ${bai.soLan}`;
+  return bai.soLan ? `${bai.soSet} set × ${bai.soLan}` : `${bai.soSet} set`;
 }
 
 /** Thẻ buổi tập theo kế hoạch của PT: ảnh, tên buổi, giờ, nhóm cơ và thời lượng. */
@@ -28,8 +28,8 @@ export function TheBuoiTap({ keHoach }: { keHoach: KeHoachBuoiTap }) {
   const { colors } = useTheme();
   const dong: { icon: string; chu: string }[] = [
     { icon: 'clock', chu: keHoach.gio },
-    { icon: 'target', chu: keHoach.nhomCo },
-    { icon: 'dumbbell', chu: `${keHoach.thoiLuongPhut} phút` },
+    ...(keHoach.nhomCo ? [{ icon: 'target', chu: keHoach.nhomCo }] : []),
+    ...(keHoach.thoiLuongPhut ? [{ icon: 'dumbbell', chu: `${keHoach.thoiLuongPhut} phút` }] : []),
   ];
   return (
     <View className="flex-row gap-3 rounded-2xl border border-border bg-card p-4">

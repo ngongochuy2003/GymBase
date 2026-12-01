@@ -89,7 +89,8 @@ export function LichSuCheckInScreen({ id, loai }: { id?: string; loai?: string }
   const mo = (m: MucLichSu) =>
     router.push({
       pathname: m.nhiemVu.loai === 'bua_an' ? '/chi-tiet-check-in' : '/chi-tiet-check-in-buoi-tap',
-      params: { loTrinhId: id, nhiemVuId: m.nhiemVu.id },
+      // TODO(ROUTE): lịch sử còn là dữ liệu mẫu nên HV-05 không tìm thấy; truyền id check-in thật khi nối API (issue #54).
+      params: { checkInId: m.nhiemVu.id },
     });
 
   return (

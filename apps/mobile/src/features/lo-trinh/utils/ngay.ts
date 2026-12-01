@@ -87,3 +87,11 @@ export function nhanNgayCoThu(iso: string): string {
 export function maThang(thang: ThangLoc): string {
   return `${thang.nam}-${String(thang.thang).padStart(2, '0')}`;
 }
+
+/** Mốc UTC của server thành "HH:mm" giờ Việt Nam; khác hôm nay thì thêm " ngày dd/MM". */
+export function gioVietNam(isoUtc: string, luc: Date = new Date()): string {
+  const vietNam = new Date(new Date(isoUtc).getTime() + GIO_VIET_NAM_MS).toISOString();
+  const ngay = vietNam.slice(0, 10);
+  const gio = vietNam.slice(11, 16);
+  return ngay === homNayVietNam(luc) ? gio : `${gio} ngày ${ngayNganGon(ngay)}`;
+}
