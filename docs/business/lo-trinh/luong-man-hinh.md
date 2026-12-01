@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, HV-04, HV-05, HV-06, tab Hôm nay và check-in chờ duyệt của PT-03, PT-04, PT-05 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** ac9bb38
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, HV-04, HV-05, HV-06, HV-08a, HV-08b, tab Hôm nay và check-in chờ duyệt của PT-03, PT-04, PT-05 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** 663247d
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -91,8 +91,8 @@ nét chấm giữa hai vai trò là tác động chéo (kèm thông báo, xem m�
 | HV-07a | Theo dõi cân nặng | `chi-tiet-can-nang-screen.tsx` | Tự dựng |
 | HV-07b | Ảnh cơ thể theo mốc | `anh-theo-moc-screen.tsx` | Tự dựng |
 | HV-07c | Lịch sử check-in | `lich-su-check-in-screen.tsx` | Tự dựng |
-| HV-08a | Ghi cân nặng | `ghi-can-nang-screen.tsx` | Tự dựng |
-| HV-08b | Ghi ảnh cơ thể | `ghi-anh-co-the-screen.tsx` | Tự dựng |
+| HV-08a | Ghi cân nặng | `ghi-can-nang-screen.tsx` | Tự dựng; đọc và lưu qua API |
+| HV-08b | Ghi ảnh cơ thể | `ghi-anh-co-the-screen.tsx` | Tự dựng; đọc và lưu qua API |
 | HV-09 | Lộ trình tự tạo | Dùng PT-02, PT-03, HV-01 | Tạo được qua PT-02 và hiện ở PT-01, PT-03, HV-01; xem mục HV-09 |
 | PT-01 | Lộ trình tôi quản lý | `lo-trinh-screen.tsx` (sub-tab sau) | Theo thiết kế phần 12; bộ lọc, thẻ lộ trình nhóm, nhãn "Tự tạo", nút "Xem thêm" tự dựng; đọc từ API; thẻ chưa có nhiệm vụ tiếp theo và cảnh báo quá hạn |
 | PT-02 | Tạo lộ trình | `tao-lo-trinh-screen.tsx` | Theo thiết kế phần 13; khối "Kế hoạch tập luyện" và bộ chọn ngày tự dựng; tạo qua API; lưu nháp và "Bắt đầu lại" (nút tự dựng) |
@@ -104,10 +104,10 @@ nét chấm giữa hai vai trò là tác động chéo (kèm thông báo, xem m�
 | PT-06 | Chỉnh sửa kế hoạch | Không có | Chưa có thiết kế, chưa làm; nút ở PT-03 chưa dẫn đi đâu |
 
 PT-01 (sub-tab "tôi quản lý"), PT-02, đầu màn, công việc hôm nay, tab Kế hoạch và check-in chờ duyệt của PT-03, PT-04, PT-05,
-danh sách và khối nhiệm vụ hôm nay của HV-01, HV-04, HV-05, HV-06 dùng API lộ trình. Phần còn lại đọc dữ liệu mẫu
+danh sách và khối nhiệm vụ hôm nay của HV-01, HV-04, HV-05, HV-06, HV-08a, HV-08b dùng API lộ trình. Phần còn lại đọc dữ liệu mẫu
 (`features/lo-trinh/data/seed.ts` và các store cùng thư mục) nên thao tác ở phía này chưa hiện ở phía kia; với lộ trình thật,
 hoạt động gần đây và tab Tiến độ của PT-03 để trống, check-in đã đánh giá chưa liệt kê lại được ở PT-03, chưa có "Đóng lộ
-trình". Màn ghi số đo còn đọc dữ liệu mẫu nên mở từ nhiệm vụ thật sẽ báo không tìm thấy; HV-07c
+trình". Cân nặng và ảnh ghi ở HV-08 chưa hiện ở HV-02, HV-07a, HV-07b và tab Tiến độ của PT-03; HV-07c
 còn là dữ liệu mẫu nên bấm một dòng thì HV-05 báo chưa có check-in.
 
 ## 3. Luồng học viên
@@ -334,7 +334,10 @@ vì thiết kế gốc chỉ có nhiệm vụ mà không có màn. Ghi nhận tr
 
 | Thao tác | Đích |
 | --- | --- |
-| Lưu | Quay về màn trước, toast "Đã ghi cân nặng x kg"; nhiệm vụ thành đã xong. Số ngoài khoảng cho phép thì báo lỗi dưới ô, không lưu |
+| Lưu | Quay về màn trước, toast "Đã ghi cân nặng x kg"; nhiệm vụ thành đã xong, PT không nhận thông báo. Số ngoài khoảng 20 đến 300 kg thì báo lỗi dưới ô, không lưu; server từ chối (hết ngày đến hạn, lộ trình đã đóng) thì báo trên nút, ở lại màn |
+
+Ghi lại trong ngày thì sửa bản đã ghi. Dòng mục tiêu chỉ hiện khi thành viên có đủ cân nặng đầu và đích; chưa có màn đặt hai số này
+nên lộ trình tạo từ app hiện không có dòng đó. Ảnh cân nặng chỉ học viên xem được.
 
 ### HV-08b Ghi ảnh cơ thể (tự dựng)
 
@@ -350,7 +353,9 @@ vì thiết kế gốc chỉ có nhiệm vụ mà không có màn. Ghi nhận tr
 
 | Thao tác | Đích |
 | --- | --- |
-| Lưu | Quay về màn trước, toast "Đã lưu ảnh cơ thể"; ảnh vào HV-07b và (nếu cho PT xem) tab Tiến độ của PT-03 |
+| Lưu | Quay về màn trước, toast "Đã lưu ảnh cơ thể"; nhiệm vụ thành đã xong, PT không nhận thông báo. Đưa ảnh vào HV-07b và tab Tiến độ của PT-03 chưa làm (hai chỗ đó còn dữ liệu mẫu) |
+
+Mở lại trong ngày thì thay được ảnh, ghi chú và chế độ xem. Đổi chế độ xem ảnh của ngày trước chưa có màn (API đã có).
 
 ### HV-09 Lộ trình tự tạo (chưa làm)
 

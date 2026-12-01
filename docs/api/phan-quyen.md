@@ -1,7 +1,7 @@
 # Phân quyền
 
 > **Trạng thái:** đã làm: policy theo hồ sơ, kiểm tra PT đã xác minh, kiểm người quản lý lộ trình, endpoint
-> `GET /auth/quyen-han`, quyền đọc check-in và ảnh check-in, quyền đánh giá check-in. Chưa có: quyền trên chỉ số cơ thể và tiến độ. Đăng nhập và token:
+> `GET /auth/quyen-han`, quyền đọc check-in và ảnh check-in, quyền đánh giá check-in, quyền xem ảnh cơ thể. Chưa có: quyền đọc số đo và tiến độ của người khác. Đăng nhập và token:
 > [xac-thuc.md](xac-thuc.md).
 
 ## 1. Ba lớp, mỗi lớp trả lời một câu hỏi
@@ -61,6 +61,11 @@ lọc theo lộ trình người khác quản lý thì 403. Duyệt nhiều bản
 trên mọi bản trước khi ghi: có một bản không phải của PT đó thì cả lần bị từ chối. Không kiểm lại PT còn xác minh lúc đánh
 giá vì chưa có chức năng gỡ xác minh. V1 chưa dùng
 `pham_vi_chia_se`.
+
+Ảnh cơ thể và ảnh cân nặng (`ChiSoFileTruyCapPolicy`, `BLDuocXemAnhCoThe`): chủ ảnh luôn xem được; người quản lý lộ trình
+chỉ xem ảnh để `cho_pt`, kể cả sau khi đóng (adr.md, N74, N75). Ảnh cân nặng luôn `rieng_tu`. Ghi số đo chỉ cho thành viên
+đang tham gia lộ trình còn chạy (`BLKiemTraDangThamGia`, dùng chung với check-in); đổi chế độ xem chỉ cho chủ ảnh, người khác
+nhận 404.
 
 ## 5. Thêm một endpoint có quyền
 

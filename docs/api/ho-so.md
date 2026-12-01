@@ -16,7 +16,7 @@ bản nháp phía app và gửi **một lần** ở cuối, nên API vẫn là m
 | `ho_so_nguoi_dung` | Hồ sơ duy nhất của mỗi tài khoản | Khóa chính là `tai_khoan_id` (kiêm khóa ngoại), nên không dùng CRUD chung |
 | `ho_so_pt` | Chuyên môn, kinh nghiệm, xác minh PT | Chỉ tạo khi chọn `pt` hoặc `ca_hai`; đổi lại `hoc_vien` thì chuyên môn và số năm thành trống, kết quả xác minh giữ nguyên |
 | `chung_chi_pt` | Chứng chỉ của PT | API mới nhận một tệp nên tối đa một dòng, `ten` tạm lấy tên tệp |
-| `chi_so_co_the` | Lịch sử chiều cao, cân nặng | Bảng chỉ thêm; đọc bản mới nhất theo `ngay_do`, rồi `ngay_tao` |
+| `chi_so_co_the` | Lịch sử chiều cao, cân nặng | Hồ sơ chỉ thêm dòng; đọc bản mới nhất theo `ngay_do`, rồi `ngay_tao`, bỏ qua số đo ghi trong lộ trình (`lo_trinh_thanh_vien_id` khác null) |
 | `tai_khoan` | Nguồn `ten_hien_thi` khi tạo hồ sơ | Đọc qua `ITaiKhoanHoTenProvider` ở `GymBase.Base.Auth` (BLBiz không đọc entity của Auth) |
 | `danh_muc` | Kiểm tra mã mục tiêu, khu vực, trình độ tập, chuyên môn (giới tính là enum cố định, không qua đây) | Đọc qua `IDanhMucTraCuu` ở `GymBase.ModuleContracts.DanhMuc` (BLBiz không tham chiếu BLDI) |
 
