@@ -16,6 +16,8 @@ export interface NguoiLoTrinh {
 }
 
 export interface NhiemVuHomNay {
+  /** PT yêu cầu bổ sung check-in của nhiệm vụ này (N13). */
+  canBoSung?: boolean;
   id: string;
   loai: LoaiNhiemVu;
   tieuDe: string;

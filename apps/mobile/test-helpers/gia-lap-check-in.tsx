@@ -30,7 +30,14 @@ export const KE_HOACH: KeHoachDto = {
           nhom_co: 'Ngực',
           thoi_luong_phut: 60,
           bai_tap: [
-            { id: 'bt-1', ten: 'Bench Press', so_set: 4, so_lan: '8 rep', link: null, anh_url: null },
+            {
+              id: 'bt-1',
+              ten: 'Bench Press',
+              so_set: 4,
+              so_lan: '8 rep',
+              link: null,
+              anh_url: null,
+            },
             { id: 'bt-2', ten: 'Row', so_set: 3, so_lan: null, link: null, anh_url: null },
           ],
         },
@@ -57,6 +64,9 @@ export function checkInGia(phan: Partial<CheckInDto> = {}): CheckInDto {
     phien_ban: 1,
     gui_luc: new Date().toISOString(),
     sua_duoc: true,
+    duoc_danh_gia: false,
+    lo_trinh_da_dong: false,
+    hoc_vien: { tai_khoan_id: 'hv', ten_hien_thi: 'Minh Quân', anh_dai_dien_url: null },
     ke_hoach: bua
       ? {
           tieu_de: 'Bữa tối',

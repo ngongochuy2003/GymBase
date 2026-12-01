@@ -4,19 +4,29 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { ApiError } from '@/core/api/api-error';
 import { cn } from '@/lib/utils';
 import { TextField } from '@/shared/components/ui';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
+import {
+  thanhKeHoachBuaAn,
+  thanhKeHoachBuoiTap,
+  thanhNguoi,
+  thanhTrangThaiDuyet,
+  type DanhGiaDto,
+} from '../api/lo-trinh-api';
 import { AnhDaiDien } from '../components/anh-nguoi';
 import { DauManCheckIn, TheBuaAn } from '../components/check-in-bua-an';
 import { DanhSachBaiTap, KET_QUA_BUOI_TAP, TheBuoiTap } from '../components/check-in-buoi-tap';
 import { KhoiDanhGiaPt } from '../components/chi-tiet-tien-do';
 import { KhungThe } from '../components/khung-the';
-import { VienNhan } from '../components/quan-ly/thanh-phan';
-import { guiDanhGia, phienBanHienTai } from '../data/danh-gia-check-in-store';
-import { useCheckInQuanLy } from '../hooks/use-lo-trinh';
-import type { CheckInQuanLy } from '../types';
+import { NhanDuyet } from '../components/quan-ly/thanh-phan';
+import { TrangThaiTai } from '../components/trang-thai-tai';
+import { datThongBaoDanhGia } from '../data/danh-gia-check-in-store';
+import { useCheckIn, useGuiDanhGia } from '../hooks/use-check-in';
+import type { NguoiLoTrinh } from '../types';
+import { gioVietNam } from '../utils/ngay';
 
 /** Độ dài tối đa của nhận xét (cùng giới hạn N6 với các ghi chú khác). */
 const TOI_DA_KY_TU_NHAN_XET = 300;
@@ -66,13 +76,13 @@ function KetQuaHocVien({
 
 /** Học viên gửi gì: người gửi, ảnh và ghi chú. Bữa ăn có tối đa 3 ảnh; buổi tập có một ảnh. */
 function KhoiHocVienGui({
-  checkIn,
+  hocVien,
   anh,
   nhanAnh,
   ghiChu,
   gioGui,
 }: {
-  checkIn: CheckInQuanLy;
+  hocVien: NguoiLoTrinh;
   anh: readonly string[];
   nhanAnh: string;
   ghiChu: string;
@@ -81,9 +91,9 @@ function KhoiHocVienGui({
   return (
     <KhungThe icon="image" tieuDe="Học viên gửi">
       <View className="flex-row items-center gap-3">
-        <AnhDaiDien uri={checkIn.hocVien.anh} ten={checkIn.hocVien.ten} className="size-10" />
+        <AnhDaiDien uri={hocVien.anh} ten={hocVien.ten} className="size-10" />
         <View className="flex-1">
-          <Text className="font-bold">{checkIn.hocVien.ten}</Text>
+          <Text className="font-bold">{hocVien.ten}</Text>
           <Text variant="muted" className="text-sm">
             Gửi lúc {gioGui}
           </Text>
@@ -124,58 +134,69 @@ function KhoiHocVienGui({
  * K5), kết quả học viên báo, ảnh và ghi chú, rồi ô "Nhận xét của PT" với ba nút. "Duyệt" cho nhận xét tùy chọn; "Yêu cầu bổ
  * sung" bắt buộc nhận xét để học viên biết cần bổ sung gì (N13). Gửi xong quay về PT-03, nơi hiện banner "Đã gửi đánh giá cho
  * học viên". Check-in đã duyệt hoặc đang chờ bổ sung, và lộ trình đã đóng, chỉ xem. Học viên sửa trong lúc PT đang xem thì
- * không ghi được đánh giá (phiên bản đã cũ).
+ * server không ghi đánh giá; màn tải bản mới để PT xem lại rồi mới gửi.
  */
 // TODO(ROUTE): PT-04 chỉ có thiết kế cho bữa ăn; buổi tập dựng theo màn chi tiết check-in buổi tập của học viên. "Nhắn tin
-//   học viên" chưa có màn chat; PT duyệt xong thì màn học viên (HV-05) chưa tự đổi vì dữ liệu mẫu hai phía tách nhau.
-export function DanhGiaCheckInScreen({
-  loTrinhId,
-  checkInId,
-}: {
-  loTrinhId?: string;
-  checkInId?: string;
-}) {
+//   học viên" chưa có màn chat.
+export function DanhGiaCheckInScreen({ checkInId }: { checkInId?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const du = useCheckInQuanLy(loTrinhId, checkInId);
+  const query = useCheckIn(checkInId, true);
+  const gui = useGuiDanhGia(checkInId);
+  const checkIn = query.data;
   const [nhanXet, setNhanXet] = useState('');
   const [loi, setLoi] = useState<string>();
-  // Phiên bản PT đã mở xem; giữ lại để phát hiện học viên sửa sau đó.
-  const [phienBanDaXem, setPhienBanDaXem] = useState(du?.checkIn.phienBan ?? 0);
+  // Phiên bản PT đã mở xem, gửi kèm đánh giá: bản mới về sau đó thì server chặn và PT được báo.
+  const [phienBanDaXem, setPhienBanDaXem] = useState<number>();
+  if (checkIn && query.isFetchedAfterMount && phienBanDaXem === undefined) {
+    setPhienBanDaXem(checkIn.phien_ban);
+  }
 
-  const checkIn = du?.checkIn;
-  const dangChay = du?.chiTiet.loTrinh.trangThai === 'dang_hoat_dong';
-  const choDuyet = checkIn?.trangThai === 'cho_duyet';
-  const duocDanhGia = Boolean(choDuyet && dangChay);
+  const duocDanhGia = Boolean(checkIn?.duoc_danh_gia);
 
-  const gui = (ketQua: 'da_duyet' | 'can_bo_sung') => {
-    if (!du || !checkIn) return;
+  const danhGia = async (trangThai: DanhGiaDto['trang_thai']) => {
+    if (phienBanDaXem === undefined) return;
     const loiNhanXet = nhanXet.trim();
-    if (ketQua === 'can_bo_sung' && !loiNhanXet) {
+    if (trangThai === 'can_dieu_chinh' && !loiNhanXet) {
       setLoi('Nhập nội dung cần học viên bổ sung');
       return;
     }
-    const kq = guiDanhGia(
-      checkIn,
-      { loTrinhId: du.chiTiet.loTrinh.id, trangThai: ketQua, nhanXet: loiNhanXet },
-      phienBanDaXem,
-    );
-    if (kq === 'da_doi') {
-      setPhienBanDaXem(phienBanHienTai(checkIn));
-      setLoi('Học viên vừa sửa check-in này. Hãy xem lại nội dung mới rồi đánh giá.');
+    setLoi(undefined);
+    try {
+      await gui.mutateAsync({
+        trang_thai: trangThai,
+        phien_ban: phienBanDaXem,
+        nhan_xet: loiNhanXet,
+      });
+    } catch (e) {
+      setLoi(e instanceof ApiError ? e.message : 'Có lỗi xảy ra. Vui lòng thử lại.');
+      if (e instanceof ApiError && e.code === 'CHECK_IN_CHANGED') {
+        const moi = await query.refetch();
+        setPhienBanDaXem(moi.data?.phien_ban);
+      }
       return;
     }
-    if (kq === 'da_xu_ly') {
-      setLoi('Check-in này đã được đánh giá.');
-      return;
-    }
+    datThongBaoDanhGia();
     router.back();
   };
 
-  const tieuDeMan = duocDanhGia ? 'Đánh giá check-in' : 'Chi tiết check-in';
-  const buaCheckIn = checkIn?.bua?.checkIn;
-  const buoiCheckIn = checkIn?.buoiTap?.checkIn;
+  const hocVien = checkIn && thanhNguoi(checkIn.hoc_vien);
+  const anh = checkIn?.anh.map((a) => a.url) ?? [];
+  const keHoach = checkIn && { ...checkIn.ke_hoach, ten: checkIn.ke_hoach.tieu_de };
+  const buaAn = checkIn?.loai === 'bua_an' && keHoach ? thanhKeHoachBuaAn(keHoach) : undefined;
+  const buoiTap =
+    checkIn?.loai === 'buoi_tap' && keHoach ? thanhKeHoachBuoiTap(keHoach) : undefined;
+  const ketQuaBuoi =
+    checkIn && checkIn.ket_qua !== 'da_an' && checkIn.ket_qua !== 'bo_bua'
+      ? KET_QUA_BUOI_TAP[checkIn.ket_qua]
+      : undefined;
+  const trangThaiDuyet = checkIn && thanhTrangThaiDuyet(checkIn.trang_thai);
+  const dongLoiGui = loi ? (
+    <Text accessibilityRole="alert" variant="destructive" className="text-sm">
+      {loi}
+    </Text>
+  ) : null;
 
   return (
     <KeyboardAvoidingView
@@ -184,15 +205,11 @@ export function DanhGiaCheckInScreen({
       style={{ paddingTop: insets.top }}
     >
       <DauManCheckIn
-        tieuDe={tieuDeMan}
-        phuDe={
-          du && checkIn
-            ? `${checkIn.hocVien.ten} • ${du.chiTiet.loTrinh.ten}`
-            : 'Không tìm thấy check-in'
-        }
+        tieuDe={duocDanhGia ? 'Đánh giá check-in' : 'Chi tiết check-in'}
+        phuDe={hocVien ? `${hocVien.ten} • ${checkIn.ten_lo_trinh}` : ''}
         onQuayLai={() => router.back()}
       />
-      {du && checkIn ? (
+      {checkIn && hocVien && trangThaiDuyet ? (
         <>
           <ScrollView
             className="flex-1"
@@ -200,30 +217,30 @@ export function DanhGiaCheckInScreen({
             contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
             contentContainerStyle={{ paddingBottom: 24 }}
           >
-            {checkIn.bua && buaCheckIn ? (
+            {buaAn ? (
               <>
-                <TheBuaAn keHoach={checkIn.bua.keHoach} />
+                <TheBuaAn keHoach={buaAn} />
                 <KetQuaHocVien
-                  kieu={buaCheckIn.trangThaiBua === 'da_an' ? 'thanh_cong' : 'loi'}
-                  tieuDe={buaCheckIn.trangThaiBua === 'da_an' ? 'Đã ăn' : 'Bỏ bữa'}
+                  kieu={checkIn.ket_qua === 'da_an' ? 'thanh_cong' : 'loi'}
+                  tieuDe={checkIn.ket_qua === 'da_an' ? 'Đã ăn' : 'Bỏ bữa'}
                   moTa="Kết quả học viên báo"
                 />
                 <KhoiHocVienGui
-                  checkIn={checkIn}
-                  anh={buaCheckIn.anh}
+                  hocVien={hocVien}
+                  anh={anh}
                   nhanAnh="Ảnh bữa ăn học viên gửi"
-                  ghiChu={buaCheckIn.ghiChu}
-                  gioGui={buaCheckIn.gioGui}
+                  ghiChu={checkIn.ghi_chu ?? ''}
+                  gioGui={gioVietNam(checkIn.gui_luc)}
                 />
               </>
             ) : null}
 
-            {checkIn.buoiTap && buoiCheckIn ? (
+            {buoiTap && ketQuaBuoi ? (
               <>
-                <TheBuoiTap keHoach={checkIn.buoiTap.keHoach} />
+                <TheBuoiTap keHoach={buoiTap} />
                 <KetQuaHocVien
-                  kieu={KET_QUA_BUOI_TAP[buoiCheckIn.trangThaiBuoi].kieu}
-                  tieuDe={KET_QUA_BUOI_TAP[buoiCheckIn.trangThaiBuoi].nhan}
+                  kieu={ketQuaBuoi.kieu}
+                  tieuDe={ketQuaBuoi.nhan}
                   moTa="Kết quả học viên báo"
                 />
                 <View className="gap-1">
@@ -231,20 +248,16 @@ export function DanhGiaCheckInScreen({
                     Bài tập
                   </Text>
                   <Text variant="muted" className="text-sm">
-                    Đã hoàn thành {buoiCheckIn.baiTapXong.length}/
-                    {checkIn.buoiTap.keHoach.baiTap.length} bài
+                    Đã hoàn thành {checkIn.bai_tap_xong_ids.length}/{buoiTap.baiTap.length} bài
                   </Text>
                 </View>
-                <DanhSachBaiTap
-                  baiTap={checkIn.buoiTap.keHoach.baiTap}
-                  daXong={buoiCheckIn.baiTapXong}
-                />
+                <DanhSachBaiTap baiTap={buoiTap.baiTap} daXong={checkIn.bai_tap_xong_ids} />
                 <KhoiHocVienGui
-                  checkIn={checkIn}
-                  anh={buoiCheckIn.anh ? [buoiCheckIn.anh] : []}
+                  hocVien={hocVien}
+                  anh={anh}
                   nhanAnh="Ảnh buổi tập học viên gửi"
-                  ghiChu={buoiCheckIn.ghiChu}
-                  gioGui={buoiCheckIn.gioGui}
+                  ghiChu={checkIn.ghi_chu ?? ''}
+                  gioGui={gioVietNam(checkIn.gui_luc)}
                 />
               </>
             ) : null}
@@ -274,19 +287,20 @@ export function DanhGiaCheckInScreen({
                     {nhanXet.length}/{TOI_DA_KY_TU_NHAN_XET}
                   </Text>
                 </View>
-                {loi ? (
-                  <Text accessibilityRole="alert" variant="destructive" className="text-sm">
-                    {loi}
-                  </Text>
-                ) : null}
+                {dongLoiGui}
               </KhungThe>
             ) : (
               <>
-                {checkIn.nhanXet ? (
+                {dongLoiGui}
+                {checkIn.danh_gia?.nhan_xet ? (
                   <KhoiDanhGiaPt
-                    danhGia={checkIn.nhanXet}
+                    danhGia={{
+                      pt: { id: '', ten: checkIn.danh_gia.ten_nguoi_danh_gia },
+                      noiDung: checkIn.danh_gia.nhan_xet,
+                      thoiDiem: gioVietNam(checkIn.danh_gia.ngay_danh_gia),
+                    }}
                     tieuDe={
-                      checkIn.trangThai === 'can_bo_sung'
+                      trangThaiDuyet === 'can_bo_sung'
                         ? 'Yêu cầu bổ sung đã gửi'
                         : 'Nhận xét của PT'
                     }
@@ -295,17 +309,15 @@ export function DanhGiaCheckInScreen({
                 <View className="flex-row items-center gap-2 rounded-xl bg-secondary p-3">
                   <Icon name="lock" size={16} color={colors.muted} />
                   <Text variant="muted" className="flex-1 text-sm">
-                    {!dangChay
+                    {checkIn.lo_trinh_da_dong
                       ? 'Lộ trình đã đóng nên chỉ xem được.'
-                      : checkIn.trangThai === 'can_bo_sung'
+                      : trangThaiDuyet === 'can_bo_sung'
                         ? 'Đang chờ học viên bổ sung. Học viên gửi lại thì bạn đánh giá tiếp.'
-                        : 'Check-in này đã được duyệt. Học viên không sửa được nữa.'}
+                        : trangThaiDuyet === 'da_duyet'
+                          ? 'Check-in này đã được duyệt. Học viên không sửa được nữa.'
+                          : 'Bạn chỉ xem được check-in này.'}
                   </Text>
-                  <VienNhan
-                    nhan={checkIn.trangThai === 'can_bo_sung' ? 'Cần bổ sung' : 'Đã duyệt'}
-                    nen={checkIn.trangThai === 'can_bo_sung' ? 'bg-info/15' : 'bg-success/15'}
-                    chu={checkIn.trangThai === 'can_bo_sung' ? 'text-info' : 'text-success'}
-                  />
+                  <NhanDuyet trangThai={trangThaiDuyet} />
                 </View>
               </>
             )}
@@ -320,7 +332,8 @@ export function DanhGiaCheckInScreen({
                 <Button
                   shape="pill"
                   accessibilityLabel="Duyệt"
-                  onPress={() => gui('da_duyet')}
+                  disabled={gui.isPending || phienBanDaXem === undefined}
+                  onPress={() => void danhGia('dat')}
                   className="min-h-0 flex-1 border-0 px-0 py-3.5"
                 >
                   <Icon name="check" size={18} color={colors.onPrimary} />
@@ -330,7 +343,8 @@ export function DanhGiaCheckInScreen({
                   variant="outline"
                   shape="pill"
                   accessibilityLabel="Yêu cầu bổ sung"
-                  onPress={() => gui('can_bo_sung')}
+                  disabled={gui.isPending || phienBanDaXem === undefined}
+                  onPress={() => void danhGia('can_dieu_chinh')}
                   className="min-h-0 flex-1 px-0 py-3.5"
                 >
                   <Text>Yêu cầu bổ sung</Text>
@@ -351,9 +365,12 @@ export function DanhGiaCheckInScreen({
           </View>
         </>
       ) : (
-        <View className="items-center p-8">
-          <Text variant="muted">Không tìm thấy check-in.</Text>
-        </View>
+        <TrangThaiTai
+          dangTai={query.isLoading}
+          loi={query.error}
+          thuLai={() => void query.refetch()}
+          chuKhongCo="Không tìm thấy check-in."
+        />
       )}
     </KeyboardAvoidingView>
   );

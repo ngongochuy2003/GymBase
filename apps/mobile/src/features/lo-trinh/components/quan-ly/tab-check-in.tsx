@@ -4,6 +4,7 @@ import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import type { CheckInQuanLy, LoaiCheckIn, TrangThaiDuyet } from '../../types';
 import { ChipLoc } from '../chip-loc';
+import { DuoiHangCho, type HangChoDuyet } from './duoi-hang-cho';
 import { KhungThe } from '../khung-the';
 import { DongCheckIn } from './thanh-phan';
 
@@ -24,7 +25,7 @@ const BO_LOC: readonly { gia: Loc; nhan: string }[] = [
 ];
 
 /**
- * Tab Check-in của chi tiết lộ trình PT (PT-03): mọi check-in bữa ăn và buổi tập của lộ trình (cân nặng, ảnh cơ thể không
+ * Tab Check-in của chi tiết lộ trình PT (PT-03): check-in bữa ăn và buổi tập của lộ trình (cân nặng, ảnh cơ thể không
  * qua duyệt nên không có ở đây, N16), lọc theo trạng thái duyệt. Lộ trình nhóm ghi tên học viên ở mỗi dòng.
  */
 export function TabCheckIn({
@@ -32,7 +33,9 @@ export function TabCheckIn({
   laNhom,
   onMo,
   loaiBanDau = 'tat_ca',
+  hangCho,
 }: {
+  hangCho: HangChoDuyet;
   checkIn: readonly CheckInQuanLy[];
   laNhom: boolean;
   onMo(checkIn: CheckInQuanLy): void;
@@ -89,6 +92,11 @@ export function TabCheckIn({
           </View>
         )}
       </KhungThe>
+      <DuoiHangCho hangCho={hangCho} />
+      {/* TODO(ROUTE): API mới trả bản đang chờ duyệt; danh sách mọi check-in làm cùng lịch sử (issue #55). */}
+      <Text variant="muted" className="px-1 text-sm">
+        Mới hiện các bản đang chờ duyệt; bản đã đánh giá chưa xem lại được ở đây.
+      </Text>
     </View>
   );
 }

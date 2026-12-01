@@ -73,7 +73,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { homNay } = useLoTrinh();
-  const { duLieu: chiTiet, dangTai, loi, thuLai } = useChiTietQuanLyApi(id);
+  const { duLieu: chiTiet, hangCho, dangTai, loi, thuLai } = useChiTietQuanLyApi(id);
   const [tab, setTab] = useState<Tab>('hom_nay');
   const [moMenu, setMoMenu] = useState(false);
   const [moDong, setMoDong] = useState(false);
@@ -175,7 +175,9 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
             {tab === 'hom_nay' ? (
               <TabHomNay
                 chiTiet={chiTiet}
+                hangCho={hangCho}
                 onXemCheckIn={moCheckIn}
+                // TODO(ROUTE): PT-05 còn dùng dữ liệu mẫu nên chưa thấy bản thật (issue #53).
                 onDuyetNhanh={
                   dangChay
                     ? () => router.push({ pathname: '/duyet-nhanh', params: { loTrinhId: id } })
@@ -197,6 +199,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
             {tab === 'check_in' ? (
               <TabCheckIn
                 checkIn={chiTiet.checkIn}
+                hangCho={hangCho}
                 laNhom={chiTiet.loTrinh.loai === 'nhom'}
                 onMo={moCheckIn}
                 loaiBanDau={loaiCheckIn}

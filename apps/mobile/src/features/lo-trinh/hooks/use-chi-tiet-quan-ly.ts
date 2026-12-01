@@ -2,19 +2,21 @@ import { thanhKeHoach, thanhLoTrinhChiTiet, thanhPt, thanhThanhVien } from '../a
 import { useLoTrinhDaDong } from '../data/dong-lo-trinh-store';
 import type { ChiTietQuanLy } from '../types';
 import { thanhCongViecNhom } from '../utils/nhiem-vu';
+import { useHangChoDuyet } from './use-check-in';
 import { useChiTietQuanLy } from './use-lo-trinh';
 import { useKeHoachLoTrinh, useLoTrinhChiTiet } from './use-lo-trinh-cua-toi';
 import { useNhiemVuHomNayApi } from './use-nhiem-vu';
 
 /**
- * Chi tiết lộ trình của PT-03: đầu màn, công việc hôm nay và tab Kế hoạch đọc từ API. Check-in, tiến độ chưa có API nên lấy
- * dữ liệu mẫu khi id trùng dữ liệu mẫu; lộ trình thật thì để trống và đặt `chuaCoSoLieu`.
+ * Chi tiết lộ trình của PT-03: đầu màn, công việc hôm nay, tab Kế hoạch và check-in chờ duyệt đọc từ API. Tiến độ, hoạt động
+ * chưa có API nên lấy dữ liệu mẫu khi id trùng dữ liệu mẫu; lộ trình thật thì để trống và đặt `chuaCoSoLieu`.
  */
-// TODO(ROUTE): check-in (issue #52), tiến độ (#55), đóng lộ trình (#56) lấy từ API; bỏ phần ghép dữ liệu mẫu.
+// TODO(ROUTE): tiến độ, check-in đã đánh giá (issue #55) và đóng lộ trình (#56) lấy từ API; bỏ phần ghép dữ liệu mẫu.
 export function useChiTietQuanLyApi(id: string | undefined) {
   const chiTiet = useLoTrinhChiTiet(id);
   const keHoach = useKeHoachLoTrinh(id);
   const viec = useNhiemVuHomNayApi(chiTiet.data ? id : undefined);
+  const hang = useHangChoDuyet(chiTiet.data ? id : undefined);
   const mau = useChiTietQuanLy(id);
   const dong = useLoTrinhDaDong()[id ?? ''];
 
@@ -22,7 +24,11 @@ export function useChiTietQuanLyApi(id: string | undefined) {
   if (chiTiet.data && keHoach.data) {
     const loTrinh = thanhLoTrinhChiTiet(chiTiet.data);
     duLieu = {
-      loTrinh: dong ? { ...loTrinh, trangThai: dong.trangThai, lyDoDong: dong.lyDo } : loTrinh,
+      loTrinh: {
+        ...loTrinh,
+        ...(dong && { trangThai: dong.trangThai, lyDoDong: dong.lyDo }),
+        soCheckInChoDuyet: hang.tong,
+      },
       pt: thanhPt(chiTiet.data.pt),
       tuanHienTai: chiTiet.data.tuan_hien_tai,
       thanhVien: chiTiet.data.thanh_vien.map(thanhThanhVien),
@@ -31,13 +37,14 @@ export function useChiTietQuanLyApi(id: string | undefined) {
       // Đóng lộ trình còn là dữ liệu mẫu nên phải tự bỏ việc hôm nay; server đóng thật thì tự không trả (N77).
       nhiemVuHomNay: dong ? [] : thanhCongViecNhom(viec.homNay?.nhiem_vu ?? []),
       chuaCoCongViec: !viec.homNay,
-      checkIn: mau?.checkIn ?? [],
+      checkIn: hang.danhSach,
       hoatDong: mau?.hoatDong ?? [],
       chuaCoSoLieu: !mau,
     };
   }
   return {
     duLieu,
+    hangCho: hang,
     dangTai: Boolean(id) && (chiTiet.isPending || keHoach.isPending),
     loi: chiTiet.error ?? keHoach.error,
     thuLai: () => {

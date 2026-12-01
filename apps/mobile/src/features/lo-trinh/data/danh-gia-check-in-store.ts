@@ -18,6 +18,7 @@ interface TrangThaiKho {
   thongBao: string | null;
 }
 
+const DA_GUI = 'Đã gửi đánh giá cho học viên';
 const RONG: TrangThaiKho = { danhGia: {}, phienBanMoi: {}, thongBao: null };
 let trangThai = RONG;
 const nguoiNghe = new Set<() => void>();
@@ -43,8 +44,8 @@ export function phienBanHienTai(checkIn: Pick<CheckInQuanLy, 'id' | 'phienBan'>)
  *
  * Kho tạm trong bộ nhớ, mất khi thoát app.
  */
-// TODO(ROUTE): thay bằng API đánh giá check-in (nhat_ky_hoat_dong.nhan_xet, ngay_danh_gia, kiểm phiên bản, thông báo học viên;
-//   adr.md, N13, N19) dùng useMutation; bỏ kho này và invalidate query lộ trình.
+// TODO(ROUTE): chỉ còn PT-05 dùng kho này (PT-04 đã gọi API đánh giá); nối PT-05 với API duyệt nhiều bản rồi bỏ kho,
+//   chỉ giữ banner "Đã gửi đánh giá" (issue #53). Đang lệch: "Xem chi tiết" từ bản mẫu của PT-05 sang PT-04 sẽ không tìm thấy.
 export function guiDanhGia(
   checkIn: Pick<CheckInQuanLy, 'id' | 'phienBan'>,
   danhGia: DanhGiaCheckIn,
@@ -55,7 +56,7 @@ export function guiDanhGia(
   capNhat({
     ...trangThai,
     danhGia: { ...trangThai.danhGia, [checkIn.id]: danhGia },
-    thongBao: 'Đã gửi đánh giá cho học viên',
+    thongBao: DA_GUI,
   });
   return 'ok';
 }
@@ -64,6 +65,11 @@ export function guiDanhGia(
 // TODO(ROUTE): bỏ khi backend trả phiên bản của check-in.
 export function datPhienBanCheckIn(id: string, phienBan: number) {
   capNhat({ ...trangThai, phienBanMoi: { ...trangThai.phienBanMoi, [id]: phienBan } });
+}
+
+/** Banner ở PT-03 sau khi PT-04 gửi đánh giá xong. */
+export function datThongBaoDanhGia() {
+  capNhat({ ...trangThai, thongBao: DA_GUI });
 }
 
 export function xoaThongBaoDanhGia() {

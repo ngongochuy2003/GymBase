@@ -31,7 +31,6 @@ function trangThaiCuaToi(dto: NhiemVuDto): TrangThaiNhiemVu {
       return 'check_in_ngay';
     case 'bo_lo':
       return 'khong_hoan_thanh';
-    // TODO(ROUTE): "cần bổ sung" đang hiện như đã xong; cần nhãn riêng khi có đánh giá thật (issue #52).
     default:
       return dto.ket_qua === 'bo_bua' || dto.ket_qua === 'nghi_tap'
         ? 'khong_hoan_thanh'
@@ -50,6 +49,7 @@ export function thanhNhiemVuHomNay(dto: NhiemVuDto): NhiemVuHomNay {
     moTa: moTaNhiemVu(dto),
     trangThai: trangThaiCuaToi(dto),
     boLo: dto.trang_thai === 'bo_lo',
+    canBoSung: dto.trang_thai === 'can_bo_sung',
     checkInId: dto.check_in_id ?? undefined,
   };
 }

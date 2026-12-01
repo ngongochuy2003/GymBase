@@ -1,23 +1,61 @@
 import { useEffect, useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { uploadMultipartFile } from '@/shared/file/file-uploader';
 import {
   loTrinhApi,
+  thanhCheckInChoDuyet,
   thanhKeHoachBuaAn,
   thanhKeHoachBuoiTap,
   type CheckInDto,
+  type DanhGiaDto,
   type KetQuaCheckInDto,
 } from '../api/lo-trinh-api';
 import { datThongBaoCheckIn } from '../data/check-in-store';
 import type { KeHoachBuaAn, KeHoachBuoiTap } from '../types';
 import { useKeHoachLoTrinh, useLoTrinhChiTiet } from './use-lo-trinh-cua-toi';
 
-/** Một check-in đã gửi (HV-05). */
-export function useCheckIn(id: string | undefined) {
+/**
+ * Một check-in đã gửi (HV-05, PT-04). `luonTaiLai` bỏ qua thời gian còn mới của cache khi mở màn, cho nơi phải biết đúng phiên
+ * bản đang xem.
+ */
+export function useCheckIn(id: string | undefined, luonTaiLai = false) {
   return useQuery({
     queryKey: ['lo-trinh', 'check-in', id],
     queryFn: () => loTrinhApi.checkIn(id!),
     enabled: Boolean(id),
+    refetchOnMount: luonTaiLai ? 'always' : true,
+  });
+}
+
+/** Check-in đang chờ PT duyệt của một lộ trình (PT-03), tải dần. */
+export function useHangChoDuyet(loTrinhId: string | undefined) {
+  const query = useInfiniteQuery({
+    queryKey: ['lo-trinh', 'cho-duyet', loTrinhId],
+    queryFn: ({ pageParam }) => loTrinhApi.checkInChoDuyet(loTrinhId!, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (trang) =>
+      trang.meta.page < trang.meta.total_page ? trang.meta.page + 1 : undefined,
+    enabled: Boolean(loTrinhId),
+  });
+  return {
+    danhSach: query.data?.pages.flatMap((t) => t.data.map(thanhCheckInChoDuyet)) ?? [],
+    /** Tổng của server, có thể nhiều hơn số đã tải. */
+    tong: query.data?.pages.at(-1)?.meta.total ?? 0,
+    loi: query.isError && !query.data,
+    thuLai: () => void query.refetch(),
+    conTrangSau: query.hasNextPage,
+    dangTaiThem: query.isFetchingNextPage,
+    taiThem: () => void query.fetchNextPage(),
+  };
+}
+
+/** PT duyệt hoặc yêu cầu bổ sung một check-in. */
+export function useGuiDanhGia(id: string | undefined) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: DanhGiaDto) => loTrinhApi.danhGiaCheckIn(id!, body),
+    // Kể cả lỗi (học viên vừa sửa, đã đánh giá, lộ trình đã đóng) thì trạng thái trên server đã khác.
+    onSettled: () => void client.invalidateQueries({ queryKey: ['lo-trinh'] }),
   });
 }
 

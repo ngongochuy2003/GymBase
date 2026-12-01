@@ -120,14 +120,6 @@ export function useChiTietQuanLy(id: string | undefined) {
   }, [homNay, quanLy, id, danhGia]);
 }
 
-/** Một check-in của lộ trình PT kèm chi tiết lộ trình (PT-04); `null` khi không tìm thấy lộ trình hoặc check-in. */
-// TODO(ROUTE): chuyển sang useQuery gọi API chi tiết check-in theo id (kế hoạch lúc check-in, K5; phiên bản, N13).
-export function useCheckInQuanLy(loTrinhId: string | undefined, checkInId: string | undefined) {
-  const chiTiet = useChiTietQuanLy(loTrinhId);
-  const checkIn = chiTiet?.checkIn.find((c) => c.id === checkInId);
-  return chiTiet && checkIn ? { chiTiet, checkIn } : null;
-}
-
 /** Lịch sử check-in của một lộ trình học viên (N42); `null` khi không có lộ trình mang id đó. */
 export function useLichSuCheckIn(id: string | undefined) {
   const chiTiet = useChiTietLoTrinh(id);

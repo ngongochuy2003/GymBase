@@ -2,6 +2,7 @@ import { getMobClient } from '@/core/api/mobile-client';
 import type {
   BaiTap,
   BuaAnKeHoach,
+  CheckInQuanLy,
   KeHoachBuaAn,
   KeHoachBuoiTap,
   KeHoachLoTrinh,
@@ -15,6 +16,7 @@ import type {
   TrangThaiThamGia,
   TheCuaToi,
 } from '../types';
+import { gioVietNam } from '../utils/ngay';
 import type { FormNhap } from '../utils/nhap';
 
 export type ThanhVienDto = {
@@ -177,6 +179,10 @@ export type CheckInDto = {
   /** UTC. */
   gui_luc: string;
   sua_duoc: boolean;
+  /** Người gọi là PT phụ trách và bản này đang chờ duyệt. */
+  duoc_danh_gia: boolean;
+  lo_trinh_da_dong: boolean;
+  hoc_vien: NguoiDto;
   ke_hoach: {
     tieu_de: string;
     gio: string;
@@ -195,6 +201,33 @@ export type CheckInDto = {
     /** UTC. */
     ngay_danh_gia: string;
   } | null;
+};
+
+/** Một dòng của `GET /api/v1/mob/check-in/cho-duyet`. */
+export type CheckInChoDuyetDto = {
+  id: string;
+  lo_trinh_id: string;
+  ten_lo_trinh: string;
+  hoc_vien: NguoiDto;
+  loai: CheckInDto['loai'];
+  tieu_de: string;
+  ngay: string;
+  /** UTC. */
+  gui_luc: string;
+  ket_qua: KetQuaCheckInDto;
+  phien_ban: number;
+};
+
+export type TrangChoDuyetDto = {
+  data: CheckInChoDuyetDto[];
+  meta: TrangQuanLyDto['meta'];
+};
+
+/** Duyệt (`dat`) hoặc yêu cầu bổ sung (`can_dieu_chinh`) đúng phiên bản đang xem. */
+export type DanhGiaDto = {
+  trang_thai: 'dat' | 'can_dieu_chinh';
+  phien_ban: number;
+  nhan_xet: string;
 };
 
 export type NhiemVuNgayDto = { ngay: string; nhiem_vu: NhiemVuDto[] };
@@ -238,6 +271,7 @@ export type NhapDto = {
 };
 
 const SO_LO_TRINH_MOI_TRANG = 20;
+const SO_CHECK_IN_MOI_TRANG = 20;
 
 export const loTrinhApi = {
   async nhap(): Promise<NhapDto> {
@@ -304,6 +338,15 @@ export const loTrinhApi = {
     const { data } = await getMobClient().get<CheckInDto>(`/check-in/${id}`);
     return data;
   },
+  async checkInChoDuyet(loTrinhId: string, page: number): Promise<TrangChoDuyetDto> {
+    const { data } = await getMobClient().get<TrangChoDuyetDto>('/check-in/cho-duyet', {
+      params: { lo_trinh_id: loTrinhId, page, page_size: SO_CHECK_IN_MOI_TRANG },
+    });
+    return data;
+  },
+  async danhGiaCheckIn(id: string, body: DanhGiaDto): Promise<void> {
+    await getMobClient().post(`/check-in/${id}/danh-gia`, body);
+  },
   async chiTiet(id: string): Promise<LoTrinhChiTietDto> {
     const { data } = await getMobClient().get<LoTrinhChiTietDto>(`/lo-trinh/${id}`);
     return data;
@@ -314,7 +357,7 @@ export const loTrinhApi = {
   },
 };
 
-function thanhNguoi(dto: {
+export function thanhNguoi(dto: {
   tai_khoan_id: string;
   ten_hien_thi: string;
   anh_dai_dien_url: string | null;
@@ -456,6 +499,19 @@ export function thanhKeHoachBuoiTap(dto: {
     nhomCo: dto.nhom_co ?? undefined,
     thoiLuongPhut: dto.thoi_luong_phut ?? undefined,
     baiTap: dto.bai_tap.map(thanhBaiTap),
+  };
+}
+
+/** Một dòng hàng chờ duyệt của PT-03. */
+export function thanhCheckInChoDuyet(dto: CheckInChoDuyetDto): CheckInQuanLy {
+  return {
+    id: dto.id,
+    loai: dto.loai,
+    tieuDe: dto.tieu_de,
+    thoiDiem: gioVietNam(dto.gui_luc),
+    hocVien: thanhNguoi(dto.hoc_vien),
+    trangThai: 'cho_duyet',
+    phienBan: dto.phien_ban,
   };
 }
 

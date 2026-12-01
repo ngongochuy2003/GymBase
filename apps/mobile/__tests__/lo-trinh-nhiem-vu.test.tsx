@@ -174,6 +174,29 @@ describe('HV-01 Nhiệm vụ hôm nay', () => {
     });
   });
 
+  test('PT yêu cầu bổ sung thì có nhãn riêng và mở chi tiết check-in', async () => {
+    gaLapGet([
+      {
+        ngay: HOM_NAY,
+        nhiem_vu: [
+          nhiemVu('Bữa phụ', 'bua_an', {
+            trang_thai: 'can_bo_sung',
+            ket_qua: 'da_an',
+            check_in_id: 'ci',
+          }),
+        ],
+      },
+    ]);
+    await ve(<LoTrinhScreen />);
+
+    expect(screen.getByText('Cần bổ sung')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Bữa phụ – 07:00, , Cần bổ sung'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/chi-tiet-check-in',
+      params: { checkInId: 'ci' },
+    });
+  });
+
   test('hôm nay không có nhiệm vụ thì ẩn khối', async () => {
     gaLapGet([{ ngay: HOM_NAY, nhiem_vu: [] }]);
     await ve(<LoTrinhScreen />);

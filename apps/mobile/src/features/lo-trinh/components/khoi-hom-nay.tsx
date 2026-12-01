@@ -6,6 +6,7 @@ import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import type { LoaiNhiemVu, NhiemVuHomNay, TrangThaiNhiemVu } from '../types';
 import { nhanNgayDayDu } from '../utils/ngay';
+import { NhanDuyet } from './quan-ly/thanh-phan';
 
 const ICON_NHIEM_VU: Record<LoaiNhiemVu, string> = {
   bua_an: 'meal',
@@ -87,7 +88,7 @@ export function KhoiHomNay({
             <Pressable
               key={nv.id}
               accessibilityRole="button"
-              accessibilityLabel={`${nv.tieuDe}, ${nv.moTa}${nv.boLo ? ', Bỏ lỡ' : ''}`}
+              accessibilityLabel={`${nv.tieuDe}, ${nv.moTa}${nv.boLo ? ', Bỏ lỡ' : ''}${nv.canBoSung ? ', Cần bổ sung' : ''}`}
               onPress={() => moNhiemVu(nv)}
               className={cn(
                 'flex-row items-center gap-3 px-3 py-3',
@@ -111,6 +112,8 @@ export function KhoiHomNay({
                     {nv.loai === 'bua_an' || nv.loai === 'buoi_tap' ? 'Check-in ngay' : 'Ghi ngay'}
                   </Text>
                 </View>
+              ) : nv.canBoSung ? (
+                <NhanDuyet trangThai="can_bo_sung" />
               ) : (
                 <DauTrangThai trangThai={nv.trangThai} />
               )}

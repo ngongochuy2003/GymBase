@@ -4,10 +4,35 @@ import type {
   KeHoachDto,
   LoTrinhChiTietDto,
   NhiemVuDto,
+  TrangChoDuyetDto,
 } from '@/features/lo-trinh/api/lo-trinh-api';
 import { taoChiTietQuanLyMau, taoDuLieuMau } from '@/features/lo-trinh/data/seed';
 import { buoiTapCuaTuan } from '@/features/lo-trinh/utils/lich-tap';
 import { homNayVietNam } from '@/features/lo-trinh/utils/ngay';
+
+/** Hàng chờ duyệt của một lộ trình mẫu; lộ trình đã đóng thì không còn bản nào để duyệt. */
+function hangChoMau(loTrinhId: string, homNay: Date): TrangChoDuyetDto {
+  const lo = taoDuLieuMau(homNay).quanLy.find((l) => l.id === loTrinhId);
+  const cho =
+    lo?.trangThai === 'dang_hoat_dong'
+      ? taoChiTietQuanLyMau(lo, homNay).checkIn.filter((c) => c.trangThai === 'cho_duyet')
+      : [];
+  return {
+    data: cho.map((c) => ({
+      id: c.id,
+      lo_trinh_id: loTrinhId,
+      ten_lo_trinh: lo!.ten,
+      hoc_vien: { tai_khoan_id: c.hocVien.id, ten_hien_thi: c.hocVien.ten, anh_dai_dien_url: null },
+      loai: c.loai,
+      tieu_de: c.tieuDe,
+      ngay: homNayVietNam(),
+      gui_luc: new Date().toISOString(),
+      ket_qua: c.loai === 'bua_an' ? 'da_an' : 'da_tap',
+      phien_ban: c.phienBan,
+    })),
+    meta: { page: 1, page_size: 20, total: cho.length, total_page: cho.length > 0 ? 1 : 0 },
+  };
+}
 
 /**
  * HTTP giả cho đầu màn và kế hoạch của PT-03, dựng từ dữ liệu mẫu theo id (`ql-*`); id khác trả 404. Dùng cho test các tab
@@ -15,7 +40,10 @@ import { homNayVietNam } from '@/features/lo-trinh/utils/ngay';
  */
 export function gaLapChiTietLoTrinh() {
   const homNay = new Date();
-  return jest.spyOn(getMobClient(), 'get').mockImplementation(async (url) => {
+  return jest.spyOn(getMobClient(), 'get').mockImplementation(async (url, cauHinh) => {
+    if (url === '/check-in/cho-duyet') {
+      return { data: hangChoMau((cauHinh?.params as { lo_trinh_id: string }).lo_trinh_id, homNay) };
+    }
     const [, , id, duoi] = url.split('/');
     const lo = taoDuLieuMau(homNay).quanLy.find((l) => l.id === id);
     if (!url.startsWith('/lo-trinh/') || !lo) {

@@ -105,7 +105,6 @@ describe('PT-03 lộ trình đơn', () => {
     expect(screen.getByText('Check-in chờ duyệt (2)')).toBeTruthy();
     expect(screen.getByLabelText('Xem Bữa trưa của Nguyễn Văn Minh')).toBeTruthy();
     expect(screen.getByText('Hoạt động gần đây')).toBeTruthy();
-    expect(screen.getByText('Check-in gần đây')).toBeTruthy();
   });
 
   test('bốn tab chuyển nội dung; "Xem tiến độ" nhảy tới tab Tiến độ', async () => {
@@ -118,10 +117,10 @@ describe('PT-03 lộ trình đơn', () => {
     expect(screen.queryByText('Công việc hôm nay')).toBeNull();
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Check-in' }));
-    expect(screen.getByText('4 bản')).toBeTruthy();
+    expect(screen.getByText('2 bản')).toBeTruthy();
+    expect(screen.getByText(/bản đã đánh giá chưa xem lại được/)).toBeTruthy();
     await fireEvent.press(screen.getByRole('radio', { name: 'Lọc Cần bổ sung' }));
-    expect(screen.getByText('1 bản')).toBeTruthy();
-    expect(screen.getByText('Cần bổ sung')).toBeTruthy();
+    expect(screen.getByText('0 bản')).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Xem tiến độ'));
     await act(async () => {
