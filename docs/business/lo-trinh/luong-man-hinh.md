@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, HV-04, HV-05, HV-06, tab Hôm nay và check-in chờ duyệt của PT-03, PT-04 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** 4f4594a
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, HV-04, HV-05, HV-06, tab Hôm nay và check-in chờ duyệt của PT-03, PT-04 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** e991cee
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -480,7 +480,7 @@ Chưa có: tải tệp video hướng dẫn (N29, N41), danh sách bài tập c�
 
 **Tab Check-in:** mọi check-in bữa ăn và buổi tập của lộ trình, lọc Tất cả, Chờ duyệt, Đã duyệt, Cần bổ sung (kèm số lượng); lộ trình nhóm ghi tên học viên. Cân nặng và ảnh cơ thể không có ở đây (N16).
 
-**Trên app (check-in):** khối chờ duyệt đọc từ API, cũ trước, đếm theo tổng của server và có "Xem thêm"; tải lỗi thì báo kèm "Thử lại". Tab Check-in mới hiện các bản đang chờ duyệt, kèm dòng báo bản đã đánh giá chưa xem lại được; khối "Check-in gần đây" chưa có. Cả hai chờ API lịch sử.
+**Trên app (check-in):** khối chờ duyệt đọc từ API, cũ trước, đếm theo tổng của server và có "Xem thêm"; tải lỗi thì báo kèm "Thử lại". Tab Check-in mới hiện các bản đang chờ duyệt, kèm dòng báo bản đã đánh giá chưa xem lại được; mục Đã duyệt, Cần bổ sung chưa kèm số lượng; khối "Check-in gần đây" chưa có. Cả hai chờ API lịch sử.
 
 **Nhãn trạng thái nhiệm vụ chung:** Đã hoàn thành (khi mọi thành viên đang tham gia đã check-in; người chưa chấp nhận, đã từ chối hoặc không còn tham gia thì không chặn), Chờ check-in (trong khung mà chưa đủ người), Sắp tới HH:mm, Ngày mai (API chỉ trả việc hôm nay nên chưa dùng), Quá hạn (qua khung mà chưa đủ người). Người vào sau khi khung đóng không tính vào nhiệm vụ đó; việc đã qua khung mà không ai phải làm thì không liệt kê. Dòng phụ: mô tả khi chưa ai check-in, "n/m đã check-in" khi nhóm mới có một phần, "Cả nhóm đã check-in" hoặc "Đã check-in" khi xong.
 
