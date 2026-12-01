@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và trừ "Hoạt động gần đây", HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05 dùng API; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** 93454df
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và trừ "Hoạt động gần đây", HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** ee1059b
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -61,7 +61,9 @@ flowchart TD
     PT03 --> PT04[PT-04 Đánh giá check-in]
     PT03 --> PT05
     PT05 --> PT04
-    PT03 -.-> PT06[PT-06 Chỉnh sửa kế hoạch<br/>chưa làm]
+    PT03 --> PT06[PT-06 Chỉnh sửa kế hoạch]
+    PT06 --> PT02a
+    PT06 --> PT02b
 
     PT02 -. gửi lời mời .-> HV01a
     HV01a -. tham gia, từ chối .-> PT03
@@ -101,7 +103,7 @@ nét chấm giữa hai vai trò là tác động chéo (kèm thông báo, xem m�
 | PT-03 | Chi tiết lộ trình học viên | `chi-tiet-lo-trinh-hoc-vien-screen.tsx` | Đầu màn và tab Hôm nay theo thiết kế phần 14; ba tab còn lại, danh sách thành viên, đóng lộ trình tự dựng; mọi phần đọc từ API trừ "Hoạt động gần đây" |
 | PT-04 | Đánh giá check-in | `danh-gia-check-in-screen.tsx` | Bữa ăn theo thiết kế phần 14; buổi tập và trạng thái xem lại tự dựng; đọc và đánh giá qua API |
 | PT-05 | Duyệt nhanh check-in | `duyet-nhanh-screen.tsx` | Tự dựng; đọc và đánh giá qua API |
-| PT-06 | Chỉnh sửa kế hoạch | Không có | Chưa có thiết kế, chưa làm; nút ở PT-03 chưa dẫn đi đâu |
+| PT-06 | Chỉnh sửa kế hoạch | `sua-ke-hoach-screen.tsx` | Tự dựng theo PT-02, chờ thiết kế; đọc và lưu qua API |
 
 Các màn ở bảng trên dùng API lộ trình. Còn dùng dữ liệu mẫu (`features/lo-trinh/data/seed.ts` và các store cùng thư mục): khối
 "Hoạt động gần đây" của PT-03 (lộ trình thật để trống).
@@ -495,7 +497,7 @@ Chưa có: tải tệp video hướng dẫn (N29, N41), danh sách bài tập c�
 | Ô "Buổi tập hoàn thành", "Bữa ăn đã check" ở tab Tiến độ | Tab Check-in lọc sẵn theo loại (N42) |
 | Bấm vào dòng "Nhóm n người" | Mở, đóng danh sách thành viên |
 | Chip thành viên ở tab Tiến độ | Đổi sang tiến độ của người đó |
-| "Chỉnh sửa kế hoạch" | PT-06: form giống PT-02 với dữ liệu hiện có. Thay đổi áp dụng **từ ngày mai**, hôm nay và quá khứ giữ nguyên (N52). Khóa khi lộ trình đã đóng. Trên app nút chưa dẫn đi đâu |
+| "Chỉnh sửa kế hoạch" | PT-06: form giống PT-02 với dữ liệu hiện có. Thay đổi áp dụng **từ ngày mai**, hôm nay và quá khứ giữ nguyên (N52). Khóa khi lộ trình đã đóng |
 | "Nhắn tin" | Cuộc trò chuyện 1-1 với học viên. Nhắn cả nhóm làm sau (N56). Trên app nút chưa dẫn đi đâu |
 | "Xem tiến độ" | Chuyển sang tab Tiến độ của chính màn này |
 | Menu `...` | "Đóng lộ trình" (chỉ khi lộ trình đang chạy), mở hộp xác nhận |
@@ -545,11 +547,25 @@ Mỗi thẻ: ô chọn, học viên, lộ trình, tên bữa hoặc buổi, gi�
 | Bấm ảnh | Xem toàn màn hình |
 | "Xem chi tiết" | PT-04 |
 
-### PT-06 Chỉnh sửa kế hoạch (chưa có thiết kế, chưa làm)
+### PT-06 Chỉnh sửa kế hoạch (tự dựng, chờ thiết kế)
 
-Điểm vào: "Chỉnh sửa kế hoạch" ở PT-03 (khóa khi lộ trình đã đóng). Được sửa tên, ghi chú, ảnh bìa, mục tiêu, bữa ăn, lịch tập các tuần từ ngày mai, theo dõi định kỳ; không sửa ngày bắt đầu, loại, thành viên, số tuần (N73). Dự kiến là form PT-02 nạp dữ liệu hiện có, dùng lại PT-02a và
-PT-02b. Thay đổi áp dụng từ ngày mai; hôm nay, quá khứ và check-in đã gửi giữ nguyên (N52, K5). Thành viên đang tham gia nhận thông
-báo cập nhật lộ trình, gộp tối đa một lần mỗi lộ trình mỗi ngày (N54). Chỉ người tạo sửa được lộ trình mình quản lý, kể cả lộ trình tự tạo (N32, N60).
+Điểm vào: "Chỉnh sửa kế hoạch" ở PT-03 (khóa khi lộ trình đã đóng). Trên app: `sua-ke-hoach-screen.tsx` (route `/sua-lo-trinh`).
+Form dựng theo PT-02, nạp kế hoạch có hiệu lực từ ngày mai, dùng lại PT-02a và PT-02b. Chỉ người tạo sửa được lộ trình mình
+quản lý, kể cả lộ trình tự tạo (N32, N60).
+
+| Khối | Nội dung |
+| --- | --- |
+| Dòng đầu | Ngày lịch mới bắt đầu áp dụng; hôm nay và những ngày đã qua giữ nguyên; tên, mục tiêu, ghi chú, ảnh bìa đổi ngay |
+| Thông tin cơ bản | Sửa được tên, mục tiêu. Chỉ đọc loại, ngày bắt đầu, thời gian, ngày kết thúc; danh sách học viên không hiện (N73) |
+| Ảnh bìa | Một ảnh, không bắt buộc, chụp hoặc chọn từ thư viện |
+| Kế hoạch dinh dưỡng | Như PT-02 |
+| Kế hoạch tập luyện | Chỉ các tuần từ tuần chứa ngày mai. Mỗi tuần là một bản riêng, sửa tuần này không đổi tuần khác (N51) |
+| Theo dõi định kỳ, ghi chú | Như PT-02 |
+| "Lưu thay đổi" | Tải ảnh mới rồi ghi. Xong thì về PT-03 với banner "Đã lưu. Thay đổi về lịch áp dụng từ ngày mai." Server từ chối thì giữ form và hiện lỗi |
+
+Không có lưu nháp; thoát giữa chừng thì mất phần đang sửa, form tạo đang soạn dở không bị ảnh hưởng. Tab Kế hoạch của PT-03 vẫn
+hiện lịch của hôm nay, sang ngày mai mới hiện lịch mới. Thành viên đang tham gia nhận thông báo cập nhật lộ trình, gộp tối đa một
+lần mỗi lộ trình mỗi ngày (N54).
 
 ## 5. Nhãn trạng thái
 
@@ -610,7 +626,7 @@ Chưa có màn trên app:
 - HV-02 đủ thiết kế: ảnh bìa, ba số cân nặng, bốn lối tắt, bốn tab (tab Kế hoạch, Tiến độ, Ảnh chưa có thiết kế).
 - HV-03 Nhiệm vụ hôm nay (dòng thời gian), "Nhắc nhở từ PT", "Check-in nhanh".
 - Lộ trình tự tạo (HV-09): dùng lại PT-02, PT-03, HV-01, chưa làm.
-- PT-06 Chỉnh sửa kế hoạch (chưa có thiết kế).
+- PT-06 Chỉnh sửa kế hoạch: thiết kế chính thức (app đang tự dựng theo PT-02).
 - Ô "Tuân thủ kế hoạch" (HV-02, PT-03), ô "lịch tập hôm nay" (PT-01), xem ảnh cơ thể lớn, "Hoạt động gần đây" của PT-03.
 - Menu `...` ở thẻ lộ trình (HV-01, PT-01) và HV-02.
 - Màn tin nhắn từ "Nhắn PT", "Nhắn tin", "Nhắn tin học viên"; nhắn nhóm làm sau (N56).

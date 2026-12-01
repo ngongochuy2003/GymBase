@@ -497,7 +497,7 @@ Nguồn: người dùng chốt ngày 30/11/2026 khi rà phần B của [12-thay-
 
 ## 1h. Chốt khi chuẩn bị làm API (30/11/2026)
 
-Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trước khi nối API thật cho các màn đã dựng. **Code:** đã làm phần tạo và xem lộ trình (N60 đến N62, N65 đến N67, N63 phần mời lúc tạo), lời mời (N71, trừ chấm dứt vì chặn tài khoản), nhiệm vụ theo ngày (N66, N68) và check-in bữa ăn, buổi tập (N13 phần học viên sửa, N49, N64, N69, N76 phần sửa không báo thêm), PT đánh giá từng check-in (N13, N39) và duyệt nhanh nhiều bản (N43), học viên ghi cân nặng, ảnh cơ thể (N16, N74, N76 phần không báo PT), đổi chế độ xem ảnh của ngày trước, tiến độ và lịch sử check-in (N19, N42, N74, N75), nhiệm vụ tiếp theo và cảnh báo quá hạn trên thẻ, đóng lộ trình và tự hoàn thành khi hết hạn (N28, N54 phần đóng, N55, N72); các phần còn lại chưa làm.
+Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trước khi nối API thật cho các màn đã dựng. **Code:** đã làm phần tạo và xem lộ trình (N60 đến N62, N65 đến N67, N63 phần mời lúc tạo), lời mời (N71, trừ chấm dứt vì chặn tài khoản), nhiệm vụ theo ngày (N66, N68) và check-in bữa ăn, buổi tập (N13 phần học viên sửa, N49, N64, N69, N76 phần sửa không báo thêm), PT đánh giá từng check-in (N13, N39) và duyệt nhanh nhiều bản (N43), học viên ghi cân nặng, ảnh cơ thể (N16, N74, N76 phần không báo PT), đổi chế độ xem ảnh của ngày trước, tiến độ và lịch sử check-in (N19, N42, N74, N75), nhiệm vụ tiếp theo và cảnh báo quá hạn trên thẻ, đóng lộ trình và tự hoàn thành khi hết hạn (N28, N54 phần đóng, N55, N72), sửa kế hoạch (N51, N52, N54 phần sửa, N73); các phần còn lại chưa làm.
 
 ### N60. Ai cũng tạo được lộ trình; chỉ PT đã xác minh tạo cho người khác
 
@@ -567,6 +567,12 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
 ### N73. Sửa kế hoạch: sửa được gì
 
 - **Chốt:** được sửa tên, ghi chú, ảnh bìa, mục tiêu, bữa ăn, lịch tập các tuần từ ngày mai, theo dõi định kỳ. Không được sửa ngày bắt đầu, loại, thành viên, **số tuần**. Hiệu lực từ ngày mai (N52).
+- **Cách hiểu của Claude khi làm phần sửa kế hoạch (02/12/2026), chờ xác nhận:**
+  - Tên, ghi chú, ảnh bìa, mục tiêu đổi ngay vì schema không lưu theo ngày; chỉ lịch (bữa ăn, lịch tập, theo dõi định kỳ) đổi từ ngày mai.
+  - Chỉ dòng lịch đổi nội dung mới bị đóng và thay; dòng giữ nguyên thì không đổi id. Dòng bị thay: `hieu_luc_den` là hôm nay, `trang_thai` là `ngung`.
+  - Lịch tập chỉ sửa được từ tuần chứa ngày mai; tuần đã qua không đổi.
+  - Thông báo gửi khi có bất kỳ thay đổi nào (kể cả chỉ đổi tên), cho thành viên đang tham gia trừ người sửa; người có lời mời đang chờ không nhận. Lưu mà không đổi gì thì không ghi, không báo.
+  - Ảnh của dòng cũ và ảnh bìa cũ vẫn gắn vào lộ trình (không dọn).
 
 ### N74. Chế độ xem ảnh cơ thể theo từng ảnh
 
