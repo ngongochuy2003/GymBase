@@ -107,7 +107,7 @@ public sealed class TienDoService(
     /// <exception cref="ForbiddenException">Người gọi không được xem dữ liệu đó.</exception>
     /// <exception cref="ValidationFailedException">Giá trị lọc không hợp lệ.</exception>
     public async Task<LichSuCheckInDto> BLLayLichSuCheckInAsync(
-        Guid loTrinhId, Guid? hocVienId, LocLichSu loc, PagingRequest request, CancellationToken cancellationToken)
+        Guid loTrinhId, Guid? hocVienId, LichSuCheckInLocDto loc, PagingRequest request, CancellationToken cancellationToken)
     {
         var taiKhoanId = TaiKhoanIdHienTai();
         var loTrinh = await LayLoTrinhAsync(loTrinhId, cancellationToken);

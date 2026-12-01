@@ -125,7 +125,7 @@ public sealed class LoTrinhController(
         [FromQuery] PagingRequest request,
         CancellationToken cancellationToken) =>
         Ok(await tienDoService.BLLayLichSuCheckInAsync(
-            id, hocVienId, new LocLichSu(loai, ketQua, trangThai), request, cancellationToken));
+            id, hocVienId, new LichSuCheckInLocDto(loai, ketQua, trangThai), request, cancellationToken));
 
     [HttpGet("{id:guid}/ke-hoach")]
     public async Task<ActionResult<KeHoachDto>> XemKeHoach(Guid id, CancellationToken cancellationToken) =>

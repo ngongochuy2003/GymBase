@@ -37,7 +37,7 @@ public sealed record TienDoDto(
 /// <c>bo_lo</c>; <c>trang_thai</c> duyệt: <c>cho_kiem_tra</c>, <c>dat</c>, <c>can_dieu_chinh</c>, hoặc <c>da_danh_gia</c> (hai giá trị
 /// sau cùng gộp lại).
 /// </summary>
-public sealed record LocLichSu(string? loai, string? ket_qua, string? trang_thai);
+public sealed record LichSuCheckInLocDto(string? loai, string? ket_qua, string? trang_thai);
 
 /// <summary>
 /// Một bữa ăn hoặc buổi tập đã đến hạn. <c>trang_thai</c> là <c>bo_lo</c> hoặc trạng thái duyệt của check-in
