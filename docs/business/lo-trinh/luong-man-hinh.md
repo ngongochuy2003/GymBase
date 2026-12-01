@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và trừ "Hoạt động gần đây", HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** ee1059b
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và trừ "Hoạt động gần đây", HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** 30f8a6b
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -561,7 +561,7 @@ quản lý, kể cả lộ trình tự tạo (N32, N60).
 | Kế hoạch dinh dưỡng | Như PT-02 |
 | Kế hoạch tập luyện | Chỉ các tuần từ tuần chứa ngày mai. Mỗi tuần là một bản riêng, sửa tuần này không đổi tuần khác (N51) |
 | Theo dõi định kỳ, ghi chú | Như PT-02 |
-| "Lưu thay đổi" | Tải ảnh mới rồi ghi. Xong thì về PT-03 với banner "Đã lưu. Thay đổi về lịch áp dụng từ ngày mai." Server từ chối thì giữ form và hiện lỗi |
+| "Lưu thay đổi" | Tải ảnh mới rồi ghi. Xong thì về PT-03 với banner "Đã lưu. Thay đổi về lịch áp dụng từ ngày mai." Server từ chối thì giữ form và hiện lỗi. Form gửi kèm phiên bản đã nạp: lộ trình đã được sửa sau đó (máy khác) thì nhận 409 "Lộ trình vừa được sửa. Hãy mở lại để xem bản mới.", không ghi đè |
 
 Không có lưu nháp; thoát giữa chừng thì mất phần đang sửa, form tạo đang soạn dở không bị ảnh hưởng. Tab Kế hoạch của PT-03 vẫn
 hiện lịch của hôm nay, sang ngày mai mới hiện lịch mới. Thành viên đang tham gia nhận thông báo cập nhật lộ trình, gộp tối đa một
