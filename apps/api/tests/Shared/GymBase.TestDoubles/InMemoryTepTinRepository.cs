@@ -1,3 +1,4 @@
+using GymBase.Base.Crud;
 using GymBase.Base.Paging;
 using GymBase.DLFile.Contract;
 using GymBase.Entities.Biz;
@@ -7,9 +8,17 @@ namespace GymBase.TestDoubles;
 
 public sealed class InMemoryTepTinRepository : InMemoryBaseRepository<tep_tin>, ITepTinRepository
 {
-    public InMemoryTepTinRepository(InMemoryStore<tep_tin> store) : base(store)
+    private readonly GiaLapSuCo? _suCo;
+
+    public InMemoryTepTinRepository(InMemoryStore<tep_tin> store, GiaLapSuCo? suCo = null) : base(store)
     {
+        _suCo = suCo;
     }
+
+    Task<bool> IBaseRepository<tep_tin>.DLUpdateAsync(tep_tin entity, CancellationToken cancellationToken) =>
+        _suCo?.LoiKhiGoTep == entity.Id && entity.doi_tuong_id is null
+            ? throw new InvalidOperationException("Database lỗi (giả lập).")
+            : DLUpdateAsync(entity, cancellationToken);
 
     protected override IEnumerable<string?> GetSearchValues(tep_tin entity) =>
         [entity.ten_tep_goc, entity.s3_key, entity.muc_dich];

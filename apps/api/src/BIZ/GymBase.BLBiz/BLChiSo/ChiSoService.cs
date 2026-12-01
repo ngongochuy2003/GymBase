@@ -98,6 +98,9 @@ public sealed class ChiSoService(
         var doiTuong = DoiTuongTep(chiSo.Id);
         List<Guid> anhIds = dto.anh_tep_tin_id is { } anh ? [anh] : [];
 
+        var anhCu = cu is null
+            ? []
+            : await fileLienKet.BLLayTepAsync(doiTuong, MucDichAnh, cancellationToken);
         // Ẩn bản đang cho PT xem trước khi đổi ảnh: ảnh mới không được hiện theo chế độ cũ, kể cả khi lưu lỗi giữa chừng.
         if (cu is { che_do_xem_anh: CheDoXemAnh.cho_pt })
         {
@@ -105,10 +108,24 @@ public sealed class ChiSoService(
             await chiSos.DLUpdateAsync(cu, cancellationToken);
         }
 
-        // Gắn trước khi lưu: tệp sai thì không có bản ghi dở.
-        // TODO(DB): gắn tệp và lưu số đo chưa chung transaction.
-        await fileLienKet.BLGanLaiAsync(
-            taiKhoanId, anhIds, doiTuong.Loai, doiTuong.Id, [MucDichAnh], doiTuong, cancellationToken);
+        // Gỡ ảnh cũ, gắn ảnh mới rồi mới lưu chế độ mới: chế độ chọn cho ảnh mới không bao giờ áp lên ảnh cũ. Gắn trước khi
+        // lưu cũng để tệp sai thì không có bản ghi dở.
+        // TODO(DB): gắn tệp và lưu số đo chưa chung transaction, chưa khóa dòng; app tắt giữa chừng thì bản ghi thiếu ảnh,
+        //   hai lần sửa cùng lúc có thể để hai ảnh gắn một bản ghi và cùng theo một chế độ xem.
+        try
+        {
+            await fileLienKet.BLGoAsync(doiTuong, MucDichAnh, anhIds, cancellationToken);
+            await fileLienKet.BLGanLaiAsync(
+                taiKhoanId, anhIds, doiTuong.Loai, doiTuong.Id, [MucDichAnh], doiTuong, cancellationToken);
+        }
+        catch
+        {
+            // Trả lại ảnh đang có của bản ghi.
+            await fileLienKet.BLGoAsync(doiTuong, MucDichAnh, anhCu, CancellationToken.None);
+            await fileLienKet.BLGanLaiAsync(
+                taiKhoanId, anhCu, doiTuong.Loai, doiTuong.Id, [MucDichAnh], doiTuong, CancellationToken.None);
+            throw;
+        }
 
         chiSo.ngay_do = now;
         chiSo.can_nang_kg = laCanNang ? Math.Round(dto.can_nang_kg!.Value, 2) : null;
@@ -118,18 +135,25 @@ public sealed class ChiSoService(
             ? CheDoXemAnh.cho_pt
             : CheDoXemAnh.rieng_tu;
 
-        if (cu is null)
-        {
-            // TODO(DB): chưa có ràng buộc duy nhất (thành viên, mục lịch, ngày); hai lần gửi cùng lúc ra hai dòng, màn lấy
-            //   dòng mới nhất.
-            await chiSos.DLInsertAsync(chiSo, cancellationToken);
-        }
-        else
+        if (cu is not null)
         {
             await chiSos.DLUpdateAsync(chiSo, cancellationToken);
+            return new ChiSoDaLuuDto(chiSo.Id);
         }
 
-        await fileLienKet.BLGoAsync(doiTuong, MucDichAnh, anhIds, cancellationToken);
+        // TODO(DB): chưa có ràng buộc duy nhất (thành viên, mục lịch, ngày); hai lần gửi cùng lúc ra hai dòng, màn lấy dòng
+        //   mới nhất.
+        try
+        {
+            await chiSos.DLInsertAsync(chiSo, cancellationToken);
+        }
+        catch
+        {
+            // Tệp còn gắn vào dòng không tồn tại thì gửi lại bị từ chối.
+            await fileLienKet.BLGoAsync(doiTuong, MucDichAnh, [], CancellationToken.None);
+            throw;
+        }
+
         return new ChiSoDaLuuDto(chiSo.Id);
     }
 

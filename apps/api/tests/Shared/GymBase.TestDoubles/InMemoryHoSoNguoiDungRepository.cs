@@ -169,7 +169,7 @@ public sealed class InMemoryHoSoNguoiDungRepository(
 }
 
 /// <summary>Repository chỉ số cơ thể giả cho test.</summary>
-public sealed class InMemoryChiSoCoTheRepository(InMemoryChiSoCoTheStore store) : IChiSoCoTheRepository
+public sealed class InMemoryChiSoCoTheRepository(InMemoryChiSoCoTheStore store, GiaLapSuCo? suCo = null) : IChiSoCoTheRepository
 {
     public Task<chi_so_co_the?> DLFindMoiNhatAsync(Guid hocVienId, CancellationToken cancellationToken) =>
         Task.FromResult(store.All()
@@ -191,6 +191,11 @@ public sealed class InMemoryChiSoCoTheRepository(InMemoryChiSoCoTheStore store) 
 
     public Task DLInsertAsync(chi_so_co_the chiSo, CancellationToken cancellationToken)
     {
+        if (suCo?.LoiKhiTaoChiSo == true)
+        {
+            throw new InvalidOperationException("Database lỗi (giả lập).");
+        }
+
         store.Add(chiSo);
         return Task.CompletedTask;
     }

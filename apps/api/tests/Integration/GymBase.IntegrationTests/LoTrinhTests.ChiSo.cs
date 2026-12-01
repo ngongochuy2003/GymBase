@@ -190,6 +190,43 @@ public sealed partial class LoTrinhTests
         Assert.Equal(HttpStatusCode.BadRequest, loi.StatusCode);
         Assert.Equal("rieng_tu", CheDoDaLuu(chiSo));
         Assert.NotEqual(HttpStatusCode.OK, await XemAnh(_pt, moi));
+        // Tệp mới bị từ chối thì ảnh đã lưu vẫn còn.
+        var sauLoi = await XemChiSo(_hocVien, id, LoaiNhiemVu.anh_co_the, bayGio);
+        Assert.Equal(moi, sauLoi.GetProperty("hom_nay").GetProperty("anh").GetProperty("tep_tin_id").GetGuid());
+    }
+
+    [Fact]
+    public async Task Go_anh_cu_loi_thi_pt_khong_xem_duoc_anh_cu_rieng_tu()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var cu = TaoAnhTienDo(_hocVien);
+        var moi = TaoAnhTienDo(_hocVien);
+        var bayGio = GioVietNam(ThuHai, 7);
+        await GhiDuoc(_hocVien, id, LoaiNhiemVu.anh_co_the, new { anh_tep_tin_id = cu }, bayGio);
+        Lay<GiaLapSuCo>().LoiKhiGoTep = cu;
+
+        var response = await GhiChiSo(
+            _hocVien, id, LoaiNhiemVu.anh_co_the, new { anh_tep_tin_id = moi, che_do_xem_anh = "cho_pt" }, bayGio);
+
+        Assert.False(response.IsSuccessStatusCode);
+        Assert.NotEqual(HttpStatusCode.OK, await XemAnh(_pt, cu));
+        Assert.NotEqual(HttpStatusCode.OK, await XemAnh(_pt, moi));
+    }
+
+    [Fact]
+    public async Task Lan_ghi_dau_loi_thi_go_tep_de_gui_lai_duoc()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var anh = TaoAnhTienDo(_hocVien);
+        var bayGio = GioVietNam(ThuHai, 7);
+        Lay<GiaLapSuCo>().LoiKhiTaoChiSo = true;
+
+        var loi = await GhiChiSo(_hocVien, id, LoaiNhiemVu.anh_co_the, new { anh_tep_tin_id = anh }, bayGio);
+
+        Assert.False(loi.IsSuccessStatusCode);
+        Assert.Null(Bang<tep_tin>().Find(anh)!.doi_tuong_id);
+        Lay<GiaLapSuCo>().LoiKhiTaoChiSo = false;
+        await GhiDuoc(_hocVien, id, LoaiNhiemVu.anh_co_the, new { anh_tep_tin_id = anh }, bayGio);
     }
 
     [Fact]
