@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, HV-04, HV-05, HV-06, HV-08a, HV-08b, tab Hôm nay và check-in chờ duyệt của PT-03, PT-04, PT-05 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** 663247d
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, HV-04, HV-05, HV-06, HV-08a, HV-08b, tab Hôm nay và check-in chờ duyệt của PT-03, PT-04, PT-05 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** 30fb1e8
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
