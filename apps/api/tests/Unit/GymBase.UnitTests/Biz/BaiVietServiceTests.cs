@@ -13,6 +13,9 @@ namespace GymBase.UnitTests.Biz;
 /// <summary>Ghi lại các lần gắn tệp để test kiểm; có thể ép lỗi như khi tệp không hợp lệ.</summary>
 internal sealed class FakeFileLienKet : IFileLienKet
 {
+    public Task<IReadOnlyList<Guid>> BLLayTepAsync(DoiTuongTep doiTuong, string mucDich, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
+
     public List<(Guid NguoiDungId, IReadOnlyCollection<Guid> FileIds, string LoaiDoiTuong, Guid DoiTuongId, IReadOnlyCollection<string> MucDich)> Calls { get; } = [];
 
     public Exception? Throw { get; set; }

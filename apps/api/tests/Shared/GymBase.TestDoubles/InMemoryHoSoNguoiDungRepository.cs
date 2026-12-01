@@ -43,11 +43,49 @@ public sealed class InMemoryHoSoNguoiDungStore
 /// <summary>"Bảng" chỉ số cơ thể trong bộ nhớ: bảng chỉ thêm, giữ nguyên thứ tự chèn.</summary>
 public sealed class InMemoryChiSoCoTheStore
 {
-    private readonly ConcurrentQueue<chi_so_co_the> _rows = new();
+    private readonly List<chi_so_co_the> _rows = [];
 
-    public void Add(chi_so_co_the chiSo) => _rows.Enqueue(chiSo);
+    public void Add(chi_so_co_the chiSo)
+    {
+        lock (_rows)
+        {
+            _rows.Add(Copy(chiSo));
+        }
+    }
 
-    public IReadOnlyList<chi_so_co_the> All() => _rows.ToList();
+    /// <summary>Thay dòng cùng <c>Id</c>, giữ nguyên vị trí.</summary>
+    public void Replace(chi_so_co_the chiSo)
+    {
+        lock (_rows)
+        {
+            _rows[_rows.FindIndex(c => c.Id == chiSo.Id)] = Copy(chiSo);
+        }
+    }
+
+    public IReadOnlyList<chi_so_co_the> All()
+    {
+        lock (_rows)
+        {
+            return _rows.Select(Copy).ToList();
+        }
+    }
+
+    // Bản sao để BL sửa object mà chưa gọi lưu thì dữ liệu không đổi, giống đọc từ DB thật.
+    private static chi_so_co_the Copy(chi_so_co_the c) => new()
+    {
+        Id = c.Id,
+        hoc_vien_id = c.hoc_vien_id,
+        lo_trinh_thanh_vien_id = c.lo_trinh_thanh_vien_id,
+        lich_nhiem_vu_id = c.lich_nhiem_vu_id,
+        che_do_xem_anh = c.che_do_xem_anh,
+        ngay_do = c.ngay_do,
+        can_nang_kg = c.can_nang_kg,
+        chieu_cao_cm = c.chieu_cao_cm,
+        ty_le_mo_pct = c.ty_le_mo_pct,
+        ghi_chu = c.ghi_chu,
+        nguoi_nhap_id = c.nguoi_nhap_id,
+        ngay_tao = c.ngay_tao,
+    };
 }
 
 /// <summary>Repository hồ sơ giả cho test; lưu hồ sơ và chỉ số như một lần ghi của DL thật.</summary>
@@ -135,7 +173,7 @@ public sealed class InMemoryChiSoCoTheRepository(InMemoryChiSoCoTheStore store) 
 {
     public Task<chi_so_co_the?> DLFindMoiNhatAsync(Guid hocVienId, CancellationToken cancellationToken) =>
         Task.FromResult(store.All()
-            .Where(c => c.hoc_vien_id == hocVienId)
+            .Where(c => c.hoc_vien_id == hocVienId && c.lo_trinh_thanh_vien_id == null)
             .OrderByDescending(c => c.ngay_do)
             .ThenByDescending(c => c.ngay_tao)
             .FirstOrDefault());
@@ -146,4 +184,20 @@ public sealed class InMemoryChiSoCoTheRepository(InMemoryChiSoCoTheStore store) 
             .Where(c => c.lo_trinh_thanh_vien_id is { } id && thanhVienIds.Contains(id))
             .Where(c => c.ngay_do >= tu && c.ngay_do < truoc)
             .ToList());
+
+    public Task<IReadOnlyList<chi_so_co_the>> DLFindByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<chi_so_co_the>>(store.All().Where(c => ids.Contains(c.Id)).ToList());
+
+    public Task DLInsertAsync(chi_so_co_the chiSo, CancellationToken cancellationToken)
+    {
+        store.Add(chiSo);
+        return Task.CompletedTask;
+    }
+
+    public Task DLUpdateAsync(chi_so_co_the chiSo, CancellationToken cancellationToken)
+    {
+        store.Replace(chiSo);
+        return Task.CompletedTask;
+    }
 }

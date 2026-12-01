@@ -1,0 +1,244 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using GymBase.Entities.Biz;
+using GymBase.Entities.Biz.Enums;
+using GymBase.TestDoubles;
+
+namespace GymBase.IntegrationTests;
+
+/// <summary>Học viên ghi cân nặng, ảnh cơ thể và chọn ai xem được ảnh.</summary>
+public sealed partial class LoTrinhTests
+{
+    private string ChiSoUrl(Guid loTrinhId, LoaiNhiemVu loai) => $"{LoTrinh}/{loTrinhId}/chi-so/{Dong(loTrinhId, loai)}";
+
+    private Task<HttpResponseMessage> GhiChiSo(
+        Guid nguoi, Guid loTrinhId, LoaiNhiemVu loai, object body, DateTimeOffset bayGio) =>
+        GuiLuc(nguoi, bayGio, c => c.PutAsJsonAsync(ChiSoUrl(loTrinhId, loai), body));
+
+    [Fact]
+    public async Task Ghi_can_nang_thi_nhiem_vu_thanh_da_ghi_va_pt_khong_nhan_thong_bao()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var soThongBao = Bang<thong_bao>().All().Count;
+
+        var response = await GhiChiSo(_hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 63.4 }, GioVietNam(ThuHai, 23, 59));
+
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var nhiemVu = await NhiemVuTheoLoai(_hocVien, id, GioVietNam(ThuHai, 23, 59));
+        Assert.Equal("da_ghi", Chu(nhiemVu["can_nang"], "trang_thai"));
+        Assert.Equal(63.4m, Assert.Single(Lay<InMemoryChiSoCoTheStore>().All()).can_nang_kg);
+        Assert.Equal(soThongBao, Bang<thong_bao>().All().Count);
+    }
+
+    private Guid TaoAnhTienDo(Guid chu)
+    {
+        var id = TaoTep(chu);
+        var tep = Bang<tep_tin>().Find(id)!;
+        tep.muc_dich = "progress";
+        Bang<tep_tin>().TryReplace(tep);
+        return id;
+    }
+
+    private async Task<Guid> GhiDuoc(
+        Guid nguoi, Guid loTrinhId, LoaiNhiemVu loai, object body, DateTimeOffset bayGio)
+    {
+        var response = await GhiChiSo(nguoi, loTrinhId, loai, body, bayGio);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+    }
+
+    private async Task<JsonElement> XemChiSo(Guid nguoi, Guid loTrinhId, LoaiNhiemVu loai, DateTimeOffset bayGio)
+    {
+        var response = await GuiLuc(nguoi, bayGio, c => c.GetAsync(ChiSoUrl(loTrinhId, loai)));
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    private async Task<HttpStatusCode> XemAnh(Guid nguoi, Guid tepId)
+    {
+        Lay<DongHoThu>().CoDinh = null;
+        return (await Client(nguoi).GetAsync($"/api/v1/mob/files/{tepId}/url")).StatusCode;
+    }
+
+    private Task<HttpResponseMessage> DoiCheDoXem(Guid nguoi, Guid chiSoId, string cheDo)
+    {
+        Lay<DongHoThu>().CoDinh = null;
+        return Client(nguoi).PutAsJsonAsync($"/api/v1/mob/chi-so/{chiSoId}/che-do-xem", new { che_do_xem_anh = cheDo });
+    }
+
+    private string CheDoDaLuu(Guid chiSoId) =>
+        Lay<InMemoryChiSoCoTheStore>().All().Single(c => c.Id == chiSoId).che_do_xem_anh.ToString();
+
+    [Fact]
+    public async Task Ghi_lai_trong_ngay_thi_sua_ban_da_ghi_va_ngay_khac_la_ban_moi()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var dau = await GhiDuoc(_hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 63.4 }, GioVietNam(ThuHai, 0));
+
+        var lai = await GhiDuoc(
+            _hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 63.1, ghi_chu = " Buổi tối " }, GioVietNam(ThuHai, 21));
+
+        Assert.Equal(dau, lai);
+        var ban = Assert.Single(Lay<InMemoryChiSoCoTheStore>().All());
+        Assert.Equal((63.1m, "Buổi tối"), (ban.can_nang_kg, ban.ghi_chu));
+        var thuNam = GioVietNam(ThuHai.AddDays(3), 7);
+        var truocKhiGhi = await XemChiSo(_hocVien, id, LoaiNhiemVu.can_nang, thuNam);
+        Assert.Equal(JsonValueKind.Null, truocKhiGhi.GetProperty("hom_nay").ValueKind);
+        Assert.Equal(63.1m, truocKhiGhi.GetProperty("lan_truoc").GetProperty("can_nang_kg").GetDecimal());
+        Assert.Equal(1, truocKhiGhi.GetProperty("lan_truoc").GetProperty("tuan").GetInt32());
+        Assert.NotEqual(dau, await GhiDuoc(_hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 63 }, thuNam));
+        Assert.Equal(2, Lay<InMemoryChiSoCoTheStore>().All().Count);
+    }
+
+    [Fact]
+    public async Task Man_ghi_co_ten_lo_trinh_tuan_muc_tieu_va_ban_da_ghi_hom_nay()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var thanhVien = ThanhVienCua(id, _hocVien);
+        thanhVien.chi_so_muc_tieu = ChiSoMucTieu.can_nang;
+        thanhVien.gia_tri_bat_dau = 60;
+        thanhVien.gia_tri_muc_tieu = 70;
+        Bang<lo_trinh_thanh_vien>().TryReplace(thanhVien);
+        var anh = TaoAnhTienDo(_hocVien);
+        await GhiDuoc(
+            _hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 63.4, anh_tep_tin_id = anh }, GioVietNam(ThuHai, 8));
+
+        var man = await XemChiSo(_hocVien, id, LoaiNhiemVu.can_nang, GioVietNam(ThuHai, 9));
+
+        Assert.Equal("can_nang", Chu(man, "loai"));
+        Assert.Equal("Cân nặng", Chu(man, "tieu_de"));
+        Assert.Equal("Tăng 10 kg trong 3 tháng", Chu(man, "ten_lo_trinh"));
+        Assert.Equal(1, man.GetProperty("tuan").GetInt32());
+        Assert.Equal(70, man.GetProperty("can_nang_muc_tieu").GetProperty("muc_tieu").GetDecimal());
+        var homNay = man.GetProperty("hom_nay");
+        Assert.Equal(anh, homNay.GetProperty("anh").GetProperty("tep_tin_id").GetGuid());
+        Assert.StartsWith("https://fake.test/get/", Chu(homNay.GetProperty("anh"), "url"));
+        Assert.Equal(GioVietNam(ThuHai, 8).UtcDateTime, homNay.GetProperty("ghi_luc").GetDateTime().ToUniversalTime());
+        Assert.Equal(JsonValueKind.Null, man.GetProperty("lan_truoc").ValueKind);
+        // Ảnh cân nặng không có lựa chọn người xem nên PT không xem được.
+        Assert.NotEqual(HttpStatusCode.OK, await XemAnh(_pt, anh));
+    }
+
+    [Fact]
+    public async Task Anh_co_the_mac_dinh_chi_minh_toi_va_doi_che_do_co_hieu_luc_ngay()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var anh = TaoAnhTienDo(_hocVien);
+
+        var chiSo = await GhiDuoc(
+            _hocVien, id, LoaiNhiemVu.anh_co_the, new { anh_tep_tin_id = anh }, GioVietNam(ThuHai, 7));
+
+        Assert.Equal("rieng_tu", CheDoDaLuu(chiSo));
+        Assert.Equal("da_ghi", Chu((await NhiemVuTheoLoai(_hocVien, id, GioVietNam(ThuHai, 7)))["anh_co_the"], "trang_thai"));
+        Assert.Equal(HttpStatusCode.OK, await XemAnh(_hocVien, anh));
+        Assert.NotEqual(HttpStatusCode.OK, await XemAnh(_pt, anh));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await DoiCheDoXem(_hocVien, chiSo, "cho_pt")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, await XemAnh(_pt, anh));
+        Assert.NotEqual(HttpStatusCode.OK, await XemAnh(_hocVien2, anh));
+
+        // Đóng lộ trình: PT vẫn xem ảnh được phép, chủ ảnh vẫn ẩn lại được.
+        DoiTrangThaiLoTrinh(id, TrangThaiLoTrinh.hoan_thanh);
+        Assert.Equal(HttpStatusCode.OK, await XemAnh(_pt, anh));
+        Assert.Equal(HttpStatusCode.NoContent, (await DoiCheDoXem(_hocVien, chiSo, "rieng_tu")).StatusCode);
+        Assert.NotEqual(HttpStatusCode.OK, await XemAnh(_pt, anh));
+        Assert.Equal(HttpStatusCode.OK, await XemAnh(_hocVien, anh));
+    }
+
+    [Fact]
+    public async Task Chi_chu_anh_doi_duoc_che_do_xem_va_chi_voi_anh_co_the()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var anh = await GhiDuoc(
+            _hocVien, id, LoaiNhiemVu.anh_co_the, new { anh_tep_tin_id = TaoAnhTienDo(_hocVien) }, GioVietNam(ThuHai, 7));
+        var can = await GhiDuoc(_hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 63 }, GioVietNam(ThuHai, 7));
+
+        Assert.Equal(HttpStatusCode.NotFound, (await DoiCheDoXem(_pt, anh, "cho_pt")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await DoiCheDoXem(_hocVien, can, "cho_pt")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await DoiCheDoXem(_hocVien, Guid.CreateVersion7(), "cho_pt")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await DoiCheDoXem(_hocVien, anh, "cong_khai")).StatusCode);
+        Assert.Equal("rieng_tu", CheDoDaLuu(anh));
+    }
+
+    [Fact]
+    public async Task Thay_anh_trong_ngay_thi_go_anh_cu_va_loi_tep_thi_khong_cho_pt_xem_nua()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var cu = TaoAnhTienDo(_hocVien);
+        var moi = TaoAnhTienDo(_hocVien);
+        var bayGio = GioVietNam(ThuHai, 7);
+        var chiSo = await GhiDuoc(
+            _hocVien, id, LoaiNhiemVu.anh_co_the, new { anh_tep_tin_id = cu, che_do_xem_anh = "cho_pt" }, bayGio);
+        Assert.Equal(HttpStatusCode.OK, await XemAnh(_pt, cu));
+
+        await GhiDuoc(_hocVien, id, LoaiNhiemVu.anh_co_the, new { anh_tep_tin_id = moi }, bayGio);
+
+        Assert.Null(Bang<tep_tin>().Find(cu)!.doi_tuong_id);
+        Assert.NotEqual(HttpStatusCode.OK, await XemAnh(_pt, cu));
+        Assert.NotEqual(HttpStatusCode.OK, await XemAnh(_pt, moi));
+        var man = await XemChiSo(_hocVien, id, LoaiNhiemVu.anh_co_the, bayGio);
+        Assert.Equal(moi, man.GetProperty("hom_nay").GetProperty("anh").GetProperty("tep_tin_id").GetGuid());
+
+        // Giữ ảnh cũ, chỉ đổi chế độ xem.
+        await GhiDuoc(
+            _hocVien, id, LoaiNhiemVu.anh_co_the, new { anh_tep_tin_id = moi, che_do_xem_anh = "cho_pt" }, bayGio);
+        Assert.Equal(HttpStatusCode.OK, await XemAnh(_pt, moi));
+        var loi = await GhiChiSo(
+            _hocVien, id, LoaiNhiemVu.anh_co_the,
+            new { anh_tep_tin_id = TaoAnhCheckIn(_hocVien), che_do_xem_anh = "cho_pt" }, bayGio);
+        Assert.Equal(HttpStatusCode.BadRequest, loi.StatusCode);
+        Assert.Equal("rieng_tu", CheDoDaLuu(chiSo));
+        Assert.NotEqual(HttpStatusCode.OK, await XemAnh(_pt, moi));
+    }
+
+    [Fact]
+    public async Task Ngay_khong_den_han_thi_khong_ghi_duoc()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+
+        var response = await GhiChiSo(
+            _hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 63 }, GioVietNam(ThuHai.AddDays(1), 7));
+
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, "CHECK_IN_OUT_OF_WINDOW"), await Loi(response));
+        Assert.Empty(Lay<InMemoryChiSoCoTheStore>().All());
+    }
+
+    [Fact]
+    public async Task Chi_thanh_vien_dang_tham_gia_ghi_duoc_va_lo_trinh_phai_con_chay()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var body = new { can_nang_kg = 63 };
+        var bayGio = GioVietNam(ThuHai, 7);
+
+        foreach (var nguoi in new[] { _pt, _hocVien2 })
+        {
+            Assert.Equal(
+                HttpStatusCode.Forbidden, (await GhiChiSo(nguoi, id, LoaiNhiemVu.can_nang, body, bayGio)).StatusCode);
+        }
+
+        var nhiemVuKhac = await GhiChiSo(_hocVien, id, LoaiNhiemVu.bua_an, body, bayGio);
+        Assert.Equal(HttpStatusCode.NotFound, nhiemVuKhac.StatusCode);
+        DoiTrangThaiLoTrinh(id, TrangThaiLoTrinh.hoan_thanh);
+        Assert.Equal(
+            (HttpStatusCode.UnprocessableEntity, "ROADMAP_CLOSED"),
+            await Loi(await GhiChiSo(_hocVien, id, LoaiNhiemVu.can_nang, body, bayGio)));
+        Assert.Empty(Lay<InMemoryChiSoCoTheStore>().All());
+    }
+
+    [Theory]
+    [InlineData(LoaiNhiemVu.can_nang, "{}")]
+    [InlineData(LoaiNhiemVu.can_nang, "{\"can_nang_kg\":19}")]
+    [InlineData(LoaiNhiemVu.can_nang, "{\"can_nang_kg\":301}")]
+    [InlineData(LoaiNhiemVu.anh_co_the, "{}")]
+    public async Task So_do_thieu_hoac_ngoai_khoang_thi_400(LoaiNhiemVu loai, string body)
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+
+        var response = await GhiChiSo(
+            _hocVien, id, loai, JsonSerializer.Deserialize<JsonElement>(body), GioVietNam(ThuHai, 7));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(Lay<InMemoryChiSoCoTheStore>().All());
+    }
+}

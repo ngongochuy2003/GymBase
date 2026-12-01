@@ -42,6 +42,9 @@ public interface IFileLienKet
     /// </summary>
     Task BLGoAsync(
         DoiTuongTep doiTuong, string mucDich, IReadOnlyCollection<Guid> giuLaiIds, CancellationToken ct = default);
+
+    /// <summary>Id các file mang <paramref name="mucDich"/> đang gắn vào <paramref name="doiTuong"/>, mới nhất trước.</summary>
+    Task<IReadOnlyList<Guid>> BLLayTepAsync(DoiTuongTep doiTuong, string mucDich, CancellationToken ct = default);
 }
 
 /// <summary>Đối tượng sở hữu file: <c>tep_tin.loai_doi_tuong</c> (snake_case) và <c>doi_tuong_id</c>.</summary>

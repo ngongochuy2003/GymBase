@@ -1,6 +1,7 @@
 using GymBase.Base.Hosting;
 using GymBase.Base.Paging;
 using GymBase.BLBiz.BLCheckIn;
+using GymBase.BLBiz.BLChiSo;
 using GymBase.BLBiz.BLLoTrinh;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +16,8 @@ public sealed class LoTrinhController(
     LoTrinhNhapService nhapService,
     LoiMoiService loiMoiService,
     NhiemVuService nhiemVuService,
-    CheckInService checkInService) : BaseApiController
+    CheckInService checkInService,
+    ChiSoService chiSoService) : BaseApiController
 {
     [HttpGet("nhap")]
     public async Task<ActionResult<LoTrinhNhapDto>> XemNhap(CancellationToken cancellationToken) =>
@@ -90,6 +92,16 @@ public sealed class LoTrinhController(
         var daLuu = await checkInService.BLGuiCheckInAsync(id, dto, cancellationToken);
         return CreatedAtAction(nameof(CheckInController.Xem), "CheckIn", new { id = daLuu.id }, daLuu);
     }
+
+    [HttpGet("{id:guid}/chi-so/{lichNhiemVuId:guid}")]
+    public async Task<ActionResult<NhiemVuChiSoDto>> XemChiSo(
+        Guid id, Guid lichNhiemVuId, CancellationToken cancellationToken) =>
+        Ok(await chiSoService.BLXemNhiemVuChiSoAsync(id, lichNhiemVuId, cancellationToken));
+
+    [HttpPut("{id:guid}/chi-so/{lichNhiemVuId:guid}")]
+    public async Task<ActionResult<ChiSoDaLuuDto>> GhiChiSo(
+        Guid id, Guid lichNhiemVuId, [FromBody] ChiSoGhiDto dto, CancellationToken cancellationToken) =>
+        Ok(await chiSoService.BLGhiChiSoAsync(id, lichNhiemVuId, dto, cancellationToken));
 
     [HttpGet("{id:guid}/ke-hoach")]
     public async Task<ActionResult<KeHoachDto>> XemKeHoach(Guid id, CancellationToken cancellationToken) =>

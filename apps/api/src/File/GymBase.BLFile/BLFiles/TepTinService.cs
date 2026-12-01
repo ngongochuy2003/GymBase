@@ -203,7 +203,6 @@ public sealed class TepTinService(
             }
             else
             {
-                // TODO(FILE): thêm IFileTruyCapPolicy cho ảnh cơ thể (chủ chọn chia sẻ PT) khi nối API ghi chỉ số.
                 duocXem.UnionWith(nhom.Where(t => t.che_do_truy_cap == CheDoTruyCap.cong_khai).Select(t => t.Id));
             }
         }
@@ -245,6 +244,10 @@ public sealed class TepTinService(
             await tepTins.DLUpdateAsync(tep, ct);
         }
     }
+
+    public async Task<IReadOnlyList<Guid>> BLLayTepAsync(
+        DoiTuongTep doiTuong, string mucDich, CancellationToken ct = default) =>
+        (await tepTins.DLFindLinkedAsync(DocLoai(doiTuong.Loai), doiTuong.Id, mucDich, ct)).Select(t => t.Id).ToList();
 
     private static LoaiDoiTuongTepTin DocLoai(string loaiDoiTuong) =>
         Enum.TryParse<LoaiDoiTuongTepTin>(loaiDoiTuong, ignoreCase: false, out var loai)

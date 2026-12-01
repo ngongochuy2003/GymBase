@@ -284,21 +284,9 @@ public sealed class CheckInService(
     }
 
     private async Task<lo_trinh_thanh_vien> LayThanhVienDangThamGiaAsync(
-        lo_trinh loTrinh, Guid taiKhoanId, CancellationToken cancellationToken)
-    {
-        var thanhVien = (await loTrinhs.DLFindThanhVienAsync([loTrinh.Id], cancellationToken))
-            .FirstOrDefault(t => t.hoc_vien_id == taiKhoanId
-                && t.trang_thai is TrangThaiThanhVien.tham_gia or TrangThaiThanhVien.da_ket_thuc)
-            ?? throw new ForbiddenException("Bạn không tham gia lộ trình này.");
-        if (loTrinh.trang_thai != TrangThaiLoTrinh.dang_hoat_dong)
-        {
-            throw new BusinessRuleException("Lộ trình đã đóng nên không check-in được nữa.", BizErrorCodes.RoadmapClosed);
-        }
-
-        return thanhVien.trang_thai == TrangThaiThanhVien.tham_gia
-            ? thanhVien
-            : throw new ForbiddenException("Bạn không còn tham gia lộ trình này.");
-    }
+        lo_trinh loTrinh, Guid taiKhoanId, CancellationToken cancellationToken) =>
+        truyCap.BLKiemTraDangThamGia(
+            loTrinh, await loTrinhs.DLFindThanhVienAsync([loTrinh.Id], cancellationToken), taiKhoanId);
 
     private static ChiTietCheckIn ChupKeHoach(lich_nhiem_vu dong)
     {

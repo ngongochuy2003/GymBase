@@ -146,6 +146,25 @@ public sealed class HoSoTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task So_do_ghi_trong_lo_trinh_khong_thay_so_do_cua_ho_so()
+    {
+        var client = Client(HocVien);
+        await Luu(client, BodyHocVien());
+        ChiSoStore.Add(new chi_so_co_the
+        {
+            hoc_vien_id = HocVien,
+            lo_trinh_thanh_vien_id = Guid.CreateVersion7(),
+            ngay_do = DateTime.UtcNow.AddDays(1),
+            can_nang_kg = 63,
+        });
+
+        var chiSo = (await client.GetFromJsonAsync<JsonElement>(HoSo)).GetProperty("chi_so_co_the");
+
+        Assert.Equal(172.5m, chiSo.GetProperty("chieu_cao_cm").GetDecimal());
+        Assert.Equal(68.4m, chiSo.GetProperty("can_nang_kg").GetDecimal());
+    }
+
+    [Fact]
     public async Task Luu_lai_giu_ten_hien_thi_va_trang_thai_xac_minh()
     {
         _app.Services.GetRequiredService<InMemoryHoSoNguoiDungStore>().Set(new ho_so_nguoi_dung

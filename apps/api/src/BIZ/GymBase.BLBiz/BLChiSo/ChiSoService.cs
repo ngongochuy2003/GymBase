@@ -1,0 +1,221 @@
+using FluentValidation;
+using GymBase.Base.Auth;
+using GymBase.Base.Exceptions;
+using GymBase.Base.Validation;
+using GymBase.BLBiz.BLLoTrinh;
+using GymBase.BLBiz.BLTruyCap;
+using GymBase.DLBiz.Contract.DLChiSoCoThe;
+using GymBase.DLBiz.Contract.DLLoTrinh;
+using GymBase.Entities.Biz;
+using GymBase.Entities.Biz.Enums;
+using GymBase.ModuleContracts.TepTin;
+
+namespace GymBase.BLBiz.BLChiSo;
+
+/// <summary>
+/// Học viên ghi cân nặng và ảnh cơ thể thẳng vào tiến độ, không qua PT duyệt và không báo PT; chọn ai xem được từng ảnh.
+/// </summary>
+public sealed class ChiSoService(
+    IChiSoCoTheRepository chiSos,
+    ILoTrinhRepository loTrinhs,
+    TruyCapService truyCap,
+    IFileLienKet fileLienKet,
+    IFileUrlProvider fileUrls,
+    IValidator<ChiSoGhiDto> validator,
+    IValidator<ChiSoCheDoXemDto> cheDoXemValidator,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
+{
+    /// <summary>Mục đích upload của ảnh cân nặng và ảnh cơ thể.</summary>
+    private const string MucDichAnh = "progress";
+
+    /// <summary>Dữ liệu của màn ghi cho một nhiệm vụ đến hạn hôm nay của người gọi.</summary>
+    /// <exception cref="ForbiddenException">Người gọi không đang tham gia lộ trình.</exception>
+    /// <exception cref="BusinessRuleException">
+    /// <see cref="BizErrorCodes.CheckInOutOfWindow"/> hoặc <see cref="BizErrorCodes.RoadmapClosed"/>.
+    /// </exception>
+    public async Task<NhiemVuChiSoDto> BLXemNhiemVuChiSoAsync(
+        Guid loTrinhId, Guid lichNhiemVuId, CancellationToken cancellationToken)
+    {
+        var taiKhoanId = TaiKhoanIdHienTai();
+        var viec = await LayViecHomNayAsync(loTrinhId, lichNhiemVuId, taiKhoanId, cancellationToken);
+        var lanTruoc = viec.DaGhi
+            .Where(c => LichNhiemVuCalculator.BLNgayVietNam(c.ngay_do) < viec.HomNay
+                && viec.DongCungLoai.Contains(c.lich_nhiem_vu_id!.Value))
+            .MaxBy(c => c.ngay_do);
+        var thanhVien = viec.ThanhVien;
+        var mucTieu = thanhVien is
+        {
+            chi_so_muc_tieu: ChiSoMucTieu.can_nang, gia_tri_bat_dau: { } batDau, gia_tri_muc_tieu: { } dich,
+        }
+            ? new CanNangMucTieuDto(batDau, dich)
+            : null;
+
+        return new NhiemVuChiSoDto(
+            viec.Dong.Id,
+            viec.Dong.loai_nhiem_vu.ToString(),
+            viec.Dong.tieu_de,
+            viec.LoTrinh.ten_lo_trinh,
+            LichNhiemVuCalculator.BLTinhTuan(viec.Lich, viec.HomNay),
+            await DtoAsync(viec, viec.HomNayDaGhi, taiKhoanId, cancellationToken),
+            await DtoAsync(viec, lanTruoc, taiKhoanId, cancellationToken),
+            mucTieu);
+    }
+
+    /// <summary>Ghi số đo của hôm nay cho một nhiệm vụ đến hạn; đã ghi trong ngày thì sửa bản đó.</summary>
+    /// <exception cref="ForbiddenException">Người gọi không đang tham gia lộ trình.</exception>
+    /// <exception cref="BusinessRuleException">
+    /// <see cref="BizErrorCodes.CheckInOutOfWindow"/> hoặc <see cref="BizErrorCodes.RoadmapClosed"/>.
+    /// </exception>
+    public async Task<ChiSoDaLuuDto> BLGhiChiSoAsync(
+        Guid loTrinhId, Guid lichNhiemVuId, ChiSoGhiDto dto, CancellationToken cancellationToken)
+    {
+        var taiKhoanId = TaiKhoanIdHienTai();
+        var viec = await LayViecHomNayAsync(loTrinhId, lichNhiemVuId, taiKhoanId, cancellationToken);
+        await validator.ValidateOrThrowAsync(dto, cancellationToken);
+
+        var laCanNang = viec.Dong.loai_nhiem_vu == LoaiNhiemVu.can_nang;
+        if (laCanNang && dto.can_nang_kg is null)
+        {
+            throw new ValidationFailedException(nameof(ChiSoGhiDto.can_nang_kg), "Nhập cân nặng.");
+        }
+
+        if (!laCanNang && dto.anh_tep_tin_id is null)
+        {
+            throw new ValidationFailedException(nameof(ChiSoGhiDto.anh_tep_tin_id), "Chọn một ảnh cơ thể.");
+        }
+
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var cu = viec.HomNayDaGhi;
+        var chiSo = cu ?? new chi_so_co_the
+        {
+            hoc_vien_id = taiKhoanId,
+            lo_trinh_thanh_vien_id = viec.ThanhVien.Id,
+            lich_nhiem_vu_id = viec.Dong.Id,
+            nguoi_nhap_id = taiKhoanId,
+            ngay_tao = now,
+        };
+        var doiTuong = DoiTuongTep(chiSo.Id);
+        List<Guid> anhIds = dto.anh_tep_tin_id is { } anh ? [anh] : [];
+
+        // Ẩn bản đang cho PT xem trước khi đổi ảnh: ảnh mới không được hiện theo chế độ cũ, kể cả khi lưu lỗi giữa chừng.
+        if (cu is { che_do_xem_anh: CheDoXemAnh.cho_pt })
+        {
+            cu.che_do_xem_anh = CheDoXemAnh.rieng_tu;
+            await chiSos.DLUpdateAsync(cu, cancellationToken);
+        }
+
+        // Gắn trước khi lưu: tệp sai thì không có bản ghi dở.
+        // TODO(DB): gắn tệp và lưu số đo chưa chung transaction.
+        await fileLienKet.BLGanLaiAsync(
+            taiKhoanId, anhIds, doiTuong.Loai, doiTuong.Id, [MucDichAnh], doiTuong, cancellationToken);
+
+        chiSo.ngay_do = now;
+        chiSo.can_nang_kg = laCanNang ? Math.Round(dto.can_nang_kg!.Value, 2) : null;
+        chiSo.ghi_chu = string.IsNullOrWhiteSpace(dto.ghi_chu) ? null : dto.ghi_chu.Trim();
+        // Chỉ ảnh cơ thể chọn được người xem; ảnh cân nặng chưa có lựa chọn nên giữ riêng tư.
+        chiSo.che_do_xem_anh = !laCanNang && dto.che_do_xem_anh == nameof(CheDoXemAnh.cho_pt)
+            ? CheDoXemAnh.cho_pt
+            : CheDoXemAnh.rieng_tu;
+
+        if (cu is null)
+        {
+            // TODO(DB): chưa có ràng buộc duy nhất (thành viên, mục lịch, ngày); hai lần gửi cùng lúc ra hai dòng, màn lấy
+            //   dòng mới nhất.
+            await chiSos.DLInsertAsync(chiSo, cancellationToken);
+        }
+        else
+        {
+            await chiSos.DLUpdateAsync(chiSo, cancellationToken);
+        }
+
+        await fileLienKet.BLGoAsync(doiTuong, MucDichAnh, anhIds, cancellationToken);
+        return new ChiSoDaLuuDto(chiSo.Id);
+    }
+
+    /// <summary>
+    /// Đổi ai xem được ảnh của một lần ghi đã lưu, được cả khi lộ trình đã đóng. Có hiệu lực từ lần xin URL kế tiếp.
+    /// </summary>
+    /// <exception cref="NotFoundException">Không có số đo đó của người gọi, hoặc không phải ảnh cơ thể.</exception>
+    public async Task BLDoiCheDoXemAsync(Guid id, ChiSoCheDoXemDto dto, CancellationToken cancellationToken)
+    {
+        var taiKhoanId = TaiKhoanIdHienTai();
+        var chiSo = (await chiSos.DLFindByIdsAsync([id], cancellationToken)).FirstOrDefault();
+        // Số đo của người khác trả như không có, để không lộ sự tồn tại. Cân nặng không có lựa chọn người xem.
+        if (chiSo is null || chiSo.hoc_vien_id != taiKhoanId
+            || chiSo.lo_trinh_thanh_vien_id is null || chiSo.can_nang_kg is not null)
+        {
+            throw new NotFoundException("Không tìm thấy ảnh cơ thể.");
+        }
+
+        await cheDoXemValidator.ValidateOrThrowAsync(dto, cancellationToken);
+        chiSo.che_do_xem_anh = Enum.Parse<CheDoXemAnh>(dto.che_do_xem_anh);
+        await chiSos.DLUpdateAsync(chiSo, cancellationToken);
+    }
+
+    private async Task<ViecHomNay> LayViecHomNayAsync(
+        Guid loTrinhId, Guid lichNhiemVuId, Guid taiKhoanId, CancellationToken cancellationToken)
+    {
+        var loTrinh = await loTrinhs.DLGetByIdAsync(loTrinhId, cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy lộ trình.");
+        var thanhVien = truyCap.BLKiemTraDangThamGia(
+            loTrinh, await loTrinhs.DLFindThanhVienAsync([loTrinhId], cancellationToken), taiKhoanId);
+        var cacDong = await loTrinhs.DLFindLichAsync([loTrinhId], cancellationToken);
+        var dong = cacDong.FirstOrDefault(d => d.Id == lichNhiemVuId
+                && d.loai_nhiem_vu is LoaiNhiemVu.can_nang or LoaiNhiemVu.anh_co_the)
+            ?? throw new NotFoundException("Không tìm thấy nhiệm vụ cần ghi.");
+
+        var bayGio = timeProvider.GetUtcNow();
+        var homNay = LichNhiemVuCalculator.BLNgayVietNam(bayGio.UtcDateTime);
+        // Mọi số đo từ lúc lộ trình bắt đầu, lấy dư một ngày mỗi đầu vì lưu mốc UTC.
+        var daGhi = await chiSos.DLFindByThanhVienAsync(
+            [thanhVien.Id],
+            loTrinh.ngay_bat_dau.AddDays(-1).ToDateTime(TimeOnly.MinValue),
+            homNay.AddDays(2).ToDateTime(TimeOnly.MinValue),
+            cancellationToken);
+        var lich = LoTrinhService.Lich(loTrinh, cacDong);
+        var hoatDong = new HoatDongThanhVien(
+            thanhVien.ngay_bat_dau ?? DateTime.MaxValue.AddDays(-1), thanhVien.ngay_ket_thuc, [], daGhi);
+        var nhiemVu = LichNhiemVuCalculator.BLTinhNhiemVu(lich, hoatDong, homNay, bayGio)
+                .FirstOrDefault(n => n.dong_lich.Id == dong.Id)
+            ?? throw new BusinessRuleException("Hôm nay không phải ngày đến hạn.", BizErrorCodes.CheckInOutOfWindow);
+
+        var cungLoai = cacDong.Where(d => d.loai_nhiem_vu == dong.loai_nhiem_vu).Select(d => d.Id).ToHashSet();
+        return new ViecHomNay(loTrinh, thanhVien, dong, lich, homNay, daGhi, nhiemVu.ghi_nhan, cungLoai);
+    }
+
+    private async Task<ChiSoDto?> DtoAsync(
+        ViecHomNay viec, chi_so_co_the? chiSo, Guid taiKhoanId, CancellationToken cancellationToken)
+    {
+        if (chiSo is null)
+        {
+            return null;
+        }
+
+        var tepIds = await fileLienKet.BLLayTepAsync(DoiTuongTep(chiSo.Id), MucDichAnh, cancellationToken);
+        var urls = await fileUrls.BLLayUrlsAsync(taiKhoanId, tepIds, cancellationToken);
+        var anh = tepIds.Where(urls.ContainsKey).Select(a => new ChiSoAnhDto(a, urls[a].Url)).FirstOrDefault();
+        return new ChiSoDto(
+            chiSo.Id,
+            DateTime.SpecifyKind(chiSo.ngay_do, DateTimeKind.Utc),
+            LichNhiemVuCalculator.BLTinhTuan(viec.Lich, LichNhiemVuCalculator.BLNgayVietNam(chiSo.ngay_do)),
+            chiSo.can_nang_kg,
+            chiSo.ghi_chu,
+            anh,
+            chiSo.che_do_xem_anh.ToString());
+    }
+
+    private Guid TaiKhoanIdHienTai() => currentUser.UserId ?? throw new UnauthorizedException();
+
+    private static DoiTuongTep DoiTuongTep(Guid chiSoId) => new(nameof(LoaiDoiTuongTepTin.chi_so_co_the), chiSoId);
+
+    private sealed record ViecHomNay(
+        lo_trinh LoTrinh,
+        lo_trinh_thanh_vien ThanhVien,
+        lich_nhiem_vu Dong,
+        LichLoTrinh Lich,
+        DateOnly HomNay,
+        IReadOnlyList<chi_so_co_the> DaGhi,
+        chi_so_co_the? HomNayDaGhi,
+        IReadOnlySet<Guid> DongCungLoai);
+}
