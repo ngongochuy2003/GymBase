@@ -61,11 +61,11 @@ public sealed class InMemoryLoTrinhRepository(
         Task.FromResult(thanhViens.Find(thanhVien.Id)?.trang_thai == TrangThaiThanhVien.cho_chap_nhan
             && thanhViens.TryReplace(thanhVien));
 
-    public Task<bool> DLUpdateDongAsync(lo_trinh loTrinh, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<lo_trinh_thanh_vien>?> DLUpdateDongAsync(lo_trinh loTrinh, CancellationToken cancellationToken)
     {
         if (loTrinhs.Find(loTrinh.Id)?.trang_thai != TrangThaiLoTrinh.dang_hoat_dong || !loTrinhs.TryReplace(loTrinh))
         {
-            return Task.FromResult(false);
+            return Task.FromResult<IReadOnlyList<lo_trinh_thanh_vien>?>(null);
         }
 
         foreach (var nguoi in thanhViens.All().Where(t => t.lo_trinh_id == loTrinh.Id))
@@ -87,14 +87,20 @@ public sealed class InMemoryLoTrinhRepository(
             thanhViens.TryReplace(nguoi);
         }
 
-        return Task.FromResult(true);
+        return Task.FromResult<IReadOnlyList<lo_trinh_thanh_vien>?>(thanhViens.All()
+            .Where(t => t.lo_trinh_id == loTrinh.Id && t.trang_thai == TrangThaiThanhVien.da_ket_thuc)
+            .OrderBy(t => t.ngay_moi)
+            .ThenBy(t => t.Id)
+            .ToList());
     }
 
     public Task<IReadOnlyList<lo_trinh>> DLFindDangHoatDongKetThucTruocAsync(
         DateOnly ngay, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<lo_trinh>>(loTrinhs.All()
-            .Where(l => l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong && l.ngay_ket_thuc < ngay)
-            .ToList());
+        suCo.LoiKhiTimLoTrinhQuaHan
+            ? throw new InvalidOperationException("Database lỗi (giả lập).")
+            : Task.FromResult<IReadOnlyList<lo_trinh>>(loTrinhs.All()
+                .Where(l => l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong && l.ngay_ket_thuc < ngay)
+                .ToList());
 
     public Task<IReadOnlyList<lo_trinh>> DLFindByNguoiTaoAsync(
         Guid nguoiTaoId, TrangThaiLoTrinh? trangThai, DateOnly? tuNgay, DateOnly? denNgay, CancellationToken cancellationToken) =>
@@ -108,12 +114,20 @@ public sealed class InMemoryLoTrinhRepository(
             .ToList());
 
     public Task<IReadOnlyList<lo_trinh_thanh_vien>> DLFindThanhVienAsync(
-        IReadOnlyCollection<Guid> loTrinhIds, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<lo_trinh_thanh_vien>>(thanhViens.All()
+        IReadOnlyCollection<Guid> loTrinhIds, CancellationToken cancellationToken)
+    {
+        if (suCo.LoiKhiDocThanhVienSauDong
+            && loTrinhs.All().Any(l => loTrinhIds.Contains(l.Id) && l.trang_thai != TrangThaiLoTrinh.dang_hoat_dong))
+        {
+            throw new InvalidOperationException("Database lỗi (giả lập).");
+        }
+
+        return Task.FromResult<IReadOnlyList<lo_trinh_thanh_vien>>(thanhViens.All()
             .Where(t => loTrinhIds.Contains(t.lo_trinh_id))
             .OrderBy(t => t.ngay_moi)
             .ThenBy(t => t.Id)
             .ToList());
+    }
 
     public Task<IReadOnlyList<lich_nhiem_vu>> DLFindLichAsync(
         IReadOnlyCollection<Guid> loTrinhIds, CancellationToken cancellationToken) =>

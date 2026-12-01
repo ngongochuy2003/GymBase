@@ -13,6 +13,12 @@ public sealed class GiaLapSuCo
 
     public bool LoiKhiTaoChiSo { get; set; }
 
+    /// <summary>Đọc thành viên của lộ trình đã đóng thì database lỗi (mất kết nối ngay sau khi ghi việc đóng).</summary>
+    public bool LoiKhiDocThanhVienSauDong { get; set; }
+
+    /// <summary>Không đọc được danh sách lộ trình quá hạn, nên cả lượt job lỗi.</summary>
+    public bool LoiKhiTimLoTrinhQuaHan { get; set; }
+
     /// <summary>Gỡ tệp này khỏi đối tượng đang gắn thì database lỗi.</summary>
     public Guid? LoiKhiGoTep { get; set; }
 }

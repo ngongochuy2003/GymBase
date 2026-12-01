@@ -6,6 +6,7 @@ using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using GymBase.TestDoubles;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace GymBase.IntegrationTests;
 
@@ -220,6 +221,70 @@ public sealed partial class LoTrinhTests
 
         Assert.Equal(ngayDong, LoTrinhCua(tuTao).ngay_dong);
         Assert.Single(ThongBaoDong(_hocVien));
+    }
+
+    [Fact]
+    public async Task Doc_thanh_vien_loi_sau_khi_dong_tay_thi_van_dong_va_van_bao()
+    {
+        var id = await TaoId(_pt, _hocVien);
+        await TraLoi(_hocVien, id, "tham-gia");
+        Lay<GiaLapSuCo>().LoiKhiDocThanhVienSauDong = true;
+
+        Assert.Equal((HttpStatusCode.NoContent, null), await Dong(_pt, id));
+
+        Assert.Equal(TrangThaiLoTrinh.hoan_thanh, LoTrinhCua(id).trang_thai);
+        Assert.Single(ThongBaoDong(_hocVien));
+    }
+
+    [Fact]
+    public async Task Doc_thanh_vien_loi_sau_khi_job_dong_thi_van_bao()
+    {
+        var id = await TaoId(_pt, _hocVien);
+        await TraLoi(_hocVien, id, "tham-gia");
+        Lay<GiaLapSuCo>().LoiKhiDocThanhVienSauDong = true;
+
+        await ChayJob(HomNay.AddDays(28));
+
+        Assert.Equal(TrangThaiLoTrinh.hoan_thanh, LoTrinhCua(id).trang_thai);
+        Assert.Single(ThongBaoDong(_hocVien));
+    }
+
+    // Chạy worker thật tới khi nó hẹn giờ cho lượt sau, trả khoảng hẹn đó.
+    private async Task<TimeSpan> KhoangHenSauMotLuot(DateTimeOffset bayGio)
+    {
+        var dongHo = new DongHoHenGio(bayGio);
+        using var worker = new DongLoTrinhWorker(
+            _app.Services.GetRequiredService<IServiceScopeFactory>(), dongHo, NullLogger<DongLoTrinhWorker>.Instance);
+        await worker.StartAsync(CancellationToken.None);
+        var khoang = await dongHo.KhoangHen.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await worker.StopAsync(CancellationToken.None);
+        return khoang;
+    }
+
+    // Đồng hồ đứng yên, ghi lại khoảng hẹn đầu tiên và không bao giờ đánh thức.
+    private sealed class DongHoHenGio(DateTimeOffset bayGio) : TimeProvider
+    {
+        public TaskCompletionSource<TimeSpan> KhoangHen { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override DateTimeOffset GetUtcNow() => bayGio;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            KhoangHen.TrySetResult(dueTime);
+            return System.CreateTimer(callback, state, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 65)]
+    [InlineData(true, 5)]
+    public async Task Worker_hen_toi_0005_hom_sau_luot_loi_thi_thu_lai_sau_5_phut(bool loi, int soPhut)
+    {
+        Lay<GiaLapSuCo>().LoiKhiTimLoTrinhQuaHan = loi;
+
+        var khoang = await KhoangHenSauMotLuot(new DateTimeOffset(2026, 12, 2, 23, 0, 0, TimeSpan.FromHours(7)));
+
+        Assert.Equal(TimeSpan.FromMinutes(soPhut), khoang);
     }
 
     [Fact]

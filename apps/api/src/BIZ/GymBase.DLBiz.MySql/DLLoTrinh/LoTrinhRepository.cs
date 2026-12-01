@@ -61,11 +61,11 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
                     .SetProperty(t => t.nguoi_chinh_sua, thanhVien.nguoi_chinh_sua),
                 cancellationToken) > 0;
 
-    public Task<bool> DLUpdateDongAsync(lo_trinh loTrinh, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<lo_trinh_thanh_vien>?> DLUpdateDongAsync(lo_trinh loTrinh, CancellationToken cancellationToken)
     {
         // EnableRetryOnFailure: transaction phải nằm trong execution strategy (xem HoSoNguoiDungRepository).
         var strategy = db.Database.CreateExecutionStrategy();
-        return strategy.ExecuteAsync(async () =>
+        return strategy.ExecuteAsync<IReadOnlyList<lo_trinh_thanh_vien>?>(async () =>
         {
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -83,7 +83,7 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
                     cancellationToken) > 0;
             if (!daDong)
             {
-                return false;
+                return null;
             }
 
             // Hủy lời mời trước: ai chấp nhận chen vào giữa hai lệnh thì lệnh sau vẫn chuyển họ sang đã kết thúc.
@@ -104,9 +104,15 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
                         .SetProperty(t => t.ngay_chinh_sua, loTrinh.ngay_chinh_sua)
                         .SetProperty(t => t.nguoi_chinh_sua, loTrinh.nguoi_chinh_sua),
                     cancellationToken);
+            var daKetThuc = await db.Set<lo_trinh_thanh_vien>()
+                .AsNoTracking()
+                .Where(t => t.lo_trinh_id == loTrinh.Id && t.trang_thai == TrangThaiThanhVien.da_ket_thuc)
+                .OrderBy(t => t.ngay_moi)
+                .ThenBy(t => t.Id)
+                .ToListAsync(cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
-            return true;
+            return daKetThuc;
         });
     }
 

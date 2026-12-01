@@ -77,22 +77,40 @@ public sealed class DongLoTrinhService(
         return (luot > bayGio ? luot : luot.AddDays(1)) - bayGio;
     }
 
-    private async Task<bool> DongAsync(
-        lo_trinh loTrinh, TrangThaiLoTrinh ketQua, string lyDo, Guid? nguoiDongId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Ghi việc đóng lộ trình, dùng chung cho mọi đường đóng. Trả các thành viên đã kết thúc để báo; null là lộ trình đã
+    /// được đóng trước đó nên không ghi gì.
+    /// </summary>
+    internal static Task<IReadOnlyList<lo_trinh_thanh_vien>?> GhiDongAsync(
+        ILoTrinhRepository loTrinhs,
+        lo_trinh loTrinh,
+        TrangThaiLoTrinh ketQua,
+        string lyDo,
+        Guid? nguoiDongId,
+        string? tenNguoiSua,
+        DateTime now,
+        CancellationToken cancellationToken)
     {
-        var now = timeProvider.GetUtcNow().UtcDateTime;
         loTrinh.trang_thai = ketQua;
         loTrinh.ly_do_dong = lyDo;
         loTrinh.nguoi_dong_id = nguoiDongId;
         loTrinh.ngay_dong = now;
-        loTrinh.MarkUpdated(currentUser.UserName, now);
-        if (!await loTrinhs.DLUpdateDongAsync(loTrinh, cancellationToken))
+        loTrinh.MarkUpdated(tenNguoiSua, now);
+        return loTrinhs.DLUpdateDongAsync(loTrinh, cancellationToken);
+    }
+
+    private async Task<bool> DongAsync(
+        lo_trinh loTrinh, TrangThaiLoTrinh ketQua, string lyDo, Guid? nguoiDongId, CancellationToken cancellationToken)
+    {
+        var daKetThuc = await GhiDongAsync(
+            loTrinhs, loTrinh, ketQua, lyDo, nguoiDongId, currentUser.UserName, timeProvider.GetUtcNow().UtcDateTime,
+            cancellationToken);
+        if (daKetThuc is null)
         {
             return false;
         }
 
-        // Đọc sau khi đóng: người vừa chấp nhận ngay trước lúc đóng cũng được báo.
-        await thongBao.BLBaoDongAsync(loTrinh, await loTrinhs.DLFindThanhVienAsync([loTrinh.Id], CancellationToken.None));
+        await thongBao.BLBaoDongAsync(loTrinh, daKetThuc);
         return true;
     }
 

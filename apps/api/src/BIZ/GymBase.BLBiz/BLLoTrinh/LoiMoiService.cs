@@ -78,12 +78,10 @@ public sealed class LoiMoiService(
             return;
         }
 
-        loTrinh.trang_thai = TrangThaiLoTrinh.that_bai;
-        loTrinh.ly_do_dong = LyDoKhongConHocVien;
-        loTrinh.nguoi_dong_id = null;
-        loTrinh.ngay_dong = now;
-        loTrinh.MarkUpdated(currentUser.UserName, now);
-        if (await loTrinhs.DLUpdateDongAsync(loTrinh, CancellationToken.None))
+        var daDong = await DongLoTrinhService.GhiDongAsync(
+            loTrinhs, loTrinh, TrangThaiLoTrinh.that_bai, LyDoKhongConHocVien, null, currentUser.UserName, now,
+            CancellationToken.None);
+        if (daDong is not null)
         {
             await thongBao.BLBaoTuDongAsync(loTrinh);
         }
