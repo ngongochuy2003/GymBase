@@ -517,7 +517,7 @@ public sealed class LoTrinhService(
 
     private static int SoTuan(lo_trinh l) => (NgayKetThuc(l).DayNumber - l.ngay_bat_dau.DayNumber + 7) / 7;
 
-    private static LichLoTrinh Lich(lo_trinh l, IReadOnlyCollection<lich_nhiem_vu> cacDong) =>
+    internal static LichLoTrinh Lich(lo_trinh l, IReadOnlyCollection<lich_nhiem_vu> cacDong) =>
         new(l.ngay_bat_dau, NgayKetThuc(l), l.ngay_dong, cacDong);
 
     private static int TienDo(lo_trinh l, DateTimeOffset bayGio) =>

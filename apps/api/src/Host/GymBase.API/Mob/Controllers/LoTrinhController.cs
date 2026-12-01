@@ -10,7 +10,10 @@ namespace GymBase.API.Mob.Controllers;
 [Authorize]
 [Route("lo-trinh")]
 public sealed class LoTrinhController(
-    LoTrinhService loTrinhService, LoTrinhNhapService nhapService, LoiMoiService loiMoiService) : BaseApiController
+    LoTrinhService loTrinhService,
+    LoTrinhNhapService nhapService,
+    LoiMoiService loiMoiService,
+    NhiemVuService nhiemVuService) : BaseApiController
 {
     [HttpGet("nhap")]
     public async Task<ActionResult<LoTrinhNhapDto>> XemNhap(CancellationToken cancellationToken) =>
@@ -68,6 +71,15 @@ public sealed class LoTrinhController(
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<LoTrinhChiTietDto>> Xem(Guid id, CancellationToken cancellationToken) =>
         Ok(await loTrinhService.BLXemLoTrinhAsync(id, cancellationToken));
+
+    /// <summary><c>tu_ngay</c> (<c>yyyy-MM-dd</c>, mặc định hôm nay) và <c>so_ngay</c> (1 đến 31, mặc định 1).</summary>
+    [HttpGet("{id:guid}/nhiem-vu")]
+    public async Task<ActionResult<NhiemVuDanhSachDto>> XemNhiemVu(
+        Guid id,
+        [FromQuery(Name = "tu_ngay")] string? tuNgay,
+        [FromQuery(Name = "so_ngay")] int? soNgay,
+        CancellationToken cancellationToken) =>
+        Ok(await nhiemVuService.BLLayNhiemVuAsync(id, tuNgay, soNgay, cancellationToken));
 
     [HttpGet("{id:guid}/ke-hoach")]
     public async Task<ActionResult<KeHoachDto>> XemKeHoach(Guid id, CancellationToken cancellationToken) =>
