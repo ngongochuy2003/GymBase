@@ -22,6 +22,22 @@ public sealed class DanhGiaCheckInValidator : AppValidator<DanhGiaCheckInDto>
     }
 }
 
+/// <summary>Một lần duyệt nhiều: có ít nhất một bản, mỗi bản một dòng.</summary>
+public sealed class DuyetNhieuCheckInValidator : AppValidator<DuyetNhieuCheckInDto>
+{
+    public const int ToiDa = 100;
+
+    public DuyetNhieuCheckInValidator()
+    {
+        RuleFor(x => x.cac_check_in)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty().WithMessage("Chọn ít nhất một check-in.")
+            .Must(ds => ds.Count <= ToiDa).WithMessage($"Duyệt tối đa {ToiDa} check-in một lần.")
+            .Must(ds => ds.All(b => b is not null) && ds.DistinctBy(b => b.id).Count() == ds.Count)
+            .WithMessage("Danh sách có check-in trùng hoặc để trống.");
+    }
+}
+
 /// <summary>
 /// Giới hạn chung của nội dung check-in. Kết quả, số ảnh và bài tập phụ thuộc loại nhiệm vụ nên
 /// <see cref="CheckInService"/> kiểm sau khi đọc mục lịch.

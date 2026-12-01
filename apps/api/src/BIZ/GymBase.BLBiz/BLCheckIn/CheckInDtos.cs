@@ -44,6 +44,18 @@ public sealed record CheckInDanhGiaDto(string ten_nguoi_danh_gia, string? nhan_x
 /// </summary>
 public sealed record DanhGiaCheckInDto(string trang_thai, int phien_ban, string? nhan_xet = null);
 
+/// <summary>Một bản trong lần duyệt nhiều; <c>phien_ban</c> là phiên bản PT đang xem.</summary>
+public sealed record CheckInPhienBanDto(Guid id, int phien_ban);
+
+/// <summary>Các bản PT duyệt một lần. Chỉ để duyệt; yêu cầu bổ sung gửi từng bản kèm nhận xét.</summary>
+public sealed record DuyetNhieuCheckInDto(List<CheckInPhienBanDto> cac_check_in);
+
+/// <summary>Bản không ghi; <c>ly_do</c> là mã lỗi mà đánh giá riêng bản đó sẽ nhận.</summary>
+public sealed record CheckInBoQuaDto(Guid id, string ly_do);
+
+/// <summary>Kết quả duyệt nhiều bản, theo thứ tự đã gửi lên.</summary>
+public sealed record CheckInDuyetNhieuDto(IReadOnlyList<Guid> da_duyet, IReadOnlyList<CheckInBoQuaDto> bo_qua);
+
 /// <summary>Một dòng của hàng chờ duyệt. <c>ngay</c> theo giờ Việt Nam, <c>gui_luc</c> là UTC.</summary>
 public sealed record CheckInChoDuyetDto(
     Guid id,
@@ -55,7 +67,9 @@ public sealed record CheckInChoDuyetDto(
     DateOnly ngay,
     DateTime gui_luc,
     string ket_qua,
-    int phien_ban);
+    int phien_ban,
+    string? ghi_chu,
+    IReadOnlyList<CheckInAnhDto> anh);
 
 /// <summary>
 /// Một check-in đã gửi. <c>loai</c> là <c>bua_an</c> hoặc <c>buoi_tap</c>; <c>ngay</c> theo giờ Việt Nam, <c>gui_luc</c> là

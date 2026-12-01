@@ -23,6 +23,11 @@ public sealed class CheckInController(CheckInService checkInService, DanhGiaChec
         CancellationToken cancellationToken) =>
         Ok(await danhGiaService.BLLayCheckInChoDuyetAsync(loTrinhId, request, cancellationToken));
 
+    [HttpPost("duyet-nhieu")]
+    public async Task<ActionResult<CheckInDuyetNhieuDto>> DuyetNhieu(
+        [FromBody] DuyetNhieuCheckInDto dto, CancellationToken cancellationToken) =>
+        Ok(await danhGiaService.BLDuyetNhieuCheckInAsync(dto, cancellationToken));
+
     [HttpPost("{id:guid}/danh-gia")]
     public async Task<ActionResult<CheckInDaLuuDto>> DanhGia(
         Guid id, [FromBody] DanhGiaCheckInDto dto, CancellationToken cancellationToken) =>

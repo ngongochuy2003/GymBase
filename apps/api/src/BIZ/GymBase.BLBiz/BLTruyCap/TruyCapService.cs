@@ -4,7 +4,7 @@ using GymBase.Entities.Biz;
 
 namespace GymBase.BLBiz.BLTruyCap;
 
-// TODO(PT): ảnh cơ thể "Chỉ mình tôi" và quyền đọc chỉ số, tiến độ khi có API của chúng (issue #53 đến #55).
+// TODO(PT): ảnh cơ thể "Chỉ mình tôi" và quyền đọc chỉ số, tiến độ khi có API của chúng (issue #54, #55).
 /// <summary>
 /// Quyền trên từng bản ghi: PT đã xác minh, người quản lý lộ trình và quyền đọc dữ liệu của học viên trong lộ trình.
 /// Hàm nhận id người gọi từ nơi tin được (token, bản ghi trong DB), không bao giờ từ body request.

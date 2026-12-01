@@ -67,6 +67,22 @@ public sealed partial class LoTrinhTests
     }
 
     [Fact]
+    public async Task Hang_cho_kem_anh_va_ghi_chu_de_duyet_nhanh()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var anh = TaoAnhCheckIn(_hocVien);
+        await GuiDuoc(
+            _hocVien, id, NoiDung(Dong(id, LoaiNhiemVu.bua_an), "da_an", "Ăn đủ", [anh]), GioVietNam(ThuHai, 7));
+
+        var muc = (await HangCho(_pt)).GetProperty("data")[0];
+
+        Assert.Equal("Ăn đủ", Chu(muc, "ghi_chu"));
+        var anhTrongHang = Assert.Single(muc.GetProperty("anh").EnumerateArray());
+        Assert.Equal(anh, anhTrongHang.GetProperty("tep_tin_id").GetGuid());
+        Assert.False(string.IsNullOrEmpty(Chu(anhTrongHang, "url")));
+    }
+
+    [Fact]
     public async Task Hang_cho_khong_co_lo_trinh_tu_tao_lo_trinh_da_dong_va_ban_da_danh_gia()
     {
         var tuTao = await TaoTuThuHai(_pt, _pt);

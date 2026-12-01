@@ -11,6 +11,7 @@ using GymBase.DLBiz.Contract.DLLoTrinh;
 using GymBase.DLBiz.Contract.DLNhatKyHoatDong;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
+using GymBase.ModuleContracts.TepTin;
 
 namespace GymBase.BLBiz.BLCheckIn;
 
@@ -23,6 +24,8 @@ public sealed class DanhGiaCheckInService(
     TruyCapService truyCap,
     LoTrinhThongBaoService thongBao,
     IValidator<DanhGiaCheckInDto> validator,
+    IValidator<DuyetNhieuCheckInDto> duyetNhieuValidator,
+    IFileUrlProvider fileUrls,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
 {
@@ -61,6 +64,10 @@ public sealed class DanhGiaCheckInService(
         var nguoi = await nguoiLoTrinh.BLLayNguoiAsync(
             taiKhoanId, cacNhatKy.Select(n => n.hoc_vien_id), cancellationToken);
 
+        var noiDung = cacNhatKy.ToDictionary(n => n.Id, CheckInService.Doc);
+        var urls = await fileUrls.BLLayUrlsAsync(
+            taiKhoanId, noiDung.Values.SelectMany(c => c.anh_tep_tin_ids).Distinct().ToList(), cancellationToken);
+
         var dong = cacNhatKy.Select(n =>
         {
             var loTrinh = theoId[thanhVien[n.lo_trinh_thanh_vien_id!.Value]];
@@ -70,11 +77,16 @@ public sealed class DanhGiaCheckInService(
                 loTrinh.ten_lo_trinh,
                 nguoi[n.hoc_vien_id],
                 CheckInService.Loai(n).ToString(),
-                CheckInService.Doc(n).tieu_de,
+                noiDung[n.Id].tieu_de,
                 n.ngay_hoat_dong,
                 DateTime.SpecifyKind(n.thoi_gian_thuc_hien, DateTimeKind.Utc),
                 n.ket_qua!.Value.ToString(),
-                n.phien_ban);
+                n.phien_ban,
+                n.noi_dung,
+                noiDung[n.Id].anh_tep_tin_ids
+                    .Where(urls.ContainsKey)
+                    .Select(a => new CheckInAnhDto(a, urls[a].Url))
+                    .ToList());
         }).ToList();
         return new PagingResult<CheckInChoDuyetDto>(dong, trang.page, trang.page_size, tong);
     }
@@ -93,64 +105,145 @@ public sealed class DanhGiaCheckInService(
     {
         var taiKhoanId = TaiKhoanIdHienTai();
         var (nhatKy, loTrinh) = await checkIns.LayCheckInAsync(id, cancellationToken);
-        if (loTrinh.pt_id != taiKhoanId)
-        {
-            throw new ForbiddenException("Chỉ PT phụ trách lộ trình đánh giá được check-in.");
-        }
-
+        KiemTraPtPhuTrach(loTrinh, taiKhoanId);
         await validator.ValidateOrThrowAsync(dto, cancellationToken);
-        if (loTrinh.trang_thai != TrangThaiLoTrinh.dang_hoat_dong)
+        if (LyDoKhongDanhGiaDuoc(loTrinh, nhatKy, dto.phien_ban) is { } lyDo)
         {
-            throw new BusinessRuleException("Lộ trình đã đóng nên không đánh giá được nữa.", BizErrorCodes.RoadmapClosed);
+            throw LoiDanhGia(lyDo);
         }
 
-        KiemTraConDanhGiaDuoc(nhatKy, dto.phien_ban);
+        var trangThai = Enum.Parse<TrangThaiNhatKy>(dto.trang_thai);
+        var sau = await GhiDanhGiaAsync(loTrinh, nhatKy, trangThai, dto.nhan_xet, cancellationToken);
+        if (sau is null)
+        {
+            // Học viên vừa sửa, hoặc một request khác đã đánh giá trước: đọc lại để trả đúng mã.
+            if (LyDoKhongDanhGiaDuoc(loTrinh, await DocLaiAsync(id, cancellationToken), dto.phien_ban) is { } lyDoMoi)
+            {
+                throw LoiDanhGia(lyDoMoi);
+            }
 
+            throw new ConcurrencyException("Check-in vừa thay đổi. Vui lòng tải lại.");
+        }
+
+        return new CheckInDaLuuDto(sau.Id, sau.trang_thai.ToString());
+    }
+
+    /// <summary>
+    /// Duyệt nhiều check-in, mỗi bản đúng phiên bản PT đang xem. Bản học viên vừa sửa, đã được đánh giá hoặc thuộc lộ trình đã
+    /// đóng thì bỏ qua và trả về; các bản còn lại vẫn duyệt. Mỗi bản ghi và báo học viên như đánh giá riêng.
+    /// </summary>
+    /// <exception cref="ForbiddenException">Có bản mà người gọi không phải PT phụ trách; không bản nào được ghi.</exception>
+    /// <exception cref="NotFoundException">Có bản không tồn tại; không bản nào được ghi.</exception>
+    public async Task<CheckInDuyetNhieuDto> BLDuyetNhieuCheckInAsync(
+        DuyetNhieuCheckInDto dto, CancellationToken cancellationToken)
+    {
+        var taiKhoanId = TaiKhoanIdHienTai();
+        await duyetNhieuValidator.ValidateOrThrowAsync(dto, cancellationToken);
+
+        // Kiểm quyền hết danh sách trước khi ghi bản đầu tiên.
+        var cacBan = new List<(nhat_ky_hoat_dong NhatKy, lo_trinh LoTrinh, int PhienBan)>();
+        foreach (var ban in dto.cac_check_in)
+        {
+            var (nhatKy, loTrinh) = await checkIns.LayCheckInAsync(ban.id, cancellationToken);
+            KiemTraPtPhuTrach(loTrinh, taiKhoanId);
+            cacBan.Add((nhatKy, loTrinh, ban.phien_ban));
+        }
+
+        var daDuyet = new List<Guid>();
+        var boQua = new List<CheckInBoQuaDto>();
+        foreach (var (nhatKy, loTrinh, phienBan) in cacBan)
+        {
+            var lyDo = LyDoKhongDanhGiaDuoc(loTrinh, nhatKy, phienBan);
+            if (lyDo is null
+                && await GhiDanhGiaAsync(loTrinh, nhatKy, TrangThaiNhatKy.dat, null, cancellationToken) is null)
+            {
+                lyDo = LyDoKhongDanhGiaDuoc(loTrinh, await DocLaiAsync(nhatKy.Id, cancellationToken), phienBan)
+                    ?? BizErrorCodes.CheckInChanged;
+            }
+
+            if (lyDo is null)
+            {
+                daDuyet.Add(nhatKy.Id);
+            }
+            else
+            {
+                boQua.Add(new CheckInBoQuaDto(nhatKy.Id, lyDo));
+            }
+        }
+
+        return new CheckInDuyetNhieuDto(daDuyet, boQua);
+    }
+
+    // Ghi đánh giá và lịch sử lên đúng bản đã đọc rồi báo học viên; null là bản trong database đã đổi nên không ghi.
+    private async Task<nhat_ky_hoat_dong?> GhiDanhGiaAsync(
+        lo_trinh loTrinh,
+        nhat_ky_hoat_dong banDaDoc,
+        TrangThaiNhatKy trangThai,
+        string? nhanXet,
+        CancellationToken cancellationToken)
+    {
+        var taiKhoanId = TaiKhoanIdHienTai();
         // Giữ bản đã đọc nguyên vẹn làm điều kiện ghi.
-        var sau = await DocLaiAsync(id, cancellationToken);
+        var sau = await DocLaiAsync(banDaDoc.Id, cancellationToken);
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        sau.trang_thai = Enum.Parse<TrangThaiNhatKy>(dto.trang_thai);
-        sau.nhan_xet = string.IsNullOrWhiteSpace(dto.nhan_xet) ? null : dto.nhan_xet.Trim();
+        sau.trang_thai = trangThai;
+        sau.nhan_xet = string.IsNullOrWhiteSpace(nhanXet) ? null : nhanXet.Trim();
         sau.nguoi_danh_gia_id = taiKhoanId;
         sau.ngay_danh_gia = now;
         sau.MarkUpdated(currentUser.UserName, now);
         var lichSu = new lich_su_chinh_sua
         {
             loai_doi_tuong = LoaiDoiTuongLichSu.nhat_ky_hoat_dong,
-            doi_tuong_id = nhatKy.Id,
+            doi_tuong_id = banDaDoc.Id,
             hanh_dong = HanhDongLichSu.danh_gia,
             nguoi_thuc_hien_id = taiKhoanId,
-            du_lieu_truoc = DuLieuLichSu(nhatKy),
+            du_lieu_truoc = DuLieuLichSu(banDaDoc),
             du_lieu_sau = DuLieuLichSu(sau),
             ngay_thuc_hien = now,
         };
 
-        if (!await nhatKys.DLUpdateAsync(sau, nhatKy, lichSu, cancellationToken))
+        if (!await nhatKys.DLUpdateAsync(sau, banDaDoc, lichSu, cancellationToken))
         {
-            // Học viên vừa sửa, hoặc một request khác đã đánh giá trước: đọc lại để trả đúng mã.
-            KiemTraConDanhGiaDuoc(await DocLaiAsync(id, cancellationToken), dto.phien_ban);
-            throw new ConcurrencyException("Check-in vừa thay đổi. Vui lòng tải lại.");
+            return null;
         }
 
         await thongBao.BLBaoDanhGiaAsync(loTrinh, sau, CheckInService.Doc(sau).tieu_de);
-        return new CheckInDaLuuDto(sau.Id, sau.trang_thai.ToString());
+        return sau;
+    }
+
+    private static void KiemTraPtPhuTrach(lo_trinh loTrinh, Guid taiKhoanId)
+    {
+        if (loTrinh.pt_id != taiKhoanId)
+        {
+            throw new ForbiddenException("Chỉ PT phụ trách lộ trình đánh giá được check-in.");
+        }
     }
 
     // TODO(ROUTE): chưa mở lại được bản đã duyệt bằng "Yêu cầu bổ sung" (adr.md, N13), tạm bỏ qua; vì vậy câu "nhắn PT để
     //   mở lại" ở HV-05 chưa làm được.
-    private static void KiemTraConDanhGiaDuoc(nhat_ky_hoat_dong nhatKy, int phienBanDaXem)
+    private static string? LyDoKhongDanhGiaDuoc(lo_trinh loTrinh, nhat_ky_hoat_dong nhatKy, int phienBanDaXem)
     {
-        if (nhatKy.trang_thai != TrangThaiNhatKy.cho_kiem_tra)
+        if (loTrinh.trang_thai != TrangThaiLoTrinh.dang_hoat_dong)
         {
-            throw new BusinessRuleException("Check-in này đã được đánh giá.", BizErrorCodes.CheckInReviewed);
+            return BizErrorCodes.RoadmapClosed;
         }
 
-        if (nhatKy.phien_ban != phienBanDaXem)
+        if (nhatKy.trang_thai != TrangThaiNhatKy.cho_kiem_tra)
         {
-            throw new BusinessRuleException(
-                "Học viên vừa sửa check-in này. Hãy xem lại nội dung mới rồi đánh giá.", BizErrorCodes.CheckInChanged);
+            return BizErrorCodes.CheckInReviewed;
         }
+
+        return nhatKy.phien_ban != phienBanDaXem ? BizErrorCodes.CheckInChanged : null;
     }
+
+    private static BusinessRuleException LoiDanhGia(string ma) => new(
+        ma switch
+        {
+            BizErrorCodes.RoadmapClosed => "Lộ trình đã đóng nên không đánh giá được nữa.",
+            BizErrorCodes.CheckInReviewed => "Check-in này đã được đánh giá.",
+            _ => "Học viên vừa sửa check-in này. Hãy xem lại nội dung mới rồi đánh giá.",
+        },
+        ma);
 
     private async Task<nhat_ky_hoat_dong> DocLaiAsync(Guid id, CancellationToken cancellationToken) =>
         (await nhatKys.DLFindByIdsAsync([id], cancellationToken)).Single();
