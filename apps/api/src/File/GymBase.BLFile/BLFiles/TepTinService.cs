@@ -203,7 +203,7 @@ public sealed class TepTinService(
             }
             else
             {
-                // TODO(FILE): thêm IFileTruyCapPolicy cho check_in, ảnh cơ thể (chủ chọn chia sẻ PT) khi nối API lộ trình.
+                // TODO(FILE): thêm IFileTruyCapPolicy cho ảnh cơ thể (chủ chọn chia sẻ PT) khi nối API ghi chỉ số.
                 duocXem.UnionWith(nhom.Where(t => t.che_do_truy_cap == CheDoTruyCap.cong_khai).Select(t => t.Id));
             }
         }

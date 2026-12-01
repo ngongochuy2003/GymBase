@@ -33,6 +33,7 @@ public sealed class CheckInService(
     /// <summary>Mục đích upload của ảnh check-in.</summary>
     private const string MucDichAnh = "check_in";
 
+    private const string DaGui = "Bạn đã gửi check-in cho nhiệm vụ này rồi.";
     private const int AnhBuaAnToiDa = 3;
     private const int AnhBuoiTapToiDa = 1;
 
@@ -67,7 +68,7 @@ public sealed class CheckInService(
         if ((await nhatKys.DLFindByThanhVienAsync([thanhVien.Id], homNay, homNay, cancellationToken))
             .Any(n => n.lich_nhiem_vu_id == dong.Id))
         {
-            throw new ConflictException("Bạn đã gửi check-in cho nhiệm vụ này rồi.");
+            throw new ConflictException(DaGui);
         }
 
         var hoatDong = new HoatDongThanhVien(thanhVien.ngay_bat_dau ?? DateTime.MaxValue.AddDays(-1), thanhVien.ngay_ket_thuc, [], []);
@@ -94,16 +95,27 @@ public sealed class CheckInService(
         };
         nhatKy.MarkCreated(currentUser.UserName, bayGio.UtcDateTime);
 
-        // Gắn ảnh trước khi lưu để tệp sai thì không tạo check-in dở.
-        var doiTuong = DoiTuongTep(nhatKy.Id);
-        await fileLienKet.BLGanAsync(taiKhoanId, anhIds, doiTuong.Loai, doiTuong.Id, [MucDichAnh], cancellationToken);
+        // Lưu trước rồi mới gắn ảnh (khác các đối tượng khác): ràng buộc duy nhất chọn request thắng khi gửi trùng cùng lúc,
+        // request thua mà đã gắn thì lúc gỡ sẽ giật mất ảnh của bản thắng.
+        // TODO(DB): lưu nhật ký và gắn tệp chưa chung transaction; app tắt giữa hai bước thì check-in thiếu ảnh.
         try
         {
             await nhatKys.DLInsertAsync(nhatKy, cancellationToken);
         }
+        catch (ConflictException)
+        {
+            throw new ConflictException(DaGui);
+        }
+
+        var doiTuong = DoiTuongTep(nhatKy.Id);
+        try
+        {
+            await fileLienKet.BLGanAsync(taiKhoanId, anhIds, doiTuong.Loai, doiTuong.Id, [MucDichAnh], cancellationToken);
+        }
         catch
         {
-            await fileLienKet.BLGoAsync(doiTuong, MucDichAnh, [], CancellationToken.None);
+            // Tệp sai thì không để lại check-in dở.
+            await nhatKys.DLDeleteAsync(nhatKy.Id, CancellationToken.None);
             throw;
         }
 
@@ -175,9 +187,11 @@ public sealed class CheckInService(
         }
         finally
         {
-            // Ghi được thì gỡ ảnh bị bỏ, không thì gỡ ảnh vừa thêm.
-            await fileLienKet.BLGoAsync(
-                doiTuong, MucDichAnh, daGhi ? anhIds : cu.anh_tep_tin_ids, CancellationToken.None);
+            // Giữ đúng ảnh của bản đang nằm trong database: của lần sửa này, hoặc của request đã ghi trước. Ảnh còn lại gỡ ra.
+            var giuLai = daGhi
+                ? anhIds
+                : Doc((await nhatKys.DLFindByIdsAsync([id], CancellationToken.None)).Single()).anh_tep_tin_ids;
+            await fileLienKet.BLGoAsync(doiTuong, MucDichAnh, giuLai, CancellationToken.None);
         }
 
         return daGhi

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { uploadMultipartFile } from '@/shared/file/file-uploader';
 import {
@@ -120,13 +120,17 @@ export type YeuCauCheckIn = {
 /** Tải ảnh mới lên rồi gửi check-in, hoặc sửa check-in đã gửi. */
 export function useLuuCheckIn(du: FormCheckIn<unknown>) {
   const client = useQueryClient();
-  // Ảnh đã tải lên của form này, để bấm gửi lại không tải trùng.
+  // Đường dẫn ảnh trên form sang `file_id`: ảnh đã gửi và ảnh đã tải lên, để bấm gửi lại không tải trùng. URL của ảnh đã
+  // gửi được ký mới mỗi lần tải lại, nên phải nhớ cả URL form đang giữ.
   const daTai = useRef(new Map<string, string>());
+  useEffect(() => {
+    du.daGui?.anh.forEach((a) => daTai.current.set(a.url, a.tep_tin_id));
+  }, [du.daGui]);
   return useMutation({
     mutationFn: async ({ ketQua, ghiChu, anh, baiTapXong }: YeuCauCheckIn) => {
       const anhIds: string[] = [];
       for (const uri of anh) {
-        let id = du.daGui?.anh.find((a) => a.url === uri)?.tep_tin_id ?? daTai.current.get(uri);
+        let id = daTai.current.get(uri);
         if (!id) {
           id = (await uploadMultipartFile(uri, 'check_in')).file_id;
           daTai.current.set(uri, id);

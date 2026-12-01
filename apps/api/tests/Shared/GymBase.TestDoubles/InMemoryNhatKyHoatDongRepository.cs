@@ -6,7 +6,7 @@ namespace GymBase.TestDoubles;
 
 /// <summary>Repository nhật ký hoạt động giả cho test, chặn trùng như ràng buộc duy nhất của database.</summary>
 public sealed class InMemoryNhatKyHoatDongRepository(
-    InMemoryStore<nhat_ky_hoat_dong> store, InMemoryStore<lich_su_chinh_sua> lichSus)
+    InMemoryStore<nhat_ky_hoat_dong> store, InMemoryStore<lich_su_chinh_sua> lichSus, GiaLapSuCo suCo)
     : INhatKyHoatDongRepository
 {
     public Task<IReadOnlyList<nhat_ky_hoat_dong>> DLFindByThanhVienAsync(
@@ -22,7 +22,7 @@ public sealed class InMemoryNhatKyHoatDongRepository(
 
     public Task DLInsertAsync(nhat_ky_hoat_dong nhatKy, CancellationToken cancellationToken)
     {
-        if (store.All().Any(n => n.lo_trinh_thanh_vien_id == nhatKy.lo_trinh_thanh_vien_id
+        if (suCo.CheckInTrungLucGhi || store.All().Any(n => n.lo_trinh_thanh_vien_id == nhatKy.lo_trinh_thanh_vien_id
             && n.lich_nhiem_vu_id == nhatKy.lich_nhiem_vu_id && n.ngay_hoat_dong == nhatKy.ngay_hoat_dong))
         {
             throw new ConflictException();
@@ -32,9 +32,22 @@ public sealed class InMemoryNhatKyHoatDongRepository(
         return Task.CompletedTask;
     }
 
+    public Task DLDeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        store.TryRemove(id);
+        return Task.CompletedTask;
+    }
+
     public Task<bool> DLUpdateAsync(
         nhat_ky_hoat_dong nhatKy, nhat_ky_hoat_dong banDaDoc, lich_su_chinh_sua lichSu, CancellationToken cancellationToken)
     {
+        if (suCo.SuaCheckInChenNgang is { } chenNgang)
+        {
+            suCo.SuaCheckInChenNgang = null;
+            chenNgang();
+            return Task.FromResult(false);
+        }
+
         var hienTai = store.Find(nhatKy.Id);
         if (hienTai is null || hienTai.phien_ban != banDaDoc.phien_ban || hienTai.trang_thai != banDaDoc.trang_thai
             || !store.TryReplace(nhatKy))

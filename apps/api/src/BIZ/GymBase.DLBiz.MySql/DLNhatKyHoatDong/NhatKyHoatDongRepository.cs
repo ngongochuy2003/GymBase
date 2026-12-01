@@ -31,13 +31,16 @@ public sealed class NhatKyHoatDongRepository(AppDbContext db) : INhatKyHoatDongR
         }
         catch (DbUpdateException ex) when (ex.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry })
         {
-            throw new ConflictException("Bạn đã gửi check-in cho nhiệm vụ này rồi.");
+            throw new ConflictException();
         }
         finally
         {
             db.Entry(nhatKy).State = EntityState.Detached;
         }
     }
+
+    public Task DLDeleteAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Set<nhat_ky_hoat_dong>().Where(n => n.Id == id).ExecuteDeleteAsync(cancellationToken);
 
     public Task<bool> DLUpdateAsync(
         nhat_ky_hoat_dong nhatKy, nhat_ky_hoat_dong banDaDoc, lich_su_chinh_sua lichSu, CancellationToken cancellationToken)

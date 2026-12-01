@@ -16,6 +16,9 @@ public interface INhatKyHoatDongRepository
     /// </exception>
     Task DLInsertAsync(nhat_ky_hoat_dong nhatKy, CancellationToken cancellationToken);
 
+    /// <summary>Xóa nhật ký vừa chèn khi bước sau đó hỏng.</summary>
+    Task DLDeleteAsync(Guid id, CancellationToken cancellationToken);
+
     /// <summary>
     /// Ghi nội dung học viên sửa và dòng lịch sử trong một transaction, chỉ khi bản trong database còn đúng phiên bản và
     /// trạng thái của <paramref name="banDaDoc"/>; false là không ghi.

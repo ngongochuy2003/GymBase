@@ -194,6 +194,23 @@ describe('CheckInBuaAnScreen (HV-04)', () => {
     });
   });
 
+  test('sửa: URL ảnh đã ký đổi sau khi tải lại thì vẫn giữ đúng ảnh cũ', async () => {
+    const anh = (url: string) => checkInGia({ anh: [{ tep_tin_id: 'cu', url }] });
+    const { put } = gaLapCheckIn(anh('https://x/cu.jpg?chu-ky=1'));
+    put.mockRejectedValueOnce(new ApiError('Không thể kết nối.', undefined, 'NETWORK'));
+    await veMan(<CheckInBuaAnScreen checkInId="ci" />);
+    // Lần gửi lỗi làm check-in được tải lại, server ký URL mới.
+    gaLapCheckIn(anh('https://x/cu.jpg?chu-ky=2'));
+    await bam('Gửi lại cho PT');
+    await bam('Gửi lại cho PT');
+
+    expect(mockUpload).not.toHaveBeenCalled();
+    expect(put).toHaveBeenLastCalledWith(
+      '/check-in/ci',
+      expect.objectContaining({ anh_tep_tin_ids: ['cu'] }),
+    );
+  });
+
   test('lộ trình tự tạo không nhắc chờ PT phản hồi', async () => {
     gaLapCheckIn(undefined, true);
     await veForm();

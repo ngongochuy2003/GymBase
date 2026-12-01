@@ -40,6 +40,7 @@ public sealed partial class LoTrinhTests
     {
         var response = await Gui(nguoi, loTrinhId, body, bayGio);
         Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        Assert.NotNull(response.Headers.Location);
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 
@@ -354,5 +355,64 @@ public sealed partial class LoTrinhTests
         Assert.Single(xem.GetProperty("anh").EnumerateArray().ToList());
         Assert.Equal(HttpStatusCode.OK, (await Client(_pt).GetAsync($"/api/v1/mob/files/{anh}/url")).StatusCode);
         Assert.NotEqual(HttpStatusCode.OK, (await Client(_hocVien2).GetAsync($"/api/v1/mob/files/{anh}/url")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Thua_cuoc_khi_gui_trung_thi_khong_dong_toi_anh()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var anh = TaoAnhCheckIn(_hocVien);
+        Lay<GiaLapSuCo>().CheckInTrungLucGhi = true;
+
+        var response = await Gui(
+            _hocVien, id, NoiDung(Dong(id, LoaiNhiemVu.bua_an), "da_an", anh: [anh]), GioVietNam(ThuHai, 7));
+
+        Assert.Equal((HttpStatusCode.Conflict, "DUPLICATE"), await Loi(response));
+        var tep = Bang<tep_tin>().Find(anh)!;
+        // Chưa hề gắn: gắn rồi gỡ sẽ giật mất ảnh mà bản thắng đang dùng.
+        Assert.Equal((TrangThaiTepTin.da_tai_len, null), (tep.trang_thai, tep.doi_tuong_id));
+        Assert.Null(tep.thu_tu_hien_thi);
+    }
+
+    [Fact]
+    public async Task Anh_sai_thi_khong_con_check_in_do()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var body = NoiDung(Dong(id, LoaiNhiemVu.bua_an), "da_an", anh: [TaoAnhCheckIn(_hocVien2)]);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Gui(_hocVien, id, body, GioVietNam(ThuHai, 7))).StatusCode);
+
+        Assert.Empty(Bang<nhat_ky_hoat_dong>().All());
+        Assert.DoesNotContain(ThongBao(_pt), t => t.loai_thong_bao == LoaiThongBao.check_in);
+    }
+
+    [Fact]
+    public async Task Sua_thua_ban_vua_ghi_thi_409_va_anh_cua_ban_thang_con_nguyen()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var dong = Dong(id, LoaiNhiemVu.bua_an);
+        var checkInId = await GuiDuoc(_hocVien, id, NoiDung(dong, "da_an"), GioVietNam(ThuHai, 7));
+        var anhThang = TaoAnhCheckIn(_hocVien);
+        var anhThua = TaoAnhCheckIn(_hocVien);
+        Lay<GiaLapSuCo>().SuaCheckInChenNgang = () =>
+        {
+            var nhatKy = Bang<nhat_ky_hoat_dong>().Find(checkInId)!;
+            var chiTiet = System.Text.Json.Nodes.JsonNode.Parse(nhatKy.chi_tiet!)!;
+            chiTiet["anh_tep_tin_ids"] = new System.Text.Json.Nodes.JsonArray(anhThang.ToString());
+            nhatKy.chi_tiet = chiTiet.ToJsonString();
+            nhatKy.phien_ban = 2;
+            Bang<nhat_ky_hoat_dong>().TryReplace(nhatKy);
+            var tep = Bang<tep_tin>().Find(anhThang)!;
+            tep.loai_doi_tuong = LoaiDoiTuongTepTin.nhat_ky_hoat_dong;
+            tep.doi_tuong_id = checkInId;
+            tep.trang_thai = TrangThaiTepTin.da_lien_ket;
+            Bang<tep_tin>().TryReplace(tep);
+        };
+
+        var response = await Sua(_hocVien, checkInId, NoiDung(dong, "bo_bua", anh: [anhThua]), GioVietNam(ThuHai, 8));
+
+        Assert.Equal((HttpStatusCode.Conflict, "CONCURRENCY_CONFLICT"), await Loi(response));
+        Assert.Equal(checkInId, Bang<tep_tin>().Find(anhThang)!.doi_tuong_id);
+        Assert.Null(Bang<tep_tin>().Find(anhThua)!.doi_tuong_id);
     }
 }

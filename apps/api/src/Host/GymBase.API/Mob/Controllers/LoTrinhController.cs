@@ -88,7 +88,7 @@ public sealed class LoTrinhController(
         Guid id, [FromBody] CheckInGuiDto dto, CancellationToken cancellationToken)
     {
         var daLuu = await checkInService.BLGuiCheckInAsync(id, dto, cancellationToken);
-        return StatusCode(StatusCodes.Status201Created, daLuu);
+        return CreatedAtAction(nameof(CheckInController.Xem), "CheckIn", new { id = daLuu.id }, daLuu);
     }
 
     [HttpGet("{id:guid}/ke-hoach")]
