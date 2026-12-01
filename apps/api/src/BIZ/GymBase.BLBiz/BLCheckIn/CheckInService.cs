@@ -263,10 +263,7 @@ public sealed class CheckInService(
                     .Select(x => new BaiTapDto(x.id, x.ten, x.so_set, x.so_lan, x.link, Url(x.anh_tep_tin_id)))
                     .ToList()),
             chiTiet.bai_tap_xong_ids,
-            chiTiet.anh_tep_tin_ids
-                .Where(urls.ContainsKey)
-                .Select(a => new CheckInAnhDto(a, urls[a].Url))
-                .ToList(),
+            AnhDaGui(chiTiet, urls),
             danhGia);
     }
 
@@ -358,6 +355,13 @@ public sealed class CheckInService(
 
     private static DoiTuongTep DoiTuongTep(Guid nhatKyId) =>
         new(nameof(LoaiDoiTuongTepTin.nhat_ky_hoat_dong), nhatKyId);
+
+    /// <summary>Ảnh học viên đã gửi theo thứ tự; ảnh người xem không đọc được thì bỏ.</summary>
+    internal static List<CheckInAnhDto> AnhDaGui(ChiTietCheckIn chiTiet, IReadOnlyDictionary<Guid, FileUrlDto> urls) =>
+        chiTiet.anh_tep_tin_ids
+            .Where(urls.ContainsKey)
+            .Select(a => new CheckInAnhDto(a, urls[a].Url))
+            .ToList();
 
     internal static ChiTietCheckIn Doc(nhat_ky_hoat_dong nhatKy) =>
         JsonSerializer.Deserialize<ChiTietCheckIn>(nhatKy.chi_tiet!)!;

@@ -83,10 +83,7 @@ public sealed class DanhGiaCheckInService(
                 n.ket_qua!.Value.ToString(),
                 n.phien_ban,
                 n.noi_dung,
-                noiDung[n.Id].anh_tep_tin_ids
-                    .Where(urls.ContainsKey)
-                    .Select(a => new CheckInAnhDto(a, urls[a].Url))
-                    .ToList());
+                CheckInService.AnhDaGui(noiDung[n.Id], urls));
         }).ToList();
         return new PagingResult<CheckInChoDuyetDto>(dong, trang.page, trang.page_size, tong);
     }
@@ -107,25 +104,17 @@ public sealed class DanhGiaCheckInService(
         var (nhatKy, loTrinh) = await checkIns.LayCheckInAsync(id, cancellationToken);
         KiemTraPtPhuTrach(loTrinh, taiKhoanId);
         await validator.ValidateOrThrowAsync(dto, cancellationToken);
-        if (LyDoKhongDanhGiaDuoc(loTrinh, nhatKy, dto.phien_ban) is { } lyDo)
+        var trangThai = Enum.Parse<TrangThaiNhatKy>(dto.trang_thai);
+        var (sau, lyDo) = await GhiNeuDanhGiaDuocAsync(
+            loTrinh, nhatKy, dto.phien_ban, trangThai, dto.nhan_xet, cancellationToken);
+        if (lyDo is not null)
         {
             throw LoiDanhGia(lyDo);
         }
 
-        var trangThai = Enum.Parse<TrangThaiNhatKy>(dto.trang_thai);
-        var sau = await GhiDanhGiaAsync(loTrinh, nhatKy, trangThai, dto.nhan_xet, cancellationToken);
-        if (sau is null)
-        {
-            // Học viên vừa sửa, hoặc một request khác đã đánh giá trước: đọc lại để trả đúng mã.
-            if (LyDoKhongDanhGiaDuoc(loTrinh, await DocLaiAsync(id, cancellationToken), dto.phien_ban) is { } lyDoMoi)
-            {
-                throw LoiDanhGia(lyDoMoi);
-            }
-
-            throw new ConcurrencyException("Check-in vừa thay đổi. Vui lòng tải lại.");
-        }
-
-        return new CheckInDaLuuDto(sau.Id, sau.trang_thai.ToString());
+        return sau is null
+            ? throw new ConcurrencyException("Check-in vừa thay đổi. Vui lòng tải lại.")
+            : new CheckInDaLuuDto(sau.Id, sau.trang_thai.ToString());
     }
 
     /// <summary>
@@ -153,25 +142,40 @@ public sealed class DanhGiaCheckInService(
         var boQua = new List<CheckInBoQuaDto>();
         foreach (var (nhatKy, loTrinh, phienBan) in cacBan)
         {
-            var lyDo = LyDoKhongDanhGiaDuoc(loTrinh, nhatKy, phienBan);
-            if (lyDo is null
-                && await GhiDanhGiaAsync(loTrinh, nhatKy, TrangThaiNhatKy.dat, null, cancellationToken) is null)
-            {
-                lyDo = LyDoKhongDanhGiaDuoc(loTrinh, await DocLaiAsync(nhatKy.Id, cancellationToken), phienBan)
-                    ?? BizErrorCodes.CheckInChanged;
-            }
-
-            if (lyDo is null)
+            var (sau, lyDo) = await GhiNeuDanhGiaDuocAsync(
+                loTrinh, nhatKy, phienBan, TrangThaiNhatKy.dat, null, cancellationToken);
+            if (sau is not null)
             {
                 daDuyet.Add(nhatKy.Id);
             }
             else
             {
-                boQua.Add(new CheckInBoQuaDto(nhatKy.Id, lyDo));
+                boQua.Add(new CheckInBoQuaDto(nhatKy.Id, lyDo ?? BizErrorCodes.CheckInChanged));
             }
         }
 
         return new CheckInDuyetNhieuDto(daDuyet, boQua);
+    }
+
+    // Kiểm bản đã đọc rồi ghi. Không ghi được thì Sau là null và LyDo là mã lỗi, kể cả khi bản vừa đổi ngay lúc ghi (đọc
+    // lại để lấy đúng mã); LyDo cũng null là bản đã đổi nhưng không rơi vào mã nào.
+    private async Task<(nhat_ky_hoat_dong? Sau, string? LyDo)> GhiNeuDanhGiaDuocAsync(
+        lo_trinh loTrinh,
+        nhat_ky_hoat_dong banDaDoc,
+        int phienBanDaXem,
+        TrangThaiNhatKy trangThai,
+        string? nhanXet,
+        CancellationToken cancellationToken)
+    {
+        if (LyDoKhongDanhGiaDuoc(loTrinh, banDaDoc, phienBanDaXem) is { } lyDo)
+        {
+            return (null, lyDo);
+        }
+
+        var sau = await GhiDanhGiaAsync(loTrinh, banDaDoc, trangThai, nhanXet, cancellationToken);
+        return sau is not null
+            ? (sau, null)
+            : (null, LyDoKhongDanhGiaDuoc(loTrinh, await DocLaiAsync(banDaDoc.Id, cancellationToken), phienBanDaXem));
     }
 
     // Ghi đánh giá và lịch sử lên đúng bản đã đọc rồi báo học viên; null là bản trong database đã đổi nên không ghi.
