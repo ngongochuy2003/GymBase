@@ -60,10 +60,8 @@ public sealed class LoTrinhThongBaoService(
         $"dong_lo_trinh:{loTrinh.Id}")));
 
     /// <summary>
-    /// Báo PT có check-in mới cần duyệt. Chỉ gọi lúc gửi lần đầu: sửa bản đang chờ thì không báo thêm (adr.md, N76).
+    /// Báo PT có check-in mới cần duyệt. Chỉ gọi lúc gửi lần đầu: học viên sửa hay gửi lại sau yêu cầu bổ sung đều không báo thêm (adr.md, N76).
     /// </summary>
-    // TODO(ROUTE): học viên gửi lại sau "yêu cầu bổ sung" có báo PT không còn chưa chốt (issue #44, Further Notes); quyết
-    //   báo thì gọi ở BLSuaCheckInAsync.
     public Task BLBaoCheckInAsync(lo_trinh loTrinh, nhat_ky_hoat_dong nhatKy, string tenNhiemVu) =>
         GuiAsync(loTrinh, async () => new TaoThongBaoRequest(
             loTrinh.pt_id!.Value,

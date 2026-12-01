@@ -125,7 +125,7 @@ public sealed partial class LoTrinhTests
     }
 
     [Fact]
-    public async Task Gui_lai_sau_yeu_cau_bo_sung_thi_danh_gia_tiep_va_bao_lan_nua()
+    public async Task Gui_lai_sau_yeu_cau_bo_sung_thi_pt_khong_bi_bao_them_va_danh_gia_tiep_duoc()
     {
         var (_, checkInId, dong) = await CoCheckInChoDuyet();
         await DanhGia(_pt, checkInId, "can_dieu_chinh", nhanXet: "Thêm ảnh");
@@ -135,6 +135,7 @@ public sealed partial class LoTrinhTests
 
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         Assert.Equal(2, ThongBao(_hocVien).Count(t => t.loai_thong_bao == LoaiThongBao.danh_gia));
+        Assert.Single(ThongBao(_pt), t => t.loai_thong_bao == LoaiThongBao.check_in);
     }
 
     [Theory]

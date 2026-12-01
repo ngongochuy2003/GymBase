@@ -366,7 +366,7 @@ public sealed class CheckInService(
         nhatKy.loai_hoat_dong == LoaiHoatDong.an_uong ? LoaiNhiemVu.bua_an : LoaiNhiemVu.buoi_tap;
 
     /// <summary>PT phụ trách của lộ trình còn chạy: điều kiện để đánh giá check-in của lộ trình đó.</summary>
-    // TODO(PT): chưa kiểm PT còn xác minh lúc đánh giá (bị gỡ xác minh vẫn đánh giá được lộ trình đang chạy); chờ quyết.
+    // TODO(PT): chưa kiểm PT còn xác minh lúc đánh giá vì chưa có chức năng gỡ xác minh; làm chức năng đó thì xét lại.
     internal static bool PtDangDanhGia(lo_trinh loTrinh, Guid taiKhoanId) =>
         loTrinh.pt_id == taiKhoanId && loTrinh.trang_thai == TrangThaiLoTrinh.dang_hoat_dong;
 

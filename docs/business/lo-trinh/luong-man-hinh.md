@@ -238,7 +238,7 @@ Khi mở từ "Chỉnh sửa check-in": form điền sẵn dữ liệu đã gử
 - Khối "Đánh giá từ PT" khi đã duyệt, hoặc "Yêu cầu bổ sung từ PT" khi PT yêu cầu bổ sung: tên PT, giờ, nội dung.
 - Nút "Chỉnh sửa check-in" và "Nhắn PT".
 
-Ba trạng thái (N13):
+Ba trạng thái (N13; PT mở lại bản đã duyệt đang tạm hoãn, nên câu "nhắn PT để mở lại" chưa làm được):
 
 | Trạng thái | Nội dung màn | "Chỉnh sửa check-in" |
 | --- | --- | --- |
@@ -574,7 +574,7 @@ nào cũng đang mở tab Lộ trình (`TODO(THONGBAO)`), chưa mở đúng màn
 | PT sửa kế hoạch | Kế hoạch ở HV-02 đổi từ ngày mai; check-in cũ giữ nguyên | `cap_nhat_lo_trinh`, gộp tối đa một lần mỗi lộ trình mỗi ngày (N54) |
 | PT đóng lộ trình | Lộ trình sang nhóm "Đã kết thúc" ở HV-01, chỉ xem, kèm lý do | `cap_nhat_lo_trinh`, gửi riêng từng lần đóng (N54) |
 | Học viên gửi check-in bữa ăn hoặc buổi tập | PT-01: số "check-in cần duyệt" tăng, thẻ có nhãn chờ duyệt; PT-03: vào khối chờ duyệt; PT-05 | `check_in`, đích PT-04 |
-| Học viên sửa check-in đang chờ hoặc gửi lại sau yêu cầu bổ sung | PT-04: báo bản cũ nếu đang xem; check-in vẫn ở hàng chờ duyệt | Sửa bản đang chờ: không (N76). Gửi lại sau yêu cầu bổ sung: chưa quyết |
+| Học viên sửa check-in đang chờ hoặc gửi lại sau yêu cầu bổ sung | PT-04: báo bản cũ nếu đang xem; check-in vẫn ở hàng chờ duyệt | Không, cả khi sửa bản đang chờ lẫn khi gửi lại sau yêu cầu bổ sung (N76) |
 | PT duyệt hoặc yêu cầu bổ sung | HV-05: khối "Đánh giá từ PT" hoặc "Yêu cầu bổ sung từ PT"; HV-02: "Đánh giá từ PT" mới nhất | `danh_gia`, đích HV-05 |
 | Học viên ghi cân nặng hoặc ảnh cơ thể | PT-03 tab Tiến độ: số đo và ảnh mới (ảnh chỉ khi "Cho PT xem"); **không** vào hàng chờ duyệt (N16) | Không (N76) |
 | Đến ngày cân hoặc chụp ảnh | Nhiệm vụ ở HV-01 | `nhac_can_nang`, `nhac_anh_co_the` |

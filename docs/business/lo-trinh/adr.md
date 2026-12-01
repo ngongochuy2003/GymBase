@@ -99,6 +99,7 @@ quyết định kỹ thuật (hệ quả của quyết định nghiệp vụ). M
 - **Câu hỏi:** Quy tắc sửa check-in sau khi gửi? (SRS FR-CHK-04 để mở: hạn sửa, ai sửa sau duyệt, trạng thái khi sửa.)
 - **Các lựa chọn:** sửa khi chưa duyệt, sau duyệt chỉ PT mở lại; sửa trong 24 giờ kể cả sau duyệt; không cho sửa sau khi gửi.
 - **Chốt:** học viên sửa được khi check-in đang chờ PT hoặc bị yêu cầu bổ sung; sửa xong về lại chờ duyệt. Sau khi PT duyệt thì không sửa; muốn đổi phải nhắn PT, PT dùng "Yêu cầu bổ sung" để mở lại. Mọi lần sửa ghi vào `lich_su_chinh_sua`.
+- **Tạm hoãn (01/12/2026):** chưa làm việc PT mở lại bản đã duyệt; hiện mỗi lần học viên gửi chỉ nhận một đánh giá (N39).
 - **Hệ quả:** nút "Chỉnh sửa check-in" ở HV-05 ẩn khi đã duyệt. PT đang đánh giá mà học viên vừa sửa thì phải báo phiên bản cũ (SRS mục 6.4).
 
 ### N14. Một lộ trình do một PT phụ trách cả bữa ăn và buổi tập
@@ -576,6 +577,7 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
 ### N76. Thông báo còn mở
 
 - **Chốt:** PT được báo khi học viên chấp nhận và khi từ chối lời mời. PT không được báo khi học viên ghi cân nặng hoặc ảnh. Học viên không được nhắc khi bỏ lỡ nhiệm vụ. Học viên sửa check-in đang chờ thì PT không nhận thông báo mới.
+- **Bổ sung ngày 01/12/2026:** học viên gửi lại sau yêu cầu bổ sung cũng không báo PT.
 
 ## 1i. Chốt khi làm bộ tính lịch nhiệm vụ (30/11/2026)
 

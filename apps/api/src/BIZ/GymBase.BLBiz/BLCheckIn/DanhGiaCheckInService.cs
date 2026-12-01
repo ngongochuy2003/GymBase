@@ -136,6 +136,8 @@ public sealed class DanhGiaCheckInService(
         return new CheckInDaLuuDto(sau.Id, sau.trang_thai.ToString());
     }
 
+    // TODO(ROUTE): chưa mở lại được bản đã duyệt bằng "Yêu cầu bổ sung" (adr.md, N13), tạm bỏ qua; vì vậy câu "nhắn PT để
+    //   mở lại" ở HV-05 chưa làm được.
     private static void KiemTraConDanhGiaDuoc(nhat_ky_hoat_dong nhatKy, int phienBanDaXem)
     {
         if (nhatKy.trang_thai != TrangThaiNhatKy.cho_kiem_tra)
