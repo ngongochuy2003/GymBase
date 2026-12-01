@@ -15,9 +15,9 @@ import { TabHomNay } from '../components/quan-ly/tab-hom-nay';
 import { TabKeHoach } from '../components/quan-ly/tab-ke-hoach';
 import { TabTienDo } from '../components/quan-ly/tab-tien-do';
 import { useThongBaoDanhGia, xoaThongBaoDanhGia } from '../data/danh-gia-check-in-store';
-import { dongLoTrinh } from '../data/dong-lo-trinh-store';
-import { useChiTietQuanLyApi } from '../hooks/use-chi-tiet-quan-ly';
+import { useChiTietQuanLyApi, useDongLoTrinh } from '../hooks/use-chi-tiet-quan-ly';
 import type { LoaiCheckIn } from '../types';
+import { thanhVienDangThamGia } from '../utils/nhiem-vu-nhom';
 
 type Tab = 'hom_nay' | 'ke_hoach' | 'tien_do' | 'check_in';
 
@@ -75,6 +75,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
   const [tab, setTab] = useState<Tab>('hom_nay');
   const [moMenu, setMoMenu] = useState(false);
   const [moDong, setMoDong] = useState(false);
+  const dongLoTrinh = useDongLoTrinh(id);
   // Loại lọc sẵn cho tab Check-in khi đi từ ô chỉ số ở tab Tiến độ (N42).
   const [loaiCheckIn, setLoaiCheckIn] = useState<'tat_ca' | LoaiCheckIn>('tat_ca');
   const thongBao = useThongBaoDanhGia(id);
@@ -101,8 +102,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
         <Text accessibilityRole="header" className="flex-1 text-2xl font-bold">
           Chi tiết lộ trình học viên
         </Text>
-        {/* TODO(ROUTE): lộ trình thật chưa đóng được vì chưa có API (issue #56). */}
-        {chiTiet && dangChay && !chiTiet.chuaCoSoLieu ? (
+        {chiTiet && dangChay ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Tùy chọn lộ trình"
@@ -185,7 +185,8 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
             {tab === 'ke_hoach' ? <TabKeHoach chiTiet={chiTiet} /> : null}
             {tab === 'tien_do' ? (
               <TabTienDo
-                chiTiet={chiTiet}                onXemCheckIn={(loai) => {
+                chiTiet={chiTiet}
+                onXemCheckIn={(loai) => {
                   setLoaiCheckIn(loai);
                   setTab('check_in');
                 }}
@@ -232,13 +233,14 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
           <HopThoaiDongLoTrinh
             hien={moDong}
             tenLoTrinh={chiTiet.loTrinh.ten}
-            soNguoi={chiTiet.thanhVien.length}
-            onHuy={() => setMoDong(false)}
-            onXacNhan={(dong) => {
-              // TODO(ROUTE): gọi API đóng lộ trình (lưu lý do, người đóng, thời điểm; thông báo học viên, N28).
-              dongLoTrinh(chiTiet.loTrinh.id, dong);
+            soNguoi={thanhVienDangThamGia(chiTiet.thanhVien).length}
+            dangGui={dongLoTrinh.isPending}
+            loi={dongLoTrinh.error?.message}
+            onHuy={() => {
               setMoDong(false);
+              dongLoTrinh.reset();
             }}
+            onXacNhan={(dong) => dongLoTrinh.mutate(dong, { onSuccess: () => setMoDong(false) })}
           />
         </>
       ) : (

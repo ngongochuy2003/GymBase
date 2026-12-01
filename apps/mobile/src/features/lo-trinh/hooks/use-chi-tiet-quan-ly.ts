@@ -1,5 +1,12 @@
-import { thanhKeHoach, thanhLoTrinhChiTiet, thanhPt, thanhThanhVien } from '../api/lo-trinh-api';
-import { useLoTrinhDaDong } from '../data/dong-lo-trinh-store';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  loTrinhApi,
+  thanhKeHoach,
+  thanhLoTrinhChiTiet,
+  thanhPt,
+  thanhThanhVien,
+  type DongLoTrinhDto,
+} from '../api/lo-trinh-api';
 import type { ChiTietQuanLy } from '../types';
 import { thanhCongViecNhom } from '../utils/nhiem-vu';
 import { useHangChoDuyet } from './use-check-in';
@@ -12,31 +19,23 @@ import { useNhiemVuHomNayApi } from './use-nhiem-vu';
  * Check-in tự tải phần của mình). Hoạt động gần đây chưa có API nên lấy dữ liệu mẫu khi id trùng dữ liệu mẫu; lộ trình
  * thật thì để trống và đặt `chuaCoSoLieu`.
  */
-// TODO(ROUTE): đóng lộ trình lấy từ API (issue #56) và "Hoạt động gần đây" cần nguồn dữ liệu; xong thì bỏ phần ghép dữ
-//   liệu mẫu.
+// TODO(ROUTE): "Hoạt động gần đây" cần nguồn dữ liệu; xong thì bỏ phần ghép dữ liệu mẫu.
 export function useChiTietQuanLyApi(id: string | undefined) {
   const chiTiet = useLoTrinhChiTiet(id);
   const keHoach = useKeHoachLoTrinh(id);
   const viec = useNhiemVuHomNayApi(chiTiet.data ? id : undefined);
   const hang = useHangChoDuyet(chiTiet.data ? id : undefined);
   const mau = useChiTietQuanLy(id);
-  const dong = useLoTrinhDaDong()[id ?? ''];
 
   let duLieu: ChiTietQuanLy | undefined;
   if (chiTiet.data && keHoach.data) {
-    const loTrinh = thanhLoTrinhChiTiet(chiTiet.data);
     duLieu = {
-      loTrinh: {
-        ...loTrinh,
-        ...(dong && { trangThai: dong.trangThai, lyDoDong: dong.lyDo }),
-        soCheckInChoDuyet: hang.tong,
-      },
+      loTrinh: { ...thanhLoTrinhChiTiet(chiTiet.data), soCheckInChoDuyet: hang.tong },
       pt: thanhPt(chiTiet.data.pt),
       tuanHienTai: chiTiet.data.tuan_hien_tai,
       thanhVien: chiTiet.data.thanh_vien.map(thanhThanhVien),
       keHoach: thanhKeHoach(keHoach.data, chiTiet.data.so_tuan),
-      // Đóng lộ trình còn là dữ liệu mẫu nên phải tự bỏ việc hôm nay; server đóng thật thì tự không trả (N77).
-      nhiemVuHomNay: dong ? [] : thanhCongViecNhom(viec.homNay?.nhiem_vu ?? []),
+      nhiemVuHomNay: thanhCongViecNhom(viec.homNay?.nhiem_vu ?? []),
       chuaCoCongViec: !viec.homNay,
       checkIn: hang.danhSach,
       hoatDong: mau?.hoatDong ?? [],
@@ -53,4 +52,13 @@ export function useChiTietQuanLyApi(id: string | undefined) {
       void keHoach.refetch();
     },
   };
+}
+
+/** Người quản lý đóng sớm lộ trình; xong (kể cả lỗi) thì tải lại mọi dữ liệu lộ trình vì trạng thái có thể đã đổi. */
+export function useDongLoTrinh(id: string | undefined) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: DongLoTrinhDto) => loTrinhApi.dong(id!, body),
+    onSettled: () => client.invalidateQueries({ queryKey: ['lo-trinh'] }),
+  });
 }

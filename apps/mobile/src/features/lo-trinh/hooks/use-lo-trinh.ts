@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { useLoTrinhDaDong } from '../data/dong-lo-trinh-store';
 import { taoChiTietQuanLyMau, taoDuLieuMau } from '../data/seed';
 
 /**
@@ -8,22 +7,10 @@ import { taoChiTietQuanLyMau, taoDuLieuMau } from '../data/seed';
  */
 // TODO(ROUTE): chuyển sang useQuery gọi API lộ trình; thêm isPending, isError, phân trang theo bộ lọc (trạng thái, tháng).
 export function useLoTrinh() {
-  const daDong = useLoTrinhDaDong();
-  const goc = useMemo(() => {
+  return useMemo(() => {
     const homNay = new Date();
     return { homNay, ...taoDuLieuMau(homNay) };
   }, []);
-  return useMemo(
-    () => ({
-      ...goc,
-      // Lộ trình PT vừa đóng trong phiên: đổi trạng thái và ghi lý do (N28).
-      quanLy: goc.quanLy.map((lo) => {
-        const dong = daDong[lo.id];
-        return dong ? { ...lo, trangThai: dong.trangThai, lyDoDong: dong.lyDo } : lo;
-      }),
-    }),
-    [goc, daDong],
-  );
 }
 
 /** Chi tiết một lộ trình ở góc nhìn PT (PT-03); trả `null` khi không có lộ trình mang id đó. */

@@ -399,6 +399,9 @@ const SO_LO_TRINH_MOI_TRANG = 20;
 const SO_CHECK_IN_MOI_TRANG = 20;
 const SO_DONG_LICH_SU_MOI_TRANG = 20;
 
+/** Body đóng lộ trình: kết quả người quản lý chọn và lý do (bắt buộc, tối đa 300 ký tự). */
+export type DongLoTrinhDto = { ket_qua: 'hoan_thanh' | 'that_bai'; ly_do: string };
+
 export const loTrinhApi = {
   async nhap(): Promise<NhapDto> {
     const { data } = await getMobClient().get<NhapDto>('/lo-trinh/nhap');
@@ -423,6 +426,9 @@ export const loTrinhApi = {
   },
   async tuChoi(id: string): Promise<void> {
     await getMobClient().post(`/lo-trinh/${id}/tu-choi`);
+  },
+  async dong(id: string, body: DongLoTrinhDto): Promise<void> {
+    await getMobClient().post(`/lo-trinh/${id}/dong`, body);
   },
   async quanLy(loc: {
     trangThai: TrangThaiLoTrinh;

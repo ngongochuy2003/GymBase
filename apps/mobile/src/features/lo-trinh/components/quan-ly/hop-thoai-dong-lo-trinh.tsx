@@ -6,12 +6,12 @@ import { cn } from '@/lib/utils';
 import { TextField } from '@/shared/components/ui';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
-import type { DongLoTrinh } from '../../data/dong-lo-trinh-store';
+import type { DongLoTrinhDto } from '../../api/lo-trinh-api';
 
 /** Độ dài tối đa của lý do đóng (cùng giới hạn N6 với các ghi chú khác). */
 const TOI_DA_KY_TU_LY_DO = 300;
 
-const KET_QUA: readonly { gia: DongLoTrinh['trangThai']; nhan: string; moTa: string }[] = [
+const KET_QUA: readonly { gia: DongLoTrinhDto['ket_qua']; nhan: string; moTa: string }[] = [
   { gia: 'hoan_thanh', nhan: 'Hoàn thành', moTa: 'Học viên đã đạt hoặc gần đạt mục tiêu.' },
   {
     gia: 'that_bai',
@@ -68,16 +68,22 @@ export function HopThoaiDongLoTrinh({
   hien,
   tenLoTrinh,
   soNguoi,
+  dangGui,
+  loi,
   onHuy,
   onXacNhan,
 }: {
   hien: boolean;
   tenLoTrinh: string;
   soNguoi: number;
+  /** Đang gửi thì khóa nút xác nhận để không đóng hai lần. */
+  dangGui: boolean;
+  /** Lỗi của lần đóng trước; hộp thoại vẫn mở và giữ lý do đã nhập. */
+  loi?: string;
   onHuy(): void;
-  onXacNhan(dong: DongLoTrinh): void;
+  onXacNhan(dong: DongLoTrinhDto): void;
 }) {
-  const [ketQua, setKetQua] = useState<DongLoTrinh['trangThai']>('hoan_thanh');
+  const [ketQua, setKetQua] = useState<DongLoTrinhDto['ket_qua']>('hoan_thanh');
   const [lyDo, setLyDo] = useState('');
   const [thieuLyDo, setThieuLyDo] = useState(false);
 
@@ -87,10 +93,7 @@ export function HopThoaiDongLoTrinh({
       setThieuLyDo(true);
       return;
     }
-    onXacNhan({ trangThai: ketQua, lyDo: sach });
-    setLyDo('');
-    setThieuLyDo(false);
-    setKetQua('hoan_thanh');
+    onXacNhan({ ket_qua: ketQua, ly_do: sach });
   };
 
   return (
@@ -164,6 +167,12 @@ export function HopThoaiDongLoTrinh({
             ) : null}
           </View>
 
+          {loi ? (
+            <Text accessibilityRole="alert" variant="destructive" className="text-sm">
+              {loi}
+            </Text>
+          ) : null}
+
           <View className="flex-row gap-3">
             <Button
               variant="outline"
@@ -179,6 +188,7 @@ export function HopThoaiDongLoTrinh({
               shape="pill"
               accessibilityLabel="Xác nhận đóng lộ trình"
               onPress={xacNhan}
+              disabled={dangGui}
               className="flex-1"
             >
               <Text>Đóng lộ trình</Text>

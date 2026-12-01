@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { ApiError } from '@/core/api/api-error';
+import { getMobClient } from '@/core/api/mobile-client';
 import { TheLoTrinhQuanLy } from '@/features/lo-trinh/components/the-lo-trinh-quan-ly';
-import { datLaiDongLoTrinh } from '@/features/lo-trinh/data/dong-lo-trinh-store';
 import { taoDuLieuMau } from '@/features/lo-trinh/data/seed';
 import { ChiTietLoTrinhHocVienScreen } from '@/features/lo-trinh/screens/chi-tiet-lo-trinh-hoc-vien-screen';
 import type { NhiemVuNhom, ThanhVienLoTrinh } from '@/features/lo-trinh/types';
 import { moTaTienDoNhiemVu, trangThaiNhiemVuNhom } from '@/features/lo-trinh/utils/nhiem-vu-nhom';
+import { homNayVietNam } from '@/features/lo-trinh/utils/ngay';
 import { AppProviders } from '@/providers/app-providers';
 import { gaLapChiTietLoTrinh } from '../test-helpers/gia-lap-chi-tiet-lo-trinh';
 
@@ -18,11 +20,13 @@ jest.mock('expo-router', () => ({
 
 beforeEach(() => {
   jest.useFakeTimers();
-  datLaiDongLoTrinh();
   mockPush.mockClear();
   gaLapChiTietLoTrinh();
 });
-afterEach(() => jest.useRealTimers());
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
 
 const TV = (id: string, thamGia: ThanhVienLoTrinh['thamGia'] = 'tham_gia'): ThanhVienLoTrinh => ({
   id,
@@ -160,26 +164,70 @@ describe('PT-03 lộ trình nhóm', () => {
   });
 });
 
+/**
+ * Đóng lộ trình giả: POST thành công thì các lần đọc sau của lộ trình đó trả trạng thái đã đóng và không còn việc hôm
+ * nay. `maLoTrinh` khác id mẫu để thử lộ trình thật (không có dữ liệu mẫu).
+ */
+function gaLapDong({ maLoTrinh = 'ql-1' } = {}) {
+  const get = gaLapChiTietLoTrinh();
+  const goc = get.getMockImplementation()!;
+  let daDong: { ket_qua: string; ly_do: string } | undefined;
+  get.mockImplementation(async (url, cauHinh) => {
+    const res = (await goc(url.replace(maLoTrinh, 'ql-1'), cauHinh)) as { data: object };
+    if (url === `/lo-trinh/${maLoTrinh}`) {
+      return {
+        data: {
+          ...res.data,
+          id: maLoTrinh,
+          ...(daDong && { trang_thai: daDong.ket_qua, ly_do_dong: daDong.ly_do }),
+        },
+      };
+    }
+    if (daDong && url.endsWith('/nhiem-vu')) {
+      return { data: { cac_ngay: [{ ngay: homNayVietNam(), nhiem_vu: [] }] } };
+    }
+    return res;
+  });
+  return jest.spyOn(getMobClient(), 'post').mockImplementation(async (_url, body) => {
+    daDong = body as { ket_qua: string; ly_do: string };
+    return { data: undefined };
+  });
+}
+
+async function moHopDong() {
+  await fireEvent.press(screen.getByLabelText('Tùy chọn lộ trình'));
+  await fireEvent.press(screen.getByLabelText('Đóng lộ trình'));
+}
+
 describe('đóng lộ trình (N28)', () => {
-  test('bắt buộc nhập lý do; đóng xong thì lộ trình chỉ xem', async () => {
+  test('bắt buộc nhập lý do; đóng qua API xong thì lộ trình chỉ xem', async () => {
+    const post = gaLapDong();
     await moManHinh('ql-1');
     expect(screen.getByLabelText('Chỉnh sửa kế hoạch').props.accessibilityState.disabled).toBe(
       false,
     );
 
-    await fireEvent.press(screen.getByLabelText('Tùy chọn lộ trình'));
-    await fireEvent.press(screen.getByLabelText('Đóng lộ trình'));
+    await moHopDong();
     expect(screen.getByText('Đóng lộ trình?')).toBeTruthy();
 
-    // Thiếu lý do thì không đóng.
+    // Thiếu lý do thì không gọi API.
     await fireEvent.press(screen.getByLabelText('Xác nhận đóng lộ trình'));
     expect(screen.getByText('Nhập lý do đóng lộ trình')).toBeTruthy();
-    expect(screen.queryByText('Lộ trình đã đóng: thất bại')).toBeNull();
+    expect(post).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByRole('radio', { name: 'Thất bại' }));
-    await fireEvent.changeText(screen.getByLabelText('Lý do đóng lộ trình'), 'Học viên nghỉ tập');
+    await fireEvent.changeText(
+      screen.getByLabelText('Lý do đóng lộ trình'),
+      '  Học viên nghỉ tập ',
+    );
     await fireEvent.press(screen.getByLabelText('Xác nhận đóng lộ trình'));
+    await choTai();
 
+    expect(post).toHaveBeenCalledWith('/lo-trinh/ql-1/dong', {
+      ket_qua: 'that_bai',
+      ly_do: 'Học viên nghỉ tập',
+    });
+    expect(screen.queryByText('Đóng lộ trình?')).toBeNull();
     expect(screen.getByText('Lộ trình đã đóng: thất bại')).toBeTruthy();
     expect(screen.getByText(/Lý do: Học viên nghỉ tập/)).toBeTruthy();
     expect(screen.getByText('Thất bại')).toBeTruthy();
@@ -188,6 +236,44 @@ describe('đóng lộ trình (N28)', () => {
       true,
     );
     expect(screen.queryByLabelText('Tùy chọn lộ trình')).toBeNull();
+  });
+
+  test('server từ chối thì giữ hộp thoại, lý do đã nhập và hiện lỗi; hủy rồi mở lại thì hết lỗi', async () => {
+    const post = gaLapDong();
+    post.mockRejectedValue(new ApiError('Chỉ người quản lý lộ trình đóng được.', 403));
+    await moManHinh('ql-1');
+
+    await moHopDong();
+    await fireEvent.changeText(screen.getByLabelText('Lý do đóng lộ trình'), 'Đã đạt mục tiêu');
+    await fireEvent.press(screen.getByLabelText('Xác nhận đóng lộ trình'));
+    await choTai();
+
+    expect(screen.getByText('Chỉ người quản lý lộ trình đóng được.')).toBeTruthy();
+    expect(screen.getByLabelText('Lý do đóng lộ trình').props.value).toBe('Đã đạt mục tiêu');
+    expect(post).toHaveBeenCalledWith('/lo-trinh/ql-1/dong', {
+      ket_qua: 'hoan_thanh',
+      ly_do: 'Đã đạt mục tiêu',
+    });
+
+    await fireEvent.press(screen.getByLabelText('Hủy'));
+    await moHopDong();
+    expect(screen.queryByText('Chỉ người quản lý lộ trình đóng được.')).toBeNull();
+  });
+
+  test('lộ trình không có dữ liệu mẫu cũng đóng được', async () => {
+    const post = gaLapDong({ maLoTrinh: 'lo-trinh-that' });
+    await moManHinh('lo-trinh-that');
+
+    await moHopDong();
+    await fireEvent.changeText(screen.getByLabelText('Lý do đóng lộ trình'), 'Đã đạt mục tiêu');
+    await fireEvent.press(screen.getByLabelText('Xác nhận đóng lộ trình'));
+    await choTai();
+
+    expect(post).toHaveBeenCalledWith('/lo-trinh/lo-trinh-that/dong', {
+      ket_qua: 'hoan_thanh',
+      ly_do: 'Đã đạt mục tiêu',
+    });
+    expect(screen.getByText('Lộ trình đã hoàn thành')).toBeTruthy();
   });
 
   test('lộ trình đã đóng sẵn: báo chỉ xem, không có menu đóng', async () => {
