@@ -76,17 +76,30 @@ public static class LichNhiemVuCalculator
     /// </summary>
     public static double? BLTinhTuanThu(LichLoTrinh lich, HoatDongThanhVien thanhVien, DateTimeOffset bayGio)
     {
-        var tuNgay = Math.Max(lich.ngay_bat_dau.DayNumber, BLNgayVietNam(thanhVien.ngay_tham_gia).DayNumber);
-        var denNgay = Math.Min(lich.ngay_ket_thuc.DayNumber, BLNgayVietNam(bayGio.UtcDateTime).DayNumber);
-
-        var diem = Enumerable.Range(tuNgay, Math.Max(0, denNgay - tuNgay + 1))
-            .SelectMany(soNgay => BLTinhNhiemVu(lich, thanhVien, DateOnly.FromDayNumber(soNgay), bayGio))
-            .Where(n => LaAnHoacTap(n.dong_lich))
-            .Where(n => n.check_in is not null || n.trang_thai == TrangThaiNhiemVuTrongNgay.bo_lo)
-            .Select(n => DiemTuanThu(n.check_in?.ket_qua))
+        var diem = BLTinhNhiemVuDenHan(lich, thanhVien, bayGio)
+            .Select(n => DiemTuanThu(n.nhiem_vu.check_in?.ket_qua))
             .ToList();
 
         return diem.Count == 0 ? null : diem.Average();
+    }
+
+    /// <summary>
+    /// Bữa ăn, buổi tập đã đến hạn của thành viên: đã đóng khung mà chưa gửi (bỏ lỡ) hoặc đã có check-in. Từ ngày tham gia
+    /// (hoặc <paramref name="tuNgay"/> nếu muộn hơn) tới hôm nay, xếp theo ngày rồi giờ dự kiến.
+    /// </summary>
+    public static IReadOnlyList<(DateOnly ngay, NhiemVuTrongNgay nhiem_vu)> BLTinhNhiemVuDenHan(
+        LichLoTrinh lich, HoatDongThanhVien thanhVien, DateTimeOffset bayGio, DateOnly? tuNgay = null)
+    {
+        var dau = Math.Max(lich.ngay_bat_dau.DayNumber, BLNgayVietNam(thanhVien.ngay_tham_gia).DayNumber);
+        dau = Math.Max(dau, tuNgay?.DayNumber ?? dau);
+        var cuoi = Math.Min(lich.ngay_ket_thuc.DayNumber, BLNgayVietNam(bayGio.UtcDateTime).DayNumber);
+
+        return Enumerable.Range(dau, Math.Max(0, cuoi - dau + 1))
+            .Select(DateOnly.FromDayNumber)
+            .SelectMany(ngay => BLTinhNhiemVu(lich, thanhVien, ngay, bayGio).Select(n => (ngay, nhiem_vu: n)))
+            .Where(n => LaAnHoacTap(n.nhiem_vu.dong_lich))
+            .Where(n => n.nhiem_vu.check_in is not null || n.nhiem_vu.trang_thai == TrangThaiNhiemVuTrongNgay.bo_lo)
+            .ToList();
     }
 
     /// <summary>Tuần của lộ trình chứa <paramref name="ngay"/>; ngày ngoài lộ trình lấy tuần đầu hoặc tuần cuối.</summary>

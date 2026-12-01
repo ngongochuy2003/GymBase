@@ -7,6 +7,7 @@ using GymBase.BLBiz.BLLoTrinh;
 using GymBase.BLBiz.BLHoSo;
 using GymBase.BLBiz.BLKetBan;
 using GymBase.BLBiz.BLQuyenHan;
+using GymBase.BLBiz.BLTienDo;
 using GymBase.BLBiz.BLTruyCap;
 using GymBase.ModuleContracts.TepTin;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,6 +40,7 @@ public static class BizBusinessExtensions
         services.AddScoped<IFileTruyCapPolicy, CheckInFileTruyCapPolicy>();
         services.AddScoped<ChiSoService>();
         services.AddScoped<IFileTruyCapPolicy, ChiSoFileTruyCapPolicy>();
+        services.AddScoped<TienDoService>();
         return services;
     }
 }

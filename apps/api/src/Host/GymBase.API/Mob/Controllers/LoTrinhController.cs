@@ -3,6 +3,7 @@ using GymBase.Base.Paging;
 using GymBase.BLBiz.BLCheckIn;
 using GymBase.BLBiz.BLChiSo;
 using GymBase.BLBiz.BLLoTrinh;
+using GymBase.BLBiz.BLTienDo;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,7 +18,8 @@ public sealed class LoTrinhController(
     LoiMoiService loiMoiService,
     NhiemVuService nhiemVuService,
     CheckInService checkInService,
-    ChiSoService chiSoService) : BaseApiController
+    ChiSoService chiSoService,
+    TienDoService tienDoService) : BaseApiController
 {
     [HttpGet("nhap")]
     public async Task<ActionResult<LoTrinhNhapDto>> XemNhap(CancellationToken cancellationToken) =>
@@ -102,6 +104,28 @@ public sealed class LoTrinhController(
     public async Task<ActionResult<ChiSoDaLuuDto>> GhiChiSo(
         Guid id, Guid lichNhiemVuId, [FromBody] ChiSoGhiDto dto, CancellationToken cancellationToken) =>
         Ok(await chiSoService.BLGhiChiSoAsync(id, lichNhiemVuId, dto, cancellationToken));
+
+    /// <summary><c>hoc_vien_id</c> bỏ trống là của người gọi.</summary>
+    [HttpGet("{id:guid}/tien-do")]
+    public async Task<ActionResult<TienDoDto>> XemTienDo(
+        Guid id, [FromQuery(Name = "hoc_vien_id")] Guid? hocVienId, CancellationToken cancellationToken) =>
+        Ok(await tienDoService.BLXemTienDoAsync(id, hocVienId, cancellationToken));
+
+    /// <summary>
+    /// <c>hoc_vien_id</c> bỏ trống: người quản lý thấy mọi thành viên, người khác thấy của mình. <c>loai</c>, <c>ket_qua</c>,
+    /// <c>trang_thai</c> để lọc; <c>page</c>, <c>page_size</c> phân trang.
+    /// </summary>
+    [HttpGet("{id:guid}/lich-su-check-in")]
+    public async Task<ActionResult<LichSuCheckInDto>> LayLichSuCheckIn(
+        Guid id,
+        [FromQuery(Name = "hoc_vien_id")] Guid? hocVienId,
+        [FromQuery] string? loai,
+        [FromQuery(Name = "ket_qua")] string? ketQua,
+        [FromQuery(Name = "trang_thai")] string? trangThai,
+        [FromQuery] PagingRequest request,
+        CancellationToken cancellationToken) =>
+        Ok(await tienDoService.BLLayLichSuCheckInAsync(
+            id, hocVienId, new LocLichSu(loai, ketQua, trangThai), request, cancellationToken));
 
     [HttpGet("{id:guid}/ke-hoach")]
     public async Task<ActionResult<KeHoachDto>> XemKeHoach(Guid id, CancellationToken cancellationToken) =>

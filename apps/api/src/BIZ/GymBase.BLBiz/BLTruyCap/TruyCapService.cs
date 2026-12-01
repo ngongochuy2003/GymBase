@@ -5,7 +5,6 @@ using GymBase.Entities.Biz.Enums;
 
 namespace GymBase.BLBiz.BLTruyCap;
 
-// TODO(PT): quyền đọc chỉ số và tiến độ khi có API của chúng (issue #55).
 /// <summary>
 /// Quyền trên từng bản ghi: PT đã xác minh, người quản lý lộ trình và quyền đọc dữ liệu của học viên trong lộ trình.
 /// Hàm nhận id người gọi từ nơi tin được (token, bản ghi trong DB), không bao giờ từ body request.
@@ -22,6 +21,31 @@ public sealed class TruyCapService(IQuyenHanProvider quyenHan)
     /// </summary>
     public bool BLDuocDocDuLieu(lo_trinh loTrinh, Guid hocVienId, Guid taiKhoanId) =>
         hocVienId == taiKhoanId || BLLaNguoiQuanLy(loTrinh, taiKhoanId);
+
+    /// <summary>
+    /// Đọc tiến độ, lịch sử của một học viên trong lộ trình: quyền như <see cref="BLDuocDocDuLieu"/>, và học viên đó phải đã
+    /// từng tham gia (đang tham gia, đã kết thúc hoặc bị chấm dứt). Trả dòng thành viên.
+    /// </summary>
+    /// <exception cref="ForbiddenException">Người gọi không phải học viên đó và không quản lý lộ trình.</exception>
+    /// <exception cref="NotFoundException">Người quản lý hỏi một người không có dữ liệu trong lộ trình.</exception>
+    public lo_trinh_thanh_vien BLKiemTraDocThanhVien(
+        lo_trinh loTrinh, IEnumerable<lo_trinh_thanh_vien> cacThanhVien, Guid hocVienId, Guid taiKhoanId)
+    {
+        const string khongXemDuoc = "Bạn không xem được dữ liệu của học viên này.";
+        if (!BLDuocDocDuLieu(loTrinh, hocVienId, taiKhoanId))
+        {
+            throw new ForbiddenException(khongXemDuoc);
+        }
+
+        return cacThanhVien.FirstOrDefault(t => t.hoc_vien_id == hocVienId && BLCoDuLieu(t))
+            ?? throw (BLLaNguoiQuanLy(loTrinh, taiKhoanId)
+                ? new NotFoundException("Không tìm thấy học viên trong lộ trình.")
+                : (Exception)new ForbiddenException(khongXemDuoc));
+    }
+
+    /// <summary>Thành viên đã từng tham gia nên có dữ liệu; lời mời đang chờ, bị từ chối hoặc đã hủy thì không.</summary>
+    public bool BLCoDuLieu(lo_trinh_thanh_vien thanhVien) => thanhVien.trang_thai
+        is TrangThaiThanhVien.tham_gia or TrangThaiThanhVien.da_ket_thuc or TrangThaiThanhVien.cham_dut;
 
     /// <summary>
     /// Ảnh của một lần ghi số đo: chủ ảnh luôn xem được; người quản lý lộ trình của lần ghi chỉ xem ảnh "Cho PT xem".

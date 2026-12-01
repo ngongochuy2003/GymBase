@@ -10,6 +10,7 @@ using GymBase.BLBiz.BLGoiDichVu;
 using GymBase.BLBiz.BLTruyCap;
 using GymBase.DLBiz.Contract.DLKetBan;
 using GymBase.DLBiz.Contract.DLLoTrinh;
+using GymBase.DLBiz.Contract.DLNhatKyHoatDong;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using GymBase.ModuleContracts.DanhMuc;
@@ -23,6 +24,7 @@ public sealed class LoTrinhService(
     ILoTrinhRepository loTrinhs,
     ILoTrinhNhapRepository nhaps,
     IKetBanRepository ketBans,
+    INhatKyHoatDongRepository nhatKys,
     NguoiLoTrinhService nguoiLoTrinh,
     IDanhMucTraCuu danhMuc,
     IQuyenHanProvider quyenHan,
@@ -38,6 +40,9 @@ public sealed class LoTrinhService(
 {
     private const string MucTieuTapLuyen = "muc_tieu_tap_luyen";
     private const string MuiGio = "Asia/Ho_Chi_Minh";
+
+    // Cảnh báo quá hạn và nhiệm vụ tiếp theo trên thẻ chỉ xét trong khoảng này.
+    private const int SoNgayXetTrenThe = 7;
 
     /// <summary>Mục đích upload của ảnh món ăn và ảnh bài tập.</summary>
     internal const string MucDichAnh = "lo_trinh";
@@ -185,6 +190,11 @@ public sealed class LoTrinhService(
         var nguoi = await nguoiLoTrinh.BLLayNguoiAsync(
             taiKhoanId, trongTrang.SelectMany(l => theoLoTrinh[l.Id]).Select(t => t.hoc_vien_id), cancellationToken);
         var bayGio = timeProvider.GetUtcNow();
+        var nhiemVu = await LayNhiemVuTheAsync(
+            trongTrang.Where(l => l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong).ToList(),
+            theoLoTrinh,
+            bayGio,
+            cancellationToken);
         var the = trongTrang.Select(l =>
         {
             var hienTren = theoLoTrinh[l.Id].Where(ConTrongLoTrinh).ToList();
@@ -202,7 +212,8 @@ public sealed class LoTrinhService(
                 // Không còn ai (mọi người từ chối) thì vẫn hiện người đã mời để thẻ có tên.
                 (hienTren.Count > 0 ? hienTren : theoLoTrinh[l.Id].ToList())
                     .Select(t => ThanhVien(t, nguoi)).ToList(),
-                SoChoDuyet(l.Id));
+                SoChoDuyet(l.Id),
+                nhiemVu.GetValueOrDefault(l.Id));
         }).ToList();
 
         ThongKeQuanLyDto? thongKe = null;
@@ -471,6 +482,68 @@ public sealed class LoTrinhService(
 
         return (loTrinh, thanhVien);
     }
+
+    // Một thẻ một dòng: quá hạn (nếu có) quan trọng hơn nhiệm vụ tiếp theo.
+    private async Task<Dictionary<Guid, NhiemVuTheDto?>> LayNhiemVuTheAsync(
+        List<lo_trinh> dangChay, ILookup<Guid, lo_trinh_thanh_vien> theoLoTrinh, DateTimeOffset bayGio,
+        CancellationToken cancellationToken)
+    {
+        var homNay = LichNhiemVuCalculator.BLNgayVietNam(bayGio.UtcDateTime);
+        var tuNgay = homNay.AddDays(1 - SoNgayXetTrenThe);
+        var thamGia = dangChay
+            .SelectMany(l => theoLoTrinh[l.Id])
+            .Where(t => t.trang_thai == TrangThaiThanhVien.tham_gia)
+            .ToList();
+        var checkIn = (await nhatKys.DLFindByThanhVienAsync(
+                thamGia.Select(t => t.Id).ToList(), tuNgay, homNay, cancellationToken))
+            .ToLookup(n => n.lo_trinh_thanh_vien_id!.Value);
+        var dong = (await loTrinhs.DLFindLichAsync(dangChay.Select(l => l.Id).ToList(), cancellationToken))
+            .ToLookup(d => d.lo_trinh_id);
+
+        return dangChay.ToDictionary(l => l.Id, l =>
+        {
+            var lich = Lich(l, dong[l.Id].ToList());
+            var thanhVien = thamGia
+                .Where(t => t.lo_trinh_id == l.Id)
+                .Select(t => new HoatDongThanhVien(
+                    t.ngay_bat_dau ?? DateTime.MaxValue.AddDays(-1), t.ngay_ket_thuc, checkIn[t.Id].ToList(), []))
+                .ToList();
+            return TimQuaHan(lich, thanhVien, bayGio, tuNgay) ?? TimTiepTheo(lich, thanhVien, bayGio, homNay);
+        });
+    }
+
+    // Người đã check-in một nhiệm vụ đến hạn sau đó thì lần bỏ lỡ trước không còn cảnh báo, vì không gửi bù được.
+    private static NhiemVuTheDto? TimQuaHan(
+        LichLoTrinh lich, List<HoatDongThanhVien> thanhVien, DateTimeOffset bayGio, DateOnly tuNgay) =>
+        thanhVien
+            .SelectMany(t =>
+            {
+                var denHan = LichNhiemVuCalculator.BLTinhNhiemVuDenHan(lich, t, bayGio, tuNgay);
+                var ganNhat = denHan.Count == 0 ? default : denHan.Max(n => (n.ngay, n.nhiem_vu.dong_lich.gio_du_kien));
+                return denHan.Where(n => (n.ngay, n.nhiem_vu.dong_lich.gio_du_kien) == ganNhat
+                    && n.nhiem_vu.check_in is null);
+            })
+            .OrderByDescending(n => n.ngay)
+            .ThenByDescending(n => n.nhiem_vu.dong_lich.gio_du_kien)
+            .Select(n => NhiemVuThe(n.nhiem_vu.dong_lich, n.ngay, quaHan: true))
+            .FirstOrDefault();
+
+    private static NhiemVuTheDto? TimTiepTheo(
+        LichLoTrinh lich, List<HoatDongThanhVien> thanhVien, DateTimeOffset bayGio, DateOnly homNay) =>
+        Enumerable.Range(0, SoNgayXetTrenThe)
+            .Select(homNay.AddDays)
+            .Select(ngay => thanhVien
+                .SelectMany(t => LichNhiemVuCalculator.BLTinhNhiemVu(lich, t, ngay, bayGio))
+                .Where(n => n.dong_lich.loai_nhiem_vu is LoaiNhiemVu.bua_an or LoaiNhiemVu.buoi_tap)
+                .Where(n => n.trang_thai
+                    is TrangThaiNhiemVuTrongNgay.chua_toi_khung or TrangThaiNhiemVuTrongNgay.trong_khung)
+                .OrderBy(n => n.dong_lich.gio_du_kien)
+                .Select(n => NhiemVuThe(n.dong_lich, ngay, quaHan: false))
+                .FirstOrDefault())
+            .FirstOrDefault(n => n is not null);
+
+    private static NhiemVuTheDto NhiemVuThe(lich_nhiem_vu dong, DateOnly ngay, bool quaHan) =>
+        new(dong.loai_nhiem_vu.ToString(), dong.tieu_de, ngay, Gio(dong), quaHan);
 
     // Đếm theo lịch chung của lộ trình (nhóm cũng một danh sách nhiệm vụ), không theo từng thành viên.
     private async Task<int> DemBuoiTapHomNayAsync(

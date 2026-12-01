@@ -1,3 +1,6 @@
+using GymBase.Entities.Biz;
+using GymBase.Entities.Biz.Enums;
+
 namespace GymBase.BLBiz.BLChiSo;
 
 /// <summary>
@@ -28,7 +31,15 @@ public sealed record ChiSoDto(
     string che_do_xem_anh);
 
 /// <summary>Cân nặng đầu và đích của thành viên; chỉ có khi mục tiêu của họ là cân nặng và đủ hai số.</summary>
-public sealed record CanNangMucTieuDto(decimal bat_dau, decimal muc_tieu);
+public sealed record CanNangMucTieuDto(decimal bat_dau, decimal muc_tieu)
+{
+    internal static CanNangMucTieuDto? Tu(lo_trinh_thanh_vien thanhVien) => thanhVien is
+    {
+        chi_so_muc_tieu: ChiSoMucTieu.can_nang, gia_tri_bat_dau: { } batDau, gia_tri_muc_tieu: { } dich,
+    }
+        ? new CanNangMucTieuDto(batDau, dich)
+        : null;
+}
 
 /// <summary>
 /// Thứ màn ghi cần cho một nhiệm vụ cân nặng hoặc ảnh cơ thể của hôm nay: bản đã ghi hôm nay (để sửa) và lần ghi cùng loại

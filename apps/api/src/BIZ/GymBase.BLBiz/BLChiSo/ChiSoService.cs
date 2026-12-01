@@ -43,14 +43,6 @@ public sealed class ChiSoService(
             .Where(c => LichNhiemVuCalculator.BLNgayVietNam(c.ngay_do) < viec.HomNay
                 && viec.DongCungLoai.Contains(c.lich_nhiem_vu_id!.Value))
             .MaxBy(c => c.ngay_do);
-        var thanhVien = viec.ThanhVien;
-        var mucTieu = thanhVien is
-        {
-            chi_so_muc_tieu: ChiSoMucTieu.can_nang, gia_tri_bat_dau: { } batDau, gia_tri_muc_tieu: { } dich,
-        }
-            ? new CanNangMucTieuDto(batDau, dich)
-            : null;
-
         return new NhiemVuChiSoDto(
             viec.Dong.Id,
             viec.Dong.loai_nhiem_vu.ToString(),
@@ -59,7 +51,7 @@ public sealed class ChiSoService(
             LichNhiemVuCalculator.BLTinhTuan(viec.Lich, viec.HomNay),
             await DtoAsync(viec, viec.HomNayDaGhi, taiKhoanId, cancellationToken),
             await DtoAsync(viec, lanTruoc, taiKhoanId, cancellationToken),
-            mucTieu);
+            CanNangMucTieuDto.Tu(viec.ThanhVien));
     }
 
     /// <summary>Ghi số đo của hôm nay cho một nhiệm vụ đến hạn; đã ghi trong ngày thì sửa bản đó.</summary>

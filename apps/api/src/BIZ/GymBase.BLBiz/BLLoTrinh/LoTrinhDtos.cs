@@ -53,8 +53,14 @@ public sealed record ThanhVienDto(Guid tai_khoan_id, string ten_hien_thi, string
 
 public sealed record NguoiDto(Guid tai_khoan_id, string ten_hien_thi, string? anh_dai_dien_url);
 
+/// <summary>
+/// Bữa ăn hoặc buổi tập hiện trên thẻ lộ trình đang chạy. <c>qua_han</c> true là bị bỏ lỡ: nhiệm vụ đến hạn gần nhất (trong
+/// 7 ngày) của một người đang tham gia không có check-in. Không thì là nhiệm vụ gần nhất (trong 7 ngày tới) còn người chưa
+/// gửi. <c>ngay</c>, <c>gio</c> theo giờ Việt Nam.
+/// </summary>
+public sealed record NhiemVuTheDto(string loai, string tieu_de, DateOnly ngay, string gio, bool qua_han);
+
 /// <summary>Thẻ lộ trình ở "Lộ trình tôi quản lý". <c>tien_do</c> từ 0 đến 100 theo thời gian.</summary>
-// TODO(ROUTE): thêm nhiệm vụ tiếp theo và cảnh báo quá hạn, tính từ lịch và check-in (issue #44, story 26).
 public sealed record LoTrinhQuanLyDto(
     Guid id,
     string ten_lo_trinh,
@@ -67,7 +73,8 @@ public sealed record LoTrinhQuanLyDto(
     int tien_do,
     string? ly_do_dong,
     IReadOnlyList<ThanhVienDto> thanh_vien,
-    int so_check_in_cho_duyet);
+    int so_check_in_cho_duyet,
+    NhiemVuTheDto? nhiem_vu_tiep_theo);
 
 /// <summary>Ba ô thống kê, tính trên cả danh sách đang lọc chứ không chỉ trang đang trả.</summary>
 public sealed record ThongKeQuanLyDto(int so_hoc_vien, int so_check_in_cho_duyet, int so_buoi_tap_hom_nay);
