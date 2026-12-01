@@ -1,6 +1,7 @@
 using System.Globalization;
 using FluentValidation;
 using GymBase.Base.Validation;
+using GymBase.Entities.Biz.Enums;
 
 namespace GymBase.BLBiz.BLLoTrinh;
 
@@ -82,4 +83,21 @@ public sealed class LoTrinhTaoValidator : AppValidator<LoTrinhTaoDto>
 
     private static bool LaLinkHttps(string? link) =>
         string.IsNullOrWhiteSpace(link) || (Uri.TryCreate(link.Trim(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps);
+}
+
+/// <summary>Đóng lộ trình: chọn hoàn thành hoặc thất bại và bắt buộc lý do tối đa 300 ký tự.</summary>
+public sealed class DongLoTrinhValidator : AppValidator<DongLoTrinhDto>
+{
+    public const int LyDoToiDa = 300;
+
+    public DongLoTrinhValidator()
+    {
+        RuleFor(x => x.ket_qua)
+            .Must(k => k is nameof(TrangThaiLoTrinh.hoan_thanh) or nameof(TrangThaiLoTrinh.that_bai))
+            .WithMessage("Chọn hoàn thành hoặc thất bại.");
+        RuleFor(x => x.ly_do)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty().WithMessage("Nhập lý do đóng lộ trình.")
+            .Must(l => l.Trim().Length <= LyDoToiDa).WithMessage($"Lý do tối đa {LyDoToiDa} ký tự.");
+    }
 }

@@ -44,6 +44,7 @@ builder.Services.AddAuthData();
 // (phân quyền: docs/api/phan-quyen.md)
 builder.Services.AddBizBusiness();
 builder.Services.AddBizData();
+builder.Services.AddBizWorkers();
 
 // File: lưu trữ tệp tin (Local/S3)
 builder.Services.AddFileBusiness(builder.Configuration);

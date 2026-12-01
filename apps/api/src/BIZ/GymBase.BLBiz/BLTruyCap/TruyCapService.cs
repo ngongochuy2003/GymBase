@@ -77,11 +77,12 @@ public sealed class TruyCapService(IQuyenHanProvider quyenHan)
     }
 
     /// <exception cref="ForbiddenException">Không phải người quản lý lộ trình.</exception>
-    public void BLKiemTraNguoiQuanLy(lo_trinh loTrinh, Guid taiKhoanId)
+    public void BLKiemTraNguoiQuanLy(
+        lo_trinh loTrinh, Guid taiKhoanId, string loiNhan = "Chỉ người quản lý lộ trình xem được.")
     {
         if (!BLLaNguoiQuanLy(loTrinh, taiKhoanId))
         {
-            throw new ForbiddenException("Chỉ người quản lý lộ trình xem được.");
+            throw new ForbiddenException(loiNhan);
         }
     }
 

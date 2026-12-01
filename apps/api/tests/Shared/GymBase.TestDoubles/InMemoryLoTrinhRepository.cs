@@ -61,9 +61,40 @@ public sealed class InMemoryLoTrinhRepository(
         Task.FromResult(thanhViens.Find(thanhVien.Id)?.trang_thai == TrangThaiThanhVien.cho_chap_nhan
             && thanhViens.TryReplace(thanhVien));
 
-    public Task<bool> DLUpdateDongAsync(lo_trinh loTrinh, CancellationToken cancellationToken) =>
-        Task.FromResult(loTrinhs.Find(loTrinh.Id)?.trang_thai == TrangThaiLoTrinh.dang_hoat_dong
-            && loTrinhs.TryReplace(loTrinh));
+    public Task<bool> DLUpdateDongAsync(lo_trinh loTrinh, CancellationToken cancellationToken)
+    {
+        if (loTrinhs.Find(loTrinh.Id)?.trang_thai != TrangThaiLoTrinh.dang_hoat_dong || !loTrinhs.TryReplace(loTrinh))
+        {
+            return Task.FromResult(false);
+        }
+
+        foreach (var nguoi in thanhViens.All().Where(t => t.lo_trinh_id == loTrinh.Id))
+        {
+            if (nguoi.trang_thai == TrangThaiThanhVien.cho_chap_nhan)
+            {
+                nguoi.trang_thai = TrangThaiThanhVien.da_huy;
+            }
+            else if (nguoi.trang_thai == TrangThaiThanhVien.tham_gia)
+            {
+                nguoi.trang_thai = TrangThaiThanhVien.da_ket_thuc;
+                nguoi.ngay_ket_thuc = loTrinh.ngay_dong;
+            }
+            else
+            {
+                continue;
+            }
+
+            thanhViens.TryReplace(nguoi);
+        }
+
+        return Task.FromResult(true);
+    }
+
+    public Task<IReadOnlyList<lo_trinh>> DLFindDangHoatDongKetThucTruocAsync(
+        DateOnly ngay, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<lo_trinh>>(loTrinhs.All()
+            .Where(l => l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong && l.ngay_ket_thuc < ngay)
+            .ToList());
 
     public Task<IReadOnlyList<lo_trinh>> DLFindByNguoiTaoAsync(
         Guid nguoiTaoId, TrangThaiLoTrinh? trangThai, DateOnly? tuNgay, DateOnly? denNgay, CancellationToken cancellationToken) =>

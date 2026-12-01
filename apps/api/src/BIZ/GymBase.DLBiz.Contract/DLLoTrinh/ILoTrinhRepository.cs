@@ -25,8 +25,15 @@ public interface ILoTrinhRepository
     /// </summary>
     Task<bool> DLUpdatePhanHoiAsync(lo_trinh_thanh_vien thanhVien, CancellationToken cancellationToken);
 
-    /// <summary>Ghi việc đóng lộ trình (trạng thái, lý do, người và lúc đóng) chỉ khi còn đang hoạt động; false là không ghi.</summary>
+    /// <summary>
+    /// Trong một transaction: ghi việc đóng lộ trình (trạng thái, lý do, người và lúc đóng), chuyển lời mời đang chờ sang đã
+    /// hủy và thành viên đang tham gia sang đã kết thúc (từ lúc đóng). Chỉ ghi khi lộ trình còn đang hoạt động; false là
+    /// không ghi gì.
+    /// </summary>
     Task<bool> DLUpdateDongAsync(lo_trinh loTrinh, CancellationToken cancellationToken);
+
+    /// <summary>Lộ trình còn đang hoạt động mà ngày kết thúc trước <paramref name="ngay"/>.</summary>
+    Task<IReadOnlyList<lo_trinh>> DLFindDangHoatDongKetThucTruocAsync(DateOnly ngay, CancellationToken cancellationToken);
 
     /// <summary>
     /// Lộ trình do <paramref name="nguoiTaoId"/> tạo, mới tạo trước. Có <paramref name="tuNgay"/>, <paramref name="denNgay"/>

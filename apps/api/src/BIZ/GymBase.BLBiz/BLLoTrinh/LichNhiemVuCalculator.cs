@@ -7,7 +7,7 @@ namespace GymBase.BLBiz.BLLoTrinh;
 public static class LichNhiemVuCalculator
 {
     // V1 mọi lộ trình dùng giờ Asia/Ho_Chi_Minh (N66): UTC+7, không có giờ mùa hè.
-    private static readonly TimeSpan GioVietNam = TimeSpan.FromHours(7);
+    internal static readonly TimeSpan GioVietNam = TimeSpan.FromHours(7);
 
     private static readonly TimeOnly CuoiNgay = new(23, 59);
 

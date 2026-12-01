@@ -48,6 +48,17 @@ public sealed record BaiTapTaoDto(string ten, int so_set, string? so_lan, string
 
 public sealed record LoTrinhDaTaoDto(Guid id);
 
+/// <summary>
+/// Body của <c>POST /lo-trinh/{id}/dong</c> (quy tắc: <see cref="DongLoTrinhValidator"/>). <c>ket_qua</c> là
+/// <c>hoan_thanh</c> hoặc <c>that_bai</c>.
+/// </summary>
+public sealed class DongLoTrinhDto
+{
+    public string ket_qua { get; init; } = string.Empty;
+
+    public string ly_do { get; init; } = string.Empty;
+}
+
 /// <summary>Một người trong lộ trình. <c>trang_thai</c> là trạng thái thành viên.</summary>
 public sealed record ThanhVienDto(Guid tai_khoan_id, string ten_hien_thi, string? anh_dai_dien_url, string trang_thai);
 

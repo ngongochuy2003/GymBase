@@ -11,6 +11,7 @@ using GymBase.BLBiz.BLTienDo;
 using GymBase.BLBiz.BLTruyCap;
 using GymBase.ModuleContracts.TepTin;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace GymBase.BLBiz;
 
@@ -33,6 +34,7 @@ public static class BizBusinessExtensions
         services.AddScoped<LoTrinhThongBaoService>();
         services.AddScoped<NguoiLoTrinhService>();
         services.AddScoped<LoiMoiService>();
+        services.AddScoped<DongLoTrinhService>();
         services.AddScoped<NhiemVuService>();
         services.AddScoped<IFileTruyCapPolicy, LoTrinhFileTruyCapPolicy>();
         services.AddScoped<CheckInService>();
@@ -41,6 +43,14 @@ public static class BizBusinessExtensions
         services.AddScoped<ChiSoService>();
         services.AddScoped<IFileTruyCapPolicy, ChiSoFileTruyCapPolicy>();
         services.AddScoped<TienDoService>();
+        return services;
+    }
+
+    /// <summary>Job nền của nhóm Biz. Tách khỏi <see cref="AddBizBusiness"/> để host test không tự chạy job.</summary>
+    public static IServiceCollection AddBizWorkers(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddHostedService<DongLoTrinhWorker>();
         return services;
     }
 }
