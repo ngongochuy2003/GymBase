@@ -1,13 +1,15 @@
 import { TextInput, View } from 'react-native';
+import { useColorScheme } from 'nativewind';
 import { Text } from '@/components/ui/text';
-import { useTheme } from '@/shared/theme/theme';
+import { palette } from '@/shared/theme/palette';
 import { KhoiForm } from './thanh-phan-form';
 
 const SO_KY_TU_GHI_CHU = 300;
 
 /** Khối "Ghi chú cho học viên" của PT-02 và PT-06. */
 export function KhoiGhiChu({ giaTri, onDoi }: { giaTri: string; onDoi(giaTri: string): void }) {
-  const { colors } = useTheme();
+  const { colorScheme } = useColorScheme();
+  const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
   return (
     <KhoiForm
       icon="note"

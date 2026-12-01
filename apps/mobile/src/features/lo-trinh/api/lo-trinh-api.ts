@@ -399,7 +399,11 @@ export type SuaLoTrinhDto = Pick<
   | 'lich_tap'
   | 'can_nang_moi_tuan'
   | 'anh_moi_may_tuan'
-> & { anh_bia_tep_tin_id?: string };
+> & {
+  anh_bia_tep_tin_id?: string;
+  /** `phien_ban` của bản đã nạp; server trả 409 nếu lộ trình đã sang phiên bản khác. */
+  phien_ban: number;
+};
 
 type AnhBanSuaDto = { anh_tep_tin_id: string | null; anh_url: string | null };
 
@@ -443,6 +447,7 @@ export type BanSuaDto = {
   }[];
   can_nang_moi_tuan: number | null;
   anh_moi_may_tuan: number | null;
+  phien_ban: number;
 };
 
 /** Nháp của người gọi; chưa lưu thì `du_lieu` là null. Server không đọc nội dung `du_lieu`. */

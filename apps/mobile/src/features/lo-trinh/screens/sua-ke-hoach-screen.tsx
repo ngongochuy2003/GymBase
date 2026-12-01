@@ -31,11 +31,11 @@ import { loiLichTap } from '../utils/tao-yeu-cau';
 
 const TIEU_DE = 'Chỉnh sửa kế hoạch';
 
+// TODO(ROUTE): PT-06 chờ thiết kế (luong-man-hinh.md, PT-06); màn này tự dựng theo PT-02.
 /**
  * PT-06 Chỉnh sửa kế hoạch: form PT-02 nạp dữ liệu hiện có (adr.md, N73). Ngày bắt đầu, thời gian, loại và học viên chỉ đọc;
  * thay đổi về lịch áp dụng từ ngày mai (N52). Dùng chung kho bữa ăn, lịch tập với PT-02 để mở được PT-02a, PT-02b.
  */
-// TODO(ROUTE): PT-06 chờ thiết kế (luong-man-hinh.md, PT-06); màn này tự dựng theo PT-02.
 export function SuaKeHoachScreen({ id }: { id?: string }) {
   const insets = useSafeAreaInsets();
   const banSua = useBanSua(id);
@@ -120,6 +120,7 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
         buaAn,
         lichTap,
         soTuan: chiDoc.so_tuan,
+        phien_ban: chiDoc.phien_ban,
         can_nang_moi_tuan: canNang.bat ? Number(canNang.tanSuat) : undefined,
         anh_moi_may_tuan: anhCoThe.bat ? Number(anhCoThe.tanSuat) : undefined,
       },

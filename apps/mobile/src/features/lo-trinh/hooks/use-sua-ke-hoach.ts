@@ -18,7 +18,13 @@ export interface FormSua {
   idTheoAnh: Map<string, string>;
   chiDoc: Pick<
     BanSuaDto,
-    'loai_lo_trinh' | 'ngay_bat_dau' | 'ngay_ket_thuc' | 'so_tuan' | 'ap_dung_tu' | 'tu_tuan'
+    | 'loai_lo_trinh'
+    | 'ngay_bat_dau'
+    | 'ngay_ket_thuc'
+    | 'so_tuan'
+    | 'ap_dung_tu'
+    | 'tu_tuan'
+    | 'phien_ban'
   >;
 }
 

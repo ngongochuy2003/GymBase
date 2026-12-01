@@ -75,6 +75,7 @@ const BAN_SUA = {
   ],
   can_nang_moi_tuan: 2,
   anh_moi_may_tuan: null,
+  phien_ban: 3,
 };
 
 function gaLapGet(banSua: () => unknown = () => BAN_SUA) {
@@ -120,6 +121,7 @@ const GUI_NGUYEN = {
     ],
   })),
   can_nang_moi_tuan: 2,
+  phien_ban: 3,
 };
 
 beforeEach(async () => {
@@ -208,6 +210,20 @@ describe('PT-06 chỉnh sửa kế hoạch', () => {
 
     expect(await screen.findByText('Lộ trình đã đóng nên không sửa được.')).toBeTruthy();
     expect(screen.getByLabelText('Tên lộ trình').props.value).toBe('Tên mới');
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  test('form cũ hơn bản đang lưu thì hiện thông báo của server và giữ form', async () => {
+    gaLapGet();
+    const cau = 'Lộ trình vừa được sửa. Hãy mở lại để xem bản mới.';
+    const put = jest.spyOn(getMobClient(), 'put').mockRejectedValue(new ApiError(cau, 409));
+    await moMan();
+    await fireEvent.changeText(await oTen(), 'Tên mới');
+
+    await luu();
+
+    expect(await screen.findByText(cau)).toBeTruthy();
+    expect(put.mock.calls[0]?.[1]).toMatchObject({ phien_ban: 3 });
     expect(mockBack).not.toHaveBeenCalled();
   });
 
