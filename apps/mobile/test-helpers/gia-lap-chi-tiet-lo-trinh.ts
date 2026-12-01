@@ -4,6 +4,7 @@ import type {
   KeHoachDto,
   LoTrinhChiTietDto,
   NhiemVuDto,
+  TienDoDto,
   TrangChoDuyetDto,
 } from '@/features/lo-trinh/api/lo-trinh-api';
 import { taoChiTietQuanLyMau, taoDuLieuMau } from '@/features/lo-trinh/data/seed';
@@ -37,8 +38,8 @@ function hangChoMau(loTrinhId: string, homNay: Date): TrangChoDuyetDto {
 }
 
 /**
- * HTTP giả cho đầu màn và kế hoạch của PT-03, dựng từ dữ liệu mẫu theo id (`ql-*`); id khác trả 404. Dùng cho test các tab
- * chưa có API.
+ * HTTP giả cho đầu màn và kế hoạch của PT-03, dựng từ dữ liệu mẫu theo id (`ql-*`); id khác trả 404. Tiến độ và lịch
+ * sử để trống.
  */
 export function gaLapChiTietLoTrinh() {
   const homNay = new Date();
@@ -47,6 +48,31 @@ export function gaLapChiTietLoTrinh() {
       return { data: hangChoMau((cauHinh?.params as { lo_trinh_id: string }).lo_trinh_id, homNay) };
     }
     const [, , id, duoi] = url.split('/');
+    if (duoi === 'lich-su-check-in') {
+      return {
+        data: {
+          data: [],
+          meta: { page: 1, page_size: 20, total: 0, total_page: 0 },
+          so_luong: { cho_kiem_tra: 0, dat: 0, can_dieu_chinh: 0, bo_lo: 0 },
+        },
+      };
+    }
+    if (duoi === 'tien-do') {
+      const tienDo: TienDoDto = {
+        ten_lo_trinh: 'Lộ trình mẫu',
+        ngay_ket_thuc: homNayVietNam(),
+        muc_tieu: null,
+        can_nang_muc_tieu: null,
+        can_nang: [],
+        buoi_tap: { da_check: 0, tong: 0 },
+        bua_an: { da_check: 0, tong: 0 },
+        tuan_thu: null,
+        anh: [],
+        so_anh_an: 0,
+        nhan_xet_moi_nhat: null,
+      };
+      return { data: tienDo };
+    }
     const lo = taoDuLieuMau(homNay).quanLy.find((l) => l.id === id);
     if (!url.startsWith('/lo-trinh/') || !lo) {
       throw new ApiError('Không tìm thấy dữ liệu.', 404);

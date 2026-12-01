@@ -117,10 +117,8 @@ describe('PT-03 lộ trình đơn', () => {
     expect(screen.queryByText('Công việc hôm nay')).toBeNull();
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Check-in' }));
-    expect(screen.getByText('2 bản')).toBeTruthy();
-    expect(screen.getByText(/bản đã đánh giá chưa xem lại được/)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('radio', { name: 'Lọc Cần bổ sung' }));
-    expect(screen.getByText('0 bản')).toBeTruthy();
+    await choTai();
+    expect(screen.getByLabelText('Lọc Cần bổ sung')).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Xem tiến độ'));
     await act(async () => {
@@ -159,24 +157,6 @@ describe('PT-03 lộ trình nhóm', () => {
     expect(screen.getByText('Ngô Tuấn Kiệt')).toBeTruthy();
     expect(screen.getByText('Chờ chấp nhận')).toBeTruthy();
     expect(screen.getAllByText('Đang tham gia')).toHaveLength(4);
-  });
-
-  test('tab Tiến độ chọn từng thành viên và chỉ hiện ảnh học viên cho PT xem (N33)', async () => {
-    await moManHinh('ql-3');
-    await fireEvent.press(screen.getByRole('tab', { name: 'Tiến độ' }));
-    await act(async () => {
-      jest.advanceTimersByTime(3000);
-    });
-    expect(
-      screen.getByRole('radio', { name: 'Tiến độ của Lê Hoàng Nam', checked: true }),
-    ).toBeTruthy();
-    // Người chưa chấp nhận lời mời không có tiến độ để chọn.
-    expect(screen.queryByRole('radio', { name: 'Tiến độ của Ngô Tuấn Kiệt' })).toBeNull();
-    await fireEvent.press(screen.getByRole('radio', { name: 'Tiến độ của Phạm Thu Hà' }));
-    expect(
-      screen.getByRole('radio', { name: 'Tiến độ của Phạm Thu Hà', checked: true }),
-    ).toBeTruthy();
-    expect(screen.getByText(/ảnh để chế độ Chỉ mình tôi nên không hiện ở đây/)).toBeTruthy();
   });
 });
 

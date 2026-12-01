@@ -2,19 +2,20 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
-import { taoTienDoMau } from '../../data/seed';
+import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
+import { useTienDo } from '../../hooks/use-tien-do';
 import type { ChiTietQuanLy, LoaiCheckIn } from '../../types';
-import { thanhVienDangThamGia } from '../../utils/nhiem-vu-nhom';
+import { thanhVienCoTienDo } from '../../utils/nhiem-vu-nhom';
 import { KhoiAnhMoc, KhoiCanNang, KhoiChiSo, KhoiMucTieu } from '../chi-tiet-tien-do';
 import { AnhDaiDien } from '../anh-nguoi';
 import { KhungThe } from '../khung-the';
+import { TrangThaiTai } from '../trang-thai-tai';
 
 /**
  * Tab Tiến độ của chi tiết lộ trình PT (PT-03): cùng các khối với tiến độ của học viên (HV-07, tab Tổng quan) nhưng cho
- * một thành viên. Lộ trình nhóm có hàng chip chọn thành viên vì cân nặng và ảnh là của từng người; chỉ ảnh học viên cho
- * PT xem mới hiện (N33).
+ * một thành viên, xem được cả sau khi lộ trình đóng. Lộ trình nhóm có hàng chip chọn thành viên vì cân nặng và ảnh là
+ * của từng người. Server chỉ trả ảnh học viên cho PT xem, kèm số ảnh bị ẩn (N33).
  */
-// TODO(ROUTE): số liệu tiến độ từng thành viên lấy từ API (chi_so_co_the, nhat_ky_hoat_dong); đang dùng dữ liệu mẫu chung.
 export function TabTienDo({
   chiTiet,
   homNay,
@@ -25,43 +26,24 @@ export function TabTienDo({
   /** Bấm ô chỉ số thì sang tab Check-in lọc theo loại (N42). */
   onXemCheckIn?(loai: LoaiCheckIn): void;
 }) {
-  const { loTrinh, pt, mucTieu, tuanHienTai } = chiTiet;
-  const nguoi = thanhVienDangThamGia(chiTiet.thanhVien);
-  const laNhom = loTrinh.loai === 'nhom';
+  const nguoi = thanhVienCoTienDo(chiTiet.thanhVien);
+  const laNhom = chiTiet.loTrinh.loai === 'nhom';
   const [chon, setChon] = useState(nguoi[0]?.id);
   const thanhVien = nguoi.find((t) => t.id === chon) ?? nguoi[0];
+  const { du, dangTai, loi, thuLai } = useTienDo(
+    chiTiet.loTrinh.id,
+    thanhVien?.id,
+    Boolean(thanhVien),
+  );
+  const danhMuc = useDanhMuc(['muc_tieu_tap_luyen']);
 
-  // React Compiler tự ghi nhớ; tiến độ mẫu dựng lại nhẹ nên không cần useMemo.
-  const tienDo =
-    thanhVien && pt && !chiTiet.chuaCoSoLieu
-      ? taoTienDoMau({
-          id: `${loTrinh.id}-${thanhVien.id}`,
-          mucTieu,
-          tuanHienTai,
-          tienDo: loTrinh.tienDo,
-          pt,
-        })
-      : undefined;
-
-  if (chiTiet.chuaCoSoLieu) {
-    return (
-      <Text variant="muted" className="px-1 text-sm">
-        Chưa xem được tiến độ.
-      </Text>
-    );
-  }
-  if (!thanhVien || !tienDo) {
+  if (!thanhVien) {
     return (
       <Text variant="muted" className="px-1 text-sm">
         Chưa có học viên nào tham gia nên chưa có tiến độ.
       </Text>
     );
   }
-  const anhChoPt = tienDo.anhMoc.filter((a) => a.quyenXem === 'cho_pt');
-  const soAnhRiengTu = tienDo.anhMoc.length - anhChoPt.length;
-  const tong = tienDo.buoiTap.tong + tienDo.buaAn.tong;
-  const tuanThu =
-    tong === 0 ? 0 : Math.round(((tienDo.buoiTap.xong + tienDo.buaAn.xong) / tong) * 100);
 
   return (
     <View className="gap-4">
@@ -96,35 +78,53 @@ export function TabTienDo({
         </View>
       ) : null}
 
-      {/* Đổi thành viên thì dựng lại để biểu đồ và số đếm chạy lại từ đầu. */}
-      <View key={thanhVien.id} className="gap-4">
-        <KhoiMucTieu
-          loTrinh={{ ten: loTrinh.ten, mucTieu, ngayKetThuc: loTrinh.ngayKetThuc }}
-          canNangHienTai={tienDo.canNang.at(-1)?.kg ?? mucTieu.tu}
-          homNay={homNay}
-        />
-        <KhoiCanNang diem={tienDo.canNang} donVi={mucTieu.donVi} />
-        <KhoiChiSo
-          buoiTap={tienDo.buoiTap}
-          buaAn={tienDo.buaAn}
-          tuanThu={tuanThu}
-          onMoLichSu={onXemCheckIn}
-        />
-        {anhChoPt.length > 0 ? (
-          <KhoiAnhMoc anh={anhChoPt} />
-        ) : (
-          <KhungThe icon="images" tieuDe="Ảnh cơ thể theo mốc">
-            <Text variant="muted" className="text-sm">
-              Học viên chưa cho PT xem ảnh nào.
+      {du ? (
+        // Đổi thành viên thì dựng lại để biểu đồ và số đếm chạy lại từ đầu.
+        <View key={thanhVien.id} className="gap-4">
+          <KhoiMucTieu
+            loTrinh={du}
+            tenMucTieu={danhMuc.items('muc_tieu_tap_luyen').find((m) => m.ma === du.maMucTieu)?.ten}
+            canNangHienTai={du.canNang.at(-1)?.kg}
+            homNay={homNay}
+          />
+          {du.canNang.length > 0 ? (
+            <KhoiCanNang diem={du.canNang} donVi="kg" />
+          ) : (
+            <KhungThe icon="trend" tieuDe="Cân nặng">
+              <Text variant="muted" className="text-sm">
+                Chưa có lần cân nào.
+              </Text>
+            </KhungThe>
+          )}
+          <KhoiChiSo
+            buoiTap={du.buoiTap}
+            buaAn={du.buaAn}
+            tuanThu={du.tuanThu}
+            onMoLichSu={onXemCheckIn}
+          />
+          {du.anhMoc.length > 0 ? (
+            <KhoiAnhMoc anh={du.anhMoc} />
+          ) : (
+            <KhungThe icon="images" tieuDe="Ảnh cơ thể theo mốc">
+              <Text variant="muted" className="text-sm">
+                {du.soAnhAn > 0 ? 'Học viên chưa cho PT xem ảnh nào.' : 'Chưa có ảnh cơ thể nào.'}
+              </Text>
+            </KhungThe>
+          )}
+          {du.soAnhAn > 0 ? (
+            <Text variant="muted" className="px-1 text-xs">
+              {du.soAnhAn} ảnh để chế độ Chỉ mình tôi nên không hiện ở đây.
             </Text>
-          </KhungThe>
-        )}
-        {soAnhRiengTu > 0 ? (
-          <Text variant="muted" className="px-1 text-xs">
-            {soAnhRiengTu} ảnh để chế độ Chỉ mình tôi nên không hiện ở đây.
-          </Text>
-        ) : null}
-      </View>
+          ) : null}
+        </View>
+      ) : (
+        <TrangThaiTai
+          dangTai={dangTai}
+          loi={loi}
+          thuLai={thuLai}
+          chuKhongCo="Chưa xem được tiến độ."
+        />
+      )}
     </View>
   );
 }

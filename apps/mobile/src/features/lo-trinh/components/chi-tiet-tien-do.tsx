@@ -5,7 +5,7 @@ import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
-import type { AnhCoTheMoc, DanhGiaTuPt, DiemCanNang, LoaiCheckIn, LoTrinhCuaToi } from '../types';
+import type { AnhCoTheMoc, DanhGiaTuPt, DiemCanNang, LoaiCheckIn, TienDoLoTrinh } from '../types';
 import { useChayLen } from '../hooks/use-chay-len';
 import { useSoDemLen } from '../hooks/use-so-dem-len';
 import { phanTramMucTieu, soThapPhan } from '../utils/tien-do';
@@ -37,20 +37,28 @@ function ThanhTienDoChay({
   );
 }
 
-/** Tiến độ mục tiêu: cân nặng bắt đầu đến mục tiêu, phần trăm đã đi và số ngày còn lại. */
+/**
+ * Tiến độ mục tiêu: cân nặng bắt đầu đến mục tiêu, phần trăm đã đi và số ngày còn lại. Chưa đặt số mục tiêu thì chỉ ghi
+ * tên mục tiêu tập luyện và số ngày còn lại.
+ */
 export function KhoiMucTieu({
   loTrinh,
+  tenMucTieu,
   canNangHienTai,
   homNay,
 }: {
-  loTrinh: Pick<LoTrinhCuaToi, 'ten' | 'mucTieu' | 'ngayKetThuc'>;
-  canNangHienTai: number;
+  loTrinh: Pick<TienDoLoTrinh, 'ten' | 'mucTieu' | 'ngayKetThuc'>;
+  tenMucTieu?: string;
+  /** Chưa cân lần nào thì coi như chưa đổi so với lúc bắt đầu. */
+  canNangHienTai?: number;
   homNay: Date;
 }) {
   const { colors } = useTheme();
-  const { tu, den, donVi } = loTrinh.mucTieu;
-  const phanTram = phanTramMucTieu(canNangHienTai, tu, den);
-  const daDoi = Math.abs(canNangHienTai - tu);
+  const { tu, den, donVi } = loTrinh.mucTieu ?? { tu: 0, den: 0, donVi: '' };
+  const hienTai = canNangHienTai ?? tu;
+  const phanTram = phanTramMucTieu(hienTai, tu, den);
+  const daDoi = Math.abs(hienTai - tu);
+  const moTa = loTrinh.mucTieu ? `Từ ${tu} ${donVi} → ${den} ${donVi}` : tenMucTieu;
   const conLai = Math.max(0, soNgayConLai(loTrinh.ngayKetThuc, homNay));
   // Thanh chạy trên luồng UI; số % và số kg đếm lên cùng nhịp (chữ chỉ vẽ lại khi số hiển thị đổi).
   const tienTrinh = useChayLen(1000, 250);
@@ -66,17 +74,24 @@ export function KhoiMucTieu({
           <Text className="text-lg font-bold leading-6" numberOfLines={2}>
             {loTrinh.ten}
           </Text>
-          <Text variant="muted" className="text-sm">
-            Từ {tu} {donVi} → {den} {donVi}
-          </Text>
+          {moTa ? (
+            <Text variant="muted" className="text-sm">
+              {moTa}
+            </Text>
+          ) : null}
         </View>
       </View>
-      <View className="flex-row items-center gap-3">
-        <ThanhTienDoChay phanTram={phanTram} tienTrinh={tienTrinh} />
-        <Text className="w-11 text-right font-bold">{phanTramHien}%</Text>
-      </View>
+      {loTrinh.mucTieu ? (
+        <View className="flex-row items-center gap-3">
+          <ThanhTienDoChay phanTram={phanTram} tienTrinh={tienTrinh} />
+          <Text className="w-11 text-right font-bold">{phanTramHien}%</Text>
+        </View>
+      ) : null}
       <Text variant="muted" className="text-sm">
-        {den >= tu ? 'Đã tăng' : 'Đã giảm'} {soThapPhan(daDoiHien)} {donVi} • Còn {conLai} ngày
+        {loTrinh.mucTieu
+          ? `${den >= tu ? 'Đã tăng' : 'Đã giảm'} ${soThapPhan(daDoiHien)} ${donVi} • `
+          : ''}
+        Còn {conLai} ngày
       </Text>
     </View>
   );
@@ -155,14 +170,15 @@ export function KhoiChiSo({
 }: {
   buoiTap: { xong: number; tong: number };
   buaAn: { xong: number; tong: number };
-  tuanThu: number;
+  /** Vắng khi chưa có nhiệm vụ đến hạn. */
+  tuanThu?: number;
   /** Bấm ô buổi tập hoặc bữa ăn thì mở lịch sử check-in loại đó (N42). */
   onMoLichSu?(loai: LoaiCheckIn): void;
 }) {
   // Các số đếm lên từ 0 khi vào màn; số tổng (mẫu số) đứng yên.
   const buoiTapHien = useSoDemLen(buoiTap.xong, 0, 900, 450);
   const buaAnHien = useSoDemLen(buaAn.xong, 0, 900, 450);
-  const tuanThuHien = useSoDemLen(tuanThu, 0, 900, 450);
+  const tuanThuHien = useSoDemLen(tuanThu ?? 0, 0, 900, 450);
   return (
     <View className="flex-row overflow-hidden rounded-2xl border border-border bg-card">
       <ChiSo
@@ -193,7 +209,12 @@ export function KhoiChiSo({
         }
       />
       {/* TODO(ROUTE): ô "Tuân thủ kế hoạch" chưa có màn (adr.md, N42). */}
-      <ChiSo ngan icon="check-circle" nhan={['Tuân thủ', 'kế hoạch']} giaTri={`${tuanThuHien}%`} />
+      <ChiSo
+        ngan
+        icon="check-circle"
+        nhan={['Tuân thủ', 'kế hoạch']}
+        giaTri={tuanThu === undefined ? '—' : `${tuanThuHien}%`}
+      />
     </View>
   );
 }
@@ -217,10 +238,7 @@ export function KhoiAnhMoc({
     >
       <View className="flex-row gap-3">
         {hai.map((a) => (
-          <View
-            key={a.tuan}
-            className="aspect-[3/4] flex-1 overflow-hidden rounded-xl bg-secondary"
-          >
+          <View key={a.uri} className="aspect-[3/4] flex-1 overflow-hidden rounded-xl bg-secondary">
             <Image
               source={{ uri: a.uri }}
               accessibilityLabel={`Ảnh cơ thể tuần ${a.tuan}`}

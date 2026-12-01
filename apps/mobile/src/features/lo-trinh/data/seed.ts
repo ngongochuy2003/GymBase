@@ -1,5 +1,4 @@
 import type {
-  AnhCoTheMoc,
   BuaAnNhiemVu,
   BuoiTapNhiemVu,
   ChiTietQuanLy,
@@ -10,7 +9,6 @@ import type {
   NguoiLoTrinh,
   NhiemVuNhom,
   ThanhVienLoTrinh,
-  TienDoLoTrinh,
   TrangThaiDuyet,
 } from '../types';
 import { layNgayLech, tuanHienTaiCua } from '../utils/ngay';
@@ -32,7 +30,8 @@ const ptTranDucAnh = nguoi('pt-1', 'Trần Đức Anh', 33);
 /**
  * Dữ liệu mẫu cho màn Lộ trình; ngày tính theo `homNay` để màn luôn có dữ liệu ở tháng hiện tại.
  */
-// TODO(ROUTE): chỉ còn cho nhiệm vụ, check-in và tiến độ chưa có API (issue #51 đến #55); nối xong thì bỏ file seed này.
+// TODO(ROUTE): chỉ còn cho test và cho phần chưa có API (đóng lộ trình #56, hoạt động gần đây); nối xong thì bỏ file
+//   seed này.
 export function taoDuLieuMau(homNay: Date): {
   cuaToi: LoTrinhCuaToi[];
   quanLy: LoTrinhQuanLy[];
@@ -327,49 +326,6 @@ export function taoDuLieuMau(homNay: Date): {
   return { cuaToi, quanLy };
 }
 
-/** Số lần cân mỗi tuần trong dữ liệu mẫu. */
-const LAN_CAN_MOI_TUAN = 2;
-
-/** Tỉ lệ quãng đường đã đi tới mục tiêu ở từng lần cân (8 tuần x 2 lần), có vài lần tụt nhẹ cho giống thật. */
-const TI_LE_CAN_NANG = [
-  0, 0.03, 0.08, 0.07, 0.17, 0.2, 0.29, 0.33, 0.4, 0.43, 0.48, 0.47, 0.59, 0.61, 0.65, 0.65,
-];
-
-/** Ảnh cơ thể chụp cách nhau 2 tuần, bắt đầu từ Tuần 1 và luôn có mốc của tuần hiện tại. Mốc đầu cho PT xem, các mốc sau riêng tư. */
-function taoMocAnhMau(lo: Pick<LoTrinhCuaToi, 'id' | 'tuanHienTai'>): AnhCoTheMoc[] {
-  const tuan: number[] = [];
-  for (let t = 1; t < lo.tuanHienTai; t += 2) tuan.push(t);
-  tuan.push(lo.tuanHienTai);
-  return tuan.map((t, i) => ({
-    tuan: t,
-    uri: bia(`${lo.id}-tuan-${t}`),
-    quyenXem: i === 0 ? 'cho_pt' : 'rieng_tu',
-  }));
-}
-
-/** Số liệu tiến độ mẫu cho màn chi tiết lộ trình, suy ra từ mục tiêu của lộ trình. */
-// TODO(ROUTE): thay bằng API tiến độ (cân nặng theo tuần, check-in đã duyệt, ảnh theo mốc, đánh giá mới nhất của PT).
-export function taoTienDoMau(
-  lo: Pick<LoTrinhCuaToi, 'id' | 'mucTieu' | 'tuanHienTai' | 'tienDo' | 'pt'>,
-): TienDoLoTrinh {
-  const quang = lo.mucTieu.den - lo.mucTieu.tu;
-  return {
-    canNang: TI_LE_CAN_NANG.map((tiLe, i) => ({
-      tuan: Math.floor(i / LAN_CAN_MOI_TUAN) + 1,
-      lan: (i % LAN_CAN_MOI_TUAN) + 1,
-      kg: Math.round((lo.mucTieu.tu + quang * tiLe) * 10) / 10,
-    })),
-    buoiTap: { xong: 14, tong: 16 },
-    buaAn: { xong: 24, tong: 30 },
-    anhMoc: taoMocAnhMau(lo),
-    danhGia: {
-      pt: lo.pt,
-      noiDung: `Tiến độ rất tốt! Bạn đã đi được ${lo.tienDo}% chặng đường, bám sát lộ trình. Hãy tiếp tục duy trì lịch tập và ăn đủ lượng theo kế hoạch. Cố lên! 💪`,
-      thoiDiem: 'Hôm nay',
-    },
-  };
-}
-
 /** Kế hoạch ăn và lịch tập mẫu: điền sẵn cho form tạo lộ trình và là nội dung tab Kế hoạch ở chi tiết lộ trình của PT. */
 // TODO(ROUTE): form bắt đầu trống hoặc nạp bản nháp của PT (adr.md, N22); tab Kế hoạch đọc từ API (muc_ke_hoach, K10).
 export function taoKeHoachMau(): KeHoachLoTrinh {
@@ -449,12 +405,6 @@ export function taoKeHoachMau(): KeHoachLoTrinh {
     },
   };
 }
-
-const MUC_TIEU_QUAN_LY: Record<string, { tu: number; den: number; donVi: string }> = {
-  'ql-2': { tu: 70, den: 64, donVi: 'kg' },
-  'ql-3': { tu: 72, den: 68, donVi: 'kg' },
-};
-const MUC_TIEU_MAC_DINH = { tu: 60, den: 70, donVi: 'kg' };
 
 /** Lượt tham gia mẫu: lộ trình nhóm đang chạy có một người mới được mời, chưa chấp nhận (N23). */
 function taoThanhVienMau(lo: LoTrinhQuanLy): ThanhVienLoTrinh[] {
@@ -636,7 +586,7 @@ function taoCheckInQuanLyMau(
 }
 
 /** Chi tiết lộ trình của PT (PT-03) dựng từ thẻ ở PT-01, dành cho cả lộ trình đơn lẫn nhóm. */
-// TODO(ROUTE): thay bằng API chi tiết lộ trình của PT (check-in, hoạt động gần đây).
+// TODO(ROUTE): thay bằng API hoạt động gần đây của lộ trình.
 export function taoChiTietQuanLyMau(lo: LoTrinhQuanLy, homNay: Date): ChiTietQuanLy {
   const thanhVien = taoThanhVienMau(lo);
   const dangChay = lo.trangThai === 'dang_hoat_dong';
@@ -645,7 +595,6 @@ export function taoChiTietQuanLyMau(lo: LoTrinhQuanLy, homNay: Date): ChiTietQua
     loTrinh: lo,
     pt: ptTranDucAnh,
     tuanHienTai: tuanHienTaiCua(lo.ngayBatDau, homNay, lo.tongTuan),
-    mucTieu: MUC_TIEU_QUAN_LY[lo.id] ?? MUC_TIEU_MAC_DINH,
     thanhVien,
     nhiemVuHomNay: dangChay ? taoNhiemVuNhomMau(thanhVien) : [],
     checkIn: taoCheckInQuanLyMau(lo, thanhVien),

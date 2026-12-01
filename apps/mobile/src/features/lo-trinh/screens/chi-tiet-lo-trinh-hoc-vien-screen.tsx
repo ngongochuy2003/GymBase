@@ -18,7 +18,7 @@ import { useThongBaoDanhGia, xoaThongBaoDanhGia } from '../data/danh-gia-check-i
 import { dongLoTrinh } from '../data/dong-lo-trinh-store';
 import { useChiTietQuanLyApi } from '../hooks/use-chi-tiet-quan-ly';
 import { useLoTrinh } from '../hooks/use-lo-trinh';
-import type { CheckInQuanLy, LoaiCheckIn } from '../types';
+import type { LoaiCheckIn } from '../types';
 
 type Tab = 'hom_nay' | 'ke_hoach' | 'tien_do' | 'check_in';
 
@@ -81,7 +81,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
   const [loaiCheckIn, setLoaiCheckIn] = useState<'tat_ca' | LoaiCheckIn>('tat_ca');
   const thongBao = useThongBaoDanhGia(id);
 
-  const moCheckIn = (c: CheckInQuanLy) =>
+  const moCheckIn = (c: { id: string }) =>
     router.push({
       pathname: '/danh-gia-check-in',
       params: { loTrinhId: id, checkInId: c.id },
@@ -197,8 +197,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
             ) : null}
             {tab === 'check_in' ? (
               <TabCheckIn
-                checkIn={chiTiet.checkIn}
-                hangCho={hangCho}
+                loTrinhId={chiTiet.loTrinh.id}
                 laNhom={chiTiet.loTrinh.loai === 'nhom'}
                 onMo={moCheckIn}
                 loaiBanDau={loaiCheckIn}

@@ -8,6 +8,11 @@ export function thanhVienDangThamGia(thanhVien: readonly ThanhVienLoTrinh[]): Th
   return thanhVien.filter((t) => t.thamGia === 'tham_gia');
 }
 
+/** Thành viên đã từng tham gia nên có tiến độ để xem, kể cả sau khi lộ trình đóng. */
+export function thanhVienCoTienDo(thanhVien: readonly ThanhVienLoTrinh[]): ThanhVienLoTrinh[] {
+  return thanhVien.filter((t) => ['tham_gia', 'da_ket_thuc', 'cham_dut'].includes(t.thamGia));
+}
+
 /** Thành viên đang tham gia mà có nhiệm vụ này. */
 function nguoiPhaiLam(nhiemVu: NhiemVuNhom, thanhVien: readonly ThanhVienLoTrinh[]) {
   const dang = thanhVienDangThamGia(thanhVien);

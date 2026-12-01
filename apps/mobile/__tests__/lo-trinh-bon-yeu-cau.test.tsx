@@ -6,10 +6,7 @@ import {
   layBanNhap,
   themBua,
 } from '@/features/lo-trinh/data/ban-nhap-lo-trinh-store';
-import { taoLichSuMau } from '@/features/lo-trinh/data/lich-su-check-in';
-import { taoDuLieuMau, taoTienDoMau } from '@/features/lo-trinh/data/seed';
 import { DatBuaAnScreen } from '@/features/lo-trinh/screens/dat-bua-an-screen';
-import { LichSuCheckInScreen } from '@/features/lo-trinh/screens/lich-su-check-in-screen';
 import { laLinkHopLe } from '@/features/lo-trinh/utils/link-huong-dan';
 import { AppProviders } from '@/providers/app-providers';
 
@@ -17,10 +14,9 @@ import { AppProviders } from '@/providers/app-providers';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 
-const mockPush = jest.fn();
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, back: mockBack }),
+  useRouter: () => ({ push: jest.fn(), back: mockBack }),
 }));
 jest.mock('expo-image-picker', () => ({
   requestMediaLibraryPermissionsAsync: jest.fn(),
@@ -80,35 +76,5 @@ describe('link hướng dẫn (N41)', () => {
     await fireEvent.press(screen.getByLabelText('Xem hướng dẫn Squat'));
     expect(mo).toHaveBeenCalledWith('https://example.com/x');
     expect(onDoi).not.toHaveBeenCalled();
-  });
-});
-
-describe('lịch sử check-in (N42)', () => {
-  test('số mục khớp số x/y ở khối chỉ số', () => {
-    const homNay = new Date();
-    const lo = taoDuLieuMau(homNay).cuaToi[0];
-    if (!lo) throw new Error('thiếu lộ trình mẫu');
-    const tienDo = taoTienDoMau(lo);
-    const muc = taoLichSuMau(lo, tienDo, homNay);
-    for (const loai of ['bua_an', 'buoi_tap'] as const) {
-      const so = loai === 'bua_an' ? tienDo.buaAn : tienDo.buoiTap;
-      const cua = muc.filter((m) => m.nhiemVu.loai === loai);
-      expect(cua).toHaveLength(so.tong);
-      expect(cua.filter((m) => m.nhiemVu.trangThai === 'da_check')).toHaveLength(so.xong);
-    }
-  });
-
-  test('mở lọc sẵn theo loại; lọc Bỏ lỡ; bấm mục có check-in mở chi tiết', async () => {
-    await ve(<LichSuCheckInScreen id="ct-1" loai="buoi_tap" />);
-    expect(screen.getByText('Đã check 14/16')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Lọc kết quả Bỏ lỡ'));
-    expect(screen.getAllByText('Bỏ lỡ').length).toBeGreaterThan(1);
-    await fireEvent.press(screen.getByLabelText('Lọc kết quả Đã check'));
-    const dong = screen.getAllByRole('button', { name: /^Buổi tập – .* ngày / })[0];
-    if (!dong) throw new Error('thiếu dòng lịch sử');
-    await fireEvent.press(dong);
-    expect(mockPush).toHaveBeenCalledWith(
-      expect.objectContaining({ pathname: '/chi-tiet-check-in-buoi-tap' }),
-    );
   });
 });

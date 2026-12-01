@@ -134,12 +134,27 @@ export interface DanhGiaTuPt {
   thoiDiem: string;
 }
 
-/** Số liệu tiến độ của một lộ trình (tab Tổng quan, HV-07). */
+/** Ảnh cơ thể đã lưu trên server; `id` là lần ghi, dùng để đổi chế độ xem. */
+export interface AnhDaGhi extends AnhCoTheMoc {
+  id: string;
+}
+
+/** Số liệu tiến độ của một thành viên trong lộ trình (HV-02, HV-07, tab Tiến độ của PT-03). */
 export interface TienDoLoTrinh {
+  ten: string;
+  ngayKetThuc: string;
+  /** Mã trong danh mục `muc_tieu_tap_luyen`. */
+  maMucTieu?: string;
+  /** Chỉ có khi thành viên đủ cân nặng đầu và đích. */
+  mucTieu?: { tu: number; den: number; donVi: string };
   canNang: DiemCanNang[];
   buoiTap: { xong: number; tong: number };
   buaAn: { xong: number; tong: number };
-  anhMoc: AnhCoTheMoc[];
+  /** Phần trăm; vắng khi chưa có nhiệm vụ đến hạn. */
+  tuanThu?: number;
+  anhMoc: AnhDaGhi[];
+  /** Số ảnh người xem không được xem. */
+  soAnhAn: number;
   danhGia?: DanhGiaTuPt;
 }
 
@@ -231,15 +246,6 @@ export type QuyenXemAnh = 'rieng_tu' | 'cho_pt';
 /** Loại nhiệm vụ có check-in (cân nặng, ảnh cơ thể chỉ ghi nhận, N16). */
 export type LoaiCheckIn = 'bua_an' | 'buoi_tap';
 
-/** Một dòng lịch sử check-in (N42): nhiệm vụ của một ngày, kể cả bỏ lỡ. */
-export interface MucLichSu {
-  /** `yyyy-MM-dd`. */
-  ngay: string;
-  /** Tuần thứ mấy của lộ trình. */
-  tuan: number;
-  nhiemVu: NhiemVuHomNay;
-}
-
 /** Trạng thái lượt tham gia của một học viên trong lộ trình (K9, N23). */
 export type TrangThaiThamGia =
   'cho_chap_nhan' | 'tham_gia' | 'tu_choi' | 'da_huy' | 'da_ket_thuc' | 'cham_dut';
@@ -317,13 +323,12 @@ export interface ChiTietQuanLy {
   /** Không có ở lộ trình tự tạo. */
   pt?: NguoiLoTrinh;
   tuanHienTai: number;
-  mucTieu: { tu: number; den: number; donVi: string };
   thanhVien: ThanhVienLoTrinh[];
   nhiemVuHomNay: NhiemVuNhom[];
   checkIn: CheckInQuanLy[];
   hoatDong: HoatDongGanDay[];
   keHoach: KeHoachLoTrinh;
-  /** Lộ trình thật chưa có API check-in, tiến độ, đóng. */
+  /** Lộ trình thật chưa có API đóng (issue #56) và hoạt động gần đây. */
   chuaCoSoLieu?: boolean;
   /** Chưa tải được công việc hôm nay. */
   chuaCoCongViec?: boolean;

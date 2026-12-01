@@ -17,7 +17,7 @@ import type {
   TrangThaiThamGia,
   TheCuaToi,
 } from '../types';
-import { gioVietNam } from '../utils/ngay';
+import { gioVietNam, nhanNgayGan } from '../utils/ngay';
 import type { FormNhap } from '../utils/nhap';
 
 export type ThanhVienDto = {
@@ -69,6 +69,79 @@ export type TheQuanLyDto = {
   ly_do_dong: string | null;
   thanh_vien: ThanhVienDto[];
   so_check_in_cho_duyet: number;
+  nhiem_vu_tiep_theo: NhiemVuTheDto | null;
+};
+
+/** Dòng nhiệm vụ trên thẻ lộ trình đang chạy; `qua_han` là đã bỏ lỡ. `ngay`, `gio` theo giờ Việt Nam. */
+export type NhiemVuTheDto = {
+  loai: 'bua_an' | 'buoi_tap';
+  tieu_de: string;
+  ngay: string;
+  gio: string;
+  qua_han: boolean;
+};
+
+/** `GET /api/v1/mob/lo-trinh/{id}/tien-do`: tổng quan của một thành viên. Cân nặng và ảnh xếp cũ trước. */
+export type TienDoDto = {
+  ten_lo_trinh: string;
+  ngay_ket_thuc: string;
+  muc_tieu: string | null;
+  can_nang_muc_tieu: { bat_dau: number; muc_tieu: number } | null;
+  can_nang: { ghi_luc: string; tuan: number; can_nang_kg: number }[];
+  buoi_tap: { da_check: number; tong: number };
+  bua_an: { da_check: number; tong: number };
+  /** 0 đến 100; null khi chưa có nhiệm vụ đến hạn. */
+  tuan_thu: number | null;
+  /** Chỉ ảnh người gọi được xem. */
+  anh: {
+    chi_so_id: string;
+    ghi_luc: string;
+    tuan: number;
+    url: string;
+    che_do_xem_anh: QuyenXemAnh;
+  }[];
+  so_anh_an: number;
+  nhan_xet_moi_nhat: {
+    nguoi_danh_gia: NguoiDto;
+    nhan_xet: string;
+    /** UTC. */
+    ngay_danh_gia: string;
+  } | null;
+};
+
+export type LocLichSu = {
+  /** Bỏ trống: người quản lý thấy mọi thành viên, người khác thấy của mình. */
+  hoc_vien_id?: string;
+  loai?: 'bua_an' | 'buoi_tap';
+  ket_qua?: 'da_check' | 'bo_lo';
+  /** `da_danh_gia` gộp `dat` và `can_dieu_chinh`. */
+  trang_thai?: 'cho_kiem_tra' | 'dat' | 'can_dieu_chinh' | 'da_danh_gia';
+};
+
+/** `GET /api/v1/mob/lo-trinh/{id}/lich-su-check-in`, ngày mới trước. */
+export type LichSuDto = {
+  data: {
+    /** null là dòng bỏ lỡ. */
+    check_in_id: string | null;
+    lich_nhiem_vu_id: string;
+    hoc_vien: NguoiDto;
+    ngay: string;
+    tuan: number;
+    loai: 'bua_an' | 'buoi_tap';
+    tieu_de: string;
+    gio: string;
+    mo_ta: string | null;
+    nhom_co: string | null;
+    kcal: number | null;
+    trang_thai: 'cho_kiem_tra' | 'dat' | 'can_dieu_chinh' | 'bo_lo';
+    ket_qua: KetQuaCheckInDto | null;
+    /** UTC. */
+    gui_luc: string | null;
+    anh_url: string | null;
+  }[];
+  meta: TrangQuanLyDto['meta'];
+  /** Đếm trên mọi trang, chỉ theo bộ lọc `loai`. */
+  so_luong: { cho_kiem_tra: number; dat: number; can_dieu_chinh: number; bo_lo: number };
 };
 
 export type ThongKeQuanLyDto = {
@@ -83,7 +156,10 @@ export type TrangQuanLyDto = {
   thong_ke: ThongKeQuanLyDto | null;
 };
 
-export type LoTrinhChiTietDto = Omit<TheQuanLyDto, 'so_check_in_cho_duyet'> & {
+export type LoTrinhChiTietDto = Omit<
+  TheQuanLyDto,
+  'so_check_in_cho_duyet' | 'nhiem_vu_tiep_theo'
+> & {
   tuan_hien_tai: number;
   muc_tieu: string | null;
   mo_ta: string | null;
@@ -321,6 +397,7 @@ export type NhapDto = {
 
 const SO_LO_TRINH_MOI_TRANG = 20;
 const SO_CHECK_IN_MOI_TRANG = 20;
+const SO_DONG_LICH_SU_MOI_TRANG = 20;
 
 export const loTrinhApi = {
   async nhap(): Promise<NhapDto> {
@@ -411,6 +488,22 @@ export const loTrinhApi = {
   async ghiChiSo(loTrinhId: string, nhiemVuId: string, body: GhiChiSoDto): Promise<void> {
     await getMobClient().put(`/lo-trinh/${loTrinhId}/chi-so/${nhiemVuId}`, body);
   },
+  /** Bỏ trống `hocVienId` là tiến độ của người gọi. */
+  async tienDo(id: string, hocVienId?: string): Promise<TienDoDto> {
+    const { data } = await getMobClient().get<TienDoDto>(`/lo-trinh/${id}/tien-do`, {
+      params: { hoc_vien_id: hocVienId },
+    });
+    return data;
+  },
+  async lichSu(id: string, loc: LocLichSu, page: number): Promise<LichSuDto> {
+    const { data } = await getMobClient().get<LichSuDto>(`/lo-trinh/${id}/lich-su-check-in`, {
+      params: { ...loc, page, page_size: SO_DONG_LICH_SU_MOI_TRANG },
+    });
+    return data;
+  },
+  async doiCheDoXem(chiSoId: string, cheDo: QuyenXemAnh): Promise<void> {
+    await getMobClient().put(`/chi-so/${chiSoId}/che-do-xem`, { che_do_xem_anh: cheDo });
+  },
   async chiTiet(id: string): Promise<LoTrinhChiTietDto> {
     const { data } = await getMobClient().get<LoTrinhChiTietDto>(`/lo-trinh/${id}`);
     return data;
@@ -469,6 +562,30 @@ export function thanhTheQuanLy(dto: TheQuanLyDto): LoTrinhQuanLy {
     ...thongTinChung(dto),
     nguoiThamGia: dto.thanh_vien.map(thanhNguoi),
     soCheckInChoDuyet: dto.so_check_in_cho_duyet,
+    nhiemVuTiepTheo: dto.nhiem_vu_tiep_theo ? thanhNhiemVuThe(dto.nhiem_vu_tiep_theo) : undefined,
+  };
+}
+
+/** Ví dụ "Buổi tập Upper A (hôm nay, 17:30)"; quá hạn thì "Check-in Bữa sáng (hôm qua, 07:00)". */
+function thanhNhiemVuThe(dto: NhiemVuTheDto): LoTrinhQuanLy['nhiemVuTiepTheo'] {
+  const buoiTap = dto.loai === 'buoi_tap';
+  const ten = buoiTap ? `${dto.qua_han ? 'buổi tập' : 'Buổi tập'} ${dto.tieu_de}` : dto.tieu_de;
+  return {
+    loai: dto.loai,
+    chiTiet: `${dto.qua_han ? 'Check-in ' : ''}${ten} (${nhanNgayGan(dto.ngay)}, ${dto.gio})`,
+    quaHan: dto.qua_han,
+  };
+}
+
+/** Một dòng lịch sử đã check-in thành dòng check-in của PT-03; chỉ gọi khi dòng có `check_in_id`. */
+export function thanhDongCheckIn(dto: LichSuDto['data'][number]) {
+  return {
+    id: dto.check_in_id!,
+    loai: dto.loai,
+    tieuDe: dto.tieu_de,
+    thoiDiem: gioVietNam(dto.gui_luc!),
+    hocVien: thanhNguoi(dto.hoc_vien),
+    trangThai: thanhTrangThaiDuyet(dto.trang_thai as TrangThaiCheckInDto),
   };
 }
 

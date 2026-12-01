@@ -120,7 +120,7 @@ export function DongCheckIn({
   onXem,
   onMo,
 }: {
-  checkIn: CheckInQuanLy;
+  checkIn: Pick<CheckInQuanLy, 'id' | 'loai' | 'tieuDe' | 'thoiDiem' | 'hocVien' | 'trangThai'>;
   hienTenHocVien: boolean;
   onXem?(): void;
   onMo?(): void;

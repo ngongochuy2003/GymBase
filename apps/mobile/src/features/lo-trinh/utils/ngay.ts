@@ -95,3 +95,12 @@ export function gioVietNam(isoUtc: string, luc: Date = new Date()): string {
   const gio = vietNam.slice(11, 16);
   return ngay === homNayVietNam(luc) ? gio : `${gio} ngày ${ngayNganGon(ngay)}`;
 }
+
+/** "hôm nay", "hôm qua", "ngày mai" theo giờ Việt Nam; xa hơn thì `dd/MM`. */
+export function nhanNgayGan(iso: string, luc: Date = new Date()): string {
+  const homNay = homNayVietNam(luc);
+  if (iso === homNay) return 'hôm nay';
+  if (iso === congNgay(homNay, -1)) return 'hôm qua';
+  if (iso === congNgay(homNay, 1)) return 'ngày mai';
+  return ngayNganGon(iso);
+}

@@ -252,8 +252,25 @@ describe('HV-01a Chi tiết lời mời', () => {
 });
 
 describe('HV-02 của lộ trình thật', () => {
-  test('hiện tên và báo chưa có số liệu', async () => {
-    gaLapGet({ trangThaiCuaToi: 'tham_gia' });
+  test('hiện tên và báo chưa có số liệu khi chưa có gì để tính', async () => {
+    jest.spyOn(getMobClient(), 'get').mockImplementation(async (url) => {
+      if (url !== '/lo-trinh/lm/tien-do') throw new ApiError('Không tìm thấy dữ liệu.', 404);
+      return {
+        data: {
+          ten_lo_trinh: TEN,
+          ngay_ket_thuc: congNgay(homNayVietNam(), 55),
+          muc_tieu: 'giam_mo',
+          can_nang_muc_tieu: null,
+          can_nang: [],
+          buoi_tap: { da_check: 0, tong: 0 },
+          bua_an: { da_check: 0, tong: 0 },
+          tuan_thu: null,
+          anh: [],
+          so_anh_an: 0,
+          nhan_xet_moi_nhat: null,
+        },
+      };
+    });
     await ve(<ChiTietLoTrinhScreen id="lm" />);
 
     expect(await screen.findByText(TEN)).toBeTruthy();
