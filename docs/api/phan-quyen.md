@@ -1,7 +1,7 @@
 # Phân quyền
 
 > **Trạng thái:** đã làm: policy theo hồ sơ, kiểm tra PT đã xác minh, kiểm người quản lý lộ trình, endpoint
-> `GET /auth/quyen-han`, quyền đọc check-in và ảnh check-in, quyền đánh giá check-in, quyền xem ảnh cơ thể, quyền đọc tiến độ và lịch sử check-in. Đăng nhập và token:
+> `GET /auth/quyen-han`, quyền đọc check-in và ảnh check-in, quyền đánh giá check-in, quyền xem ảnh cơ thể, quyền đọc tiến độ và lịch sử check-in, quyền đóng lộ trình. Đăng nhập và token:
 > [xac-thuc.md](xac-thuc.md).
 
 ## 1. Ba lớp, mỗi lớp trả lời một câu hỏi
@@ -50,7 +50,7 @@ policy hồ sơ tốn một đến hai truy vấn nhẹ theo khóa chính.
 `TruyCapService` (`GymBase.BLBiz`) có `BLKiemTraPtDaXacMinhAsync(ptId)`, ném `ForbiddenException` (403) mã `PT_NOT_VERIFIED`,
 và `BLLaNguoiQuanLy` / `BLKiemTraNguoiQuanLy(loTrinh, taiKhoanId)`: người quản lý lộ trình là người tạo, người khác nhận 403. Riêng đầu màn và kế hoạch của một lộ trình thì thành viên
 đang được mời, đang tham gia hoặc đã kết thúc cũng xem được (chỉ thấy dòng thành viên của mình); trả lời lời mời chỉ
-người được mời (`LoiMoiService`). Nhiệm vụ theo ngày (`NhiemVuService`) chỉ cho người quản lý và thành viên đang tham gia; chỉ người quản
+người được mời (`LoiMoiService`). Đóng sớm (`DongLoTrinhService`) chỉ người quản lý, khi lộ trình đang hoạt động. Nhiệm vụ theo ngày (`NhiemVuService`) chỉ cho người quản lý và thành viên đang tham gia; chỉ người quản
 lý thấy ai trong nhóm đã làm. Mọi hàm nhận id người gọi từ nơi đáng tin (token, bản ghi trong DB), **không bao giờ lấy từ body**.
 
 Dữ liệu của một học viên trong lộ trình (`BLDuocDocDuLieu`): chính học viên, hoặc người quản lý của lộ trình chứa dữ liệu,

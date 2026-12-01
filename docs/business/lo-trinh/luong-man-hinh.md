@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 trừ "Hoạt động gần đây" và đóng lộ trình, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05 dùng API; chưa làm HV-02 đủ bốn tab, HV-03, đóng lộ trình, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** dd4681c
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và trừ "Hoạt động gần đây", HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05 dùng API; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** 93454df
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -104,7 +104,7 @@ nét chấm giữa hai vai trò là tác động chéo (kèm thông báo, xem m�
 | PT-06 | Chỉnh sửa kế hoạch | Không có | Chưa có thiết kế, chưa làm; nút ở PT-03 chưa dẫn đi đâu |
 
 Các màn ở bảng trên dùng API lộ trình. Còn dùng dữ liệu mẫu (`features/lo-trinh/data/seed.ts` và các store cùng thư mục): khối
-"Hoạt động gần đây" của PT-03 (lộ trình thật để trống) và hộp "Đóng lộ trình" (lộ trình thật chưa có menu này).
+"Hoạt động gần đây" của PT-03 (lộ trình thật để trống).
 
 ## 3. Luồng học viên
 
@@ -499,7 +499,7 @@ Chưa có: tải tệp video hướng dẫn (N29, N41), danh sách bài tập c�
 | "Nhắn tin" | Cuộc trò chuyện 1-1 với học viên. Nhắn cả nhóm làm sau (N56). Trên app nút chưa dẫn đi đâu |
 | "Xem tiến độ" | Chuyển sang tab Tiến độ của chính màn này |
 | Menu `...` | "Đóng lộ trình" (chỉ khi lộ trình đang chạy), mở hộp xác nhận |
-| Hộp "Đóng lộ trình?" | PT chọn Hoàn thành hoặc Thất bại (đề xuất cho M19), **bắt buộc nhập lý do** tối đa 300 ký tự (N28). Xác nhận: lộ trình đóng, chỉ còn xem; thành viên đang tham gia chuyển "Đã kết thúc", lời mời còn chờ bị hủy (N55); học viên được thông báo; không có lý do thì không đóng được |
+| Hộp "Đóng lộ trình?" | PT chọn Hoàn thành hoặc Thất bại (đề xuất cho M19), **bắt buộc nhập lý do** tối đa 300 ký tự (N28). Xác nhận: lộ trình đóng, chỉ còn xem; thành viên đang tham gia chuyển "Đã kết thúc", lời mời còn chờ bị hủy (N55); người đang tham gia được thông báo (không báo người có lời mời bị hủy, người đóng, và không ghi lý do trong thông báo); không có lý do thì không đóng được; server từ chối thì giữ hộp, giữ lý do và hiện lỗi |
 
 Chưa có thiết kế gốc cho tab Kế hoạch, Tiến độ, Check-in, danh sách thành viên và hộp đóng lộ trình; app dựng theo đề xuất ở N38. Đánh giá ở PT-04 mở từ màn này xong thì có banner "Đã gửi đánh giá cho học viên" ở đầu màn, đóng được; banner chỉ hiện ở đúng lộ trình đó, đánh giá qua PT-05 không có banner. Thiết kế gốc (phần 14 của tài liệu thiết kế) còn vẽ khối "Cập nhật cân nặng" trong check-in chờ duyệt; trái với N16 nên không làm.
 
@@ -577,7 +577,7 @@ nào cũng đang mở tab Lộ trình (`TODO(THONGBAO)`), chưa mở đúng màn
 | PT tạo lộ trình và mời học viên | Thẻ lời mời ở HV-01 | `loi_moi_lo_trinh`, đích HV-01a |
 | Học viên tham gia hoặc từ chối | PT-03: nhãn thành viên đổi; nhiệm vụ của người tham gia tính từ ngày chấp nhận (N68). Không còn ai tham gia và không còn lời mời chờ thì lộ trình tự thành "Thất bại" (N71) | Có, cho PT cả khi chấp nhận và khi từ chối (N76) |
 | PT sửa kế hoạch | Kế hoạch ở HV-02 đổi từ ngày mai; check-in cũ giữ nguyên | `cap_nhat_lo_trinh`, gộp tối đa một lần mỗi lộ trình mỗi ngày (N54) |
-| PT đóng lộ trình | Lộ trình sang nhóm "Đã kết thúc" ở HV-01, chỉ xem, kèm lý do | `cap_nhat_lo_trinh`, gửi riêng từng lần đóng (N54) |
+| PT đóng lộ trình, hoặc lộ trình tự hoàn thành khi hết hạn (N72) | Lộ trình sang nhóm "Đã kết thúc" ở HV-01, chỉ xem; thẻ chưa hiện lý do đóng | `cap_nhat_lo_trinh`, gửi riêng từng lần đóng (N54) |
 | Học viên gửi check-in bữa ăn hoặc buổi tập | PT-01: số "check-in cần duyệt" tăng, thẻ có nhãn chờ duyệt; PT-03: vào khối chờ duyệt; PT-05 | `check_in`, đích PT-04 |
 | Học viên sửa check-in đang chờ hoặc gửi lại sau yêu cầu bổ sung | PT-04: báo bản cũ nếu đang xem; check-in vẫn ở hàng chờ duyệt | Không, cả khi sửa bản đang chờ lẫn khi gửi lại sau yêu cầu bổ sung (N76) |
 | PT duyệt hoặc yêu cầu bổ sung | HV-05: khối "Đánh giá từ PT" hoặc "Yêu cầu bổ sung từ PT"; HV-02: "Đánh giá từ PT" mới nhất | `danh_gia`, đích HV-05 |

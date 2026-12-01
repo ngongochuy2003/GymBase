@@ -497,7 +497,7 @@ Nguồn: người dùng chốt ngày 30/11/2026 khi rà phần B của [12-thay-
 
 ## 1h. Chốt khi chuẩn bị làm API (30/11/2026)
 
-Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trước khi nối API thật cho các màn đã dựng. **Code:** đã làm phần tạo và xem lộ trình (N60 đến N62, N65 đến N67, N63 phần mời lúc tạo), lời mời (N71, trừ chấm dứt vì chặn tài khoản), nhiệm vụ theo ngày (N66, N68) và check-in bữa ăn, buổi tập (N13 phần học viên sửa, N49, N64, N69, N76 phần sửa không báo thêm), PT đánh giá từng check-in (N13, N39) và duyệt nhanh nhiều bản (N43), học viên ghi cân nặng, ảnh cơ thể (N16, N74, N76 phần không báo PT), đổi chế độ xem ảnh của ngày trước, tiến độ và lịch sử check-in (N19, N42, N74, N75), nhiệm vụ tiếp theo và cảnh báo quá hạn trên thẻ; các phần còn lại chưa làm.
+Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trước khi nối API thật cho các màn đã dựng. **Code:** đã làm phần tạo và xem lộ trình (N60 đến N62, N65 đến N67, N63 phần mời lúc tạo), lời mời (N71, trừ chấm dứt vì chặn tài khoản), nhiệm vụ theo ngày (N66, N68) và check-in bữa ăn, buổi tập (N13 phần học viên sửa, N49, N64, N69, N76 phần sửa không báo thêm), PT đánh giá từng check-in (N13, N39) và duyệt nhanh nhiều bản (N43), học viên ghi cân nặng, ảnh cơ thể (N16, N74, N76 phần không báo PT), đổi chế độ xem ảnh của ngày trước, tiến độ và lịch sử check-in (N19, N42, N74, N75), nhiệm vụ tiếp theo và cảnh báo quá hạn trên thẻ, đóng lộ trình và tự hoàn thành khi hết hạn (N28, N54 phần đóng, N55, N72); các phần còn lại chưa làm.
 
 ### N60. Ai cũng tạo được lộ trình; chỉ PT đã xác minh tạo cho người khác
 
@@ -559,6 +559,10 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
 
 - **Chốt:** qua ngày kết thúc mà chưa đóng, job chạy mỗi đêm chuyển lộ trình sang `hoan_thanh`, lý do "Hết thời gian", người đóng để trống. Thành viên đang tham gia chuyển `da_ket_thuc`, lời mời còn chờ chuyển `da_huy`, gửi thông báo đóng như khi đóng tay.
 - **Hệ quả:** trả lời M19.
+- **Cách hiểu của Claude khi làm phần đóng lộ trình (02/12/2026), chờ xác nhận:**
+  - Thông báo đóng chỉ gửi cho người đang tham gia lúc đóng. Người có lời mời bị hủy và người tự bấm đóng không nhận; job tự hoàn thành thì người tự tạo vẫn nhận.
+  - Thông báo không ghi lý do đóng, vì đó là chữ tự do có thể có chuyện sức khỏe mà push hiện cả trên màn hình khóa.
+  - Job chạy 00:05 giờ Việt Nam và chạy thêm một lần lúc API khởi động để bù các đêm server tắt.
 
 ### N73. Sửa kế hoạch: sửa được gì
 
