@@ -5,6 +5,7 @@ import type { CheckInChoDuyetDto } from '@/features/lo-trinh/api/lo-trinh-api';
 import { datLaiDanhGiaCheckIn } from '@/features/lo-trinh/data/danh-gia-check-in-store';
 import { ChiTietLoTrinhHocVienScreen } from '@/features/lo-trinh/screens/chi-tiet-lo-trinh-hoc-vien-screen';
 import { DanhGiaCheckInScreen } from '@/features/lo-trinh/screens/danh-gia-check-in-screen';
+import { DuyetNhanhScreen } from '@/features/lo-trinh/screens/duyet-nhanh-screen';
 import { checkInGia, choTai, KE_HOACH, veMan } from '../test-helpers/gia-lap-check-in';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -137,5 +138,49 @@ describe('PT-03 hàng chờ duyệt thật', () => {
     await fireEvent.press(screen.getByLabelText('Duyệt'));
     await choTai();
     expect(screen.getByText('Đã gửi đánh giá cho học viên')).toBeTruthy();
+  });
+
+  test.each([
+    ['duyệt ở PT-05', <DuyetNhanhScreen key="a" />, 'Duyệt Bữa tối của Minh Quân'],
+    ['PT-04 mở từ PT-05', <DanhGiaCheckInScreen key="b" checkInId="ci" tuDuyetNhanh />, 'Duyệt'],
+  ])('%s thì PT-03 không có banner', async (_, man, nut) => {
+    gaLap({ trang: [[muc('ci', 'Bữa tối')]] });
+    const post = jest
+      .spyOn(getMobClient(), 'post')
+      .mockResolvedValue({ data: { id: 'ci', trang_thai: 'dat' } });
+    await veMan(
+      <>
+        <ChiTietLoTrinhHocVienScreen id="lt" />
+        {man}
+      </>,
+    );
+    await fireEvent.press(screen.getByLabelText(nut));
+    await choTai();
+    expect(post).toHaveBeenCalled();
+    expect(screen.queryByText('Đã gửi đánh giá cho học viên')).toBeNull();
+  });
+
+  test('đánh giá check-in của lộ trình khác thì PT-03 này không có banner', async () => {
+    gaLap({ trang: [] });
+    const get = jest.mocked(getMobClient().get);
+    const goc = get.getMockImplementation()!;
+    get.mockImplementation(async (url, cauHinh) =>
+      url === '/check-in/ci'
+        ? { data: checkInGia({ duoc_danh_gia: true, lo_trinh_id: 'khac' }) }
+        : goc(url, cauHinh),
+    );
+    const post = jest
+      .spyOn(getMobClient(), 'post')
+      .mockResolvedValue({ data: { id: 'ci', trang_thai: 'dat' } });
+    await veMan(
+      <>
+        <ChiTietLoTrinhHocVienScreen id="lt" />
+        <DanhGiaCheckInScreen checkInId="ci" />
+      </>,
+    );
+    await fireEvent.press(screen.getByLabelText('Duyệt'));
+    await choTai();
+    expect(post).toHaveBeenCalled();
+    expect(screen.queryByText('Đã gửi đánh giá cho học viên')).toBeNull();
   });
 });

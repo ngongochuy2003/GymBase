@@ -132,13 +132,20 @@ function KhoiHocVienGui({
 /**
  * PT-04 Đánh giá check-in bữa ăn hoặc buổi tập của một học viên: kế hoạch lúc check-in (không phải kế hoạch mới sau khi sửa,
  * K5), kết quả học viên báo, ảnh và ghi chú, rồi ô "Nhận xét của PT" với ba nút. "Duyệt" cho nhận xét tùy chọn; "Yêu cầu bổ
- * sung" bắt buộc nhận xét để học viên biết cần bổ sung gì (N13). Gửi xong quay về PT-03, nơi hiện banner "Đã gửi đánh giá cho
+ * sung" bắt buộc nhận xét để học viên biết cần bổ sung gì (N13). Gửi xong quay về màn trước; mở từ PT-03 thì PT-03 hiện banner "Đã gửi đánh giá cho
  * học viên". Check-in đã duyệt hoặc đang chờ bổ sung, và lộ trình đã đóng, chỉ xem. Học viên sửa trong lúc PT đang xem thì
  * server không ghi đánh giá; màn tải bản mới để PT xem lại rồi mới gửi.
  */
 // TODO(ROUTE): PT-04 chỉ có thiết kế cho bữa ăn; buổi tập dựng theo màn chi tiết check-in buổi tập của học viên. "Nhắn tin
 //   học viên" chưa có màn chat.
-export function DanhGiaCheckInScreen({ checkInId }: { checkInId?: string }) {
+export function DanhGiaCheckInScreen({
+  checkInId,
+  tuDuyetNhanh = false,
+}: {
+  checkInId?: string;
+  /** Mở từ PT-05 thì quay về đó, không để banner cho PT-03. */
+  tuDuyetNhanh?: boolean;
+}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -177,7 +184,7 @@ export function DanhGiaCheckInScreen({ checkInId }: { checkInId?: string }) {
       }
       return;
     }
-    datThongBaoDanhGia();
+    if (!tuDuyetNhanh) datThongBaoDanhGia(checkIn!.lo_trinh_id);
     router.back();
   };
 

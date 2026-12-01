@@ -88,7 +88,7 @@ describe('PT-05 hàng chờ duyệt thật', () => {
     await bam('Xem chi tiết Upper A của Minh Quân');
     expect(mockPush).toHaveBeenLastCalledWith({
       pathname: '/danh-gia-check-in',
-      params: { loTrinhId: 'lt', checkInId: 'toi' },
+      params: { loTrinhId: 'lt', checkInId: 'toi', tuDuyetNhanh: '1' },
     });
   });
 
@@ -255,21 +255,91 @@ describe('PT-05 duyệt nhiều', () => {
     expect(screen.getByText('1 check-in đã được đánh giá trước đó.')).toBeTruthy();
   });
 
-  test('quá 100 bản thì chia nhiều lần gửi; lỗi giữa chừng vẫn báo phần đã ghi', async () => {
-    gaLapHang(Array.from({ length: 101 }, (_, i) => muc(`m${i}`)));
-    const post = jest
-      .spyOn(getMobClient(), 'post')
-      .mockResolvedValueOnce(traLoi(Array.from({ length: 100 }, (_, i) => `m${i}`)))
-      .mockRejectedValueOnce(new ApiError('Mất kết nối.'));
+  test('Duyệt tất cả phải xác nhận mới gọi API; hủy thì không gửi', async () => {
+    gaLapHang([muc('sang')]);
+    const post = jest.spyOn(getMobClient(), 'post').mockResolvedValue(traLoi(['sang']));
     await moPt05();
 
-    await bam('Duyệt tất cả 101 check-in');
+    await bam('Duyệt tất cả 1 check-in');
+    expect(screen.getByText('Duyệt 1 check-in?')).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
+    await bam('Hủy');
+    expect(post).not.toHaveBeenCalled();
+
+    await bam('Duyệt tất cả 1 check-in');
+    await bam('Xác nhận duyệt');
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  test('bản thuộc lộ trình vừa đóng thì báo chưa ghi', async () => {
+    gaLapHang([muc('sang')]);
+    jest
+      .spyOn(getMobClient(), 'post')
+      .mockResolvedValue(traLoi([], [{ id: 'sang', ly_do: 'ROADMAP_CLOSED' }]));
+    await moPt05();
+
+    await bam('Duyệt tất cả 1 check-in');
+    await bam('Xác nhận duyệt');
+
+    expect(screen.getByText('1 check-in thuộc lộ trình đã đóng, chưa ghi.')).toBeTruthy();
+  });
+
+  test('bản lặp giữa hai trang chỉ hiện và gửi một lần', async () => {
+    gaLapHang([muc('sang'), muc('toi')], [muc('toi'), muc('khuya')]);
+    const post = jest.spyOn(getMobClient(), 'post').mockResolvedValue(traLoi([]));
+    await moPt05();
+    await bam('Xem thêm check-in chờ duyệt');
+
+    expect(screen.getAllByLabelText('Duyệt Bữa toi của Minh Quân')).toHaveLength(1);
+    await bam('Duyệt tất cả 3 check-in');
+    await bam('Xác nhận duyệt');
+
+    expect(post).toHaveBeenCalledWith('/check-in/duyet-nhieu', {
+      cac_check_in: ['sang', 'toi', 'khuya'].map((id) => ({ id, phien_ban: 1 })),
+    });
+  });
+
+  const nhieuBan = (so: number) => Array.from({ length: so }, (_, i) => muc(`m${i}`));
+
+  test('nhiều bản thì chia mỗi lần 20', async () => {
+    gaLapHang(nhieuBan(45));
+    const post = jest.spyOn(getMobClient(), 'post').mockResolvedValue(traLoi([]));
+    await moPt05();
+
+    await bam('Duyệt tất cả 45 check-in');
     await bam('Xác nhận duyệt');
 
     const soBan = post.mock.calls.map(
       (c) => (c[1] as { cac_check_in: unknown[] }).cac_check_in.length,
     );
-    expect(soBan).toEqual([100, 1]);
-    expect(screen.getByText('Đã gửi đánh giá cho 100 check-in. Mất kết nối.')).toBeTruthy();
+    expect(soBan).toEqual([20, 20, 5]);
+  });
+
+  test('lỗi giữa chừng thì báo phần đã ghi và phần chưa rõ kết quả', async () => {
+    gaLapHang(nhieuBan(21));
+    jest
+      .spyOn(getMobClient(), 'post')
+      .mockResolvedValueOnce(traLoi(Array.from({ length: 20 }, (_, i) => `m${i}`)))
+      .mockRejectedValueOnce(new ApiError('Mất kết nối.'));
+    await moPt05();
+
+    await bam('Duyệt tất cả 21 check-in');
+    await bam('Xác nhận duyệt');
+
+    expect(
+      screen.getByText(
+        'Đã gửi đánh giá cho 20 check-in. Mất kết nối. Chưa rõ kết quả của 1 check-in còn lại, hãy xem lại danh sách.',
+      ),
+    ).toBeTruthy();
+  });
+
+  test('Xem chi tiết báo cho PT-04 là mở từ đây', async () => {
+    gaLapHang([muc('sang')]);
+    await moPt05();
+    await bam('Xem chi tiết Bữa sang của Minh Quân');
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/danh-gia-check-in',
+      params: { loTrinhId: 'lt', checkInId: 'sang', tuDuyetNhanh: '1' },
+    });
   });
 });

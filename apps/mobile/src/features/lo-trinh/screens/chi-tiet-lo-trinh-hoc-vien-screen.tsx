@@ -79,7 +79,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
   const [moDong, setMoDong] = useState(false);
   // Loại lọc sẵn cho tab Check-in khi đi từ ô chỉ số ở tab Tiến độ (N42).
   const [loaiCheckIn, setLoaiCheckIn] = useState<'tat_ca' | LoaiCheckIn>('tat_ca');
-  const thongBao = useThongBaoDanhGia();
+  const thongBao = useThongBaoDanhGia(id);
 
   const moCheckIn = (c: CheckInQuanLy) =>
     router.push({

@@ -13,12 +13,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/core/api/api-error';
-import { DUYET_TOI_DA_MOI_LAN, type BanDuyetDto } from '../api/lo-trinh-api';
+import { SO_BAN_MOI_LAN_DUYET, type BanDuyetDto } from '../api/lo-trinh-api';
 import { DauManCheckIn } from '../components/check-in-bua-an';
 import { ChipLoc } from '../components/chip-loc';
 import { TheDuyetNhanh } from '../components/the-duyet-nhanh';
 import { DuoiHangCho } from '../components/quan-ly/duoi-hang-cho';
-import { datThongBaoDanhGia } from '../data/danh-gia-check-in-store';
 import { useDanhGiaTrongHang, useDuyetNhieu, useHangChoDuyet } from '../hooks/use-check-in';
 import type { LoaiCheckIn } from '../types';
 
@@ -29,6 +28,8 @@ const LOAI: readonly { gia: LocLoai; nhan: string }[] = [
   { gia: 'bua_an', nhan: 'Bữa ăn' },
   { gia: 'buoi_tap', nhan: 'Buổi tập' },
 ];
+
+const baoDaGui = (so: number) => `Đã gửi đánh giá cho ${so} check-in.`;
 
 const thongBaoLoi = (e: unknown) =>
   e instanceof ApiError ? e.message : 'Có lỗi xảy ra. Vui lòng thử lại.';
@@ -71,11 +72,6 @@ export function DuyetNhanhScreen({ loTrinhId }: { loTrinhId?: string }) {
   const boChon = (id: string) =>
     setDaChon((cu) => Object.fromEntries(Object.entries(cu).filter(([x]) => x !== id)));
 
-  const baoDaGui = (so: number) => {
-    datThongBaoDanhGia();
-    return `Đã gửi đánh giá cho ${so} check-in.`;
-  };
-
   const danhGiaMot = async (
     id: string,
     phienBan: number,
@@ -100,17 +96,22 @@ export function DuyetNhanhScreen({ loTrinhId }: { loTrinhId?: string }) {
   const duyetCacBan = async (cacBan: BanDuyetDto[]) => {
     setThongBao(undefined);
     let xong = 0;
+    // Số bản đã có câu trả lời của server.
+    let daTraLoi = 0;
     const boQua: Record<string, number> = {};
     let loi = '';
     try {
-      for (let i = 0; i < cacBan.length; i += DUYET_TOI_DA_MOI_LAN) {
-        const ketQua = await duyetNhieu.mutateAsync(cacBan.slice(i, i + DUYET_TOI_DA_MOI_LAN));
+      for (let i = 0; i < cacBan.length; i += SO_BAN_MOI_LAN_DUYET) {
+        const lo = cacBan.slice(i, i + SO_BAN_MOI_LAN_DUYET);
+        const ketQua = await duyetNhieu.mutateAsync(lo);
+        daTraLoi += lo.length;
         xong += ketQua.da_duyet.length;
         ketQua.bo_qua.forEach((b) => (boQua[b.ly_do] = (boQua[b.ly_do] ?? 0) + 1));
       }
       setDaChon({});
     } catch (e) {
-      loi = thongBaoLoi(e);
+      // Mất mạng hay quá giờ chờ thì server có thể vẫn ghi, nên không nói là chưa ghi.
+      loi = `${thongBaoLoi(e)} Chưa rõ kết quả của ${cacBan.length - daTraLoi} check-in còn lại, hãy xem lại danh sách.`;
     }
     const phan = [
       xong > 0 ? baoDaGui(xong) : '',
@@ -162,7 +163,7 @@ export function DuyetNhanhScreen({ loTrinhId }: { loTrinhId?: string }) {
             onXemChiTiet={() =>
               router.push({
                 pathname: '/danh-gia-check-in',
-                params: { loTrinhId: m.loTrinhId, checkInId: m.id },
+                params: { loTrinhId: m.loTrinhId, checkInId: m.id, tuDuyetNhanh: '1' },
               })
             }
           />

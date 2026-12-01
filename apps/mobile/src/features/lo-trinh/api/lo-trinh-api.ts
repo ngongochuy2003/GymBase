@@ -241,8 +241,11 @@ export type DuyetNhieuDto = {
   bo_qua: { id: string; ly_do: string }[];
 };
 
-/** Số bản tối đa server nhận trong một lần duyệt nhiều. */
-export const DUYET_TOI_DA_MOI_LAN = 100;
+/**
+ * Số bản app gửi mỗi lần duyệt nhiều. Server nhận tới 100, nhưng ghi tuần tự từng bản nên lô lớn dễ quá thời gian chờ 15
+ * giây của client.
+ */
+export const SO_BAN_MOI_LAN_DUYET = 20;
 
 export type NhiemVuNgayDto = { ngay: string; nhiem_vu: NhiemVuDto[] };
 

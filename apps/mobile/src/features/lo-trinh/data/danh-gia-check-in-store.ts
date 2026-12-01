@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
 
 const DA_GUI = 'Đã gửi đánh giá cho học viên';
-let thongBao: string | null = null;
+/** Lộ trình đang có banner chờ hiện; `null` là không có. */
+let coBanner: string | null = null;
 const nguoiNghe = new Set<() => void>();
 
 function capNhat(moi: string | null) {
-  thongBao = moi;
+  coBanner = moi;
   nguoiNghe.forEach((nghe) => nghe());
 }
 
@@ -14,9 +15,9 @@ function dangKy(nghe: () => void) {
   return () => nguoiNghe.delete(nghe);
 }
 
-/** Banner ở PT-03 sau khi PT-04 hoặc PT-05 gửi đánh giá xong. */
-export function datThongBaoDanhGia() {
-  capNhat(DA_GUI);
+/** Banner ở PT-03 của đúng lộ trình đó sau khi PT-04 mở từ PT-03 gửi đánh giá xong. */
+export function datThongBaoDanhGia(loTrinhId: string) {
+  capNhat(loTrinhId);
 }
 
 export function xoaThongBaoDanhGia() {
@@ -27,6 +28,8 @@ export function datLaiDanhGiaCheckIn() {
   capNhat(null);
 }
 
-export function useThongBaoDanhGia(): string | null {
-  return useSyncExternalStore(dangKy, () => thongBao);
+export function useThongBaoDanhGia(loTrinhId: string | undefined): string | null {
+  return useSyncExternalStore(dangKy, () =>
+    coBanner !== null && coBanner === loTrinhId ? DA_GUI : null,
+  );
 }

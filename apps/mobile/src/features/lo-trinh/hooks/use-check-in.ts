@@ -7,6 +7,7 @@ import {
   thanhKeHoachBuaAn,
   thanhKeHoachBuoiTap,
   type BanDuyetDto,
+  type CheckInChoDuyetDto,
   type CheckInDto,
   type DanhGiaDto,
   type KetQuaCheckInDto,
@@ -41,8 +42,11 @@ export function useHangChoDuyet(loTrinhId: string | undefined, moiLoTrinh = fals
       trang.meta.page < trang.meta.total_page ? trang.meta.page + 1 : undefined,
     enabled: moiLoTrinh || Boolean(loTrinhId),
   });
+  // Phân trang theo vị trí: hàng chờ đổi giữa hai lần tải thì một bản có thể nằm ở cả hai trang.
+  const theoId = new Map<string, CheckInChoDuyetDto>();
+  query.data?.pages.forEach((t) => t.data.forEach((d) => theoId.set(d.id, d)));
   return {
-    danhSach: query.data?.pages.flatMap((t) => t.data.map(thanhCheckInChoDuyet)) ?? [],
+    danhSach: [...theoId.values()].map(thanhCheckInChoDuyet),
     /** Tổng của server, có thể nhiều hơn số đã tải. */
     tong: query.data?.pages.at(-1)?.meta.total ?? 0,
     dangTai: query.isLoading,
@@ -75,7 +79,7 @@ export function useDanhGiaTrongHang() {
   });
 }
 
-/** PT duyệt nhiều check-in một lần (tối đa `DUYET_TOI_DA_MOI_LAN` bản). */
+/** PT duyệt nhiều check-in một lần (mỗi lần `SO_BAN_MOI_LAN_DUYET` bản). */
 export function useDuyetNhieu() {
   const client = useQueryClient();
   return useMutation({
