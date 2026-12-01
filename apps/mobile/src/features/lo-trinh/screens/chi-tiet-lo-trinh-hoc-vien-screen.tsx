@@ -17,7 +17,6 @@ import { TabTienDo } from '../components/quan-ly/tab-tien-do';
 import { useThongBaoDanhGia, xoaThongBaoDanhGia } from '../data/danh-gia-check-in-store';
 import { dongLoTrinh } from '../data/dong-lo-trinh-store';
 import { useChiTietQuanLyApi } from '../hooks/use-chi-tiet-quan-ly';
-import { useLoTrinh } from '../hooks/use-lo-trinh';
 import type { LoaiCheckIn } from '../types';
 
 type Tab = 'hom_nay' | 'ke_hoach' | 'tien_do' | 'check_in';
@@ -72,7 +71,6 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { homNay } = useLoTrinh();
   const { duLieu: chiTiet, hangCho, dangTai, loi, thuLai } = useChiTietQuanLyApi(id);
   const [tab, setTab] = useState<Tab>('hom_nay');
   const [moMenu, setMoMenu] = useState(false);
@@ -187,9 +185,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
             {tab === 'ke_hoach' ? <TabKeHoach chiTiet={chiTiet} /> : null}
             {tab === 'tien_do' ? (
               <TabTienDo
-                chiTiet={chiTiet}
-                homNay={homNay}
-                onXemCheckIn={(loai) => {
+                chiTiet={chiTiet}                onXemCheckIn={(loai) => {
                   setLoaiCheckIn(loai);
                   setTab('check_in');
                 }}

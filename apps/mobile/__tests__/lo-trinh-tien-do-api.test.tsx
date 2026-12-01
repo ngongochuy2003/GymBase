@@ -12,6 +12,7 @@ import { ChiTietCanNangScreen } from '@/features/lo-trinh/screens/chi-tiet-can-n
 import { ChiTietLoTrinhHocVienScreen } from '@/features/lo-trinh/screens/chi-tiet-lo-trinh-hoc-vien-screen';
 import { ChiTietLoTrinhScreen } from '@/features/lo-trinh/screens/chi-tiet-lo-trinh-screen';
 import { LichSuCheckInScreen } from '@/features/lo-trinh/screens/lich-su-check-in-screen';
+import * as ngay from '@/features/lo-trinh/utils/ngay';
 import { congNgay, homNayVietNam, ngayNganGon } from '@/features/lo-trinh/utils/ngay';
 import { choTai, KE_HOACH, veMan } from '../test-helpers/gia-lap-check-in';
 
@@ -211,6 +212,42 @@ describe('HV-02 tiến độ thật', () => {
     });
   });
 
+  // Giảm 70 → 65 mà đang 72 là đã tăng; tăng 60 → 70 mà đang 58 là đã giảm.
+  test.each([
+    [70, 65, 72, /Đã tăng 2,0 kg/],
+    [60, 70, 58, /Đã giảm 2,0 kg/],
+    [70, 65, 68, /Đã giảm 2,0 kg/],
+  ])('mục tiêu %i → %i, đang %i thì ghi theo chiều thay đổi thật', async (tu, den, kg, chu) => {
+    gaLap({
+      tienDo: () => ({
+        ...TIEN_DO,
+        can_nang_muc_tieu: { bat_dau: tu, muc_tieu: den },
+        can_nang: [{ ghi_luc: '2026-11-02T00:00:00Z', tuan: 1, can_nang_kg: kg }],
+      }),
+    });
+    await veMan(<ChiTietLoTrinhScreen id="lt" />);
+    await cho();
+
+    expect(screen.getByText(chu)).toBeTruthy();
+  });
+
+  test.each([
+    ['HV-02', <ChiTietLoTrinhScreen key="hv" id="lt" />, undefined],
+    ['tab Tiến độ của PT-03', <ChiTietLoTrinhHocVienScreen key="pt" id="lt" />, 'Tiến độ'],
+  ])('%s đếm ngày còn lại theo hôm nay ở Việt Nam, không theo giờ máy', async (_, man, tab) => {
+    // Máy đặt múi giờ khác thì ngày của máy lệch ngày Việt Nam.
+    jest.spyOn(ngay, 'homNayVietNam').mockReturnValue('2026-11-01');
+    gaLap({ tienDo: () => ({ ...TIEN_DO, ngay_ket_thuc: '2026-11-11' }) });
+    await veMan(man);
+    await cho();
+    if (tab) {
+      await fireEvent.press(screen.getByRole('tab', { name: tab }));
+      await cho();
+    }
+
+    expect(screen.getByText(/Còn 10 ngày/)).toBeTruthy();
+  });
+
   test('chưa đặt số mục tiêu thì ghi mục tiêu tập luyện, không vẽ phần trăm', async () => {
     gaLap({ tienDo: () => ({ ...TIEN_DO, can_nang_muc_tieu: null, tuan_thu: null }) });
     await veMan(<ChiTietLoTrinhScreen id="lt" />);
@@ -244,6 +281,21 @@ describe('HV-07a theo dõi cân nặng', () => {
     expect(screen.getByText('3 lần')).toBeTruthy();
     expect(screen.getByText('Tuần 1 • Lần 2')).toBeTruthy();
     expect(screen.getByText('Tuần 2 • Lần 1')).toBeTruthy();
+  });
+
+  test('đi ngược hướng mục tiêu thì "Còn lại" vẫn là khoảng cách tới đích', async () => {
+    gaLap({
+      tienDo: () => ({
+        ...TIEN_DO,
+        can_nang_muc_tieu: { bat_dau: 70, muc_tieu: 65 },
+        can_nang: [{ ghi_luc: '2026-11-02T00:00:00Z', tuan: 1, can_nang_kg: 72 }],
+      }),
+    });
+    await veMan(<ChiTietCanNangScreen id="lt" />);
+    await cho();
+
+    expect(screen.getByText('+2,0 kg so với lúc bắt đầu')).toBeTruthy();
+    expect(screen.getByText('7,0 kg')).toBeTruthy();
   });
 
   test('chưa đặt mục tiêu thì so với lần cân đầu và không có ô mục tiêu', async () => {

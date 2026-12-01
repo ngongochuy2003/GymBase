@@ -66,9 +66,7 @@ export function ChiTietLoTrinhScreen({ id }: { id?: string }) {
               tenMucTieu={
                 danhMuc.items('muc_tieu_tap_luyen').find((m) => m.ma === tienDo.maMucTieu)?.ten
               }
-              canNangHienTai={tienDo.canNang.at(-1)?.kg}
-              homNay={new Date()}
-            />
+              canNangHienTai={tienDo.canNang.at(-1)?.kg}            />
           </Rise>
           {!coSoLieu ? (
             <Text variant="muted" className="text-center text-sm">

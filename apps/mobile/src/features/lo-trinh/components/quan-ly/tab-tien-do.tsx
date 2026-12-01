@@ -18,11 +18,9 @@ import { TrangThaiTai } from '../trang-thai-tai';
  */
 export function TabTienDo({
   chiTiet,
-  homNay,
   onXemCheckIn,
 }: {
   chiTiet: ChiTietQuanLy;
-  homNay: Date;
   /** Bấm ô chỉ số thì sang tab Check-in lọc theo loại (N42). */
   onXemCheckIn?(loai: LoaiCheckIn): void;
 }) {
@@ -84,9 +82,7 @@ export function TabTienDo({
           <KhoiMucTieu
             loTrinh={du}
             tenMucTieu={danhMuc.items('muc_tieu_tap_luyen').find((m) => m.ma === du.maMucTieu)?.ten}
-            canNangHienTai={du.canNang.at(-1)?.kg}
-            homNay={homNay}
-          />
+            canNangHienTai={du.canNang.at(-1)?.kg}          />
           {du.canNang.length > 0 ? (
             <KhoiCanNang diem={du.canNang} donVi="kg" />
           ) : (

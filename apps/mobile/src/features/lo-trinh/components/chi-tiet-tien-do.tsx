@@ -9,7 +9,7 @@ import type { AnhCoTheMoc, DanhGiaTuPt, DiemCanNang, LoaiCheckIn, TienDoLoTrinh 
 import { useChayLen } from '../hooks/use-chay-len';
 import { useSoDemLen } from '../hooks/use-so-dem-len';
 import { phanTramMucTieu, soThapPhan } from '../utils/tien-do';
-import { soNgayConLai } from '../utils/ngay';
+import { docNgayIso, homNayVietNam, soNgayConLai } from '../utils/ngay';
 import { AnhDaiDien } from './anh-nguoi';
 import { BieuDoCanNang } from './bieu-do-can-nang';
 import { KhungThe } from './khung-the';
@@ -45,13 +45,11 @@ export function KhoiMucTieu({
   loTrinh,
   tenMucTieu,
   canNangHienTai,
-  homNay,
 }: {
   loTrinh: Pick<TienDoLoTrinh, 'ten' | 'mucTieu' | 'ngayKetThuc'>;
   tenMucTieu?: string;
   /** Chưa cân lần nào thì coi như chưa đổi so với lúc bắt đầu. */
   canNangHienTai?: number;
-  homNay: Date;
 }) {
   const { colors } = useTheme();
   const { tu, den, donVi } = loTrinh.mucTieu ?? { tu: 0, den: 0, donVi: '' };
@@ -59,7 +57,10 @@ export function KhoiMucTieu({
   const phanTram = phanTramMucTieu(hienTai, tu, den);
   const daDoi = Math.abs(hienTai - tu);
   const moTa = loTrinh.mucTieu ? `Từ ${tu} ${donVi} → ${den} ${donVi}` : tenMucTieu;
-  const conLai = Math.max(0, soNgayConLai(loTrinh.ngayKetThuc, homNay));
+  // "Hôm nay" là của Việt Nam, như server, dù máy đặt múi giờ khác (adr.md, N66).
+  const conLai = Math.max(0, soNgayConLai(loTrinh.ngayKetThuc, docNgayIso(homNayVietNam())));
+  // Nhãn theo chiều thay đổi thật, có thể ngược chiều mục tiêu; chưa đổi thì theo chiều mục tiêu.
+  const daTang = hienTai === tu ? den >= tu : hienTai > tu;
   // Thanh chạy trên luồng UI; số % và số kg đếm lên cùng nhịp (chữ chỉ vẽ lại khi số hiển thị đổi).
   const tienTrinh = useChayLen(1000, 250);
   const phanTramHien = useSoDemLen(phanTram, 0, 1000, 250);
@@ -89,7 +90,7 @@ export function KhoiMucTieu({
       ) : null}
       <Text variant="muted" className="text-sm">
         {loTrinh.mucTieu
-          ? `${den >= tu ? 'Đã tăng' : 'Đã giảm'} ${soThapPhan(daDoiHien)} ${donVi} • `
+          ? `${daTang ? 'Đã tăng' : 'Đã giảm'} ${soThapPhan(daDoiHien)} ${donVi} • `
           : ''}
         Còn {conLai} ngày
       </Text>
