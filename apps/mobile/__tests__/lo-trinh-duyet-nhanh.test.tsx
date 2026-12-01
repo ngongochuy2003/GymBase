@@ -4,6 +4,7 @@ import { getMobClient } from '@/core/api/mobile-client';
 import type { CheckInChoDuyetDto } from '@/features/lo-trinh/api/lo-trinh-api';
 import { datLaiDanhGiaCheckIn } from '@/features/lo-trinh/data/danh-gia-check-in-store';
 import { DuyetNhanhScreen } from '@/features/lo-trinh/screens/duyet-nhanh-screen';
+import { gioVietNam } from '@/features/lo-trinh/utils/ngay';
 import { choTai, veMan } from '../test-helpers/gia-lap-check-in';
 
 // Animation chạy trên luồng UI của native; trong test dùng bản giả.
@@ -104,7 +105,7 @@ describe('PT-05 hàng chờ duyệt thật', () => {
 
     gaLapHang([muc('sang')]);
     await bam('Thử tải lại check-in chờ duyệt');
-    expect(screen.getByText('Bữa sang • 12:00')).toBeTruthy();
+    expect(screen.getByText(`Bữa sang • ${gioVietNam('2026-12-01T05:00:00Z')}`)).toBeTruthy();
   });
 });
 
