@@ -562,7 +562,7 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
 - **Cách hiểu của Claude khi làm phần đóng lộ trình (02/12/2026), chờ xác nhận:**
   - Thông báo đóng chỉ gửi cho người đang tham gia lúc đóng. Người có lời mời bị hủy và người tự bấm đóng không nhận; job tự hoàn thành thì người tự tạo vẫn nhận.
   - Thông báo không ghi lý do đóng, vì đó là chữ tự do có thể có chuyện sức khỏe mà push hiện cả trên màn hình khóa.
-  - Job chạy 00:05 giờ Việt Nam và chạy thêm một lần lúc API khởi động để bù các đêm server tắt.
+  - Job chạy 00:05 giờ Việt Nam và chạy thêm một lần lúc API khởi động để bù các đêm server tắt. Cả lượt lỗi thì thử lại sau 5 phút.
 
 ### N73. Sửa kế hoạch: sửa được gì
 
