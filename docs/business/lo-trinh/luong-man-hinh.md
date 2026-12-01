@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 trừ "Hoạt động gần đây" và đóng lộ trình, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05 dùng API; chưa làm HV-02 đủ bốn tab, HV-03, đóng lộ trình, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** 1d7e622
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 trừ "Hoạt động gần đây" và đóng lộ trình, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05 dùng API; chưa làm HV-02 đủ bốn tab, HV-03, đóng lộ trình, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** dd4681c
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -169,9 +169,9 @@ Nút `...` ở góc phải mở menu (chưa có thiết kế).
 
 | Khối | Thao tác |
 | --- | --- |
-| Tiến độ mục tiêu: từ x đến y kg, %, số ngày còn lại. Thành viên chưa có cân nặng đầu và đích thì chỉ ghi tên mục tiêu tập luyện và số ngày còn lại | Không |
+| Tiến độ mục tiêu: từ x đến y kg, %, "Đã tăng" hoặc "Đã giảm" theo chiều thay đổi thật, số ngày còn lại tính theo hôm nay ở Việt Nam. Thành viên chưa có cân nặng đầu và đích thì chỉ ghi tên mục tiêu tập luyện và số ngày còn lại | Không |
 | Biểu đồ cân nặng các tuần đã đo | "Chi tiết" mở HV-07a |
-| Ba chỉ số: buổi tập đã check, bữa ăn đã check trên số đến hạn, tuân thủ kế hoạch ("—" khi chưa có nhiệm vụ đến hạn) | Hai ô đầu mở HV-07c lọc sẵn theo loại (N42); ô "Tuân thủ kế hoạch" chưa có màn |
+| Ba chỉ số: buổi tập hoàn thành, bữa ăn đã check (cả hai đếm số đã check-in trên số đến hạn), tuân thủ kế hoạch ("—" khi chưa có nhiệm vụ đến hạn) | Hai ô đầu mở HV-07c lọc sẵn theo loại (N42); ô "Tuân thủ kế hoạch" chưa có màn |
 | Ảnh cơ thể theo mốc: mốc đầu và mốc mới nhất | "Xem tất cả" mở HV-07b |
 | Đánh giá từ PT: nhận xét mới nhất trên một check-in (N19) | Không |
 
