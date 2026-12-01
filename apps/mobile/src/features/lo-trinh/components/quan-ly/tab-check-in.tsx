@@ -52,7 +52,13 @@ export function TabCheckIn({
       <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
         {BO_LOC.map((b) => {
           const dangChon = loc === b.gia;
-          const so = theoLoai.filter((c) => b.gia === 'tat_ca' || c.trangThai === b.gia).length;
+          // Server mới trả bản chờ duyệt: hai mục kia chưa biết số, còn tổng theo loại chỉ biết khi đã tải hết.
+          const so =
+            b.gia === 'da_duyet' || b.gia === 'can_bo_sung' || hangCho.loi
+              ? undefined
+              : loai === 'tat_ca'
+                ? hangCho.tong
+                : theoLoai.length;
           return (
             <Pressable
               key={b.gia}
@@ -71,17 +77,27 @@ export function TabCheckIn({
                   dangChon ? 'text-primary-foreground' : 'text-foreground',
                 )}
               >
-                {b.nhan} ({so})
+                {so === undefined ? b.nhan : `${b.nhan} (${so})`}
               </Text>
             </Pressable>
           );
         })}
       </View>
-      <KhungThe icon="calendar-check" tieuDe="Check-in" chuPhu={`${danhSach.length} bản`}>
+      <KhungThe
+        icon="calendar-check"
+        tieuDe="Check-in"
+        chuPhu={hangCho.loi ? undefined : `${danhSach.length} bản`}
+      >
         {danhSach.length === 0 ? (
-          <Text variant="muted" className="text-sm">
-            Không có check-in nào ở mục này.
-          </Text>
+          hangCho.loi ? null : (
+            <Text variant="muted" className="text-sm">
+              {hangCho.dangTai
+                ? 'Đang tải…'
+                : hangCho.conTrangSau
+                  ? 'Chưa thấy trong phần đã tải. Bấm "Xem thêm".'
+                  : 'Không có check-in nào ở mục này.'}
+            </Text>
+          )
         ) : (
           <View>
             {danhSach.map((c, i) => (

@@ -41,6 +41,7 @@ export function useHangChoDuyet(loTrinhId: string | undefined) {
     danhSach: query.data?.pages.flatMap((t) => t.data.map(thanhCheckInChoDuyet)) ?? [],
     /** Tổng của server, có thể nhiều hơn số đã tải. */
     tong: query.data?.pages.at(-1)?.meta.total ?? 0,
+    dangTai: query.isLoading,
     loi: query.isError && !query.data,
     thuLai: () => void query.refetch(),
     conTrangSau: query.hasNextPage,

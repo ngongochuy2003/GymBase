@@ -52,7 +52,7 @@ public sealed class DanhGiaCheckInService(
         }
 
         var theoId = cacLoTrinh
-            .Where(l => l.pt_id == taiKhoanId && l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong)
+            .Where(l => CheckInService.PtDangDanhGia(l, taiKhoanId))
             .ToDictionary(l => l.Id);
         var thanhVien = (await loTrinhs.DLFindThanhVienAsync(theoId.Keys.ToList(), cancellationToken))
             .ToDictionary(t => t.Id, t => t.lo_trinh_id);

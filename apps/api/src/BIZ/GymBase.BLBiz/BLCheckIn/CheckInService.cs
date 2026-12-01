@@ -248,9 +248,7 @@ public sealed class CheckInService(
             nhatKy.phien_ban,
             DateTime.SpecifyKind(nhatKy.thoi_gian_thuc_hien, DateTimeKind.Utc),
             suaDuoc,
-            loTrinh.pt_id == taiKhoanId
-                && loTrinh.trang_thai == TrangThaiLoTrinh.dang_hoat_dong
-                && nhatKy.trang_thai == TrangThaiNhatKy.cho_kiem_tra,
+            PtDangDanhGia(loTrinh, taiKhoanId) && nhatKy.trang_thai == TrangThaiNhatKy.cho_kiem_tra,
             loTrinh.trang_thai != TrangThaiLoTrinh.dang_hoat_dong,
             nguoi[nhatKy.hoc_vien_id],
             new CheckInKeHoachDto(
@@ -366,6 +364,11 @@ public sealed class CheckInService(
 
     internal static LoaiNhiemVu Loai(nhat_ky_hoat_dong nhatKy) =>
         nhatKy.loai_hoat_dong == LoaiHoatDong.an_uong ? LoaiNhiemVu.bua_an : LoaiNhiemVu.buoi_tap;
+
+    /// <summary>PT phụ trách của lộ trình còn chạy: điều kiện để đánh giá check-in của lộ trình đó.</summary>
+    // TODO(PT): chưa kiểm PT còn xác minh lúc đánh giá (bị gỡ xác minh vẫn đánh giá được lộ trình đang chạy); chờ quyết.
+    internal static bool PtDangDanhGia(lo_trinh loTrinh, Guid taiKhoanId) =>
+        loTrinh.pt_id == taiKhoanId && loTrinh.trang_thai == TrangThaiLoTrinh.dang_hoat_dong;
 
     private static bool TuTao(lo_trinh loTrinh) => loTrinh.pt_id is null;
 

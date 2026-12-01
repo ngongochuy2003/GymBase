@@ -97,12 +97,25 @@ describe('PT-03 hàng chờ duyệt thật', () => {
     });
   });
 
+  test('tab Check-in đếm theo tổng của server và không bịa số cho mục chưa có dữ liệu', async () => {
+    gaLap({ trang: [[muc('c1', 'Bữa sáng')], [muc('c2', 'Bữa trưa')]] });
+    await moPt03();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Check-in' }));
+    expect(screen.getByText('Chờ duyệt (2)')).toBeTruthy();
+    expect(screen.getByText('Đã duyệt')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Lọc Cần bổ sung' }));
+    expect(screen.getByText('Chưa thấy trong phần đã tải. Bấm "Xem thêm".')).toBeTruthy();
+  });
+
   test('tải hàng chờ lỗi thì báo và thử lại được, phần còn lại vẫn hiện', async () => {
     gaLap({ trang: [] }, true);
     await moPt03();
     await choTai();
     expect(screen.getByText('Công việc hôm nay')).toBeTruthy();
     expect(screen.getByText('Không tải được check-in chờ duyệt.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Check-in' }));
+    expect(screen.queryByText('Không có check-in nào ở mục này.')).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Hôm nay' }));
 
     gaLap({ trang: [[muc('c1', 'Bữa sáng')]] });
     await fireEvent.press(screen.getByLabelText('Thử tải lại check-in chờ duyệt'));
