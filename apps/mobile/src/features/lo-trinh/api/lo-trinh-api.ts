@@ -389,6 +389,62 @@ export type TaoLoTrinhDto = {
   anh_moi_may_tuan?: number;
 };
 
+/** Body của `PUT /api/v1/mob/lo-trinh/{id}`: cả phần sửa được. */
+export type SuaLoTrinhDto = Pick<
+  TaoLoTrinhDto,
+  | 'ten_lo_trinh'
+  | 'muc_tieu'
+  | 'mo_ta'
+  | 'bua_an'
+  | 'lich_tap'
+  | 'can_nang_moi_tuan'
+  | 'anh_moi_may_tuan'
+> & { anh_bia_tep_tin_id?: string };
+
+type AnhBanSuaDto = { anh_tep_tin_id: string | null; anh_url: string | null };
+
+/**
+ * `GET /api/v1/mob/lo-trinh/{id}/ban-sua`: kế hoạch có hiệu lực từ `ap_dung_tu` (ngày mai); `lich_tap` chỉ gồm các tuần từ
+ * `tu_tuan`.
+ */
+export type BanSuaDto = {
+  ten_lo_trinh: string;
+  muc_tieu: string | null;
+  mo_ta: string | null;
+  anh_bia_tep_tin_id: string | null;
+  anh_bia_url: string | null;
+  loai_lo_trinh: LoaiLoTrinh;
+  ngay_bat_dau: string;
+  ngay_ket_thuc: string;
+  so_tuan: number;
+  ap_dung_tu: string;
+  tu_tuan: number;
+  bua_an: (AnhBanSuaDto & {
+    ten: string;
+    gio: string;
+    mo_ta: string | null;
+    kcal: number | null;
+  })[];
+  lich_tap: {
+    tuan: number;
+    buoi: {
+      thu: number;
+      ten: string;
+      gio: string;
+      nhom_co: string | null;
+      thoi_luong_phut: number | null;
+      bai_tap: (AnhBanSuaDto & {
+        ten: string;
+        so_set: number;
+        so_lan: string | null;
+        link: string | null;
+      })[];
+    }[];
+  }[];
+  can_nang_moi_tuan: number | null;
+  anh_moi_may_tuan: number | null;
+};
+
 /** Nháp của người gọi; chưa lưu thì `du_lieu` là null. Server không đọc nội dung `du_lieu`. */
 export type NhapDto = {
   du_lieu: FormNhap | null;
@@ -416,6 +472,13 @@ export const loTrinhApi = {
   async tao(body: TaoLoTrinhDto): Promise<{ id: string }> {
     const { data } = await getMobClient().post<{ id: string }>('/lo-trinh', body);
     return data;
+  },
+  async banSua(id: string): Promise<BanSuaDto> {
+    const { data } = await getMobClient().get<BanSuaDto>(`/lo-trinh/${id}/ban-sua`);
+    return data;
+  },
+  async sua(id: string, body: SuaLoTrinhDto): Promise<void> {
+    await getMobClient().put(`/lo-trinh/${id}`, body);
   },
   async cuaToi(): Promise<CuaToiDto> {
     const { data } = await getMobClient().get<CuaToiDto>('/lo-trinh/cua-toi');

@@ -91,6 +91,12 @@ async function moManHinh(id: string) {
 }
 
 describe('PT-03 lộ trình đơn', () => {
+  test('"Chỉnh sửa kế hoạch" mở PT-06 của đúng lộ trình', async () => {
+    await moManHinh('ql-1');
+    await fireEvent.press(screen.getByLabelText('Chỉnh sửa kế hoạch'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/sua-lo-trinh', params: { id: 'ql-1' } });
+  });
+
   test('hiện học viên, PT, tuần, công việc hôm nay với nhãn trạng thái, check-in chờ duyệt', async () => {
     await moManHinh('ql-1');
     expect(screen.getByText('Chi tiết lộ trình học viên')).toBeTruthy();

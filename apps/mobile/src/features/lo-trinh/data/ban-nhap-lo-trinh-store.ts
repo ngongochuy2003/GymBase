@@ -6,6 +6,8 @@ import { xoaAnhDaTai } from './anh-da-tai';
 interface BanNhap {
   buaAn: BuaAnKeHoach[];
   lichTap: LichTapTheoTuan;
+  /** Id lộ trình đang sửa (PT-06); không có là form tạo. Đang sửa thì mỗi tuần là một bản độc lập (adr.md, N51). */
+  suaId?: string;
 }
 
 /** Form trống: ba bữa mặc định chưa đặt món, chưa có buổi tập. */
@@ -40,6 +42,23 @@ function dangKy(nghe: () => void) {
  */
 export function useBanNhapLoTrinh(): BanNhap {
   return useSyncExternalStore(dangKy, () => trangThai);
+}
+
+// Kế hoạch đang soạn của form tạo, cất lại trong lúc PT-06 mượn kho để dùng chung PT-02a, PT-02b.
+let catGiu: BanNhap | null = null;
+
+/** PT-06 nạp kế hoạch của lộ trình `suaId` vào kho; gọi `dongKhoSua` khi rời màn. */
+export function moKhoSua(suaId: string, keHoach: Pick<BanNhap, 'buaAn' | 'lichTap'>) {
+  catGiu ??= trangThai;
+  capNhat({ ...keHoach, suaId });
+}
+
+/** Trả kho về kế hoạch đang soạn của form tạo. */
+export function dongKhoSua() {
+  if (!catGiu) return;
+  const cu = catGiu;
+  catGiu = null;
+  capNhat(cu);
 }
 
 /** Bản nháp hiện tại, đọc ngay lúc gọi (dùng trong xử lý bất đồng bộ, nơi state của màn có thể đã cũ). */
@@ -98,5 +117,6 @@ export function danhDauDaLuuNhap() {
 export function datLaiBanNhap() {
   xoaAnhDaTai();
   tuNhap = false;
+  catGiu = null;
   capNhat(macDinh());
 }

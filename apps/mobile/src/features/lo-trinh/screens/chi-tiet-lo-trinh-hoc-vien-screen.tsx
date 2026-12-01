@@ -66,7 +66,7 @@ function NutHanhDong({
  * hiện tại; bốn tab Hôm nay, Kế hoạch, Tiến độ, Check-in; thanh hành động dưới cùng. Menu `...` có "Đóng lộ trình" (N28);
  * lộ trình đã đóng chỉ xem: khóa sửa kế hoạch và ẩn mục đóng. Mở từ "Xem chi tiết" ở PT-01.
  */
-// TODO(ROUTE): "Chỉnh sửa kế hoạch" (form PT-02 nạp dữ liệu hiện có) và "Nhắn tin" chưa có màn; hai nút này chưa dẫn đi đâu.
+// TODO(ROUTE): "Nhắn tin" chưa có màn; nút này chưa dẫn đi đâu.
 export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -210,8 +210,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
               icon="edit"
               nhan="Chỉnh sửa kế hoạch"
               tat={!dangChay}
-              // TODO(ROUTE): mở form PT-02 nạp dữ liệu hiện có, thay đổi áp dụng từ hôm nay (adr.md, N5, N32; luong-man-hinh.md, PT-03).
-              onPress={() => undefined}
+              onPress={() => router.push({ pathname: '/sua-lo-trinh', params: { id: id! } })}
             />
             <NutHanhDong
               icon="message"

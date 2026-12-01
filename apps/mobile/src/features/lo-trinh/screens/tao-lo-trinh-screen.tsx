@@ -1,19 +1,10 @@
-import { useState, type ReactNode } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  TextInput,
-  View,
-} from 'react-native';
+import { useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '@/core/auth/session';
-import { ApiError } from '@/core/api/api-error';
 import { SelectField, type SelectOption } from '@/shared/components/select-field';
 import { TextField } from '@/shared/components/ui';
 import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
@@ -22,8 +13,10 @@ import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import { ChonHocVien } from '../components/form/chon-hoc-vien';
 import { ChonNgay } from '../components/form/chon-ngay';
+import { DauMan } from '../components/form/dau-man';
 import { KeHoachDinhDuong } from '../components/form/ke-hoach-dinh-duong';
 import { KeHoachTapLuyen } from '../components/form/ke-hoach-tap-luyen';
+import { KhoiGhiChu } from '../components/form/khoi-ghi-chu';
 import { HangForm, KhoiForm } from '../components/form/thanh-phan-form';
 import { TheoDoiDinhKy, type MucTheoDoi } from '../components/form/theo-doi-dinh-ky';
 import {
@@ -36,11 +29,10 @@ import {
 import { useLuuNhap, useNhapLoTrinh, useXoaNhap } from '../hooks/use-nhap-lo-trinh';
 import { useTaoLoTrinh } from '../hooks/use-tao-lo-trinh';
 import type { NguoiLoTrinh } from '../types';
+import { cauLoi } from '../utils/loi-gui';
 import { congNgay, homNayVietNam, nhanNgayCoThu } from '../utils/ngay';
 import type { FormNhap } from '../utils/nhap';
 import { loiLichTap } from '../utils/tao-yeu-cau';
-
-const SO_KY_TU_GHI_CHU = 300;
 
 /** `id` là số tuần. */
 const THOI_GIAN: readonly SelectOption[] = [
@@ -58,28 +50,6 @@ interface Loi {
   hocVien?: string;
 }
 
-/** Thanh đầu màn; `phai` là hành động ở góc phải. */
-function DauMan({ phai }: { phai?: ReactNode }) {
-  const router = useRouter();
-  const { colors } = useTheme();
-  return (
-    <View className="flex-row items-center gap-3 px-4 py-3">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Quay lại"
-        hitSlop={8}
-        onPress={() => router.back()}
-      >
-        <Icon name="back" size={28} color={colors.text} />
-      </Pressable>
-      <Text accessibilityRole="header" className="flex-1 text-2xl font-bold text-foreground">
-        Tạo lộ trình
-      </Text>
-      {phai}
-    </View>
-  );
-}
-
 /**
  * PT-02 Tạo lộ trình. Chờ đọc xong nháp mới dựng form: dựng form trống trước thì người dùng có thể lưu đè mất nháp.
  */
@@ -92,7 +62,7 @@ export function TaoLoTrinhScreen() {
   if (nhap.data === undefined) {
     return (
       <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-        <DauMan />
+        <DauMan tieuDe="Tạo lộ trình" />
         <View className="items-center gap-3 px-4 py-8">
           {nhap.isError ? (
             <>
@@ -123,12 +93,6 @@ export function TaoLoTrinhScreen() {
       onLamLai={() => setLanLamLai((lan) => lan + 1)}
     />
   );
-}
-
-/** Câu báo lỗi của API: lỗi từng trường cụ thể thay cho câu chung. */
-function cauLoi(loi: Error, macDinh: string): string {
-  if (!(loi instanceof ApiError)) return macDinh;
-  return Object.values(loi.fieldErrors ?? {})[0]?.[0] ?? loi.message;
 }
 
 const gio = (luc: Date) => luc.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -263,6 +227,7 @@ function FormTaoLoTrinh({ banDau, onLamLai }: { banDau: FormNhap | null; onLamLa
       style={{ paddingTop: insets.top }}
     >
       <DauMan
+        tieuDe="Tạo lộ trình"
         phai={
           <Pressable
             accessibilityRole="button"
@@ -402,28 +367,7 @@ function FormTaoLoTrinh({ banDau, onLamLai }: { banDau: FormNhap | null; onLamLa
           onDoiAnhCoThe={setAnhCoThe}
         />
 
-        <KhoiForm
-          icon="note"
-          tieuDe="Ghi chú cho học viên"
-          moTa="Hướng dẫn, lưu ý hoặc yêu cầu đặc biệt cho học viên."
-        >
-          <View className="rounded-xl border border-border bg-background px-3 pb-2 pt-2">
-            <TextInput
-              accessibilityLabel="Ghi chú cho học viên"
-              value={ghiChu}
-              onChangeText={setGhiChu}
-              maxLength={SO_KY_TU_GHI_CHU}
-              multiline
-              textAlignVertical="top"
-              placeholder="Nhập ghi chú cho học viên"
-              placeholderTextColor={colors.muted}
-              className="min-h-[96px] text-base text-foreground"
-            />
-            <Text className="self-end text-xs text-muted-foreground">
-              {ghiChu.length}/{SO_KY_TU_GHI_CHU}
-            </Text>
-          </View>
-        </KhoiForm>
+        <KhoiGhiChu giaTri={ghiChu} onDoi={setGhiChu} />
       </ScrollView>
 
       <View

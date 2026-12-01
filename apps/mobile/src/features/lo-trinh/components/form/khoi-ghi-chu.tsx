@@ -1,0 +1,35 @@
+import { TextInput, View } from 'react-native';
+import { Text } from '@/components/ui/text';
+import { useTheme } from '@/shared/theme/theme';
+import { KhoiForm } from './thanh-phan-form';
+
+const SO_KY_TU_GHI_CHU = 300;
+
+/** Khối "Ghi chú cho học viên" của PT-02 và PT-06. */
+export function KhoiGhiChu({ giaTri, onDoi }: { giaTri: string; onDoi(giaTri: string): void }) {
+  const { colors } = useTheme();
+  return (
+    <KhoiForm
+      icon="note"
+      tieuDe="Ghi chú cho học viên"
+      moTa="Hướng dẫn, lưu ý hoặc yêu cầu đặc biệt cho học viên."
+    >
+      <View className="rounded-xl border border-border bg-background px-3 pb-2 pt-2">
+        <TextInput
+          accessibilityLabel="Ghi chú cho học viên"
+          value={giaTri}
+          onChangeText={onDoi}
+          maxLength={SO_KY_TU_GHI_CHU}
+          multiline
+          textAlignVertical="top"
+          placeholder="Nhập ghi chú cho học viên"
+          placeholderTextColor={colors.muted}
+          className="min-h-[96px] text-base text-foreground"
+        />
+        <Text className="self-end text-xs text-muted-foreground">
+          {giaTri.length}/{SO_KY_TU_GHI_CHU}
+        </Text>
+      </View>
+    </KhoiForm>
+  );
+}

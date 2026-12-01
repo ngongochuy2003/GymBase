@@ -21,6 +21,10 @@ export interface KeHoachTapLuyenProps {
   onDoiLich(lich: LichTapTheoTuan): void;
   /** Mở PT-02b để đặt bài tập của buổi rơi vào thứ `thu` (trong tuần đang sửa). */
   onMoChiTiet(thu: number): void;
+  /** Tuần sớm nhất còn sửa được. */
+  tuTuan?: number;
+  /** Lộ trình đã tạo: mỗi tuần là một bản độc lập, không theo Tuần 1 (adr.md, N51). */
+  docLap?: boolean;
 }
 
 /**
@@ -34,10 +38,12 @@ export function KeHoachTapLuyen({
   onDoiTuan,
   onDoiLich,
   onMoChiTiet,
+  tuTuan,
+  docLap = false,
 }: KeHoachTapLuyenProps) {
   const { colors } = useTheme();
   const danhSach = [...buoiTapCuaTuan(lich, tuanDangSua)].sort((a, b) => a.thu - b.thu);
-  const daSuaRieng = tuanDangSua > 1 && lich.rieng[tuanDangSua] !== undefined;
+  const daSuaRieng = !docLap && tuanDangSua > 1 && lich.rieng[tuanDangSua] !== undefined;
 
   const ghiTuan = (moi: BuoiTapTuan[]) => onDoiLich(ghiBuoiTapCuaTuan(lich, tuanDangSua, moi));
   const batThu = (thu: number) => {
@@ -59,29 +65,42 @@ export function KeHoachTapLuyen({
     <KhoiForm
       icon="dumbbell"
       tieuDe="Kế hoạch tập luyện"
-      moTa="Lập Tuần 1, các tuần sau tự điền theo và có thể sửa riêng."
+      moTa={
+        docLap
+          ? 'Mỗi tuần là một bản riêng: sửa tuần này không đổi tuần khác.'
+          : 'Lập Tuần 1, các tuần sau tự điền theo và có thể sửa riêng.'
+      }
     >
-      <ChonTuan lich={lich} soTuan={soTuan} tuanChon={tuanDangSua} onDoiTuan={onDoiTuan} />
+      <ChonTuan
+        lich={lich}
+        soTuan={soTuan}
+        tuanChon={tuanDangSua}
+        onDoiTuan={onDoiTuan}
+        tuTuan={tuTuan}
+        docLap={docLap}
+      />
 
-      <View className="flex-row items-center gap-2 rounded-xl bg-secondary px-3 py-2">
-        <Icon name="calendar" size={18} color={colors.muted} />
-        <Text className="flex-1 text-sm text-muted-foreground">
-          {tuanDangSua === 1
-            ? 'Các tuần sau tự theo Tuần 1, trừ tuần bạn sửa riêng.'
-            : daSuaRieng
-              ? `Tuần ${tuanDangSua} đã sửa riêng, không còn theo Tuần 1.`
-              : `Tuần ${tuanDangSua} đang theo Tuần 1. Sửa ở đây sẽ tách riêng tuần này.`}
-        </Text>
-        {daSuaRieng ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Đặt lại theo Tuần 1"
-            onPress={datLai}
-          >
-            <Text className="text-sm font-bold text-primary">Đặt lại</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      {docLap ? null : (
+        <View className="flex-row items-center gap-2 rounded-xl bg-secondary px-3 py-2">
+          <Icon name="calendar" size={18} color={colors.muted} />
+          <Text className="flex-1 text-sm text-muted-foreground">
+            {tuanDangSua === 1
+              ? 'Các tuần sau tự theo Tuần 1, trừ tuần bạn sửa riêng.'
+              : daSuaRieng
+                ? `Tuần ${tuanDangSua} đã sửa riêng, không còn theo Tuần 1.`
+                : `Tuần ${tuanDangSua} đang theo Tuần 1. Sửa ở đây sẽ tách riêng tuần này.`}
+          </Text>
+          {daSuaRieng ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Đặt lại theo Tuần 1"
+              onPress={datLai}
+            >
+              <Text className="text-sm font-bold text-primary">Đặt lại</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      )}
 
       <View className="flex-row justify-between">
         {THU_NGAN.map((nhan, i) => {

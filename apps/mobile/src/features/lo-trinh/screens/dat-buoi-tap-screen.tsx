@@ -199,7 +199,7 @@ export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string })
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { lichTap } = useBanNhapLoTrinh();
+  const { lichTap, suaId } = useBanNhapLoTrinh();
   const soTuan = Number(tuan) || 1;
   const soThu = Number(thu);
   const buoi = buoiTapCuaTuan(lichTap, soTuan).find((b) => b.thu === soThu);
@@ -258,7 +258,7 @@ export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string })
             contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
             contentContainerStyle={{ paddingBottom: 24 }}
           >
-            {soTuan > 1 ? (
+            {soTuan > 1 && !suaId ? (
               <View className="flex-row items-center gap-2 rounded-xl bg-secondary px-3 py-2">
                 <Icon name="calendar" size={18} color={colors.muted} />
                 <Text className="flex-1 text-sm text-muted-foreground">

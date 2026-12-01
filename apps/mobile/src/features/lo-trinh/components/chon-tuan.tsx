@@ -3,17 +3,24 @@ import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import type { LichTapTheoTuan } from '../types';
 
-/** Hàng chip cuộn ngang chọn tuần của lịch tập; tuần đã sửa riêng (N29) có chấm. */
+/**
+ * Hàng chip cuộn ngang chọn tuần của lịch tập, từ `tuTuan`. Tuần đã sửa riêng (N29) có chấm, trừ khi `docLap` (lộ trình đã
+ * tạo: mọi tuần đều riêng).
+ */
 export function ChonTuan({
   lich,
   soTuan,
   tuanChon,
   onDoiTuan,
+  tuTuan = 1,
+  docLap = false,
 }: {
   lich: LichTapTheoTuan;
   soTuan: number;
   tuanChon: number;
   onDoiTuan(tuan: number): void;
+  tuTuan?: number;
+  docLap?: boolean;
 }) {
   return (
     <ScrollView
@@ -22,9 +29,9 @@ export function ChonTuan({
       contentContainerClassName="gap-2"
       accessibilityRole="tablist"
     >
-      {Array.from({ length: soTuan }, (_, i) => i + 1).map((tuan) => {
+      {Array.from({ length: soTuan - tuTuan + 1 }, (_, i) => i + tuTuan).map((tuan) => {
         const chon = tuan === tuanChon;
-        const rieng = tuan > 1 && lich.rieng[tuan] !== undefined;
+        const rieng = !docLap && tuan > 1 && lich.rieng[tuan] !== undefined;
         return (
           <Pressable
             key={tuan}
