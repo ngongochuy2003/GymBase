@@ -1,6 +1,6 @@
 # Thông báo: hộp thư, đăng ký thiết bị và push FCM
 
-> **Ngày viết:** 24/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, FcmPushSender, nhắc ăn và nhắc tập local, màn thông báo và chuông trên mobile); chưa làm cài đặt kênh, push dự phòng, iOS; nhắc local theo lịch lộ trình thật · **Đối chiếu code:** 05e1708
+> **Ngày viết:** 24/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, FcmPushSender, nhắc ăn và nhắc tập local, màn thông báo và chuông trên mobile); chưa làm cài đặt kênh, push dự phòng, iOS; nhắc local theo lịch lộ trình thật · **Đối chiếu code:** fa06a19
 
 Tài liệu này mô tả phần thông báo đã có trong code và cách thiết lập Firebase Cloud Messaging (FCM) để push tới máy thật.
 Lý do thiết kế nằm ở [ADR-2](../adr/0002-thong-bao-day-bang-fcm-truc-tiep-outbox.md); tài liệu này không lặp lại, chỉ nói "đang chạy thế nào" và "làm gì tiếp".
@@ -48,7 +48,7 @@ Hai loại này không đi qua server: app tự đặt lịch trên máy nên ch
 - **Nội dung trung tính** ("Sắp đến giờ tập", "Đến giờ ăn", "Mở GymBase để xem chi tiết."): nhắc hiện trên màn hình khóa nên không ghi giờ, bài tập hay món ăn. Mỗi nhắc đi qua kênh Android cùng tên loại (`nhac_tap`, `nhac_an`).
 - **Múi giờ:** lịch lộ trình là giờ Việt Nam, app đổi sang giờ của máy khi đặt nhắc.
 
-Mã nguồn: phần tính và đồng bộ ở `apps/mobile/src/shared/notifications/nhac-gio.ts` (không phụ thuộc lộ trình); phần đổi kế hoạch thành sự kiện ở `features/lo-trinh/utils/nhac-gio.ts`; `NhacGioSync` gắn trong nhóm đã đăng nhập.
+Mã nguồn: phần tính và đồng bộ ở `apps/mobile/src/shared/notifications/nhac-gio.ts` (không phụ thuộc lộ trình); phần đổi nhiệm vụ từ API thành sự kiện ở `features/lo-trinh/utils/nhac-gio.ts`; `NhacGioSync` gắn trong nhóm đã đăng nhập.
 
 **Nguồn lịch:** `NhacGioSync` đọc `GET /lo-trinh/{id}/nhiem-vu` (15 ngày tới) của từng lộ trình đang tham gia; chưa tải đủ (đang tải, mất mạng) thì giữ nguyên nhắc đã đặt. Quyết định 14 muốn có số phiên bản của lộ trình để chỉ tính lại khi đổi; hiện đồng bộ luôn tính lại (rẻ, vì idempotent).
 
