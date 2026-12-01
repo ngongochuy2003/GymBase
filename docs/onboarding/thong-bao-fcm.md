@@ -1,6 +1,6 @@
 # Thông báo: hộp thư, đăng ký thiết bị và push FCM
 
-> **Ngày viết:** 24/11/2026 · **Cập nhật:** 25/11/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, FcmPushSender, nhắc ăn và nhắc tập local, màn thông báo và chuông trên mobile); chưa làm cài đặt kênh, push dự phòng, iOS; nhắc local đang chạy trên dữ liệu lộ trình mẫu · **Đối chiếu code:** de49c59
+> **Ngày viết:** 24/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, FcmPushSender, nhắc ăn và nhắc tập local, màn thông báo và chuông trên mobile); chưa làm cài đặt kênh, push dự phòng, iOS; nhắc local theo lịch lộ trình thật · **Đối chiếu code:** 05e1708
 
 Tài liệu này mô tả phần thông báo đã có trong code và cách thiết lập Firebase Cloud Messaging (FCM) để push tới máy thật.
 Lý do thiết kế nằm ở [ADR-2](../adr/0002-thong-bao-day-bang-fcm-truc-tiep-outbox.md); tài liệu này không lặp lại, chỉ nói "đang chạy thế nào" và "làm gì tiếp".
@@ -13,7 +13,7 @@ Lý do thiết kế nằm ở [ADR-2](../adr/0002-thong-bao-day-bang-fcm-truc-ti
 | Đăng ký thiết bị, push token, múi giờ; gỡ khi đăng xuất | Đã có |
 | Worker đẩy push: giành dòng có điều kiện, backoff, phân loại lỗi, gỡ token chết | Đã có, có test |
 | Gửi qua FCM (`FcmPushSender`) | Đã có code và test bằng HTTP giả; **chưa thử với Firebase thật**. Mặc định `PushProvider = LOG` chỉ ghi log |
-| Nhắc ăn, nhắc tập bằng local notification (ADR-2, quyết định 12 đến 16) | Đã có (mobile); đang đọc **kế hoạch mẫu** vì lộ trình chưa có API. Server chưa tạo dòng hộp thư cho hai loại này (quyết định 17, 18) |
+| Nhắc ăn, nhắc tập bằng local notification (ADR-2, quyết định 12 đến 16) | Đã có (mobile); đọc lịch thật của lộ trình đang tham gia. Server chưa tạo dòng hộp thư cho hai loại này (quyết định 17, 18) |
 | Cài đặt bật/tắt từng loại (có bảng `cai_dat_thong_bao`, chưa có API) | Chưa |
 | Push dự phòng khi lịch local không phủ được (quyết định 20) | Chưa |
 | iOS (cần Apple Developer và khóa APNs) | Chưa |
@@ -46,11 +46,11 @@ Hai loại này không đi qua server: app tự đặt lịch trên máy nên ch
 - **Đồng bộ idempotent** (`dongBoNhacGioAsync`): tính lại toàn bộ nhắc cần có, rồi thêm, đặt lại (đổi giờ) và hủy cho khớp lịch trên máy. Identifier cố định `{loai}:{maSuKien}:{yyyy-MM-dd}:{truoc15|dung_luc}` nên đặt lại là thay thế, không nhân đôi. Chỉ chạm vào nhắc có tiền tố `nhac_an:` hoặc `nhac_tap:`.
 - **Khi nào đồng bộ:** vào app, khi kế hoạch hoặc check-in đổi (nhiệm vụ hôm nay đã check thì bỏ nhắc), và mỗi lần quay lại foreground (cũng là lúc quyền thông báo vừa đổi trong cài đặt, hoặc sang ngày mới). Đăng xuất hủy hết nhắc, để máy dùng chung không nhắc theo lịch của người trước.
 - **Nội dung trung tính** ("Sắp đến giờ tập", "Đến giờ ăn", "Mở GymBase để xem chi tiết."): nhắc hiện trên màn hình khóa nên không ghi giờ, bài tập hay món ăn. Mỗi nhắc đi qua kênh Android cùng tên loại (`nhac_tap`, `nhac_an`).
-- **Múi giờ** là múi giờ của máy: giờ trong kế hoạch được hiểu theo giờ địa phương.
+- **Múi giờ:** lịch lộ trình là giờ Việt Nam, app đổi sang giờ của máy khi đặt nhắc.
 
 Mã nguồn: phần tính và đồng bộ ở `apps/mobile/src/shared/notifications/nhac-gio.ts` (không phụ thuộc lộ trình); phần đổi kế hoạch thành sự kiện ở `features/lo-trinh/utils/nhac-gio.ts`; `NhacGioSync` gắn trong nhóm đã đăng nhập.
 
-**Đang dùng dữ liệu mẫu:** lộ trình chưa có API nên `NhacGioSync` đọc kế hoạch mẫu (`taoKeHoachMau`, có `TODO(ROUTE)`). Khi có API lộ trình chỉ cần đổi nguồn kế hoạch; phần tính và đồng bộ giữ nguyên. Quyết định 14 muốn có số phiên bản của lộ trình để chỉ tính lại khi đổi; hiện đồng bộ luôn tính lại (rẻ, vì idempotent).
+**Nguồn lịch:** `NhacGioSync` đọc `GET /lo-trinh/{id}/nhiem-vu` (15 ngày tới) của từng lộ trình đang tham gia; chưa tải đủ (đang tải, mất mạng) thì giữ nguyên nhắc đã đặt. Quyết định 14 muốn có số phiên bản của lộ trình để chỉ tính lại khi đổi; hiện đồng bộ luôn tính lại (rẻ, vì idempotent).
 
 ## 4. API (kênh mobile, cần đăng nhập)
 
@@ -125,7 +125,7 @@ Không cần thẻ thanh toán: FCM miễn phí trên gói Spark. Bỏ qua mọi
 2. Đăng nhập app, mở chuông, bấm **Gửi thông báo thử**. Dòng mới hiện trong hộp thư và chấm chưa đọc xuất hiện.
 3. Log API có dòng "Giả lập push".
 
-**Thử nhắc local khi đã tắt app** (bản dev): ở màn thông báo bấm **Nhắc thử trên máy sau 30 giây** rồi tắt app. Nhắc đặt thẳng trên máy nên hiện kể cả khi mất mạng hoặc API tắt. Nhắc theo kế hoạch mẫu (bữa ăn 07:00, 12:00, 19:00, buổi tập theo thứ) hiện vào 15 phút trước và đúng giờ đó.
+**Thử nhắc local khi đã tắt app** (bản dev): ở màn thông báo bấm **Nhắc thử trên máy sau 30 giây** rồi tắt app. Nhắc đặt thẳng trên máy nên hiện kể cả khi mất mạng hoặc API tắt. Nhắc theo lịch của lộ trình đang tham gia hiện vào 15 phút trước và đúng giờ của bữa ăn, buổi tập.
 
 **Kiểm đường Google → máy** (chưa cần backend gửi):
 1. Đăng nhập trên dev build, cho phép thông báo. Bảng `thiet_bi` phải có `push_token` dài khoảng 150 đến 200 ký tự.

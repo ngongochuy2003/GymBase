@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 30/11/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách ở HV-01 và HV-01a dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** 009cead
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, tab Hôm nay của PT-03 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** 05e1708
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -98,14 +98,16 @@ nét chấm giữa hai vai trò là tác động chéo (kèm thông báo, xem m�
 | PT-02 | Tạo lộ trình | `tao-lo-trinh-screen.tsx` | Theo thiết kế phần 13; khối "Kế hoạch tập luyện" và bộ chọn ngày tự dựng; tạo qua API; lưu nháp và "Bắt đầu lại" (nút tự dựng) |
 | PT-02a | Chi tiết bữa ăn | `dat-bua-an-screen.tsx` | Tự dựng |
 | PT-02b | Chi tiết buổi tập | `dat-buoi-tap-screen.tsx` | Tự dựng |
-| PT-03 | Chi tiết lộ trình học viên | `chi-tiet-lo-trinh-hoc-vien-screen.tsx` | Đầu màn và tab Hôm nay theo thiết kế phần 14; ba tab còn lại, danh sách thành viên, đóng lộ trình tự dựng; chỉ đầu màn và tab Kế hoạch đọc từ API |
+| PT-03 | Chi tiết lộ trình học viên | `chi-tiet-lo-trinh-hoc-vien-screen.tsx` | Đầu màn và tab Hôm nay theo thiết kế phần 14; ba tab còn lại, danh sách thành viên, đóng lộ trình tự dựng; đầu màn, công việc hôm nay và tab Kế hoạch đọc từ API |
 | PT-04 | Đánh giá check-in | `danh-gia-check-in-screen.tsx` | Bữa ăn theo thiết kế phần 14; buổi tập và trạng thái xem lại tự dựng |
 | PT-05 | Duyệt nhanh check-in | `duyet-nhanh-screen.tsx` | Tự dựng |
 | PT-06 | Chỉnh sửa kế hoạch | Không có | Chưa có thiết kế, chưa làm; nút ở PT-03 chưa dẫn đi đâu |
 
-PT-01 (sub-tab "tôi quản lý"), PT-02, đầu màn và tab Kế hoạch của PT-03 dùng API lộ trình. Phần còn lại đọc dữ liệu mẫu
+PT-01 (sub-tab "tôi quản lý"), PT-02, đầu màn, công việc hôm nay và tab Kế hoạch của PT-03, danh sách và khối nhiệm vụ hôm
+nay của HV-01 dùng API lộ trình. Phần còn lại đọc dữ liệu mẫu
 (`features/lo-trinh/data/seed.ts` và các store cùng thư mục) nên thao tác ở phía này chưa hiện ở phía kia; với lộ trình thật,
-các tab Hôm nay, Tiến độ, Check-in của PT-03 để trống và chưa có "Đóng lộ trình".
+check-in chờ duyệt, hoạt động và các tab Tiến độ, Check-in của PT-03 để trống, chưa có "Đóng lộ trình". Các màn check-in
+và ghi số đo còn đọc dữ liệu mẫu nên mở từ nhiệm vụ thật sẽ báo không tìm thấy.
 
 ## 3. Luồng học viên
 
@@ -136,7 +138,7 @@ chuyển vào HV-02. Học viên có thể có nhiều lộ trình từ nhiều 
 | Chuyển sub-tab "Lộ trình tôi quản lý" | PT-01 |
 
 Trạng thái trống: "Chưa có lộ trình đang thực hiện" kèm lời giải thích lộ trình sẽ hiện khi học viên chấp nhận lời mời. Chưa có:
-gộp nhiệm vụ hôm nay của nhiều lộ trình (khối chỉ lấy lộ trình đầu tiên); lối vào HV-09. Khối "Nhiệm vụ hôm nay" của lộ trình thật chưa có API nên đang ẩn; HV-02 của lộ trình thật mới hiện tên.
+gộp nhiệm vụ hôm nay của nhiều lộ trình (khối chỉ lấy lộ trình đầu tiên); lối vào HV-09. Khối "Nhiệm vụ hôm nay" ẩn khi hôm nay không có nhiệm vụ, và tải lại mỗi phút để khung đóng mở kịp; dòng bỏ lỡ là dấu chéo, không bấm được. HV-02 của lộ trình thật mới hiện tên.
 
 ### HV-01a Chi tiết lời mời (N23, chưa có thiết kế chính thức)
 
@@ -474,7 +476,7 @@ Chưa có: tải tệp video hướng dẫn (N29, N41), danh sách bài tập c�
 
 **Tab Check-in:** mọi check-in bữa ăn và buổi tập của lộ trình, lọc Tất cả, Chờ duyệt, Đã duyệt, Cần bổ sung (kèm số lượng); lộ trình nhóm ghi tên học viên. Cân nặng và ảnh cơ thể không có ở đây (N16).
 
-**Nhãn trạng thái nhiệm vụ chung:** Đã hoàn thành (khi mọi thành viên đang tham gia đã check-in; người chưa chấp nhận, đã từ chối hoặc không còn tham gia thì không chặn), Chờ check-in (đến giờ mà chưa đủ người), Sắp tới HH:mm, Ngày mai, Quá hạn. Dòng phụ: mô tả khi chưa ai check-in, "n/m đã check-in" khi nhóm mới có một phần, "Cả nhóm đã check-in" hoặc "Đã check-in" khi xong.
+**Nhãn trạng thái nhiệm vụ chung:** Đã hoàn thành (khi mọi thành viên đang tham gia đã check-in; người chưa chấp nhận, đã từ chối hoặc không còn tham gia thì không chặn), Chờ check-in (trong khung mà chưa đủ người), Sắp tới HH:mm, Ngày mai (API chỉ trả việc hôm nay nên chưa dùng), Quá hạn (qua khung mà chưa đủ người). Người vào sau khi khung đóng không tính vào nhiệm vụ đó. Dòng phụ: mô tả khi chưa ai check-in, "n/m đã check-in" khi nhóm mới có một phần, "Cả nhóm đã check-in" hoặc "Đã check-in" khi xong.
 
 | Thao tác | Đích |
 | --- | --- |

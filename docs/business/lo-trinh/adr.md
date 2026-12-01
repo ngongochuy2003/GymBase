@@ -496,7 +496,7 @@ Nguồn: người dùng chốt ngày 30/11/2026 khi rà phần B của [12-thay-
 
 ## 1h. Chốt khi chuẩn bị làm API (30/11/2026)
 
-Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trước khi nối API thật cho các màn đã dựng. **Code:** đã làm phần tạo và xem lộ trình (N60 đến N62, N65 đến N67, N63 phần mời lúc tạo); các phần còn lại chưa làm.
+Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trước khi nối API thật cho các màn đã dựng. **Code:** đã làm phần tạo và xem lộ trình (N60 đến N62, N65 đến N67, N63 phần mời lúc tạo), lời mời (N71, trừ chấm dứt vì chặn tài khoản) và nhiệm vụ theo ngày (N66, N68, N69 phần hiển thị); các phần còn lại chưa làm.
 
 ### N60. Ai cũng tạo được lộ trình; chỉ PT đã xác minh tạo cho người khác
 
@@ -579,7 +579,7 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
 
 ## 1i. Chốt khi làm bộ tính lịch nhiệm vụ (30/11/2026)
 
-Nguồn: review bộ tính lịch nhiệm vụ cho thấy tính theo ngày thì sai ở ngày tham gia và ngày dừng; người dùng đồng ý quy tắc dưới đây ngày 30/11/2026. **Code:** đã làm trong `LichNhiemVuCalculator` (`GymBase.BLBiz/BLLoTrinh`), có test; chưa có API gọi.
+Nguồn: review bộ tính lịch nhiệm vụ cho thấy tính theo ngày thì sai ở ngày tham gia và ngày dừng; người dùng đồng ý quy tắc dưới đây ngày 30/11/2026. **Code:** đã làm trong `LichNhiemVuCalculator` (`GymBase.BLBiz/BLLoTrinh`), có test; API gọi: `GET /lo-trinh/{id}/nhiem-vu` (nhiệm vụ theo ngày).
 
 ### N77. Nhiệm vụ tính theo giờ tham gia và giờ dừng
 

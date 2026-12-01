@@ -1,6 +1,6 @@
 # Thông báo: thiết kế chi tiết
 
-> **Ngày viết:** 25/11/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, `FcmPushSender`, nhắc ăn và nhắc tập đặt lịch trên máy, màn thông báo và chuông ở header); chưa làm: thử `FcmPushSender` với Firebase thật, cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được, đồng bộ nhắc theo lộ trình thật (đang dùng kế hoạch mẫu), nút bấm push mở đúng màn khi app đã tắt hẳn, iOS, transaction chung với nghiệp vụ sinh thông báo, dọn dòng `thong_bao` cũ · **Đối chiếu code:** 19d49ec
+> **Ngày viết:** 25/11/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, `FcmPushSender`, nhắc ăn và nhắc tập đặt lịch trên máy, màn thông báo và chuông ở header); chưa làm: thử `FcmPushSender` với Firebase thật, cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được, nút bấm push mở đúng màn khi app đã tắt hẳn, iOS, transaction chung với nghiệp vụ sinh thông báo, dọn dòng `thong_bao` cũ · **Cập nhật:** 01/12/2026 · **Đối chiếu code:** 05e1708
 
 Quyết định và lý do: [ADR-2](../adr/0002-thong-bao-day-bang-fcm-truc-tiep-outbox.md). Tài liệu này mô tả cách làm. Cách thiết lập Firebase,
 chạy thử và xử lý sự cố: [thong-bao-fcm.md](../onboarding/thong-bao-fcm.md). Bảng `thong_bao`, `thiet_bi`:
@@ -266,12 +266,13 @@ Hai loại này không đi qua server: app tự đặt lịch nên chạy không
    `{loai}:{maSuKien}:{yyyy-MM-dd}:{truoc15|dung_luc}` nên đặt lại là thay thế, không nhân đôi; nhắc đã đúng giờ thì giữ nguyên (so mốc lưu trong `data.luc`). Chỉ chạm vào nhắc có tiền tố `nhac_an:` hoặc `nhac_tap:`; lỗi một nhắc được đếm và bỏ qua để các nhắc khác vẫn được đặt.
 4. **Khi nào chạy:** vào app, khi kế hoạch hoặc check-in đổi (việc hôm nay đã check thì bỏ nhắc), mỗi lần quay lại foreground (cũng là lúc quyền thông báo vừa đổi, hoặc sang ngày mới). Các lần gọi chồng nhau được gộp.
 5. **Nội dung trung tính** ("Sắp đến giờ tập", "Đến giờ ăn", "Mở GymBase để xem chi tiết."): nhắc hiện trên màn hình khóa nên không ghi giờ, bài tập hay món ăn. Mỗi nhắc đi qua kênh Android cùng tên loại.
-6. **Múi giờ** là múi giờ của máy: giờ trong kế hoạch được hiểu theo giờ địa phương. Server nhận `mui_gio` lúc đăng ký thiết bị, để dành cho khi cần quy đổi sang UTC (quyết định 18); hiện chưa dùng.
+6. **Múi giờ** là múi giờ của máy: sự kiện đưa vào đã đổi sang giờ máy (lịch lộ trình là giờ Việt Nam). Server nhận `mui_gio` lúc đăng ký thiết bị, để dành cho khi cần quy đổi sang UTC (quyết định 18); hiện chưa dùng.
 
 Phần tính và đồng bộ (`shared/notifications/nhac-gio.ts`) không phụ thuộc lộ trình; phần đổi kế hoạch thành sự kiện nằm ở `features/lo-trinh/utils/nhac-gio.ts`; `NhacGioSync` nối hai phần.
 
-**Đang dùng dữ liệu mẫu:** lộ trình chưa có API nên `NhacGioSync` đọc kế hoạch mẫu (`taoKeHoachMau`, `TODO(ROUTE)`). Khi có API chỉ cần đổi nguồn kế hoạch. Quyết định 14 muốn có số phiên bản lộ trình để chỉ tính lại khi đổi;
-hiện đồng bộ luôn tính lại (rẻ, vì idempotent).
+**Nguồn lịch:** `NhacGioSync` đọc `GET /lo-trinh/{id}/nhiem-vu` (15 ngày tới) của từng lộ trình đang tham gia; chưa tải đủ
+(đang tải, mất mạng) thì giữ nguyên nhắc đã đặt. Giờ của lịch là giờ Việt Nam, app đổi sang giờ máy khi đặt nhắc. Quyết định 14
+muốn có số phiên bản lộ trình để chỉ tính lại khi đổi; hiện đồng bộ luôn tính lại (rẻ, vì idempotent).
 
 **Công cụ thử và chẩn đoán** (đều `TODO(THONGBAO)`, bỏ khi thử xong trên máy thật): `datNhacThuAsync` đặt một nhắc tập sau n giây (tiền tố `nhac_thu:` nên đồng bộ không dọn);
 `chanDoanNhacGioAsync` báo quyền thông báo, quyền báo thức chính xác, số nhắc đang chờ; `xinBaoThucChinhXacAsync` mở cài đặt hệ thống để cấp quyền báo thức chính xác (Android 12 trở lên, từ Android 14 mặc định bị từ chối).
@@ -295,7 +296,7 @@ Còn lại:
 
 6. **Thử với thiết bị và Firebase thật:** gửi một push qua `FcmPushSender`; kiểm nhắc local khi tắt app, quyền báo thức chính xác trên Android 14, và lịch còn sau khi khởi động lại máy.
 7. Bấm push khi app đã tắt hẳn mở đúng màn (`useLastNotificationResponse`), rẽ theo loại đối tượng.
-8. Nhắc local đọc kế hoạch thật khi lộ trình có API (`TODO(ROUTE)`), kèm số phiên bản lộ trình (quyết định 14).
+8. Nhắc local: thêm số phiên bản lộ trình để chỉ tính lại khi lịch đổi (quyết định 14).
 9. API cài đặt bật/tắt từng loại (đã có bảng `cai_dat_thong_bao`); tắt loại thì app không đặt lịch local loại đó.
 10. Server tạo dòng hộp thư kênh `local` cho nhắc ăn, nhắc tập (quyết định 17); push dự phòng khi lịch local không phủ được (quyết định 20, cần cột báo cáo phủ ở `thiet_bi`).
 11. Unit of work để `BLTaoAsync` nằm cùng transaction với nghiệp vụ gọi nó, khi gắn vào tin nhắn thật, kết nối PT, đánh giá.
@@ -320,6 +321,6 @@ quyền báo thức chính xác trên Android 12 trở lên, chính sách giữ 
 - Đơn vị backend (`apps/api/tests/Unit/GymBase.UnitTests/ThongBao`): `ThongBaoServiceTests` (tạo, chống trùng, kiểm dữ liệu, đọc, đánh dấu đã đọc, người khác không đọc được),
   (kể cả chọn kênh theo loại và loại đã tắt), `ThongBaoDiTests` (chọn `LOG` hoặc `FCM` lúc khởi động, cấu hình sai thì dừng), `ThongBaoDayServiceTests` (giành dòng, backoff, phân loại lỗi, gỡ token chết, `huy`, giành lại dòng kẹt),
   `FcmPushSenderTests` (FCM giả: tin gửi đi, từng nhóm lỗi, token được che), `ThietBiServiceTests`, `ThietBiRaceTests` (đua token và đua đăng ký thiết bị mới). Chạy: `dotnet test GymBase.slnx --filter "FullyQualifiedName~ThongBao"` tại `apps/api`.
-- Mobile (`apps/mobile/__tests__`): `notification-service.test.ts` (kênh, quyền), `thiet-bi-sync.test.ts` (đăng ký, token), `nhac-gio.test.ts` và `lo-trinh-nhac-gio.test.ts` (tính lịch, đồng bộ idempotent, hủy khi đăng xuất),
+- Mobile (`apps/mobile/__tests__`): `notification-service.test.ts` (kênh, quyền), `thiet-bi-sync.test.ts` (đăng ký, token), `nhac-gio.test.ts` và `lo-trinh-nhiem-vu.test.tsx` (tính lịch, đồng bộ idempotent, hủy khi đăng xuất),
   `thong-bao-screen.test.tsx`. Chạy: `pnpm mobile:check`.
 - **Chưa có:** thử với Firebase thật, thử nhắc local trên máy thật (đúng giờ, tắt app, khởi động lại máy, Android 14), và kiểm thử tích hợp worker với MySQL thật (giành dòng có điều kiện hiện chỉ kiểm bằng kho giả).
