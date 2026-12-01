@@ -1,8 +1,13 @@
 import { ApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
-import type { KeHoachDto, LoTrinhChiTietDto } from '@/features/lo-trinh/api/lo-trinh-api';
+import type {
+  KeHoachDto,
+  LoTrinhChiTietDto,
+  NhiemVuDto,
+} from '@/features/lo-trinh/api/lo-trinh-api';
 import { taoChiTietQuanLyMau, taoDuLieuMau } from '@/features/lo-trinh/data/seed';
 import { buoiTapCuaTuan } from '@/features/lo-trinh/utils/lich-tap';
+import { homNayVietNam } from '@/features/lo-trinh/utils/ngay';
 
 /**
  * HTTP giả cho đầu màn và kế hoạch của PT-03, dựng từ dữ liệu mẫu theo id (`ql-*`); id khác trả 404. Dùng cho test các tab
@@ -17,6 +22,30 @@ export function gaLapChiTietLoTrinh() {
       throw new ApiError('Không tìm thấy dữ liệu.', 404);
     }
     const mau = taoChiTietQuanLyMau(lo, homNay);
+    if (duoi === 'nhiem-vu') {
+      const dangThamGia = mau.thanhVien.filter((t) => t.thamGia === 'tham_gia').map((t) => t.id);
+      const nhiemVu: NhiemVuDto[] = mau.nhiemVuHomNay
+        // API chỉ trả việc của hôm nay.
+        .filter((nv) => nv.moc !== 'ngay_mai')
+        .map((nv) => ({
+          id: nv.id,
+          loai: nv.loai,
+          tieu_de: nv.loai === 'buoi_tap' ? nv.moTa : nv.tieuDe,
+          gio: nv.gio,
+          mo_tu: nv.gio,
+          dong_luc: '23:59',
+          trang_thai: nv.moc === 'sap_toi' ? 'chua_toi_khung' : 'trong_khung',
+          ket_qua: null,
+          mo_ta: null,
+          kcal: null,
+          nhom_co: null,
+          thoi_luong_phut: null,
+          so_bai_tap: null,
+          thanh_vien_ids: dangThamGia,
+          da_lam_ids: nv.daCheckIn,
+        }));
+      return { data: { cac_ngay: [{ ngay: homNayVietNam(), nhiem_vu: nhiemVu }] } };
+    }
     if (duoi === 'ke-hoach') {
       const keHoach: KeHoachDto = {
         bua_an: mau.keHoach.buaAn

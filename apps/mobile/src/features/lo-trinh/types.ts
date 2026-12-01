@@ -21,6 +21,8 @@ export interface NhiemVuHomNay {
   tieuDe: string;
   moTa: string;
   trangThai: TrangThaiNhiemVu;
+  /** Qua khung mà chưa gửi: không mở form nữa (N69). */
+  boLo?: boolean;
   /** Chỉ có ở nhiệm vụ bữa ăn. */
   buaAn?: BuaAnNhiemVu;
   /** Chỉ có ở nhiệm vụ buổi tập. */
@@ -281,6 +283,8 @@ export interface NhiemVuNhom {
   gio: string;
   moc: MocNhiemVuNhom;
   daCheckIn: string[];
+  /** Id những người có nhiệm vụ này (người vào sau khi khung đóng thì không); vắng là mọi người đang tham gia. */
+  apDung?: string[];
 }
 
 /** Một check-in bữa ăn hoặc buổi tập ở góc nhìn PT (cân nặng và ảnh cơ thể không qua duyệt, N16). */
@@ -328,8 +332,10 @@ export interface ChiTietQuanLy {
   checkIn: CheckInQuanLy[];
   hoatDong: HoatDongGanDay[];
   keHoach: KeHoachLoTrinh;
-  /** Lộ trình thật chưa có API công việc hôm nay, check-in, tiến độ, đóng. */
+  /** Lộ trình thật chưa có API check-in, tiến độ, đóng. */
   chuaCoSoLieu?: boolean;
+  /** Chưa tải được công việc hôm nay. */
+  chuaCoCongViec?: boolean;
 }
 
 /** Phần của thẻ và đầu màn ở góc nhìn học viên mà API đã có; `pt` vắng là lộ trình tự tạo. */

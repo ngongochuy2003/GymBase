@@ -3,6 +3,7 @@ import type {
   BuaAnKeHoach,
   KeHoachLoTrinh,
   LoaiLoTrinh,
+  LoaiNhiemVu,
   LoTrinhQuanLy,
   NguoiLoTrinh,
   ThanhVienLoTrinh,
@@ -116,6 +117,35 @@ export type KeHoachDto = {
   anh_moi_may_tuan: number | null;
 };
 
+export type TrangThaiNhiemVuDto =
+  'chua_toi_khung' | 'trong_khung' | 'da_gui' | 'da_duyet' | 'can_bo_sung' | 'bo_lo' | 'da_ghi';
+
+/**
+ * Một nhiệm vụ của `GET /api/v1/mob/lo-trinh/{id}/nhiem-vu`. `trang_thai` là của người gọi nếu họ đang tham gia, không thì
+ * theo khung giờ; `thanh_vien_ids`, `da_lam_ids` chỉ người quản lý nhận.
+ */
+export type NhiemVuDto = {
+  id: string;
+  loai: LoaiNhiemVu;
+  tieu_de: string;
+  gio: string;
+  mo_tu: string;
+  dong_luc: string;
+  trang_thai: TrangThaiNhiemVuDto;
+  ket_qua: 'da_an' | 'bo_bua' | 'da_tap' | 'tap_mot_phan' | 'nghi_tap' | null;
+  mo_ta: string | null;
+  kcal: number | null;
+  nhom_co: string | null;
+  thoi_luong_phut: number | null;
+  so_bai_tap: number | null;
+  thanh_vien_ids: string[] | null;
+  da_lam_ids: string[] | null;
+};
+
+export type NhiemVuNgayDto = { ngay: string; nhiem_vu: NhiemVuDto[] };
+
+export type NhiemVuDanhSachDto = { cac_ngay: NhiemVuNgayDto[] };
+
 /** Body của `POST /api/v1/mob/lo-trinh`. */
 export type TaoLoTrinhDto = {
   ten_lo_trinh: string;
@@ -191,6 +221,13 @@ export const loTrinhApi = {
         page: loc.page,
         page_size: SO_LO_TRINH_MOI_TRANG,
       },
+    });
+    return data;
+  },
+  /** `soNgay` ngày từ hôm nay (giờ Việt Nam). */
+  async nhiemVu(id: string, soNgay: number): Promise<NhiemVuDanhSachDto> {
+    const { data } = await getMobClient().get<NhiemVuDanhSachDto>(`/lo-trinh/${id}/nhiem-vu`, {
+      params: { so_ngay: soNgay },
     });
     return data;
   },

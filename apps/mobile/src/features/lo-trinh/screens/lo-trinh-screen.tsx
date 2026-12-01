@@ -27,9 +27,11 @@ import { useQuyenHan } from '@/shared/hooks/use-quyen-han';
 import { useLoTrinh } from '../hooks/use-lo-trinh';
 import { useLoTrinhCuaToi } from '../hooks/use-lo-trinh-cua-toi';
 import { useLoTrinhQuanLy } from '../hooks/use-lo-trinh-quan-ly';
+import { useNhiemVuHomNayApi } from '../hooks/use-nhiem-vu';
 import { useToastCheckIn } from '../hooks/use-toast-check-in';
 import type { ThangLoc, TrangThaiLoTrinh } from '../types';
-import { homNayVietNam, thangHienTai } from '../utils/ngay';
+import { docNgayIso, homNayVietNam, thangHienTai } from '../utils/ngay';
+import { thanhNhiemVuHomNay } from '../utils/nhiem-vu';
 
 type SubTab = 'cua_toi' | 'quan_ly';
 
@@ -154,8 +156,7 @@ export function LoTrinhScreen() {
   const { user } = useSession();
   const thongBao = useThongBaoHeader();
   const { colors } = useTheme();
-  // TODO(ROUTE): nhiệm vụ hôm nay lấy từ API (issue #50); hiện chỉ lộ trình trùng id dữ liệu mẫu mới có.
-  const { homNay, cuaToi: mau } = useLoTrinh();
+  const { homNay } = useLoTrinh();
   const cuaToi = useLoTrinhCuaToi();
   const { loiMoi, dangChay, daKetThuc } = cuaToi;
   const toast = useToastCheckIn();
@@ -166,7 +167,9 @@ export function LoTrinhScreen() {
   // Quyền đọc riêng để ba ô không nhấp nháy khi đổi bộ lọc; số liệu vẫn theo `thong_ke` của server.
   const laPtDaXacMinh = useQuyenHan().data?.la_pt_da_xac_minh;
 
-  const nhiemVuHomNay = mau.find((lo) => lo.id === dangChay[0]?.id)?.nhiemVuHomNay ?? [];
+  // Khối nhiệm vụ chỉ của lộ trình đang thực hiện đầu tiên (luong-man-hinh.md, HV-01).
+  const viec = useNhiemVuHomNayApi(dangChay[0]?.id).homNay;
+  const nhiemVuHomNay = viec?.nhiem_vu.map(thanhNhiemVuHomNay) ?? [];
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -204,11 +207,11 @@ export function LoTrinhScreen() {
                   {dangChay.map((lo) => (
                     <TheLoTrinhCuaToi key={lo.id} loTrinh={lo} />
                   ))}
-                  {dangChay[0] && nhiemVuHomNay.length > 0 ? (
+                  {dangChay[0] && viec && nhiemVuHomNay.length > 0 ? (
                     <KhoiHomNay
                       loTrinhId={dangChay[0].id}
                       nhiemVu={nhiemVuHomNay}
-                      homNay={homNay}
+                      homNay={docNgayIso(viec.ngay)}
                     />
                   ) : null}
                 </>

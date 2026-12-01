@@ -47,10 +47,13 @@ export function KhoiHomNay({
   const router = useRouter();
 
   /**
-   * Nhiệm vụ chưa check-in mở form (bữa ăn HV-04, buổi tập HV-06); đã xong hoặc không hoàn thành thì mở chi tiết.
+   * Nhiệm vụ đang trong khung mở form (bữa ăn HV-04, buổi tập HV-06); đã gửi thì mở chi tiết.
    */
+  // TODO(ROUTE): các màn check-in và ghi số đo còn đọc dữ liệu mẫu nên nhiệm vụ thật mở ra "không tìm thấy" (issue #51,
+  //   #54).
   const moNhiemVu = (nv: NhiemVuHomNay) => {
-    // TODO(ROUTE): nhiệm vụ "sắp tới" chưa tới giờ thì chưa mở.
+    // Chưa tới khung hoặc đã bỏ lỡ thì không mở gì (N69).
+    if (nv.boLo) return;
     // Cân nặng và ảnh cơ thể ghi trực tiếp (N16): chưa ghi hay đã ghi đều mở cùng một màn, đã ghi thì điền sẵn để sửa.
     const duongDan = {
       bua_an: { form: '/check-in-bua-an', chiTiet: '/chi-tiet-check-in' },
@@ -84,7 +87,7 @@ export function KhoiHomNay({
             <Pressable
               key={nv.id}
               accessibilityRole="button"
-              accessibilityLabel={`${nv.tieuDe}, ${nv.moTa}`}
+              accessibilityLabel={`${nv.tieuDe}, ${nv.moTa}${nv.boLo ? ', Bỏ lỡ' : ''}`}
               onPress={() => moNhiemVu(nv)}
               className={cn(
                 'flex-row items-center gap-3 px-3 py-3',

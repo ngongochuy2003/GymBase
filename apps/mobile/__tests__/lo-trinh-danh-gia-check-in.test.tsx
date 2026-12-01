@@ -40,6 +40,18 @@ async function moDanhGia(loTrinhId: string, checkInId: string) {
   );
 }
 
+/**
+ * Chờ HTTP giả và animation. Vài lượt vì query nhiệm vụ chỉ chạy sau khi màn vẽ xong đầu màn (và phiên khách của test xóa
+ * cache một lần); không chạy hết timer được vì nhiệm vụ tải lại theo phút.
+ */
+async function choTai() {
+  for (let i = 0; i < 3; i++) {
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+  }
+}
+
 describe('kho đánh giá check-in', () => {
   test('ghi đánh giá một lần; gửi lại bị chặn', () => {
     const checkIn = { id: BUA_CHO_DUYET, phienBan: 1 };
@@ -168,9 +180,7 @@ describe('PT-03 nối với PT-04', () => {
         <ChiTietLoTrinhHocVienScreen id="ql-1" />
       </AppProviders>,
     );
-    await act(async () => {
-      await jest.runAllTimersAsync();
-    });
+    await choTai();
     await fireEvent.press(screen.getByLabelText('Xem Bữa trưa của Nguyễn Văn Minh'));
     expect(mockPush).toHaveBeenLastCalledWith({
       pathname: '/danh-gia-check-in',
@@ -196,9 +206,7 @@ describe('PT-03 nối với PT-04', () => {
         <ChiTietLoTrinhHocVienScreen id="ql-1" />
       </AppProviders>,
     );
-    await act(async () => {
-      await jest.runAllTimersAsync();
-    });
+    await choTai();
     expect(screen.getByText('Đã gửi đánh giá cho học viên')).toBeTruthy();
     expect(screen.getByText('Check-in chờ duyệt (1)')).toBeTruthy();
     expect(screen.getByText('PT vừa duyệt bữa trưa của Nguyễn Văn Minh')).toBeTruthy();

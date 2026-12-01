@@ -14,7 +14,8 @@ export function layNgayLech(goc: Date, soNgay: number): string {
   return dinhDangNgayIso(ngay);
 }
 
-function docNgayIso(iso: string): Date {
+/** Đọc `yyyy-MM-dd` thành ngày theo giờ địa phương. */
+export function docNgayIso(iso: string): Date {
   const [nam = 0, thang = 1, ngay = 1] = iso.split('-').map(Number);
   return new Date(nam, thang - 1, ngay);
 }

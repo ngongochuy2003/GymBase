@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { loTrinhApi, thanhKeHoach, thanhTheCuaToi } from '../api/lo-trinh-api';
 
@@ -7,10 +8,13 @@ export type TraLoiLoiMoi = 'tham_gia' | 'tu_choi';
 /** Lời mời, lộ trình đang thực hiện và đã kết thúc của người dùng (HV-01). */
 export function useLoTrinhCuaToi() {
   const query = useQuery({ queryKey: ['lo-trinh', 'cua-toi'], queryFn: loTrinhApi.cuaToi });
+  const dangChayIds = useMemo(() => query.data?.dang_thuc_hien.map((lo) => lo.id), [query.data]);
   return {
     loiMoi: query.data?.loi_moi.map(thanhTheCuaToi) ?? [],
     dangChay: query.data?.dang_thuc_hien.map(thanhTheCuaToi) ?? [],
     daKetThuc: query.data?.da_ket_thuc.map(thanhTheCuaToi) ?? [],
+    /** `undefined` khi chưa tải được; tham chiếu giữ nguyên chừng nào dữ liệu không đổi. */
+    dangChayIds,
     dangTai: query.isPending,
     loi: query.isError && !query.data,
     thuLai: () => void query.refetch(),

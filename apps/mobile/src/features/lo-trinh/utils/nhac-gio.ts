@@ -1,50 +1,35 @@
 import type { SuKienNhac } from '@/shared/notifications';
-import type { KeHoachLoTrinh, LoTrinhCuaToi } from '../types';
-import { buoiTapCuaTuan } from './lich-tap';
-import { layNgayLech, soNgayConLai } from './ngay';
+import type { NhiemVuNgayDto } from '../api/lo-trinh-api';
+import { dinhDangNgayIso, gioHienTai } from './ngay';
+
+const LOAI_NHAC = { bua_an: 'nhac_an', buoi_tap: 'nhac_tap' } as const;
 
 /**
- * Các sự kiện cần nhắc của học viên trong `soNgay` ngày tới, tính từ kế hoạch ăn và lịch tập của lộ trình đang hoạt động.
- * Bữa ăn bật nhắc lặp mỗi ngày; buổi tập theo thứ trong tuần của lộ trình (tuần nào có bản sửa riêng thì theo bản đó).
- * Nhiệm vụ hôm nay đã check thì không nhắc nữa (ADR-2, quyết định 14).
+ * Sự kiện cần nhắc của học viên, từ nhiệm vụ các ngày tới của những lộ trình đang tham gia. Chỉ bữa ăn và buổi tập còn
+ * phải làm (đã gửi check-in thì thôi nhắc; ADR-2, quyết định 14). Giờ của lịch là giờ Việt Nam (adr.md, N66), đổi sang
+ * giờ của máy để đặt nhắc.
  */
 export function suKienNhacCuaLoTrinh(
-  loTrinhs: readonly LoTrinhCuaToi[],
-  keHoach: KeHoachLoTrinh,
-  homNay: Date,
-  soNgay: number,
+  loTrinhs: readonly { loTrinhId: string; cacNgay: readonly NhiemVuNgayDto[] }[],
 ): SuKienNhac[] {
   // Hai lộ trình cùng giờ ăn hay giờ tập chỉ cần một lần nhắc.
   const theoKhoa = new Map<string, SuKienNhac>();
-  const them = (sk: SuKienNhac) => {
-    const khoa = `${sk.loai}|${sk.ngay}|${sk.gio}`;
-    if (!theoKhoa.has(khoa)) theoKhoa.set(khoa, sk);
-  };
-
-  for (const lo of loTrinhs) {
-    if (lo.trangThai !== 'dang_hoat_dong') continue;
-    const daXongHomNay = new Set(
-      lo.nhiemVuHomNay
-        .filter((nv) => nv.trangThai === 'da_check')
-        .map((nv) => (nv.buaAn ? `bua_an|${nv.buaAn.keHoach.gio}` : nv.buoiTap ? `buoi_tap|${nv.buoiTap.keHoach.gio}` : '')),
-    );
-
-    for (let lech = 0; lech <= soNgay; lech++) {
-      const ngay = layNgayLech(homNay, lech);
-      if (ngay < lo.ngayBatDau || ngay > lo.ngayKetThuc) continue;
-      const tuan = Math.floor(-soNgayConLai(lo.ngayBatDau, new Date(homNay.getFullYear(), homNay.getMonth(), homNay.getDate() + lech)) / 7) + 1;
-      const thuTrongTuan = (new Date(homNay.getFullYear(), homNay.getMonth(), homNay.getDate() + lech).getDay() + 6) % 7 + 1;
-
-      for (const bua of keHoach.buaAn) {
-        if (!bua.bat || (lech === 0 && daXongHomNay.has(`bua_an|${bua.gio}`))) continue;
-        them({ loai: 'nhac_an', maSuKien: `${lo.id}:${bua.id}`, ngay, gio: bua.gio });
-      }
-      for (const buoi of buoiTapCuaTuan(keHoach.lichTap, tuan)) {
-        if (buoi.thu !== thuTrongTuan || (lech === 0 && daXongHomNay.has(`buoi_tap|${buoi.gio}`))) continue;
-        them({ loai: 'nhac_tap', maSuKien: `${lo.id}:tap-${buoi.thu}-${buoi.gio.replace(':', '')}`, ngay, gio: buoi.gio });
+  for (const { loTrinhId, cacNgay } of loTrinhs) {
+    for (const { ngay, nhiem_vu } of cacNgay) {
+      for (const nv of nhiem_vu) {
+        if (nv.loai !== 'bua_an' && nv.loai !== 'buoi_tap') continue;
+        if (nv.trang_thai !== 'chua_toi_khung' && nv.trang_thai !== 'trong_khung') continue;
+        const luc = new Date(`${ngay}T${nv.gio}:00+07:00`);
+        const suKien: SuKienNhac = {
+          loai: LOAI_NHAC[nv.loai],
+          maSuKien: `${loTrinhId}:${nv.id}`,
+          ngay: dinhDangNgayIso(luc),
+          gio: gioHienTai(luc),
+        };
+        const khoa = `${suKien.loai}|${suKien.ngay}|${suKien.gio}`;
+        if (!theoKhoa.has(khoa)) theoKhoa.set(khoa, suKien);
       }
     }
   }
-
   return [...theoKhoa.values()];
 }

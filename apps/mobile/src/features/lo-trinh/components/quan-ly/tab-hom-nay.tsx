@@ -45,7 +45,7 @@ export function TabHomNay({
         </Text>
         {nhiemVuHomNay.length === 0 ? (
           <Text variant="muted" className="px-1 text-sm">
-            {chiTiet.chuaCoSoLieu
+            {chiTiet.chuaCoCongViec
               ? 'Chưa xem được công việc hôm nay.'
               : 'Lộ trình không còn nhiệm vụ hôm nay.'}
           </Text>

@@ -12,11 +12,17 @@ export function thanhVienDangThamGia(thanhVien: readonly ThanhVienLoTrinh[]): Th
  * Trạng thái của nhiệm vụ chung: "đã hoàn thành" khi mọi thành viên đang tham gia đã check-in (lộ trình đơn là một người);
  * chưa thì theo mốc giờ của nhiệm vụ. Thành viên đã rời hoặc chưa chấp nhận lời mời không chặn việc hoàn thành.
  */
+/** Thành viên đang tham gia mà có nhiệm vụ này. */
+function nguoiPhaiLam(nhiemVu: NhiemVuNhom, thanhVien: readonly ThanhVienLoTrinh[]) {
+  const dang = thanhVienDangThamGia(thanhVien);
+  return nhiemVu.apDung ? dang.filter((t) => nhiemVu.apDung!.includes(t.id)) : dang;
+}
+
 export function trangThaiNhiemVuNhom(
   nhiemVu: NhiemVuNhom,
   thanhVien: readonly ThanhVienLoTrinh[],
 ): TrangThaiNhiemVuNhom {
-  const dang = thanhVienDangThamGia(thanhVien);
+  const dang = nguoiPhaiLam(nhiemVu, thanhVien);
   const xongHet = dang.length > 0 && dang.every((t) => nhiemVu.daCheckIn.includes(t.id));
   return xongHet ? 'da_hoan_thanh' : nhiemVu.moc;
 }
@@ -27,7 +33,7 @@ export function moTaTienDoNhiemVu(
   thanhVien: readonly ThanhVienLoTrinh[],
   laNhom: boolean,
 ): string {
-  const dang = thanhVienDangThamGia(thanhVien);
+  const dang = nguoiPhaiLam(nhiemVu, thanhVien);
   const xong = dang.filter((t) => nhiemVu.daCheckIn.includes(t.id)).length;
   if (dang.length > 0 && xong === dang.length)
     return laNhom ? 'Cả nhóm đã check-in' : 'Đã check-in';
