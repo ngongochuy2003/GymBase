@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, HV-04, HV-05, HV-06, tab Hôm nay và check-in chờ duyệt của PT-03, PT-04 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** e991cee
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, HV-04, HV-05, HV-06, tab Hôm nay và check-in chờ duyệt của PT-03, PT-04, PT-05 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** a87f8f9
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -100,15 +100,14 @@ nét chấm giữa hai vai trò là tác động chéo (kèm thông báo, xem m�
 | PT-02b | Chi tiết buổi tập | `dat-buoi-tap-screen.tsx` | Tự dựng |
 | PT-03 | Chi tiết lộ trình học viên | `chi-tiet-lo-trinh-hoc-vien-screen.tsx` | Đầu màn và tab Hôm nay theo thiết kế phần 14; ba tab còn lại, danh sách thành viên, đóng lộ trình tự dựng; đầu màn, công việc hôm nay, tab Kế hoạch và check-in chờ duyệt đọc từ API |
 | PT-04 | Đánh giá check-in | `danh-gia-check-in-screen.tsx` | Bữa ăn theo thiết kế phần 14; buổi tập và trạng thái xem lại tự dựng; đọc và đánh giá qua API |
-| PT-05 | Duyệt nhanh check-in | `duyet-nhanh-screen.tsx` | Tự dựng |
+| PT-05 | Duyệt nhanh check-in | `duyet-nhanh-screen.tsx` | Tự dựng; đọc và đánh giá qua API |
 | PT-06 | Chỉnh sửa kế hoạch | Không có | Chưa có thiết kế, chưa làm; nút ở PT-03 chưa dẫn đi đâu |
 
-PT-01 (sub-tab "tôi quản lý"), PT-02, đầu màn, công việc hôm nay, tab Kế hoạch và check-in chờ duyệt của PT-03, PT-04,
+PT-01 (sub-tab "tôi quản lý"), PT-02, đầu màn, công việc hôm nay, tab Kế hoạch và check-in chờ duyệt của PT-03, PT-04, PT-05,
 danh sách và khối nhiệm vụ hôm nay của HV-01, HV-04, HV-05, HV-06 dùng API lộ trình. Phần còn lại đọc dữ liệu mẫu
 (`features/lo-trinh/data/seed.ts` và các store cùng thư mục) nên thao tác ở phía này chưa hiện ở phía kia; với lộ trình thật,
 hoạt động gần đây và tab Tiến độ của PT-03 để trống, check-in đã đánh giá chưa liệt kê lại được ở PT-03, chưa có "Đóng lộ
-trình". PT-05 còn dùng dữ liệu mẫu: số "cần duyệt" ở PT-01 là thật nhưng bấm vào chưa thấy bản thật, và "Xem chi tiết" ở đó
-sang PT-04 thì báo không tìm thấy. Màn ghi số đo còn đọc dữ liệu mẫu nên mở từ nhiệm vụ thật sẽ báo không tìm thấy; HV-07c
+trình". Màn ghi số đo còn đọc dữ liệu mẫu nên mở từ nhiệm vụ thật sẽ báo không tìm thấy; HV-07c
 còn là dữ liệu mẫu nên bấm một dòng thì HV-05 báo chưa có check-in.
 
 ## 3. Luồng học viên
@@ -529,14 +528,15 @@ Thiết kế gốc chỉ vẽ cho bữa ăn; buổi tập dựng theo màn chi t
 ### PT-05 Duyệt nhanh check-in (N43, tự thiết kế)
 
 Điểm vào: ô "check-in cần duyệt" ở PT-01, hoặc "Duyệt nhanh" ở PT-03 (lọc sẵn một lộ trình). Chip lọc Tất cả, Bữa ăn, Buổi tập. Trên app: `duyet-nhanh-screen.tsx`.
+Hàng chờ gửi trước đứng trước, tải từng trang 20 bản kèm nút "Xem thêm"; chip lọc chỉ lọc trong phần đã tải.
 Mỗi thẻ: ô chọn, học viên, lộ trình, tên bữa hoặc buổi, giờ gửi, kết quả học viên báo, ảnh lớn, ghi chú.
 
 | Thao tác | Đích |
 | --- | --- |
-| "Duyệt" | Duyệt ngay, thẻ biến mất |
+| "Duyệt" | Duyệt ngay, thẻ biến mất. Học viên vừa sửa thì không ghi, báo và hiện bản mới để bấm lại |
 | "Cần bổ sung" | Hiện ô nhận xét bắt buộc, gửi thì thẻ biến mất |
-| Chọn nhiều rồi "Duyệt (n)" ở thanh cuối màn | Hộp xác nhận, duyệt các bản đã chọn; bản học viên vừa sửa bị bỏ qua và báo lại. Chưa chọn thì nút khóa |
-| "Duyệt tất cả" cạnh "Duyệt (n)" | Hộp xác nhận, duyệt mọi bản đang hiện theo bộ lọc |
+| Chọn nhiều rồi "Duyệt (n)" ở thanh cuối màn | Hộp xác nhận, duyệt các bản đã chọn đúng nội dung lúc chọn; bản học viên vừa sửa, đã được đánh giá hoặc thuộc lộ trình vừa đóng bị bỏ qua và báo lại. Chưa chọn thì nút khóa |
+| "Duyệt tất cả" cạnh "Duyệt (n)" | Hộp xác nhận, duyệt mọi bản đang hiện (đã tải và khớp bộ lọc), gửi mỗi lần tối đa 100 bản |
 | Bấm ảnh | Xem toàn màn hình |
 | "Xem chi tiết" | PT-04 |
 

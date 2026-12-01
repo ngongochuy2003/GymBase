@@ -57,7 +57,9 @@ Dữ liệu của một học viên trong lộ trình (`BLDuocDocDuLieu`): chín
 kể cả sau khi đóng (adr.md, N75). Check-in và ảnh check-in (`CheckInFileTruyCapPolicy`) dùng hàm này. Gửi check-in chỉ cho
 thành viên đang tham gia lộ trình còn chạy; sửa chỉ cho người đã gửi. Đánh giá (`DanhGiaCheckInService`) chỉ cho PT phụ
 trách (`lo_trinh.pt_id`) khi lộ trình còn chạy, nên lộ trình tự tạo không ai đánh giá; hàng chờ duyệt chỉ gồm lộ trình đó,
-lọc theo lộ trình người khác quản lý thì 403. Không kiểm lại PT còn xác minh lúc đánh giá vì chưa có chức năng gỡ xác minh. V1 chưa dùng
+lọc theo lộ trình người khác quản lý thì 403. Duyệt nhiều bản một lần kiểm quyền
+trên mọi bản trước khi ghi: có một bản không phải của PT đó thì cả lần bị từ chối. Không kiểm lại PT còn xác minh lúc đánh
+giá vì chưa có chức năng gỡ xác minh. V1 chưa dùng
 `pham_vi_chia_se`.
 
 ## 5. Thêm một endpoint có quyền

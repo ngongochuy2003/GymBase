@@ -497,7 +497,7 @@ Nguồn: người dùng chốt ngày 30/11/2026 khi rà phần B của [12-thay-
 
 ## 1h. Chốt khi chuẩn bị làm API (30/11/2026)
 
-Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trước khi nối API thật cho các màn đã dựng. **Code:** đã làm phần tạo và xem lộ trình (N60 đến N62, N65 đến N67, N63 phần mời lúc tạo), lời mời (N71, trừ chấm dứt vì chặn tài khoản), nhiệm vụ theo ngày (N66, N68) và check-in bữa ăn, buổi tập (N13 phần học viên sửa, N49, N64, N69, N76 phần sửa không báo thêm) và PT đánh giá từng check-in (N13, N39); các phần còn lại chưa làm.
+Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trước khi nối API thật cho các màn đã dựng. **Code:** đã làm phần tạo và xem lộ trình (N60 đến N62, N65 đến N67, N63 phần mời lúc tạo), lời mời (N71, trừ chấm dứt vì chặn tài khoản), nhiệm vụ theo ngày (N66, N68) và check-in bữa ăn, buổi tập (N13 phần học viên sửa, N49, N64, N69, N76 phần sửa không báo thêm), PT đánh giá từng check-in (N13, N39) và duyệt nhanh nhiều bản (N43); các phần còn lại chưa làm.
 
 ### N60. Ai cũng tạo được lộ trình; chỉ PT đã xác minh tạo cho người khác
 

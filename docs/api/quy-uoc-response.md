@@ -212,7 +212,7 @@ HTTP của mã chung tương ứng**.
 | 422 | `ROADMAP_CLOSED` | `BizErrorCodes.RoadmapClosed` | Trả lời lời mời, gửi, sửa hoặc đánh giá check-in của lộ trình đã đóng | Đang dùng |
 | 422 | `CHECK_IN_OUT_OF_WINDOW` | `BizErrorCodes.CheckInOutOfWindow` | Gửi check-in lần đầu khi chưa tới hoặc đã qua khung | Đang dùng |
 | 422 | `CHECK_IN_APPROVED` | `BizErrorCodes.CheckInApproved` | Sửa check-in đã duyệt của lộ trình có PT | Đang dùng |
-| 422 | `CHECK_IN_CHANGED` | `BizErrorCodes.CheckInChanged` | Đánh giá bản check-in học viên vừa sửa (lệch số phiên bản); app tải bản mới rồi PT đánh giá lại | Đang dùng |
+| 422 | `CHECK_IN_CHANGED` | `BizErrorCodes.CheckInChanged` | Đánh giá bản check-in học viên vừa sửa (lệch số phiên bản); app tải bản mới rồi PT đánh giá lại. Duyệt nhiều bản (`POST /mob/check-in/duyet-nhieu`) không trả lỗi mà đặt mã vào `bo_qua[].ly_do` (cả `CHECK_IN_REVIEWED`, `ROADMAP_CLOSED`) | Đang dùng |
 | 422 | `CHECK_IN_REVIEWED` | `BizErrorCodes.CheckInReviewed` | Đánh giá check-in đã được đánh giá | Đang dùng |
 | 403 | `PT_NOT_VERIFIED` | `BizErrorCodes.PtNotVerified` | PT chưa được xác minh (hoặc tài khoản bị khóa) mà quản lý học viên | Đang dùng |
 | 404 | `PROFILE_NOT_FOUND` | `BizErrorCodes.ProfileNotFound` | Tài khoản chưa thiết lập hồ sơ mà đọc hồ sơ (`GET /mob/ho-so`) | Đang dùng |
