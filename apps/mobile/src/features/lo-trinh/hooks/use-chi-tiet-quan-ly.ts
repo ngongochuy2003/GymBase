@@ -1,7 +1,7 @@
 import { thanhKeHoach, thanhLoTrinhChiTiet, thanhPt, thanhThanhVien } from '../api/lo-trinh-api';
 import { useLoTrinhDaDong } from '../data/dong-lo-trinh-store';
 import type { ChiTietQuanLy } from '../types';
-import { thanhNhiemVuNhom } from '../utils/nhiem-vu';
+import { thanhCongViecNhom } from '../utils/nhiem-vu';
 import { useChiTietQuanLy } from './use-lo-trinh';
 import { useKeHoachLoTrinh, useLoTrinhChiTiet } from './use-lo-trinh-cua-toi';
 import { useNhiemVuHomNayApi } from './use-nhiem-vu';
@@ -29,7 +29,7 @@ export function useChiTietQuanLyApi(id: string | undefined) {
       keHoach: thanhKeHoach(keHoach.data, chiTiet.data.so_tuan),
       mucTieu: mau?.mucTieu ?? { tu: 0, den: 0, donVi: 'kg' },
       // Đóng lộ trình còn là dữ liệu mẫu nên phải tự bỏ việc hôm nay; server đóng thật thì tự không trả (N77).
-      nhiemVuHomNay: dong ? [] : (viec.homNay?.nhiem_vu.map(thanhNhiemVuNhom) ?? []),
+      nhiemVuHomNay: dong ? [] : thanhCongViecNhom(viec.homNay?.nhiem_vu ?? []),
       chuaCoCongViec: !viec.homNay,
       checkIn: mau?.checkIn ?? [],
       hoatDong: mau?.hoatDong ?? [],

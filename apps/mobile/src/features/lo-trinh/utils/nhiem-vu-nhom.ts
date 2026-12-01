@@ -8,16 +8,16 @@ export function thanhVienDangThamGia(thanhVien: readonly ThanhVienLoTrinh[]): Th
   return thanhVien.filter((t) => t.thamGia === 'tham_gia');
 }
 
-/**
- * Trạng thái của nhiệm vụ chung: "đã hoàn thành" khi mọi thành viên đang tham gia đã check-in (lộ trình đơn là một người);
- * chưa thì theo mốc giờ của nhiệm vụ. Thành viên đã rời hoặc chưa chấp nhận lời mời không chặn việc hoàn thành.
- */
 /** Thành viên đang tham gia mà có nhiệm vụ này. */
 function nguoiPhaiLam(nhiemVu: NhiemVuNhom, thanhVien: readonly ThanhVienLoTrinh[]) {
   const dang = thanhVienDangThamGia(thanhVien);
   return nhiemVu.apDung ? dang.filter((t) => nhiemVu.apDung!.includes(t.id)) : dang;
 }
 
+/**
+ * Trạng thái của nhiệm vụ chung: "đã hoàn thành" khi mọi thành viên đang tham gia đã check-in (lộ trình đơn là một người);
+ * chưa thì theo mốc giờ của nhiệm vụ. Thành viên đã rời hoặc chưa chấp nhận lời mời không chặn việc hoàn thành.
+ */
 export function trangThaiNhiemVuNhom(
   nhiemVu: NhiemVuNhom,
   thanhVien: readonly ThanhVienLoTrinh[],

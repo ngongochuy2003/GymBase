@@ -15,7 +15,7 @@ function truyVanNhiemVu(loTrinhId: string | undefined, soNgay: number) {
 /** Nhiệm vụ hôm nay của một lộ trình, theo góc nhìn của người gọi. */
 export function useNhiemVuHomNayApi(loTrinhId: string | undefined) {
   const query = useQuery({ ...truyVanNhiemVu(loTrinhId, 1), refetchInterval: TAI_LAI_MOI });
-  return { homNay: query.data?.cac_ngay[0], loi: query.isError && !query.data };
+  return { homNay: query.data?.cac_ngay[0] };
 }
 
 /** Nhiệm vụ `soNgay` ngày tới của nhiều lộ trình; `undefined` khi còn lộ trình chưa tải được. */

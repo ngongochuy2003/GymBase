@@ -636,7 +636,7 @@ function taoCheckInQuanLyMau(
 }
 
 /** Chi tiết lộ trình của PT (PT-03) dựng từ thẻ ở PT-01, dành cho cả lộ trình đơn lẫn nhóm. */
-// TODO(ROUTE): thay bằng API chi tiết lộ trình của PT (thành viên, nhiệm vụ hôm nay, check-in, hoạt động gần đây, kế hoạch).
+// TODO(ROUTE): thay bằng API chi tiết lộ trình của PT (check-in, hoạt động gần đây).
 export function taoChiTietQuanLyMau(lo: LoTrinhQuanLy, homNay: Date): ChiTietQuanLy {
   const thanhVien = taoThanhVienMau(lo);
   const dangChay = lo.trangThai === 'dang_hoat_dong';

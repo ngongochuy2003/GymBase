@@ -46,11 +46,11 @@ export function KhoiHomNay({
   const { colors } = useTheme();
   const router = useRouter();
 
+  // TODO(ROUTE): các màn check-in và ghi số đo còn đọc dữ liệu mẫu nên nhiệm vụ thật mở ra "không tìm thấy" (issue #51,
+  //   #54).
   /**
    * Nhiệm vụ đang trong khung mở form (bữa ăn HV-04, buổi tập HV-06); đã gửi thì mở chi tiết.
    */
-  // TODO(ROUTE): các màn check-in và ghi số đo còn đọc dữ liệu mẫu nên nhiệm vụ thật mở ra "không tìm thấy" (issue #51,
-  //   #54).
   const moNhiemVu = (nv: NhiemVuHomNay) => {
     // Chưa tới khung hoặc đã bỏ lỡ thì không mở gì (N69).
     if (nv.boLo) return;

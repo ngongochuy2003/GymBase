@@ -31,6 +31,7 @@ function trangThaiCuaToi(dto: NhiemVuDto): TrangThaiNhiemVu {
       return 'check_in_ngay';
     case 'bo_lo':
       return 'khong_hoan_thanh';
+    // TODO(ROUTE): "cần bổ sung" đang hiện như đã xong; cần nhãn riêng khi có đánh giá thật (issue #52).
     default:
       return dto.ket_qua === 'bo_bua' || dto.ket_qua === 'nghi_tap'
         ? 'khong_hoan_thanh'
@@ -58,18 +59,24 @@ const MOC: Partial<Record<NhiemVuDto['trang_thai'], MocNhiemVuNhom>> = {
 };
 
 /** Một dòng "Công việc hôm nay" của cả lộ trình (PT-03). */
-export function thanhNhiemVuNhom(dto: NhiemVuDto): NhiemVuNhom {
+function thanhNhiemVuNhom(dto: NhiemVuDto): NhiemVuNhom {
+  const moc = MOC[dto.trang_thai] ?? 'cho_check_in';
   return {
     id: dto.id,
     loai: dto.loai,
     tieuDe: TEN_LOAI[dto.loai] ?? dto.tieu_de,
     moTa:
-      dto.loai === 'buoi_tap' || dto.loai === 'can_nang' || dto.loai === 'anh_co_the'
-        ? moTaNhiemVu(dto)
-        : 'Chờ học viên check-in',
+      dto.loai === 'bua_an' && moc === 'cho_check_in' ? 'Chờ học viên check-in' : moTaNhiemVu(dto),
     gio: dto.gio,
-    moc: MOC[dto.trang_thai] ?? 'cho_check_in',
+    moc,
     daCheckIn: dto.da_lam_ids ?? [],
     apDung: dto.thanh_vien_ids ?? undefined,
   };
+}
+
+/** Công việc hôm nay của lộ trình; việc đã qua khung mà không ai phải làm thì bỏ, không báo quá hạn (adr.md, N68). */
+export function thanhCongViecNhom(dtos: readonly NhiemVuDto[]): NhiemVuNhom[] {
+  return dtos
+    .filter((dto) => dto.trang_thai !== 'bo_lo' || dto.thanh_vien_ids?.length !== 0)
+    .map(thanhNhiemVuNhom);
 }

@@ -221,8 +221,16 @@ describe('PT-03 Công việc hôm nay', () => {
           }),
           nhiemVu('toi', 'bua_an', {
             tieu_de: 'Bữa tối',
+            mo_ta: 'Phở bò',
             trang_thai: 'bo_lo',
             thanh_vien_ids: ['a', 'b'],
+            da_lam_ids: [],
+          }),
+          // Cả hai vào sau khi khung đóng: không ai phải làm nên không phải "quá hạn".
+          nhiemVu('khong-ai', 'bua_an', {
+            tieu_de: 'Bữa phụ',
+            trang_thai: 'bo_lo',
+            thanh_vien_ids: [],
             da_lam_ids: [],
           }),
         ],
@@ -235,7 +243,11 @@ describe('PT-03 Công việc hôm nay', () => {
     expect(screen.getByText('Đã hoàn thành')).toBeTruthy();
     expect(screen.getByText('Sắp tới 17:30')).toBeTruthy();
     expect(screen.getByText('Quá hạn')).toBeTruthy();
+    expect(screen.queryByText('Bữa phụ')).toBeNull();
     expect(screen.getAllByLabelText('1 người đã check-in')).toHaveLength(2);
+    // Chỉ dòng đang chờ mới ghi "Chờ học viên check-in"; dòng quá hạn ghi món.
+    expect(screen.queryByText('Chờ học viên check-in')).toBeNull();
+    expect(screen.getByText('Phở bò')).toBeTruthy();
   });
 
   test('không tải được thì báo chưa xem được', async () => {
@@ -308,21 +320,20 @@ describe('đồng bộ nhắc giờ', () => {
     expect(mockDongBo).not.toHaveBeenCalled();
   });
 
-  test('quay lại app thì tải lại lịch', async () => {
+  test('quay lại app thì đồng bộ lại', async () => {
     let doiTrangThai: ((s: string) => void) | undefined;
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_, nghe) => {
       doiTrangThai = nghe as (s: string) => void;
       return { remove: jest.fn() } as never;
     });
-    const get = gaLapGet(NGAY);
+    gaLapGet(NGAY);
     await ve(<NhacGioSync />);
-    const soLan = get.mock.calls.length;
+    const soLan = mockDongBo.mock.calls.length;
 
     await act(async () => {
       doiTrangThai?.('active');
-      await jest.advanceTimersByTimeAsync(100);
     });
 
-    expect(get.mock.calls.length).toBeGreaterThan(soLan);
+    expect(mockDongBo.mock.calls.length).toBeGreaterThan(soLan);
   });
 });
