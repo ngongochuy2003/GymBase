@@ -8,7 +8,6 @@ using GymBase.Base.Paging;
 using GymBase.Base.Validation;
 using GymBase.BLBiz.BLGoiDichVu;
 using GymBase.BLBiz.BLTruyCap;
-using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
 using GymBase.DLBiz.Contract.DLKetBan;
 using GymBase.DLBiz.Contract.DLLoTrinh;
 using GymBase.Entities.Biz;
@@ -24,8 +23,7 @@ public sealed class LoTrinhService(
     ILoTrinhRepository loTrinhs,
     ILoTrinhNhapRepository nhaps,
     IKetBanRepository ketBans,
-    IHoSoNguoiDungRepository hoSos,
-    ITaiKhoanHoTenProvider hoTens,
+    NguoiLoTrinhService nguoiLoTrinh,
     IDanhMucTraCuu danhMuc,
     IQuyenHanProvider quyenHan,
     TruyCapService truyCap,
@@ -177,10 +175,14 @@ public sealed class LoTrinhService(
         var thanhVien = await loTrinhs.DLFindThanhVienAsync(ids, cancellationToken);
         var choDuyet = await loTrinhs.DLCountCheckInChoDuyetAsync(thanhVien.Select(t => t.Id).ToList(), cancellationToken);
         var theoLoTrinh = thanhVien.ToLookup(t => t.lo_trinh_id);
-        int SoChoDuyet(Guid loTrinhId) => theoLoTrinh[loTrinhId].Sum(t => choDuyet.GetValueOrDefault(t.Id));
+        // Lộ trình đã đóng thì không đánh giá được nên bản còn chờ không tính là cần duyệt.
+        var dangChayIds = tatCa.Where(l => l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong).Select(l => l.Id).ToHashSet();
+        int SoChoDuyet(Guid loTrinhId) => dangChayIds.Contains(loTrinhId)
+            ? theoLoTrinh[loTrinhId].Sum(t => choDuyet.GetValueOrDefault(t.Id))
+            : 0;
 
         var trongTrang = tatCa.Skip(trang.Skip).Take(trang.page_size).ToList();
-        var nguoi = await LayNguoiAsync(
+        var nguoi = await nguoiLoTrinh.BLLayNguoiAsync(
             taiKhoanId, trongTrang.SelectMany(l => theoLoTrinh[l.Id]).Select(t => t.hoc_vien_id), cancellationToken);
         var bayGio = timeProvider.GetUtcNow();
         var the = trongTrang.Select(l =>
@@ -237,7 +239,7 @@ public sealed class LoTrinhService(
             .ToList();
         var theoId = (await loTrinhs.DLFindByIdsAsync(cuaToi.Select(t => t.lo_trinh_id).ToList(), cancellationToken))
             .ToDictionary(l => l.Id);
-        var nguoi = await LayNguoiAsync(
+        var nguoi = await nguoiLoTrinh.BLLayNguoiAsync(
             taiKhoanId, theoId.Values.Select(l => l.pt_id).OfType<Guid>(), cancellationToken);
         var bayGio = timeProvider.GetUtcNow();
         var homNay = LichNhiemVuCalculator.BLNgayVietNam(bayGio.UtcDateTime);
@@ -291,7 +293,7 @@ public sealed class LoTrinhService(
         }
 
         var ids = thanhVien.Select(t => t.hoc_vien_id);
-        var nguoi = await LayNguoiAsync(
+        var nguoi = await nguoiLoTrinh.BLLayNguoiAsync(
             taiKhoanId, loTrinh.pt_id is { } ptId ? ids.Append(ptId) : ids, cancellationToken);
         var bayGio = timeProvider.GetUtcNow();
         var lich = Lich(loTrinh, []);
@@ -468,28 +470,6 @@ public sealed class LoTrinhService(
         }
 
         return (loTrinh, thanhVien);
-    }
-
-    // Hồ sơ đọc một lần cho cả nhóm; chỉ người chưa có hồ sơ mới đọc thêm họ tên của tài khoản.
-    private async Task<Dictionary<Guid, NguoiDto>> LayNguoiAsync(
-        Guid nguoiXemId, IEnumerable<Guid> taiKhoanIds, CancellationToken cancellationToken)
-    {
-        var ids = taiKhoanIds.Distinct().ToList();
-        var theoId = (await hoSos.DLFindByTaiKhoanIdsAsync(ids, cancellationToken)).ToDictionary(h => h.tai_khoan_id);
-        var urls = await fileUrls.BLLayUrlsAsync(
-            nguoiXemId, theoId.Values.Select(h => h.anh_dai_dien_tep_tin_id).OfType<Guid>().ToList(), cancellationToken);
-
-        var nguoi = new Dictionary<Guid, NguoiDto>();
-        foreach (var id in ids)
-        {
-            var hoSo = theoId.GetValueOrDefault(id);
-            // Người tự tạo có thể chưa lập hồ sơ nên chưa có tên hiển thị.
-            var ten = hoSo?.ten_hien_thi ?? await hoTens.BLDocHoTenAsync(id, cancellationToken) ?? string.Empty;
-            var anh = hoSo?.anh_dai_dien_tep_tin_id is { } anhId && urls.TryGetValue(anhId, out var url) ? url.Url : null;
-            nguoi[id] = new NguoiDto(id, ten, anh);
-        }
-
-        return nguoi;
     }
 
     // Đếm theo lịch chung của lộ trình (nhóm cũng một danh sách nhiệm vụ), không theo từng thành viên.

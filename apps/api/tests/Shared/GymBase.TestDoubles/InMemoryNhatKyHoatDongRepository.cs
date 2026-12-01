@@ -1,6 +1,7 @@
 using GymBase.Base.Exceptions;
 using GymBase.DLBiz.Contract.DLNhatKyHoatDong;
 using GymBase.Entities.Biz;
+using GymBase.Entities.Biz.Enums;
 
 namespace GymBase.TestDoubles;
 
@@ -19,6 +20,19 @@ public sealed class InMemoryNhatKyHoatDongRepository(
     public Task<IReadOnlyList<nhat_ky_hoat_dong>> DLFindByIdsAsync(
         IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<nhat_ky_hoat_dong>>(store.All().Where(n => ids.Contains(n.Id)).ToList());
+
+    public Task<(IReadOnlyList<nhat_ky_hoat_dong> Trang, int Tong)> DLFindChoDuyetAsync(
+        IReadOnlyCollection<Guid> thanhVienIds, int skip, int take, CancellationToken cancellationToken)
+    {
+        var choDuyet = store.All()
+            .Where(n => n.trang_thai == TrangThaiNhatKy.cho_kiem_tra
+                && n.lo_trinh_thanh_vien_id is { } id && thanhVienIds.Contains(id))
+            .OrderBy(n => n.thoi_gian_thuc_hien)
+            .ThenBy(n => n.Id)
+            .ToList();
+        return Task.FromResult<(IReadOnlyList<nhat_ky_hoat_dong>, int)>(
+            (choDuyet.Skip(skip).Take(take).ToList(), choDuyet.Count));
+    }
 
     public Task DLInsertAsync(nhat_ky_hoat_dong nhatKy, CancellationToken cancellationToken)
     {

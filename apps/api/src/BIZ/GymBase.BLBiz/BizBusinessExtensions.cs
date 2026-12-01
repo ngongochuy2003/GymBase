@@ -29,10 +29,12 @@ public static class BizBusinessExtensions
         services.AddScoped<LoTrinhService>();
         services.AddScoped<LoTrinhNhapService>();
         services.AddScoped<LoTrinhThongBaoService>();
+        services.AddScoped<NguoiLoTrinhService>();
         services.AddScoped<LoiMoiService>();
         services.AddScoped<NhiemVuService>();
         services.AddScoped<IFileTruyCapPolicy, LoTrinhFileTruyCapPolicy>();
         services.AddScoped<CheckInService>();
+        services.AddScoped<DanhGiaCheckInService>();
         services.AddScoped<IFileTruyCapPolicy, CheckInFileTruyCapPolicy>();
         return services;
     }

@@ -1,6 +1,7 @@
 using GymBase.Base.Exceptions;
 using GymBase.DLBiz.Contract.DLNhatKyHoatDong;
 using GymBase.Entities.Biz;
+using GymBase.Entities.Biz.Enums;
 using GymBase.Persistence;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
@@ -21,6 +22,24 @@ public sealed class NhatKyHoatDongRepository(AppDbContext db) : INhatKyHoatDongR
     public async Task<IReadOnlyList<nhat_ky_hoat_dong>> DLFindByIdsAsync(
         IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         await db.Set<nhat_ky_hoat_dong>().AsNoTracking().Where(n => ids.Contains(n.Id)).ToListAsync(cancellationToken);
+
+    public async Task<(IReadOnlyList<nhat_ky_hoat_dong> Trang, int Tong)> DLFindChoDuyetAsync(
+        IReadOnlyCollection<Guid> thanhVienIds, int skip, int take, CancellationToken cancellationToken)
+    {
+        var choDuyet = db.Set<nhat_ky_hoat_dong>()
+            .AsNoTracking()
+            .Where(n => n.trang_thai == TrangThaiNhatKy.cho_kiem_tra
+                && n.lo_trinh_thanh_vien_id != null
+                && thanhVienIds.Contains(n.lo_trinh_thanh_vien_id.Value));
+        var tong = await choDuyet.CountAsync(cancellationToken);
+        var trang = await choDuyet
+            .OrderBy(n => n.thoi_gian_thuc_hien)
+            .ThenBy(n => n.Id)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+        return (trang, tong);
+    }
 
     public async Task DLInsertAsync(nhat_ky_hoat_dong nhatKy, CancellationToken cancellationToken)
     {
@@ -61,6 +80,9 @@ public sealed class NhatKyHoatDongRepository(AppDbContext db) : INhatKyHoatDongR
                         .SetProperty(n => n.chi_tiet, nhatKy.chi_tiet)
                         .SetProperty(n => n.trang_thai, nhatKy.trang_thai)
                         .SetProperty(n => n.phien_ban, nhatKy.phien_ban)
+                        .SetProperty(n => n.nguoi_danh_gia_id, nhatKy.nguoi_danh_gia_id)
+                        .SetProperty(n => n.nhan_xet, nhatKy.nhan_xet)
+                        .SetProperty(n => n.ngay_danh_gia, nhatKy.ngay_danh_gia)
                         .SetProperty(n => n.ngay_chinh_sua, nhatKy.ngay_chinh_sua)
                         .SetProperty(n => n.nguoi_chinh_sua, nhatKy.nguoi_chinh_sua),
                     cancellationToken);

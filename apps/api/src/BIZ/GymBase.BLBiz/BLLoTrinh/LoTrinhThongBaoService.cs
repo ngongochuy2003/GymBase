@@ -62,8 +62,8 @@ public sealed class LoTrinhThongBaoService(
     /// <summary>
     /// Báo PT có check-in mới cần duyệt. Chỉ gọi lúc gửi lần đầu: sửa bản đang chờ thì không báo thêm (adr.md, N76).
     /// </summary>
-    // TODO(ROUTE): học viên gửi lại sau "yêu cầu bổ sung" có báo PT không còn chưa chốt (issue #44, Further Notes); khi có
-    //   đánh giá (#52) thì quyết và gọi ở BLSuaCheckInAsync nếu cần.
+    // TODO(ROUTE): học viên gửi lại sau "yêu cầu bổ sung" có báo PT không còn chưa chốt (issue #44, Further Notes); quyết
+    //   báo thì gọi ở BLSuaCheckInAsync.
     public Task BLBaoCheckInAsync(lo_trinh loTrinh, nhat_ky_hoat_dong nhatKy, string tenNhiemVu) =>
         GuiAsync(loTrinh, async () => new TaoThongBaoRequest(
             loTrinh.pt_id!.Value,
@@ -73,6 +73,22 @@ public sealed class LoTrinhThongBaoService(
             nameof(LoaiDoiTuongTepTin.nhat_ky_hoat_dong),
             nhatKy.Id,
             $"check_in:{nhatKy.Id}"));
+
+    /// <summary>Báo học viên PT vừa duyệt hoặc yêu cầu bổ sung. Mỗi phiên bản được đánh giá báo một lần.</summary>
+    public Task BLBaoDanhGiaAsync(lo_trinh loTrinh, nhat_ky_hoat_dong nhatKy, string tenNhiemVu) =>
+        GuiAsync(loTrinh, async () =>
+        {
+            var duyet = nhatKy.trang_thai == TrangThaiNhatKy.dat;
+            var cach = duyet ? "đã duyệt" : "yêu cầu bổ sung";
+            return new TaoThongBaoRequest(
+                nhatKy.hoc_vien_id,
+                nameof(LoaiThongBao.danh_gia),
+                duyet ? "Check-in đã được duyệt" : "PT yêu cầu bổ sung check-in",
+                $"{await TenAsync(loTrinh.pt_id!.Value)} {cach} check-in \"{tenNhiemVu}\" trong lộ trình \"{loTrinh.ten_lo_trinh}\".",
+                nameof(LoaiDoiTuongTepTin.nhat_ky_hoat_dong),
+                nhatKy.Id,
+                $"danh_gia:{nhatKy.Id}:{nhatKy.phien_ban}");
+        });
 
     private async Task GuiAsync(lo_trinh loTrinh, Func<Task<TaoThongBaoRequest>> tao)
     {

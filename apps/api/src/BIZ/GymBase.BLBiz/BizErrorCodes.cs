@@ -33,6 +33,12 @@ public static class BizErrorCodes
     /// <summary>422: sửa check-in đã được duyệt.</summary>
     public const string CheckInApproved = "CHECK_IN_APPROVED";
 
+    /// <summary>422: đánh giá bản check-in mà học viên vừa sửa (lệch số phiên bản).</summary>
+    public const string CheckInChanged = "CHECK_IN_CHANGED";
+
+    /// <summary>422: đánh giá check-in đã được đánh giá rồi.</summary>
+    public const string CheckInReviewed = "CHECK_IN_REVIEWED";
+
     /// <summary>400: vai trò sử dụng không hợp lệ, hoặc gửi thông tin PT khi không phải PT.</summary>
     public const string RoleInvalid = "ROLE_INVALID";
 }

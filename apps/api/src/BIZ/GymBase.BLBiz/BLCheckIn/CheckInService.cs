@@ -7,7 +7,6 @@ using GymBase.Base.Exceptions;
 using GymBase.Base.Validation;
 using GymBase.BLBiz.BLLoTrinh;
 using GymBase.BLBiz.BLTruyCap;
-using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
 using GymBase.DLBiz.Contract.DLLoTrinh;
 using GymBase.DLBiz.Contract.DLNhatKyHoatDong;
 using GymBase.Entities.Biz;
@@ -20,8 +19,7 @@ namespace GymBase.BLBiz.BLCheckIn;
 public sealed class CheckInService(
     INhatKyHoatDongRepository nhatKys,
     ILoTrinhRepository loTrinhs,
-    IHoSoNguoiDungRepository hoSos,
-    ITaiKhoanHoTenProvider hoTens,
+    NguoiLoTrinhService nguoiLoTrinh,
     TruyCapService truyCap,
     IFileLienKet fileLienKet,
     IFileUrlProvider fileUrls,
@@ -218,11 +216,16 @@ public sealed class CheckInService(
         var urls = await fileUrls.BLLayUrlsAsync(taiKhoanId, anhIds, cancellationToken);
         string? Url(Guid? anhId) => anhId is { } a && urls.TryGetValue(a, out var url) ? url.Url : null;
 
+        var nguoiIds = nhatKy.nguoi_danh_gia_id is { } daDanhGia
+            ? new[] { nhatKy.hoc_vien_id, daDanhGia }
+            : [nhatKy.hoc_vien_id];
+        var nguoi = await nguoiLoTrinh.BLLayNguoiAsync(taiKhoanId, nguoiIds, cancellationToken);
         CheckInDanhGiaDto? danhGia = null;
         if (nhatKy.trang_thai != TrangThaiNhatKy.cho_kiem_tra
             && nhatKy is { ngay_danh_gia: { } luc, nguoi_danh_gia_id: { } nguoiDanhGiaId })
         {
-            danhGia = new CheckInDanhGiaDto(await TenAsync(nguoiDanhGiaId, cancellationToken), nhatKy.nhan_xet, DateTime.SpecifyKind(luc, DateTimeKind.Utc));
+            danhGia = new CheckInDanhGiaDto(
+                nguoi[nguoiDanhGiaId].ten_hien_thi, nhatKy.nhan_xet, DateTime.SpecifyKind(luc, DateTimeKind.Utc));
         }
 
         var suaDuoc = nhatKy.hoc_vien_id == taiKhoanId
@@ -245,6 +248,11 @@ public sealed class CheckInService(
             nhatKy.phien_ban,
             DateTime.SpecifyKind(nhatKy.thoi_gian_thuc_hien, DateTimeKind.Utc),
             suaDuoc,
+            loTrinh.pt_id == taiKhoanId
+                && loTrinh.trang_thai == TrangThaiLoTrinh.dang_hoat_dong
+                && nhatKy.trang_thai == TrangThaiNhatKy.cho_kiem_tra,
+            loTrinh.trang_thai != TrangThaiLoTrinh.dang_hoat_dong,
+            nguoi[nhatKy.hoc_vien_id],
             new CheckInKeHoachDto(
                 chiTiet.tieu_de,
                 chiTiet.gio,
@@ -264,7 +272,7 @@ public sealed class CheckInService(
             danhGia);
     }
 
-    private async Task<(nhat_ky_hoat_dong NhatKy, lo_trinh LoTrinh)> LayCheckInAsync(
+    internal async Task<(nhat_ky_hoat_dong NhatKy, lo_trinh LoTrinh)> LayCheckInAsync(
         Guid id, CancellationToken cancellationToken)
     {
         var nhatKy = (await nhatKys.DLFindByIdsAsync([id], cancellationToken)).FirstOrDefault();
@@ -338,11 +346,6 @@ public sealed class CheckInService(
         return (ketQua, ketQua == KetQuaCheckIn.nghi_tap ? [] : baiTapXong, anhIds);
     }
 
-    private async Task<string> TenAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
-        (await hoSos.DLFindByTaiKhoanIdsAsync([taiKhoanId], cancellationToken)).FirstOrDefault()?.ten_hien_thi
-            ?? await hoTens.BLDocHoTenAsync(taiKhoanId, cancellationToken)
-            ?? string.Empty;
-
     private static string DuLieuLichSu(nhat_ky_hoat_dong nhatKy, ChiTietCheckIn chiTiet) => JsonSerializer.Serialize(new
     {
         ket_qua = nhatKy.ket_qua?.ToString(),
@@ -358,10 +361,10 @@ public sealed class CheckInService(
     private static DoiTuongTep DoiTuongTep(Guid nhatKyId) =>
         new(nameof(LoaiDoiTuongTepTin.nhat_ky_hoat_dong), nhatKyId);
 
-    private static ChiTietCheckIn Doc(nhat_ky_hoat_dong nhatKy) =>
+    internal static ChiTietCheckIn Doc(nhat_ky_hoat_dong nhatKy) =>
         JsonSerializer.Deserialize<ChiTietCheckIn>(nhatKy.chi_tiet!)!;
 
-    private static LoaiNhiemVu Loai(nhat_ky_hoat_dong nhatKy) =>
+    internal static LoaiNhiemVu Loai(nhat_ky_hoat_dong nhatKy) =>
         nhatKy.loai_hoat_dong == LoaiHoatDong.an_uong ? LoaiNhiemVu.bua_an : LoaiNhiemVu.buoi_tap;
 
     private static bool TuTao(lo_trinh loTrinh) => loTrinh.pt_id is null;

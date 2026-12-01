@@ -39,8 +39,27 @@ public sealed record CheckInAnhDto(Guid tep_tin_id, string url);
 public sealed record CheckInDanhGiaDto(string ten_nguoi_danh_gia, string? nhan_xet, DateTime ngay_danh_gia);
 
 /// <summary>
+/// PT đánh giá bản đang chờ duyệt. <c>trang_thai</c> là <c>dat</c> (duyệt, nhận xét tùy chọn) hoặc <c>can_dieu_chinh</c>
+/// (yêu cầu bổ sung, nhận xét bắt buộc); <c>phien_ban</c> là phiên bản PT đang xem.
+/// </summary>
+public sealed record DanhGiaCheckInDto(string trang_thai, int phien_ban, string? nhan_xet = null);
+
+/// <summary>Một dòng của hàng chờ duyệt. <c>ngay</c> theo giờ Việt Nam, <c>gui_luc</c> là UTC.</summary>
+public sealed record CheckInChoDuyetDto(
+    Guid id,
+    Guid lo_trinh_id,
+    string ten_lo_trinh,
+    NguoiDto hoc_vien,
+    string loai,
+    string tieu_de,
+    DateOnly ngay,
+    DateTime gui_luc,
+    string ket_qua,
+    int phien_ban);
+
+/// <summary>
 /// Một check-in đã gửi. <c>loai</c> là <c>bua_an</c> hoặc <c>buoi_tap</c>; <c>ngay</c> theo giờ Việt Nam, <c>gui_luc</c> là
-/// UTC. <c>sua_duoc</c> tính cho người gọi; <c>danh_gia</c> null khi đang chờ duyệt hoặc tự duyệt.
+/// UTC. <c>sua_duoc</c> và <c>duoc_danh_gia</c> tính cho người gọi; <c>danh_gia</c> null khi đang chờ duyệt hoặc tự duyệt.
 /// </summary>
 public sealed record CheckInChiTietDto(
     Guid id,
@@ -56,6 +75,9 @@ public sealed record CheckInChiTietDto(
     int phien_ban,
     DateTime gui_luc,
     bool sua_duoc,
+    bool duoc_danh_gia,
+    bool lo_trinh_da_dong,
+    NguoiDto hoc_vien,
     CheckInKeHoachDto ke_hoach,
     IReadOnlyList<Guid> bai_tap_xong_ids,
     IReadOnlyList<CheckInAnhDto> anh,
