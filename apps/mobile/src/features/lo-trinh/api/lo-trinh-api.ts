@@ -11,6 +11,7 @@ import type {
   LoaiNhiemVu,
   LoTrinhQuanLy,
   NguoiLoTrinh,
+  QuyenXemAnh,
   ThanhVienLoTrinh,
   TrangThaiLoTrinh,
   TrangThaiThamGia,
@@ -251,6 +252,37 @@ export type NhiemVuNgayDto = { ngay: string; nhiem_vu: NhiemVuDto[] };
 
 export type NhiemVuDanhSachDto = { cac_ngay: NhiemVuNgayDto[] };
 
+/** Một lần ghi cân nặng hoặc ảnh cơ thể; `ghi_luc` là UTC. */
+export type ChiSoDto = {
+  id: string;
+  ghi_luc: string;
+  tuan: number;
+  can_nang_kg: number | null;
+  ghi_chu: string | null;
+  anh: { tep_tin_id: string; url: string } | null;
+  che_do_xem_anh: QuyenXemAnh;
+};
+
+/** `GET /api/v1/mob/lo-trinh/{id}/chi-so/{nhiemVuId}`: nhiệm vụ cân nặng hoặc ảnh cơ thể đến hạn hôm nay. */
+export type NhiemVuChiSoDto = {
+  lich_nhiem_vu_id: string;
+  loai: 'can_nang' | 'anh_co_the';
+  tieu_de: string;
+  ten_lo_trinh: string;
+  tuan: number;
+  hom_nay: ChiSoDto | null;
+  lan_truoc: ChiSoDto | null;
+  can_nang_muc_tieu: { bat_dau: number; muc_tieu: number } | null;
+};
+
+/** Body của `PUT` cùng đường dẫn; `anh_tep_tin_id` là file upload với mục đích `progress`. */
+export type GhiChiSoDto = {
+  can_nang_kg?: number;
+  anh_tep_tin_id?: string;
+  ghi_chu?: string;
+  che_do_xem_anh?: QuyenXemAnh;
+};
+
 /** Body của `POST /api/v1/mob/lo-trinh`. */
 export type TaoLoTrinhDto = {
   ten_lo_trinh: string;
@@ -369,6 +401,15 @@ export const loTrinhApi = {
       cac_check_in: cacBan,
     });
     return data;
+  },
+  async nhiemVuChiSo(loTrinhId: string, nhiemVuId: string): Promise<NhiemVuChiSoDto> {
+    const { data } = await getMobClient().get<NhiemVuChiSoDto>(
+      `/lo-trinh/${loTrinhId}/chi-so/${nhiemVuId}`,
+    );
+    return data;
+  },
+  async ghiChiSo(loTrinhId: string, nhiemVuId: string, body: GhiChiSoDto): Promise<void> {
+    await getMobClient().put(`/lo-trinh/${loTrinhId}/chi-so/${nhiemVuId}`, body);
   },
   async chiTiet(id: string): Promise<LoTrinhChiTietDto> {
     const { data } = await getMobClient().get<LoTrinhChiTietDto>(`/lo-trinh/${id}`);

@@ -17,10 +17,11 @@ import { DauManCheckIn, GiaiThichPt } from '../components/check-in-bua-an';
 import { ChonMotAnh } from '../components/chon-mot-anh';
 import { DaGhi, TheNhiemVuGhi } from '../components/ghi-chi-so';
 import { KhungThe } from '../components/khung-the';
-import { luuCanNang } from '../data/check-in-store';
+import { TrangThaiTai } from '../components/trang-thai-tai';
+import type { NhiemVuChiSoDto } from '../api/lo-trinh-api';
 import { useChonMotAnh } from '../hooks/use-chon-mot-anh';
-import { useNhiemVuCanNang } from '../hooks/use-lo-trinh';
-import { gioHienTai } from '../utils/ngay';
+import { useGhiChiSo, useNhiemVuChiSo } from '../hooks/use-chi-so';
+import { gioVietNam } from '../utils/ngay';
 import {
   CAN_NANG_TOI_DA,
   CAN_NANG_TOI_THIEU,
@@ -50,8 +51,8 @@ function NutChinh({ icon, nhan, onPress }: { icon: string; nhan: string; onPress
 }
 
 /**
- * Ghi cân nặng (HV-08): nhập số kg (gõ hoặc bấm − và +), xem chênh lệch so với lần cân trước và khoảng còn lại tới mục tiêu,
- * rồi lưu. Ghi trực tiếp, không gửi PT duyệt (N16): PT xem trong tiến độ. Đã ghi rồi thì mở lại với số đã ghi để sửa.
+ * Ghi cân nặng (HV-08a): nhập số kg (gõ hoặc bấm − và +), xem chênh lệch so với lần cân trước và khoảng còn lại tới mục
+ * tiêu, rồi lưu. Ghi trực tiếp, không gửi PT duyệt (N16): PT xem trong tiến độ. Đã ghi rồi thì mở lại với số đã ghi để sửa.
  */
 // TODO(ROUTE): HV-08 chưa có bản thiết kế (luong-man-hinh.md, HV-08); màn này dựng theo khuôn các màn check-in.
 export function GhiCanNangScreen({
@@ -63,15 +64,35 @@ export function GhiCanNangScreen({
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const du = useNhiemVuCanNang(loTrinhId, nhiemVuId);
-  const goc = du?.ghi?.kg ?? du?.lanTruoc?.kg ?? du?.loTrinh.mucTieu.tu ?? 60;
+  const { du, ...tai } = useNhiemVuChiSo(loTrinhId, nhiemVuId, 'can_nang');
+
+  if (du) return <FormCanNang loTrinhId={loTrinhId!} du={du} />;
+  return (
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+      <DauManCheckIn tieuDe="Ghi cân nặng" phuDe="" onQuayLai={() => router.back()} />
+      <TrangThaiTai {...tai} chuKhongCo="Không tìm thấy nhiệm vụ cân nặng." />
+    </View>
+  );
+}
+
+function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto }) {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const luuChiSo = useGhiChiSo(loTrinhId, du);
+  const homNay = du.hom_nay;
+  const lanTruoc =
+    du.lan_truoc?.can_nang_kg != null
+      ? { kg: du.lan_truoc.can_nang_kg, tuan: du.lan_truoc.tuan }
+      : undefined;
+  const mucTieu = du.can_nang_muc_tieu
+    ? { tu: du.can_nang_muc_tieu.bat_dau, den: du.can_nang_muc_tieu.muc_tieu, donVi: 'kg' }
+    : undefined;
+  const goc = homNay?.can_nang_kg ?? lanTruoc?.kg ?? mucTieu?.tu ?? 60;
   const [nhap, setNhap] = useState(soThapPhan(goc));
   const [loi, setLoi] = useState<string>();
-  const { anh, loi: loiAnh, chup, thuVien, xoa } = useChonMotAnh(du?.ghi?.anh, 'ảnh cân nặng');
+  const { anh, loi: loiAnh, chup, thuVien, xoa } = useChonMotAnh(homNay?.anh?.url, 'ảnh cân nặng');
 
   const kg = docCanNang(nhap);
-  const mucTieu = du?.loTrinh.mucTieu;
-  const lanTruoc = du?.lanTruoc;
 
   const doiChu = (chu: string) => {
     if (!DANG_HOP_LE.test(chu)) return;
@@ -84,18 +105,14 @@ export function GhiCanNangScreen({
   };
 
   const luu = () => {
-    if (!du) return;
     if (kg === null) {
       setLoi(`Nhập cân nặng từ ${CAN_NANG_TOI_THIEU} đến ${CAN_NANG_TOI_DA} kg`);
       return;
     }
-    // TODO(ROUTE): gọi API ghi chi_so_co_the (cân nặng, lo_trinh_thanh_vien_id của lộ trình, K7) rồi invalidate tiến độ; chưa có API.
-    luuCanNang(
-      du.nhiemVu.id,
-      { kg, anh, gioGhi: gioHienTai() },
-      `Đã ghi cân nặng ${soThapPhan(kg)} ${mucTieu?.donVi ?? 'kg'}`,
+    luuChiSo.mutate(
+      { can_nang_kg: kg, anh, thongBao: `Đã ghi cân nặng ${soThapPhan(kg)} kg` },
+      { onSuccess: () => router.back() },
     );
-    router.back();
   };
 
   /** Dòng so với lần cân trước; chưa có lần nào thì báo đây là lần đầu. */
@@ -123,127 +140,117 @@ export function GhiCanNangScreen({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={{ paddingTop: insets.top }}
     >
-      {du ? (
-        <>
-          <DauManCheckIn
-            tieuDe="Ghi cân nặng"
-            phuDe={`Lộ trình: ${du.loTrinh.ten}`}
-            onQuayLai={() => router.back()}
+      <DauManCheckIn
+        tieuDe="Ghi cân nặng"
+        phuDe={`Lộ trình: ${du.ten_lo_trinh}`}
+        onQuayLai={() => router.back()}
+      />
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
+        contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <TheNhiemVuGhi
+          icon="scale"
+          tieuDe={`${du.tieu_de} – Tuần ${du.tuan}`}
+          moTa="Cập nhật định kỳ"
+        />
+
+        {homNay ? (
+          <DaGhi
+            gioGhi={gioVietNam(homNay.ghi_luc)}
+            noiDung={`${soThapPhan(homNay.can_nang_kg ?? goc)} kg • bạn có thể sửa lại bên dưới`}
           />
-          <ScrollView
-            className="flex-1"
-            contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
-            contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
-            keyboardShouldPersistTaps="handled"
-          >
-            <TheNhiemVuGhi icon="scale" tieuDe={du.nhiemVu.tieuDe} moTa={du.nhiemVu.moTa} />
+        ) : null}
 
-            {du.ghi ? (
-              <DaGhi
-                gioGhi={du.ghi.gioGhi}
-                noiDung={`${soThapPhan(du.ghi.kg)} kg • bạn có thể sửa lại bên dưới`}
+        <KhungThe icon="scale" tieuDe="Cân nặng hôm nay">
+          <View className="flex-row items-center justify-between gap-3">
+            <NutChinh
+              icon="minus"
+              nhan={`Giảm ${soThapPhan(BUOC_KG)} kg`}
+              onPress={() => chinh(-BUOC_KG)}
+            />
+            <View className="flex-1 flex-row items-end justify-center gap-1">
+              <TextInput
+                accessibilityLabel="Cân nặng (kg)"
+                value={nhap}
+                onChangeText={doiChu}
+                keyboardType="decimal-pad"
+                selectTextOnFocus
+                maxLength={5}
+                className="min-w-[96px] p-0 text-center text-5xl font-bold text-foreground"
+                style={{ lineHeight: undefined }}
               />
-            ) : null}
-
-            <KhungThe icon="scale" tieuDe="Cân nặng hôm nay">
-              <View className="flex-row items-center justify-between gap-3">
-                <NutChinh
-                  icon="minus"
-                  nhan={`Giảm ${soThapPhan(BUOC_KG)} kg`}
-                  onPress={() => chinh(-BUOC_KG)}
-                />
-                <View className="flex-1 flex-row items-end justify-center gap-1">
-                  <TextInput
-                    accessibilityLabel="Cân nặng (kg)"
-                    value={nhap}
-                    onChangeText={doiChu}
-                    keyboardType="decimal-pad"
-                    selectTextOnFocus
-                    maxLength={5}
-                    className="min-w-[96px] p-0 text-center text-5xl font-bold text-foreground"
-                    style={{ lineHeight: undefined }}
-                  />
-                  <Text variant="muted" className="pb-2 text-lg font-medium">
-                    kg
-                  </Text>
-                </View>
-                <NutChinh
-                  icon="plus"
-                  nhan={`Tăng ${soThapPhan(BUOC_KG)} kg`}
-                  onPress={() => chinh(BUOC_KG)}
-                />
-              </View>
-              {loi ? (
-                <Text
-                  accessibilityRole="alert"
-                  variant="destructive"
-                  className="text-center text-sm"
-                >
-                  {loi}
-                </Text>
-              ) : (
-                <View className="gap-0.5">
-                  {dongSoSanh ? (
-                    <Text variant="muted" className="text-center text-sm">
-                      {dongSoSanh}
-                    </Text>
-                  ) : null}
-                  {dongMucTieu ? (
-                    <Text className="text-center text-sm font-medium text-primary">
-                      {dongMucTieu}
-                    </Text>
-                  ) : null}
-                </View>
-              )}
-            </KhungThe>
-
-            <KhungThe
-              icon="camera"
-              tieuDe="Ảnh cân nặng"
-              tieuDePhu="(tùy chọn)"
-              chuPhu={`Đã thêm ${anh ? 1 : 0}/1 ảnh`}
-            >
-              <ChonMotAnh
-                anh={anh}
-                nhanAnh="Ảnh cân nặng đã thêm"
-                onChup={chup}
-                onThuVien={thuVien}
-                onXoa={xoa}
-              />
-              {loiAnh ? (
-                <Text accessibilityRole="alert" variant="destructive" className="text-sm">
-                  {loiAnh}
+              <Text variant="muted" className="pb-2 text-lg font-medium">
+                kg
+              </Text>
+            </View>
+            <NutChinh
+              icon="plus"
+              nhan={`Tăng ${soThapPhan(BUOC_KG)} kg`}
+              onPress={() => chinh(BUOC_KG)}
+            />
+          </View>
+          {loi ? (
+            <Text accessibilityRole="alert" variant="destructive" className="text-center text-sm">
+              {loi}
+            </Text>
+          ) : (
+            <View className="gap-0.5">
+              {dongSoSanh ? (
+                <Text variant="muted" className="text-center text-sm">
+                  {dongSoSanh}
                 </Text>
               ) : null}
-            </KhungThe>
+              {dongMucTieu ? (
+                <Text className="text-center text-sm font-medium text-primary">{dongMucTieu}</Text>
+              ) : null}
+            </View>
+          )}
+        </KhungThe>
 
-            <Button
-              shape="pill"
-              accessibilityLabel={du.ghi ? 'Cập nhật cân nặng' : 'Lưu cân nặng'}
-              onPress={luu}
-              className="min-h-[56px]"
-            >
-              <Text>{du.ghi ? 'Cập nhật cân nặng' : 'Lưu cân nặng'}</Text>
-            </Button>
-
-            <GiaiThichPt
-              tieuDe="PT xem trong tiến độ"
-              noiDung="Cân nặng được ghi thẳng vào tiến độ của bạn, không cần PT duyệt."
-            />
-          </ScrollView>
-        </>
-      ) : (
-        <>
-          <DauManCheckIn
-            tieuDe="Ghi cân nặng"
-            phuDe="Không tìm thấy nhiệm vụ"
-            onQuayLai={() => router.back()}
+        <KhungThe
+          icon="camera"
+          tieuDe="Ảnh cân nặng"
+          tieuDePhu="(tùy chọn)"
+          chuPhu={`Đã thêm ${anh ? 1 : 0}/1 ảnh`}
+        >
+          <ChonMotAnh
+            anh={anh}
+            nhanAnh="Ảnh cân nặng đã thêm"
+            onChup={chup}
+            onThuVien={thuVien}
+            onXoa={xoa}
           />
-          <View className="items-center p-8">
-            <Text variant="muted">Không tìm thấy nhiệm vụ cân nặng.</Text>
-          </View>
-        </>
-      )}
+          {loiAnh ? (
+            <Text accessibilityRole="alert" variant="destructive" className="text-sm">
+              {loiAnh}
+            </Text>
+          ) : null}
+        </KhungThe>
+
+        {luuChiSo.error ? (
+          <Text accessibilityRole="alert" className="text-center text-sm text-destructive">
+            {luuChiSo.error.message}
+          </Text>
+        ) : null}
+
+        <Button
+          disabled={luuChiSo.isPending}
+          shape="pill"
+          accessibilityLabel={homNay ? 'Cập nhật cân nặng' : 'Lưu cân nặng'}
+          onPress={luu}
+          className="min-h-[56px]"
+        >
+          <Text>{homNay ? 'Cập nhật cân nặng' : 'Lưu cân nặng'}</Text>
+        </Button>
+
+        <GiaiThichPt
+          tieuDe="PT xem trong tiến độ"
+          noiDung="Cân nặng được ghi thẳng vào tiến độ của bạn, không cần PT duyệt."
+        />
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }

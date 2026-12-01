@@ -47,7 +47,6 @@ export function KhoiHomNay({
   const { colors } = useTheme();
   const router = useRouter();
 
-  // TODO(ROUTE): màn ghi cân nặng và ảnh cơ thể còn đọc dữ liệu mẫu nên nhiệm vụ thật mở ra "không tìm thấy" (issue #54).
   /** Nhiệm vụ đang trong khung mở form (bữa ăn HV-04, buổi tập HV-06); đã gửi thì mở chi tiết (HV-05). */
   const moNhiemVu = (nv: NhiemVuHomNay) => {
     // Chưa tới khung hoặc đã bỏ lỡ thì không mở gì (N69).

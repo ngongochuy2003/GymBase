@@ -31,10 +31,6 @@ export interface NhiemVuHomNay {
   buaAn?: BuaAnNhiemVu;
   /** Chỉ có ở nhiệm vụ buổi tập. */
   buoiTap?: BuoiTapNhiemVu;
-  /** Cân nặng đã ghi, chỉ có ở nhiệm vụ cân nặng. */
-  canNangGhi?: GhiCanNang;
-  /** Ảnh cơ thể đã ghi, chỉ có ở nhiệm vụ ảnh cơ thể. */
-  anhCoTheGhi?: GhiAnhCoThe;
 }
 
 interface LoTrinhCoBan {
@@ -229,27 +225,8 @@ export interface BuoiTapNhiemVu {
   checkIn?: CheckInBuoiTap;
 }
 
-/** Cân nặng học viên ghi cho một nhiệm vụ. Ghi trực tiếp, không qua PT duyệt (N16). */
-export interface GhiCanNang {
-  kg: number;
-  /** Ảnh kèm theo (ví dụ mặt cân), tùy chọn. */
-  anh?: string;
-  /** `HH:mm` lúc ghi. */
-  gioGhi: string;
-}
-
 /** Ai xem được ảnh cơ thể (N33): chỉ học viên, hoặc cả PT trong tiến độ. */
 export type QuyenXemAnh = 'rieng_tu' | 'cho_pt';
-
-/** Ảnh cơ thể học viên ghi cho một nhiệm vụ. Ghi trực tiếp, không qua PT duyệt (N16). */
-export interface GhiAnhCoThe {
-  anh: string;
-  /** Ghi chú của học viên về ảnh, có thể để trống. */
-  ghiChu: string;
-  quyenXem: QuyenXemAnh;
-  /** `HH:mm` lúc ghi. */
-  gioGhi: string;
-}
 
 /** Loại nhiệm vụ có check-in (cân nặng, ảnh cơ thể chỉ ghi nhận, N16). */
 export type LoaiCheckIn = 'bua_an' | 'buoi_tap';

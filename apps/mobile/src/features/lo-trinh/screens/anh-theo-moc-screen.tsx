@@ -101,7 +101,8 @@ function NhanQuyenXem({ quyenXem }: { quyenXem: QuyenXemAnh }) {
  * cạnh ảnh theo mốc ở màn Chi tiết lộ trình.
  */
 // TODO(ROUTE): HV-07 chưa có bản thiết kế (luong-man-hinh.md, HV-07); màn này tự thiết kế theo khuôn các màn tiến độ.
-//   Chưa có xem ảnh lớn toàn màn hình, chưa đổi chế độ xem của ảnh đã lưu; ảnh vừa ghi ở HV-08 chưa vào danh sách này.
+//   Chưa có xem ảnh lớn toàn màn hình; còn dữ liệu mẫu nên ảnh vừa ghi ở HV-08 chưa vào danh sách này. Đổi chế độ xem ảnh
+//   các ngày trước làm khi nối danh sách ảnh theo mốc (issue #55), API đã có: PUT chi-so/{id}/che-do-xem.
 export function AnhTheoMocScreen({ id }: { id?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
