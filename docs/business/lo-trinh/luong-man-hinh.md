@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, HV-04, HV-05, HV-06, tab Hôm nay và check-in chờ duyệt của PT-03, PT-04, PT-05 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** a87f8f9
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, HV-04, HV-05, HV-06, tab Hôm nay và check-in chờ duyệt của PT-03, PT-04, PT-05 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** ac9bb38
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -496,7 +496,7 @@ Chưa có: tải tệp video hướng dẫn (N29, N41), danh sách bài tập c�
 | Menu `...` | "Đóng lộ trình" (chỉ khi lộ trình đang chạy), mở hộp xác nhận |
 | Hộp "Đóng lộ trình?" | PT chọn Hoàn thành hoặc Thất bại (đề xuất cho M19), **bắt buộc nhập lý do** tối đa 300 ký tự (N28). Xác nhận: lộ trình đóng, chỉ còn xem; thành viên đang tham gia chuyển "Đã kết thúc", lời mời còn chờ bị hủy (N55); học viên được thông báo; không có lý do thì không đóng được |
 
-Chưa có thiết kế gốc cho tab Kế hoạch, Tiến độ, Check-in, danh sách thành viên và hộp đóng lộ trình; app dựng theo đề xuất ở N38. Duyệt hoặc đánh giá xong thì có banner "Đã gửi đánh giá cho học viên" ở đầu màn, đóng được. Thiết kế gốc (phần 14 của tài liệu thiết kế) còn vẽ khối "Cập nhật cân nặng" trong check-in chờ duyệt; trái với N16 nên không làm.
+Chưa có thiết kế gốc cho tab Kế hoạch, Tiến độ, Check-in, danh sách thành viên và hộp đóng lộ trình; app dựng theo đề xuất ở N38. Đánh giá ở PT-04 mở từ màn này xong thì có banner "Đã gửi đánh giá cho học viên" ở đầu màn, đóng được; banner chỉ hiện ở đúng lộ trình đó, đánh giá qua PT-05 không có banner. Thiết kế gốc (phần 14 của tài liệu thiết kế) còn vẽ khối "Cập nhật cân nặng" trong check-in chờ duyệt; trái với N16 nên không làm.
 
 ### PT-04 Đánh giá check-in
 
@@ -514,7 +514,7 @@ Thiết kế gốc chỉ vẽ cho bữa ăn; buổi tập dựng theo màn chi t
 
 | Nút | Hệ quả |
 | --- | --- |
-| "Duyệt" | Nhận xét **tùy chọn**. Quay về PT-03, banner "Đã gửi đánh giá cho học viên" (đóng được), check-in thành "Đã duyệt", số "chờ duyệt" giảm (cả ở thẻ PT-01), mục "Hoạt động gần đây" thêm dòng. Học viên thấy nhận xét ở HV-05, không sửa được nữa |
+| "Duyệt" | Nhận xét **tùy chọn**. Quay về màn trước (mở từ PT-03 thì có banner "Đã gửi đánh giá cho học viên", đóng được), check-in thành "Đã duyệt", số "chờ duyệt" giảm (cả ở thẻ PT-01), mục "Hoạt động gần đây" thêm dòng. Học viên thấy nhận xét ở HV-05, không sửa được nữa |
 | "Yêu cầu bổ sung" | Nhận xét **bắt buộc** (không có thì báo "Nhập nội dung cần học viên bổ sung"). Check-in thành "Cần bổ sung"; học viên thấy ở HV-05 và sửa được (N13) |
 | "Nhắn tin học viên" | Mở cuộc trò chuyện với học viên (phần 15 của tài liệu thiết kế; chưa có màn) |
 
@@ -536,7 +536,7 @@ Mỗi thẻ: ô chọn, học viên, lộ trình, tên bữa hoặc buổi, gi�
 | "Duyệt" | Duyệt ngay, thẻ biến mất. Học viên vừa sửa thì không ghi, báo và hiện bản mới để bấm lại |
 | "Cần bổ sung" | Hiện ô nhận xét bắt buộc, gửi thì thẻ biến mất |
 | Chọn nhiều rồi "Duyệt (n)" ở thanh cuối màn | Hộp xác nhận, duyệt các bản đã chọn đúng nội dung lúc chọn; bản học viên vừa sửa, đã được đánh giá hoặc thuộc lộ trình vừa đóng bị bỏ qua và báo lại. Chưa chọn thì nút khóa |
-| "Duyệt tất cả" cạnh "Duyệt (n)" | Hộp xác nhận, duyệt mọi bản đang hiện (đã tải và khớp bộ lọc), gửi mỗi lần tối đa 100 bản |
+| "Duyệt tất cả" cạnh "Duyệt (n)" | Hộp xác nhận, duyệt mọi bản đang hiện (đã tải và khớp bộ lọc), gửi mỗi lần 20 bản để không quá thời gian chờ của app. Lỗi giữa chừng thì báo số đã ghi, phần còn lại báo chưa rõ kết quả |
 | Bấm ảnh | Xem toàn màn hình |
 | "Xem chi tiết" | PT-04 |
 
