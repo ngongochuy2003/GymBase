@@ -235,14 +235,35 @@ public sealed class TepTinService(
         var daGan = await tepTins.DLFindLinkedAsync(DocLoai(doiTuong.Loai), doiTuong.Id, mucDich, ct);
         foreach (var tep in daGan.Where(t => !giuLaiIds.Contains(t.Id)))
         {
-            tep.loai_doi_tuong = null;
-            tep.doi_tuong_id = null;
-            tep.thu_tu_hien_thi = 0;
-            tep.trang_thai = TrangThaiTepTin.da_tai_len;
-            // Job dọn tính tuổi file chưa gắn từ mốc này: tính lại để file vừa gỡ không bị xóa ngay.
-            tep.ngay_xac_nhan = timeProvider.GetUtcNow().UtcDateTime;
-            await tepTins.DLUpdateAsync(tep, ct);
+            await GoTepAsync(tep, ct);
         }
+    }
+
+    public async Task BLGoTepAsync(DoiTuongTep doiTuong, IReadOnlyCollection<Guid> fileIds, CancellationToken ct = default)
+    {
+        if (fileIds.Count == 0)
+        {
+            return;
+        }
+
+        var loai = DocLoai(doiTuong.Loai);
+        var caTep = await tepTins.DLFindByIdsAsync(fileIds, ct);
+        foreach (var tep in caTep.Where(t => t.trang_thai == TrangThaiTepTin.da_lien_ket
+            && t.loai_doi_tuong == loai && t.doi_tuong_id == doiTuong.Id))
+        {
+            await GoTepAsync(tep, ct);
+        }
+    }
+
+    private async Task GoTepAsync(tep_tin tep, CancellationToken ct)
+    {
+        tep.loai_doi_tuong = null;
+        tep.doi_tuong_id = null;
+        tep.thu_tu_hien_thi = 0;
+        tep.trang_thai = TrangThaiTepTin.da_tai_len;
+        // Job dọn tính tuổi file chưa gắn từ mốc này: tính lại để file vừa gỡ không bị xóa ngay.
+        tep.ngay_xac_nhan = timeProvider.GetUtcNow().UtcDateTime;
+        await tepTins.DLUpdateAsync(tep, ct);
     }
 
     public async Task<IReadOnlyList<Guid>> BLLayTepAsync(

@@ -80,6 +80,9 @@ public sealed class LoTrinhSuaDto : INoiDungLoTrinhDto
 
     public int? anh_moi_may_tuan { get; init; }
 
+    /// <summary><c>phien_ban</c> của bản đã nạp vào form; lộ trình đã sang phiên bản khác thì bị từ chối.</summary>
+    public int phien_ban { get; init; }
+
     // Chỉ để biết app có gửi hay không, nên nhận mọi kiểu giá trị.
     public JsonElement? ngay_bat_dau { get; init; }
 
@@ -111,7 +114,8 @@ public sealed record LoTrinhBanSuaDto(
     IReadOnlyList<BuaAnBanSuaDto> bua_an,
     IReadOnlyList<TuanTapBanSuaDto> lich_tap,
     int? can_nang_moi_tuan,
-    int? anh_moi_may_tuan);
+    int? anh_moi_may_tuan,
+    int phien_ban);
 
 public sealed record BuaAnBanSuaDto(string ten, string gio, string? mo_ta, int? kcal, Guid? anh_tep_tin_id, string? anh_url);
 

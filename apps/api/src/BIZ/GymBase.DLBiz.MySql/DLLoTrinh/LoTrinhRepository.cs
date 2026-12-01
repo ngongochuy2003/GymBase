@@ -119,7 +119,8 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
     public Task<bool> DLUpdateKeHoachAsync(
         lo_trinh loTrinh,
         int phienBanCu,
-        IReadOnlyCollection<lich_nhiem_vu> dongDong,
+        IReadOnlyCollection<Guid> dongDongIds,
+        DateOnly hieuLucDen,
         IReadOnlyCollection<lich_nhiem_vu> dongMoi,
         CancellationToken cancellationToken)
     {
@@ -148,19 +149,15 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
                 return false;
             }
 
-            var dongIds = dongDong.Select(d => d.Id).ToList();
-            if (dongDong.FirstOrDefault() is { } mau)
-            {
-                await db.Set<lich_nhiem_vu>()
-                    .Where(d => dongIds.Contains(d.Id))
-                    .ExecuteUpdateAsync(
-                        update => update
-                            .SetProperty(d => d.hieu_luc_den, mau.hieu_luc_den)
-                            .SetProperty(d => d.trang_thai, mau.trang_thai)
-                            .SetProperty(d => d.ngay_chinh_sua, mau.ngay_chinh_sua)
-                            .SetProperty(d => d.nguoi_chinh_sua, mau.nguoi_chinh_sua),
-                        cancellationToken);
-            }
+            await db.Set<lich_nhiem_vu>()
+                .Where(d => dongDongIds.Contains(d.Id))
+                .ExecuteUpdateAsync(
+                    update => update
+                        .SetProperty(d => d.hieu_luc_den, hieuLucDen)
+                        .SetProperty(d => d.trang_thai, TrangThaiNhiemVu.ngung)
+                        .SetProperty(d => d.ngay_chinh_sua, loTrinh.ngay_chinh_sua)
+                        .SetProperty(d => d.nguoi_chinh_sua, loTrinh.nguoi_chinh_sua),
+                    cancellationToken);
 
             db.AddRange(dongMoi);
             await db.SaveChangesAsync(cancellationToken);

@@ -23,8 +23,14 @@ public sealed partial class LoTrinhTests
         return body;
     }
 
+    // Body không nói phiên bản thì gửi phiên bản đang có, như form vừa nạp.
+    private object KemPhienBan(Guid id, object body) =>
+        body is Dictionary<string, object?> truong && !truong.ContainsKey("phien_ban")
+            ? new Dictionary<string, object?>(truong) { ["phien_ban"] = Bang<lo_trinh>().Find(id)?.phien_ban ?? 1 }
+            : body;
+
     private Task<HttpResponseMessage> SuaLoTrinh(Guid nguoi, Guid id, object body, DateTimeOffset? bayGio = null) =>
-        GuiLuc(nguoi, bayGio ?? SangThuBa, c => c.PutAsJsonAsync($"{LoTrinh}/{id}", body));
+        GuiLuc(nguoi, bayGio ?? SangThuBa, c => c.PutAsJsonAsync($"{LoTrinh}/{id}", KemPhienBan(id, body)));
 
     private async Task SuaDuoc(Guid nguoi, Guid id, object body, DateTimeOffset? bayGio = null)
     {
@@ -111,7 +117,7 @@ public sealed partial class LoTrinhTests
         string[] suaDuoc =
         [
             "ten_lo_trinh", "muc_tieu", "mo_ta", "anh_bia_tep_tin_id", "bua_an", "lich_tap", "can_nang_moi_tuan",
-            "anh_moi_may_tuan",
+            "anh_moi_may_tuan", "phien_ban",
         ];
         await SuaDuoc(_pt, id, suaDuoc.ToDictionary(t => t, t => banSua.GetProperty(t)));
 
@@ -370,6 +376,89 @@ public sealed partial class LoTrinhTests
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Equal(TrangThaiTepTin.da_tai_len, Bang<tep_tin>().Find(anh)!.trang_thai);
         Assert.Empty(ThongBaoSua(_hocVien));
+    }
+
+    [Fact]
+    public async Task Luu_tu_form_cu_thi_409_va_giu_ban_moi_hon()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var formCu = BodySua("11:00");
+        formCu["phien_ban"] = (await BanSua(_pt, id)).GetProperty("phien_ban").GetInt32();
+        await SuaDuoc(_pt, id, BodySua("09:00"));
+
+        var response = await SuaLoTrinh(_pt, id, formCu);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("09:00", (await BanSua(_pt, id)).GetProperty("bua_an")[0].GetProperty("gio").GetString());
+        Assert.Equal(2, (await BanSua(_pt, id)).GetProperty("phien_ban").GetInt32());
+    }
+
+    [Fact]
+    public async Task Khong_gui_phien_ban_thi_400()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+
+        var response = await GuiLuc(_pt, SangThuBa, c => c.PutAsJsonAsync($"{LoTrinh}/{id}", BodySua("09:00")));
+
+        Assert.Equal((HttpStatusCode.BadRequest, "VALIDATION_FAILED"), await Loi(response));
+    }
+
+    private (TrangThaiTepTin, Guid?) TrangThaiTep(Guid id) =>
+        (Bang<tep_tin>().Find(id)!.trang_thai, Bang<tep_tin>().Find(id)!.doi_tuong_id);
+
+    [Fact]
+    public async Task Lan_sua_thua_chi_go_anh_cua_no_khong_dung_toi_anh_cua_lan_sua_thang()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var anhChung = TaoTep(_pt);
+        var anhRiengCuaThua = TaoTep(_pt);
+        var anhCuaThang = TaoTep(_pt);
+        Lay<DongHoThu>().CoDinh = null;
+        var mayKhac = Client(_pt);
+        // Lần sửa thắng chen vào sau khi lần thua đã gắn ảnh và trước khi nó ghi.
+        Lay<GiaLapSuCo>().SuaLoTrinhChenNgang = async () =>
+        {
+            var thang = await mayKhac.PutAsJsonAsync(
+                $"{LoTrinh}/{id}", KemPhienBan(id, BodySuaCoAnh(anhChung, anhCuaThang)));
+            Assert.Equal(HttpStatusCode.NoContent, thang.StatusCode);
+        };
+
+        var thua = await SuaLoTrinh(_pt, id, BodySuaCoAnh(anhChung, anhRiengCuaThua));
+
+        Assert.Equal(HttpStatusCode.Conflict, thua.StatusCode);
+        Assert.Equal((TrangThaiTepTin.da_lien_ket, (Guid?)id), TrangThaiTep(anhCuaThang));
+        Assert.Equal((TrangThaiTepTin.da_lien_ket, (Guid?)id), TrangThaiTep(anhChung));
+        Assert.Equal((TrangThaiTepTin.da_tai_len, (Guid?)null), TrangThaiTep(anhRiengCuaThua));
+    }
+
+    [Fact]
+    public async Task Gan_anh_loi_giua_chung_thi_go_anh_da_gan_va_giu_nguyen_lo_trinh()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var anhMon = TaoTep(_pt);
+        var anhBia = TaoTep(_pt);
+        Lay<GiaLapSuCo>().LoiKhiGanTep = anhBia;
+
+        var response = await SuaLoTrinh(_pt, id, BodySuaCoAnh(anhMon, anhBia));
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal((TrangThaiTepTin.da_tai_len, (Guid?)null), TrangThaiTep(anhMon));
+        Assert.Equal(1, Bang<lo_trinh>().Find(id)!.phien_ban);
+    }
+
+    [Fact]
+    public async Task Ghi_xong_roi_moi_loi_thi_khong_go_anh_dang_dung()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var anhMon = TaoTep(_pt);
+        var anhBia = TaoTep(_pt);
+        Lay<GiaLapSuCo>().LoiSauKhiGhiSuaLoTrinh = true;
+
+        var response = await SuaLoTrinh(_pt, id, BodySuaCoAnh(anhMon, anhBia));
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal((TrangThaiTepTin.da_lien_ket, (Guid?)id), TrangThaiTep(anhMon));
+        Assert.Equal((TrangThaiTepTin.da_lien_ket, (Guid?)id), TrangThaiTep(anhBia));
     }
 }
 

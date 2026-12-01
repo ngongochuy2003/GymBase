@@ -7,6 +7,15 @@ public sealed class GiaLapSuCo
 
     public bool LoiKhiSuaLoTrinh { get; set; }
 
+    /// <summary>Request khác sửa xong trước: chạy hành động này (một lần) ngay trước lần ghi đang gọi.</summary>
+    public Func<Task>? SuaLoTrinhChenNgang { get; set; }
+
+    /// <summary>Bản sửa đã commit rồi mới mất kết nối.</summary>
+    public bool LoiSauKhiGhiSuaLoTrinh { get; set; }
+
+    /// <summary>Gắn tệp này vào đối tượng thì database lỗi.</summary>
+    public Guid? LoiKhiGanTep { get; set; }
+
     /// <summary>Request khác vừa ghi check-in của cùng nhiệm vụ: lần chèn này bị ràng buộc duy nhất chặn.</summary>
     public bool CheckInTrungLucGhi { get; set; }
 

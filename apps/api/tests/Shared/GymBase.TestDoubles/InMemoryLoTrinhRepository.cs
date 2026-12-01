@@ -94,10 +94,11 @@ public sealed class InMemoryLoTrinhRepository(
             .ToList());
     }
 
-    public Task<bool> DLUpdateKeHoachAsync(
+    public async Task<bool> DLUpdateKeHoachAsync(
         lo_trinh loTrinh,
         int phienBanCu,
-        IReadOnlyCollection<lich_nhiem_vu> dongDong,
+        IReadOnlyCollection<Guid> dongDongIds,
+        DateOnly hieuLucDen,
         IReadOnlyCollection<lich_nhiem_vu> dongMoi,
         CancellationToken cancellationToken)
     {
@@ -106,14 +107,25 @@ public sealed class InMemoryLoTrinhRepository(
             throw new InvalidOperationException("Database lỗi (giả lập).");
         }
 
+        if (suCo.SuaLoTrinhChenNgang is { } chenNgang)
+        {
+            suCo.SuaLoTrinhChenNgang = null;
+            await chenNgang();
+        }
+
         var cu = loTrinhs.Find(loTrinh.Id);
         if (cu?.trang_thai != TrangThaiLoTrinh.dang_hoat_dong || cu.phien_ban != phienBanCu || !loTrinhs.TryReplace(loTrinh))
         {
-            return Task.FromResult(false);
+            return false;
         }
 
-        foreach (var dong in dongDong)
+        foreach (var id in dongDongIds)
         {
+            var dong = lich.Find(id)!;
+            dong.hieu_luc_den = hieuLucDen;
+            dong.trang_thai = TrangThaiNhiemVu.ngung;
+            dong.ngay_chinh_sua = loTrinh.ngay_chinh_sua;
+            dong.nguoi_chinh_sua = loTrinh.nguoi_chinh_sua;
             lich.TryReplace(dong);
         }
 
@@ -122,7 +134,9 @@ public sealed class InMemoryLoTrinhRepository(
             lich.TryAdd(dong);
         }
 
-        return Task.FromResult(true);
+        return suCo.LoiSauKhiGhiSuaLoTrinh
+            ? throw new InvalidOperationException("Database lỗi (giả lập).")
+            : true;
     }
 
     public Task<IReadOnlyList<lo_trinh>> DLFindDangHoatDongKetThucTruocAsync(

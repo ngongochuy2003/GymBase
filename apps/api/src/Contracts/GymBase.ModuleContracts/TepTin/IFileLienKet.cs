@@ -43,6 +43,12 @@ public interface IFileLienKet
     Task BLGoAsync(
         DoiTuongTep doiTuong, string mucDich, IReadOnlyCollection<Guid> giuLaiIds, CancellationToken ct = default);
 
+    /// <summary>
+    /// Gỡ đúng các file <paramref name="fileIds"/> đang gắn vào <paramref name="doiTuong"/>; file khác của đối tượng giữ nguyên.
+    /// Dùng khi hoàn tác phần vừa gắn mà đối tượng có thể đang được request khác ghi.
+    /// </summary>
+    Task BLGoTepAsync(DoiTuongTep doiTuong, IReadOnlyCollection<Guid> fileIds, CancellationToken ct = default);
+
     /// <summary>Id các file mang <paramref name="mucDich"/> đang gắn vào <paramref name="doiTuong"/>, mới nhất trước.</summary>
     Task<IReadOnlyList<Guid>> BLLayTepAsync(DoiTuongTep doiTuong, string mucDich, CancellationToken ct = default);
 }

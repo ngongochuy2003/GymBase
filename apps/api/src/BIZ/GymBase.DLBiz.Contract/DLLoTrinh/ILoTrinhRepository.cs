@@ -34,14 +34,16 @@ public interface ILoTrinhRepository
     Task<IReadOnlyList<lo_trinh_thanh_vien>?> DLUpdateDongAsync(lo_trinh loTrinh, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Trong một transaction: ghi tên, ghi chú, mục tiêu, ảnh bìa và phiên bản mới của lộ trình, đóng
-    /// <paramref name="dongDong"/> (ngày hết hiệu lực, trạng thái) và thêm <paramref name="dongMoi"/>. Chỉ ghi khi lộ trình
-    /// còn đang hoạt động và đang ở <paramref name="phienBanCu"/>; false là không ghi gì.
+    /// Trong một transaction: ghi tên, ghi chú, mục tiêu, ảnh bìa và phiên bản mới của lộ trình, đóng các dòng lịch
+    /// <paramref name="dongDongIds"/> (ngừng, hết hiệu lực sau <paramref name="hieuLucDen"/>, người và lúc sửa lấy của
+    /// <paramref name="loTrinh"/>) và thêm <paramref name="dongMoi"/>. Chỉ ghi khi lộ trình còn đang hoạt động và đang ở
+    /// <paramref name="phienBanCu"/>; false là không ghi gì.
     /// </summary>
     Task<bool> DLUpdateKeHoachAsync(
         lo_trinh loTrinh,
         int phienBanCu,
-        IReadOnlyCollection<lich_nhiem_vu> dongDong,
+        IReadOnlyCollection<Guid> dongDongIds,
+        DateOnly hieuLucDen,
         IReadOnlyCollection<lich_nhiem_vu> dongMoi,
         CancellationToken cancellationToken);
 

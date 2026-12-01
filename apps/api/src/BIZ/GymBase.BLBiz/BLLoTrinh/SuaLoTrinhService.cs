@@ -10,6 +10,7 @@ using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using GymBase.ModuleContracts.DanhMuc;
 using GymBase.ModuleContracts.TepTin;
+using Microsoft.Extensions.Logging;
 
 namespace GymBase.BLBiz.BLLoTrinh;
 
@@ -27,8 +28,11 @@ public sealed class SuaLoTrinhService(
     LoTrinhThongBaoService thongBao,
     IValidator<LoTrinhSuaDto> validator,
     ICurrentUser currentUser,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ILogger<SuaLoTrinhService> logger)
 {
+    private const string VuaDuocSua = "Lộ trình vừa được sửa. Hãy mở lại để xem bản mới.";
+
     /// <summary>Kế hoạch sẽ có hiệu lực từ ngày mai, để nạp form sửa.</summary>
     /// <exception cref="ForbiddenException">Không phải người quản lý lộ trình.</exception>
     /// <exception cref="BusinessRuleException"><see cref="BizErrorCodes.RoadmapClosed"/>.</exception>
@@ -92,7 +96,8 @@ public sealed class SuaLoTrinhService(
                     .ToList()))
                 .ToList(),
             dong.FirstOrDefault(d => d.loai_nhiem_vu == LoaiNhiemVu.can_nang)?.cac_thu_trong_tuan.Count,
-            dong.FirstOrDefault(d => d.loai_nhiem_vu == LoaiNhiemVu.anh_co_the)?.chu_ky_tuan);
+            dong.FirstOrDefault(d => d.loai_nhiem_vu == LoaiNhiemVu.anh_co_the)?.chu_ky_tuan,
+            loTrinh.phien_ban);
     }
 
     /// <summary>
@@ -103,7 +108,7 @@ public sealed class SuaLoTrinhService(
     /// <exception cref="BusinessRuleException">
     /// <see cref="BizErrorCodes.RoadmapClosed"/> hoặc <see cref="BizErrorCodes.RoadmapFieldLocked"/>.
     /// </exception>
-    /// <exception cref="ConflictException">Lộ trình vừa được sửa bởi request khác.</exception>
+    /// <exception cref="ConflictException">Lộ trình đã được sửa sau lúc nạp form, hoặc đang được request khác sửa.</exception>
     public async Task BLSuaLoTrinhAsync(Guid id, LoTrinhSuaDto dto, CancellationToken cancellationToken)
     {
         var taiKhoanId = TaiKhoanIdHienTai();
@@ -116,6 +121,11 @@ public sealed class SuaLoTrinhService(
         }
 
         await validator.ValidateOrThrowAsync(dto, cancellationToken);
+        if (dto.phien_ban != loTrinh.phien_ban)
+        {
+            throw new ConflictException(VuaDuocSua);
+        }
+
         var soTuan = LoTrinhService.SoTuan(loTrinh);
         if (dto.lich_tap.Any(t => t.tuan < 1 || t.tuan > soTuan))
         {
@@ -162,13 +172,6 @@ public sealed class SuaLoTrinhService(
         loTrinh.anh_bia_tep_tin_id = dto.anh_bia_tep_tin_id;
         loTrinh.phien_ban = phienBanCu + 1;
         loTrinh.MarkUpdated(currentUser.UserName, now);
-        foreach (var dong in dongCu)
-        {
-            dong.hieu_luc_den = homNay;
-            dong.trang_thai = TrangThaiNhiemVu.ngung;
-            dong.MarkUpdated(currentUser.UserName, now);
-        }
-
         foreach (var dong in dongMoi)
         {
             dong.MarkCreated(currentUser.UserName, now);
@@ -183,30 +186,58 @@ public sealed class SuaLoTrinhService(
         // Gắn trước khi ghi để tệp sai thì lộ trình giữ nguyên.
         // TODO(DB): gắn tệp chưa chung transaction với DLUpdateKeHoachAsync; app tắt giữa hai bước thì tệp đã gắn mà
         //   kế hoạch không dùng, job dọn không đụng tới.
-        await fileLienKet.BLGanAsync(
-            taiKhoanId, anhMoi, doiTuong.Loai, doiTuong.Id, [LoTrinhService.MucDichAnh], cancellationToken);
-
-        var daGhi = false;
+        bool daGhi;
         try
         {
-            daGhi = await loTrinhs.DLUpdateKeHoachAsync(loTrinh, phienBanCu, dongCu, dongMoi, cancellationToken);
+            await fileLienKet.BLGanAsync(
+                taiKhoanId, anhMoi, doiTuong.Loai, doiTuong.Id, [LoTrinhService.MucDichAnh], cancellationToken);
+            daGhi = await loTrinhs.DLUpdateKeHoachAsync(
+                loTrinh, phienBanCu, dongCu.Select(d => d.Id).ToList(), homNay, dongMoi, cancellationToken);
         }
-        finally
+        // Tệp sai thì chưa gắn gì; gỡ lúc đó có thể giật ảnh mà lần sửa khác đang gắn.
+        catch (Exception ex) when (ex is not ValidationFailedException)
         {
-            if (!daGhi && anhMoi.Count > 0)
-            {
-                await fileLienKet.BLGoAsync(doiTuong, LoTrinhService.MucDichAnh, daGan, CancellationToken.None);
-            }
+            await GoAnhVuaGanAsync(doiTuong, anhMoi);
+            throw;
+        }
+
+        if (!daGhi)
+        {
+            await GoAnhVuaGanAsync(doiTuong, anhMoi);
         }
 
         if (!daGhi)
         {
             // Phân biệt lộ trình vừa bị đóng với vừa được sửa ở máy khác.
             await LayLoTrinhSuaDuocAsync(id, taiKhoanId, cancellationToken);
-            throw new ConflictException("Lộ trình vừa được sửa. Hãy mở lại để xem bản mới.");
+            throw new ConflictException(VuaDuocSua);
         }
 
         await thongBao.BLBaoSuaAsync(loTrinh, thanhVien, homNay);
+    }
+
+    // Chỉ gỡ ảnh lần sửa này vừa gắn, trừ ảnh dữ liệu đã ghi đang trỏ tới: lần sửa khác có thể dùng chung tệp, hoặc lần ghi
+    // này đã commit rồi mới báo lỗi. Dọn lỗi thì chỉ ghi log để không che lỗi gốc; ảnh còn gắn thì không ai xóa nhầm.
+    private async Task GoAnhVuaGanAsync(DoiTuongTep doiTuong, IReadOnlyCollection<Guid> vuaGan)
+    {
+        if (vuaGan.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var loTrinh = await loTrinhs.DLGetByIdAsync(doiTuong.Id, CancellationToken.None);
+            var dangDung = AnhCua(await loTrinhs.DLFindLichAsync([doiTuong.Id], CancellationToken.None))
+                .Append(loTrinh?.anh_bia_tep_tin_id)
+                .ToHashSet();
+            await fileLienKet.BLGoTepAsync(
+                doiTuong, vuaGan.Where(a => !dangDung.Contains(a)).ToList(), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Không gỡ được ảnh của lần sửa hỏng ở lộ trình {LoTrinhId}.", doiTuong.Id);
+        }
     }
 
     private async Task<lo_trinh> LayLoTrinhSuaDuocAsync(Guid id, Guid taiKhoanId, CancellationToken cancellationToken)

@@ -37,6 +37,9 @@ internal sealed class FakeFileLienKet : IFileLienKet
     public Task BLGoAsync(
         DoiTuongTep doiTuong, string mucDich, IReadOnlyCollection<Guid> giuLaiIds, CancellationToken ct = default) =>
         Task.CompletedTask;
+
+    public Task BLGoTepAsync(DoiTuongTep doiTuong, IReadOnlyCollection<Guid> fileIds, CancellationToken ct = default) =>
+        Task.CompletedTask;
 }
 
 internal sealed class FakeFileUrlProvider : IFileUrlProvider

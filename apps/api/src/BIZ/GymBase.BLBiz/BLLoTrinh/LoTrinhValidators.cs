@@ -44,6 +44,7 @@ public sealed class LoTrinhSuaValidator : AppValidator<LoTrinhSuaDto>
     public LoTrinhSuaValidator()
     {
         LoTrinhNoiDungRules.ApDung(this);
+        RuleFor(x => x.phien_ban).GreaterThanOrEqualTo(1).WithMessage("Thiếu phiên bản của kế hoạch đang sửa.");
     }
 }
 

@@ -16,7 +16,8 @@ public sealed class InMemoryTepTinRepository : InMemoryBaseRepository<tep_tin>, 
     }
 
     Task<bool> IBaseRepository<tep_tin>.DLUpdateAsync(tep_tin entity, CancellationToken cancellationToken) =>
-        _suCo?.LoiKhiGoTep == entity.Id && entity.doi_tuong_id is null
+        (_suCo?.LoiKhiGoTep == entity.Id && entity.doi_tuong_id is null)
+            || (_suCo?.LoiKhiGanTep == entity.Id && entity.doi_tuong_id is not null)
             ? throw new InvalidOperationException("Database lỗi (giả lập).")
             : DLUpdateAsync(entity, cancellationToken);
 
