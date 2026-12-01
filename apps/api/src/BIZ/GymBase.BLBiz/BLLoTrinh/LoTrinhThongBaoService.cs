@@ -59,6 +59,21 @@ public sealed class LoTrinhThongBaoService(
         loTrinh.Id,
         $"dong_lo_trinh:{loTrinh.Id}")));
 
+    /// <summary>
+    /// Báo PT có check-in mới cần duyệt. Chỉ gọi lúc gửi lần đầu: sửa bản đang chờ thì không báo thêm (adr.md, N76).
+    /// </summary>
+    // TODO(ROUTE): học viên gửi lại sau "yêu cầu bổ sung" có báo PT không còn chưa chốt (issue #44, Further Notes); khi có
+    //   đánh giá (#52) thì quyết và gọi ở BLSuaCheckInAsync nếu cần.
+    public Task BLBaoCheckInAsync(lo_trinh loTrinh, nhat_ky_hoat_dong nhatKy, string tenNhiemVu) =>
+        GuiAsync(loTrinh, async () => new TaoThongBaoRequest(
+            loTrinh.pt_id!.Value,
+            nameof(LoaiThongBao.check_in),
+            "Check-in mới",
+            $"{await TenAsync(nhatKy.hoc_vien_id)} vừa check-in \"{tenNhiemVu}\" trong lộ trình \"{loTrinh.ten_lo_trinh}\".",
+            nameof(LoaiDoiTuongTepTin.nhat_ky_hoat_dong),
+            nhatKy.Id,
+            $"check_in:{nhatKy.Id}"));
+
     private async Task GuiAsync(lo_trinh loTrinh, Func<Task<TaoThongBaoRequest>> tao)
     {
         try

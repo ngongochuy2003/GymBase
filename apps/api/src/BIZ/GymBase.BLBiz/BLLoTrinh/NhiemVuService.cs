@@ -127,6 +127,7 @@ public sealed class NhiemVuService(
             Gio(n.dong_luc),
             n.trang_thai.ToString(),
             n.check_in?.ket_qua?.ToString(),
+            n.check_in?.Id,
             buaAn?.mo_ta,
             buaAn?.kcal,
             buoiTap?.nhom_co,

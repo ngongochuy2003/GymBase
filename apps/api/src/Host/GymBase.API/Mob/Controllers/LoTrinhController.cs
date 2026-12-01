@@ -1,5 +1,6 @@
 using GymBase.Base.Hosting;
 using GymBase.Base.Paging;
+using GymBase.BLBiz.BLCheckIn;
 using GymBase.BLBiz.BLLoTrinh;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,7 +14,8 @@ public sealed class LoTrinhController(
     LoTrinhService loTrinhService,
     LoTrinhNhapService nhapService,
     LoiMoiService loiMoiService,
-    NhiemVuService nhiemVuService) : BaseApiController
+    NhiemVuService nhiemVuService,
+    CheckInService checkInService) : BaseApiController
 {
     [HttpGet("nhap")]
     public async Task<ActionResult<LoTrinhNhapDto>> XemNhap(CancellationToken cancellationToken) =>
@@ -80,6 +82,14 @@ public sealed class LoTrinhController(
         [FromQuery(Name = "so_ngay")] int? soNgay,
         CancellationToken cancellationToken) =>
         Ok(await nhiemVuService.BLLayNhiemVuAsync(id, tuNgay, soNgay, cancellationToken));
+
+    [HttpPost("{id:guid}/check-in")]
+    public async Task<ActionResult<CheckInDaLuuDto>> GuiCheckIn(
+        Guid id, [FromBody] CheckInGuiDto dto, CancellationToken cancellationToken)
+    {
+        var daLuu = await checkInService.BLGuiCheckInAsync(id, dto, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, daLuu);
+    }
 
     [HttpGet("{id:guid}/ke-hoach")]
     public async Task<ActionResult<KeHoachDto>> XemKeHoach(Guid id, CancellationToken cancellationToken) =>

@@ -1,5 +1,6 @@
 using GymBase.Base.Auth;
 using GymBase.BLBiz.BaiViet;
+using GymBase.BLBiz.BLCheckIn;
 using GymBase.BLBiz.BLGoiDichVu;
 using GymBase.BLBiz.BLLoTrinh;
 using GymBase.BLBiz.BLHoSo;
@@ -31,6 +32,8 @@ public static class BizBusinessExtensions
         services.AddScoped<LoiMoiService>();
         services.AddScoped<NhiemVuService>();
         services.AddScoped<IFileTruyCapPolicy, LoTrinhFileTruyCapPolicy>();
+        services.AddScoped<CheckInService>();
+        services.AddScoped<IFileTruyCapPolicy, CheckInFileTruyCapPolicy>();
         return services;
     }
 }

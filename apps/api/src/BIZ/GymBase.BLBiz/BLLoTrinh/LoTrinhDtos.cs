@@ -54,7 +54,7 @@ public sealed record ThanhVienDto(Guid tai_khoan_id, string ten_hien_thi, string
 public sealed record NguoiDto(Guid tai_khoan_id, string ten_hien_thi, string? anh_dai_dien_url);
 
 /// <summary>Thẻ lộ trình ở "Lộ trình tôi quản lý". <c>tien_do</c> từ 0 đến 100 theo thời gian.</summary>
-// TODO(ROUTE): thêm nhiệm vụ tiếp theo và cảnh báo quá hạn khi có API check-in (issue #51).
+// TODO(ROUTE): thêm nhiệm vụ tiếp theo và cảnh báo quá hạn, tính từ lịch và check-in (issue #44, story 26).
 public sealed record LoTrinhQuanLyDto(
     Guid id,
     string ten_lo_trinh,
