@@ -310,6 +310,16 @@ export interface CheckInQuanLy {
   nhanXet?: DanhGiaTuPt;
 }
 
+/** Check-in đang chờ duyệt đọc từ API, kèm nội dung đủ để duyệt ngay trên thẻ (PT-05). */
+export interface CheckInHangCho extends CheckInQuanLy {
+  loTrinhId: string;
+  tenLoTrinh: string;
+  ketQua: 'da_an' | 'bo_bua' | 'da_tap' | 'tap_mot_phan' | 'nghi_tap';
+  ghiChu?: string;
+  /** URL ảnh học viên gửi, theo thứ tự. */
+  anh: readonly string[];
+}
+
 export interface HoatDongGanDay {
   id: string;
   nguoi: NguoiLoTrinh;

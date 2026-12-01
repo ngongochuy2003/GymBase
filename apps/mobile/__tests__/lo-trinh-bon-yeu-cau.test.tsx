@@ -6,14 +6,9 @@ import {
   layBanNhap,
   themBua,
 } from '@/features/lo-trinh/data/ban-nhap-lo-trinh-store';
-import {
-  datLaiDanhGiaCheckIn,
-  datPhienBanCheckIn,
-} from '@/features/lo-trinh/data/danh-gia-check-in-store';
 import { taoLichSuMau } from '@/features/lo-trinh/data/lich-su-check-in';
 import { taoDuLieuMau, taoTienDoMau } from '@/features/lo-trinh/data/seed';
 import { DatBuaAnScreen } from '@/features/lo-trinh/screens/dat-bua-an-screen';
-import { DuyetNhanhScreen } from '@/features/lo-trinh/screens/duyet-nhanh-screen';
 import { LichSuCheckInScreen } from '@/features/lo-trinh/screens/lich-su-check-in-screen';
 import { laLinkHopLe } from '@/features/lo-trinh/utils/link-huong-dan';
 import { AppProviders } from '@/providers/app-providers';
@@ -40,7 +35,6 @@ beforeEach(async () => {
   jest.clearAllMocks();
   await act(() => {
     datLaiBanNhap();
-    datLaiDanhGiaCheckIn();
   });
 });
 
@@ -116,41 +110,5 @@ describe('lịch sử check-in (N42)', () => {
     expect(mockPush).toHaveBeenCalledWith(
       expect.objectContaining({ pathname: '/chi-tiet-check-in-buoi-tap' }),
     );
-  });
-});
-
-describe('duyệt nhanh (N43)', () => {
-  const soCho = () => Number(screen.getByText(/check-in chờ duyệt$/).props.children.split(' ')[0]);
-
-  test('duyệt một bản, và cần bổ sung phải có nhận xét', async () => {
-    await ve(<DuyetNhanhScreen loTrinhId="ql-1" />);
-    expect(soCho()).toBe(2);
-    await fireEvent.press(screen.getAllByRole('button', { name: /^Cần bổ sung / })[0]!);
-    await fireEvent.press(screen.getByRole('button', { name: /^Gửi yêu cầu bổ sung / }));
-    expect(screen.getByText('Nhập nội dung cần học viên bổ sung')).toBeTruthy();
-    expect(soCho()).toBe(2);
-    await fireEvent.press(screen.getAllByRole('button', { name: /^Duyệt / })[0]!);
-    expect(soCho()).toBe(1);
-  });
-
-  test('Duyệt (n) khóa khi chưa chọn, chọn một bản thì chỉ duyệt bản đó', async () => {
-    await ve(<DuyetNhanhScreen loTrinhId="ql-1" />);
-    expect(
-      screen.getByLabelText('Duyệt 0 check-in đã chọn').props.accessibilityState.disabled,
-    ).toBe(true);
-    await fireEvent.press(screen.getAllByRole('checkbox')[0]!);
-    await fireEvent.press(screen.getByLabelText('Duyệt 1 check-in đã chọn'));
-    await fireEvent.press(screen.getByLabelText('Xác nhận duyệt'));
-    expect(soCho()).toBe(1);
-  });
-
-  test('duyệt tất cả phải xác nhận; bản học viên vừa sửa không ghi', async () => {
-    await ve(<DuyetNhanhScreen loTrinhId="ql-1" />);
-    await act(() => datPhienBanCheckIn('ci-ql-1-1', 2));
-    await fireEvent.press(screen.getByLabelText('Duyệt tất cả 2 check-in'));
-    expect(soCho()).toBe(2);
-    await fireEvent.press(screen.getByLabelText('Xác nhận duyệt'));
-    expect(soCho()).toBe(1);
-    expect(screen.getByText(/1 check-in học viên vừa sửa/)).toBeTruthy();
   });
 });

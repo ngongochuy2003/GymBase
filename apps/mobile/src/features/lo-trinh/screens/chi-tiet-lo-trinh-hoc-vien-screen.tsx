@@ -177,7 +177,6 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
                 chiTiet={chiTiet}
                 hangCho={hangCho}
                 onXemCheckIn={moCheckIn}
-                // TODO(ROUTE): PT-05 còn dùng dữ liệu mẫu nên chưa thấy bản thật (issue #53).
                 onDuyetNhanh={
                   dangChay
                     ? () => router.push({ pathname: '/duyet-nhanh', params: { loTrinhId: id } })

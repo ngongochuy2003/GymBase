@@ -6,6 +6,7 @@ import {
   thanhCheckInChoDuyet,
   thanhKeHoachBuaAn,
   thanhKeHoachBuoiTap,
+  type BanDuyetDto,
   type CheckInDto,
   type DanhGiaDto,
   type KetQuaCheckInDto,
@@ -27,15 +28,18 @@ export function useCheckIn(id: string | undefined, luonTaiLai = false) {
   });
 }
 
-/** Check-in đang chờ PT duyệt của một lộ trình (PT-03), tải dần. */
-export function useHangChoDuyet(loTrinhId: string | undefined) {
+/**
+ * Check-in đang chờ PT duyệt, tải dần: của một lộ trình (PT-03, PT-05), hoặc của mọi lộ trình khi `moiLoTrinh` và không có
+ * `loTrinhId` (PT-05). Không có cả hai thì chưa tải.
+ */
+export function useHangChoDuyet(loTrinhId: string | undefined, moiLoTrinh = false) {
   const query = useInfiniteQuery({
-    queryKey: ['lo-trinh', 'cho-duyet', loTrinhId],
-    queryFn: ({ pageParam }) => loTrinhApi.checkInChoDuyet(loTrinhId!, pageParam),
+    queryKey: ['lo-trinh', 'cho-duyet', loTrinhId ?? (moiLoTrinh ? 'tat-ca' : null)],
+    queryFn: ({ pageParam }) => loTrinhApi.checkInChoDuyet(loTrinhId, pageParam),
     initialPageParam: 1,
     getNextPageParam: (trang) =>
       trang.meta.page < trang.meta.total_page ? trang.meta.page + 1 : undefined,
-    enabled: Boolean(loTrinhId),
+    enabled: moiLoTrinh || Boolean(loTrinhId),
   });
   return {
     danhSach: query.data?.pages.flatMap((t) => t.data.map(thanhCheckInChoDuyet)) ?? [],
@@ -57,6 +61,26 @@ export function useGuiDanhGia(id: string | undefined) {
     mutationFn: (body: DanhGiaDto) => loTrinhApi.danhGiaCheckIn(id!, body),
     // Kể cả lỗi (học viên vừa sửa, đã đánh giá, lộ trình đã đóng) thì trạng thái trên server đã khác.
     onSettled: () => void client.invalidateQueries({ queryKey: ['lo-trinh'] }),
+  });
+}
+
+/**
+ * PT đánh giá một thẻ trong hàng chờ (PT-05). Chờ tải lại xong mới hết `isPending`, để không bấm được vào thẻ đã cũ.
+ */
+export function useDanhGiaTrongHang() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: DanhGiaDto & { id: string }) => loTrinhApi.danhGiaCheckIn(id, body),
+    onSettled: () => client.invalidateQueries({ queryKey: ['lo-trinh'] }),
+  });
+}
+
+/** PT duyệt nhiều check-in một lần (tối đa `DUYET_TOI_DA_MOI_LAN` bản). */
+export function useDuyetNhieu() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (cacBan: BanDuyetDto[]) => loTrinhApi.duyetNhieu(cacBan),
+    onSettled: () => client.invalidateQueries({ queryKey: ['lo-trinh'] }),
   });
 }
 

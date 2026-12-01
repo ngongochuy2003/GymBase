@@ -1,17 +1,12 @@
 import { useMemo } from 'react';
 import { useAnhCoTheDaGhi, useCanNangDaGhi } from '../data/check-in-store';
-import { useDanhGiaCheckIn } from '../data/danh-gia-check-in-store';
 import { useLoTrinhDaDong } from '../data/dong-lo-trinh-store';
 import { taoLichSuMau } from '../data/lich-su-check-in';
 import { taoChiTietQuanLyMau, taoDuLieuMau, taoTienDoMau } from '../data/seed';
-import { apDanhGia, demDaDanhGia } from '../utils/danh-gia-check-in';
 import type {
-  CheckInQuanLy,
-  ChiTietQuanLy,
   GhiAnhCoThe,
   GhiCanNang,
   LoTrinhCuaToi,
-  LoTrinhQuanLy,
   NhiemVuHomNay,
 } from '../types';
 
@@ -36,7 +31,6 @@ export function useLoTrinh() {
   const canNangDaGhi = useCanNangDaGhi();
   const anhDaGhi = useAnhCoTheDaGhi();
   const daDong = useLoTrinhDaDong();
-  const danhGia = useDanhGiaCheckIn();
   const goc = useMemo(() => {
     const homNay = new Date();
     return { homNay, ...taoDuLieuMau(homNay) };
@@ -53,13 +47,10 @@ export function useLoTrinh() {
       // Lộ trình PT vừa đóng trong phiên: đổi trạng thái và ghi lý do (N28).
       quanLy: goc.quanLy.map((lo) => {
         const dong = daDong[lo.id];
-        // Check-in PT vừa đánh giá không còn chờ duyệt nữa (số trên thẻ giảm theo).
-        const choDuyet = Math.max(0, lo.soCheckInChoDuyet - demDaDanhGia(danhGia, lo.id));
-        const capNhat = { ...lo, soCheckInChoDuyet: choDuyet };
-        return dong ? { ...capNhat, trangThai: dong.trangThai, lyDoDong: dong.lyDo } : capNhat;
+        return dong ? { ...lo, trangThai: dong.trangThai, lyDoDong: dong.lyDo } : lo;
       }),
     }),
-    [goc, canNangDaGhi, anhDaGhi, daDong, danhGia],
+    [goc, canNangDaGhi, anhDaGhi, daDong],
   );
 }
 
@@ -73,51 +64,14 @@ export function useChiTietLoTrinh(id: string | undefined) {
   }, [homNay, cuaToi, id]);
 }
 
-/** Chi tiết góc nhìn PT của một thẻ lộ trình, đã áp các đánh giá vừa gửi. */
-function chiTietCua(
-  lo: LoTrinhQuanLy,
-  homNay: Date,
-  danhGia: ReturnType<typeof useDanhGiaCheckIn>,
-): ChiTietQuanLy {
-  // Dữ liệu mẫu sinh danh sách check-in từ số bản chờ duyệt gốc; trả lại số gốc rồi mới áp đánh giá, để id không đổi.
-  const goc = { ...lo, soCheckInChoDuyet: lo.soCheckInChoDuyet + demDaDanhGia(danhGia, lo.id) };
-  return { ...apDanhGia(taoChiTietQuanLyMau(goc, homNay), danhGia), loTrinh: lo };
-}
-
-/** Một check-in đang chờ duyệt kèm lộ trình của nó (PT-05). */
-export interface CheckInChoDuyet {
-  loTrinhId: string;
-  tenLoTrinh: string;
-  checkIn: CheckInQuanLy;
-}
-
-/** Mọi check-in chờ duyệt của các lộ trình PT đang chạy; có `loTrinhId` thì chỉ lộ trình đó (N43). */
-// TODO(ROUTE): chuyển sang useQuery gọi API check-in chờ duyệt của PT (phân trang; adr.md, N43).
-export function useCheckInChoDuyet(loTrinhId?: string): CheckInChoDuyet[] {
-  const { homNay, quanLy } = useLoTrinh();
-  const danhGia = useDanhGiaCheckIn();
-  return useMemo(
-    () =>
-      quanLy
-        .filter((lo) => lo.trangThai === 'dang_hoat_dong' && (!loTrinhId || lo.id === loTrinhId))
-        .flatMap((lo) =>
-          chiTietCua(lo, homNay, danhGia)
-            .checkIn.filter((c) => c.trangThai === 'cho_duyet')
-            .map((checkIn) => ({ loTrinhId: lo.id, tenLoTrinh: lo.ten, checkIn })),
-        ),
-    [quanLy, homNay, danhGia, loTrinhId],
-  );
-}
-
 /** Chi tiết một lộ trình ở góc nhìn PT (PT-03); trả `null` khi không có lộ trình mang id đó. */
 // TODO(ROUTE): chuyển sang useQuery gọi API chi tiết lộ trình của PT theo id; thêm isPending, isError.
 export function useChiTietQuanLy(id: string | undefined) {
   const { homNay, quanLy } = useLoTrinh();
-  const danhGia = useDanhGiaCheckIn();
   return useMemo(() => {
     const lo = quanLy.find((l) => l.id === id);
-    return lo ? chiTietCua(lo, homNay, danhGia) : null;
-  }, [homNay, quanLy, id, danhGia]);
+    return lo ? taoChiTietQuanLyMau(lo, homNay) : null;
+  }, [homNay, quanLy, id]);
 }
 
 /** Lịch sử check-in của một lộ trình học viên (N42); `null` khi không có lộ trình mang id đó. */

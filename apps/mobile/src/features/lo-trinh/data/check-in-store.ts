@@ -43,7 +43,7 @@ function ghi<K extends 'canNang' | 'anhCoThe'>(
  * đang hiển thị đọc.
  */
 // TODO(ROUTE): thay bằng API ghi cân nặng, ảnh cơ thể (chi_so_co_the, K7) dùng useMutation; bỏ phần số đo của kho này
-//   (issue #53).
+//   (issue #54).
 export function datThongBaoCheckIn(thongBao: string) {
   capNhat({ ...trangThai, thongBao });
 }

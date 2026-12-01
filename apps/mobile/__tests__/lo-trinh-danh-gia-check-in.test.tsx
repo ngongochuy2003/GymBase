@@ -3,11 +3,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { ApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import type { CheckInDto } from '@/features/lo-trinh/api/lo-trinh-api';
-import {
-  datLaiDanhGiaCheckIn,
-  datPhienBanCheckIn,
-  guiDanhGia,
-} from '@/features/lo-trinh/data/danh-gia-check-in-store';
+import { datLaiDanhGiaCheckIn } from '@/features/lo-trinh/data/danh-gia-check-in-store';
 import { DanhGiaCheckInScreen } from '@/features/lo-trinh/screens/danh-gia-check-in-screen';
 import { checkInGia, choTai, gaLapCheckIn, veMan } from '../test-helpers/gia-lap-check-in';
 
@@ -37,23 +33,6 @@ async function bam(nhan: string) {
   await fireEvent.press(screen.getByLabelText(nhan));
   await choTai();
 }
-
-describe('kho đánh giá check-in còn dùng cho PT-05', () => {
-  test('ghi đánh giá một lần; gửi lại bị chặn', () => {
-    const checkIn = { id: 'a', phienBan: 1 };
-    const danhGia = { loTrinhId: 'ql-1', trangThai: 'da_duyet', nhanXet: '' } as const;
-    expect(guiDanhGia(checkIn, danhGia, 1)).toBe('ok');
-    expect(guiDanhGia(checkIn, danhGia, 1)).toBe('da_xu_ly');
-  });
-
-  test('học viên đã sửa sau khi PT mở xem thì không ghi đánh giá (N13)', () => {
-    const checkIn = { id: 'b', phienBan: 1 };
-    const danhGia = { loTrinhId: 'ql-1', trangThai: 'can_bo_sung', nhanXet: 'Thêm ảnh' } as const;
-    datPhienBanCheckIn('b', 2);
-    expect(guiDanhGia(checkIn, danhGia, 1)).toBe('da_doi');
-    expect(guiDanhGia(checkIn, danhGia, 2)).toBe('ok');
-  });
-});
 
 describe('PT-04 check-in chờ duyệt', () => {
   test('bữa ăn: kế hoạch lúc check-in, người gửi, kết quả, ảnh, ghi chú và ba nút', async () => {

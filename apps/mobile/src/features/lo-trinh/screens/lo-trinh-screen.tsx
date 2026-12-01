@@ -244,7 +244,6 @@ export function LoTrinhScreen() {
                     giaTri={quanLy.thongKe.so_check_in_cho_duyet}
                     nhan="check‑in cần duyệt"
                     icon="clipboard-check"
-                    // TODO(ROUTE): PT-05 còn dùng dữ liệu mẫu, nối API hàng chờ duyệt (issue #53).
                     onPress={() => router.push('/duyet-nhanh')}
                   />
                   <ONumThongKe

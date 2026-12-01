@@ -2,7 +2,7 @@ import { getMobClient } from '@/core/api/mobile-client';
 import type {
   BaiTap,
   BuaAnKeHoach,
-  CheckInQuanLy,
+  CheckInHangCho,
   KeHoachBuaAn,
   KeHoachBuoiTap,
   KeHoachLoTrinh,
@@ -216,6 +216,8 @@ export type CheckInChoDuyetDto = {
   gui_luc: string;
   ket_qua: KetQuaCheckInDto;
   phien_ban: number;
+  ghi_chu: string | null;
+  anh: CheckInDto['anh'];
 };
 
 export type TrangChoDuyetDto = {
@@ -229,6 +231,18 @@ export type DanhGiaDto = {
   phien_ban: number;
   nhan_xet: string;
 };
+
+/** Các bản của `POST /api/v1/mob/check-in/duyet-nhieu`, mỗi bản kèm phiên bản đang xem. */
+export type BanDuyetDto = { id: string; phien_ban: number };
+
+export type DuyetNhieuDto = {
+  da_duyet: string[];
+  /** Bản không ghi; `ly_do` là mã lỗi của đánh giá riêng bản đó. */
+  bo_qua: { id: string; ly_do: string }[];
+};
+
+/** Số bản tối đa server nhận trong một lần duyệt nhiều. */
+export const DUYET_TOI_DA_MOI_LAN = 100;
 
 export type NhiemVuNgayDto = { ngay: string; nhiem_vu: NhiemVuDto[] };
 
@@ -338,7 +352,7 @@ export const loTrinhApi = {
     const { data } = await getMobClient().get<CheckInDto>(`/check-in/${id}`);
     return data;
   },
-  async checkInChoDuyet(loTrinhId: string, page: number): Promise<TrangChoDuyetDto> {
+  async checkInChoDuyet(loTrinhId: string | undefined, page: number): Promise<TrangChoDuyetDto> {
     const { data } = await getMobClient().get<TrangChoDuyetDto>('/check-in/cho-duyet', {
       params: { lo_trinh_id: loTrinhId, page, page_size: SO_CHECK_IN_MOI_TRANG },
     });
@@ -346,6 +360,12 @@ export const loTrinhApi = {
   },
   async danhGiaCheckIn(id: string, body: DanhGiaDto): Promise<void> {
     await getMobClient().post(`/check-in/${id}/danh-gia`, body);
+  },
+  async duyetNhieu(cacBan: BanDuyetDto[]): Promise<DuyetNhieuDto> {
+    const { data } = await getMobClient().post<DuyetNhieuDto>('/check-in/duyet-nhieu', {
+      cac_check_in: cacBan,
+    });
+    return data;
   },
   async chiTiet(id: string): Promise<LoTrinhChiTietDto> {
     const { data } = await getMobClient().get<LoTrinhChiTietDto>(`/lo-trinh/${id}`);
@@ -502,9 +522,14 @@ export function thanhKeHoachBuoiTap(dto: {
   };
 }
 
-/** Một dòng hàng chờ duyệt của PT-03. */
-export function thanhCheckInChoDuyet(dto: CheckInChoDuyetDto): CheckInQuanLy {
+/** Một dòng hàng chờ duyệt (PT-03, PT-05). */
+export function thanhCheckInChoDuyet(dto: CheckInChoDuyetDto): CheckInHangCho {
   return {
+    loTrinhId: dto.lo_trinh_id,
+    tenLoTrinh: dto.ten_lo_trinh,
+    ketQua: dto.ket_qua,
+    ghiChu: dto.ghi_chu ?? undefined,
+    anh: dto.anh.map((a) => a.url),
     id: dto.id,
     loai: dto.loai,
     tieuDe: dto.tieu_de,

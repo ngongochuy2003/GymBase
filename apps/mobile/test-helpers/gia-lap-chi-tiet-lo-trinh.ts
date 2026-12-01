@@ -29,6 +29,8 @@ function hangChoMau(loTrinhId: string, homNay: Date): TrangChoDuyetDto {
       gui_luc: new Date().toISOString(),
       ket_qua: c.loai === 'bua_an' ? 'da_an' : 'da_tap',
       phien_ban: c.phienBan,
+      ghi_chu: null,
+      anh: [],
     })),
     meta: { page: 1, page_size: 20, total: cho.length, total_page: cho.length > 0 ? 1 : 0 },
   };

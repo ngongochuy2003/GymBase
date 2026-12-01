@@ -32,6 +32,8 @@ const muc = (id: string, tieuDe: string): CheckInChoDuyetDto => ({
   gui_luc: new Date().toISOString(),
   ket_qua: 'da_an',
   phien_ban: 1,
+  ghi_chu: null,
+  anh: [],
 });
 
 const CHI_TIET = {
