@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, tab Hôm nay của PT-03 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** fa06a19
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, HV-04, HV-05, HV-06, tab Hôm nay của PT-03 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** bce7f3a
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -104,10 +104,11 @@ nét chấm giữa hai vai trò là tác động chéo (kèm thông báo, xem m�
 | PT-06 | Chỉnh sửa kế hoạch | Không có | Chưa có thiết kế, chưa làm; nút ở PT-03 chưa dẫn đi đâu |
 
 PT-01 (sub-tab "tôi quản lý"), PT-02, đầu màn, công việc hôm nay và tab Kế hoạch của PT-03, danh sách và khối nhiệm vụ hôm
-nay của HV-01 dùng API lộ trình. Phần còn lại đọc dữ liệu mẫu
+nay của HV-01, HV-04, HV-05, HV-06 dùng API lộ trình. Phần còn lại đọc dữ liệu mẫu
 (`features/lo-trinh/data/seed.ts` và các store cùng thư mục) nên thao tác ở phía này chưa hiện ở phía kia; với lộ trình thật,
-check-in chờ duyệt, hoạt động và các tab Tiến độ, Check-in của PT-03 để trống, chưa có "Đóng lộ trình". Các màn check-in
-và ghi số đo còn đọc dữ liệu mẫu nên mở từ nhiệm vụ thật sẽ báo không tìm thấy.
+check-in chờ duyệt, hoạt động và các tab Tiến độ, Check-in của PT-03 để trống, chưa có "Đóng lộ trình". Màn ghi số đo
+còn đọc dữ liệu mẫu nên mở từ nhiệm vụ thật sẽ báo không tìm thấy; HV-07c còn là dữ liệu mẫu nên bấm một dòng thì HV-05
+báo chưa có check-in.
 
 ## 3. Luồng học viên
 
@@ -205,7 +206,9 @@ màn (N9). Nội dung:
 
 ### HV-04 Check-in bữa ăn
 
-Điểm vào: nhiệm vụ bữa ăn đến giờ (HV-01, sau này HV-03 và HV-02), hoặc "Chỉnh sửa check-in" ở HV-05. **Trên app:** `check-in-bua-an-screen.tsx`.
+Điểm vào: nhiệm vụ bữa ăn đến giờ (HV-01, sau này HV-03 và HV-02), hoặc "Chỉnh sửa check-in" ở HV-05. **Trên app:** `check-in-bua-an-screen.tsx`, gửi và sửa
+qua API; ảnh tải lên trước rồi mới gửi. Lỗi của server (đã gửi rồi, ngoài khung, đã duyệt) hiện ngay trên nút, form giữ nguyên.
+Lộ trình tự tạo ẩn khối "PT sẽ xem và phản hồi".
 Trình tự trên một màn cuộn:
 
 1. Đầu màn: "Check-in" kèm tên bữa, dòng phụ là tên lộ trình.
@@ -248,7 +251,7 @@ Ba trạng thái (N13):
 | "Nhắn PT" | Cuộc trò chuyện với PT (chưa nối) |
 | Quay lại | Màn trước đó |
 
-Lộ trình tự tạo (HV-09) không có PT: check-in gửi là duyệt luôn (N49) và người tạo vẫn sửa được sau đó (N64). Khung check-in chỉ chặn lần gửi đầu; sửa thì không theo khung (N69).
+Lộ trình tự tạo (HV-09) không có PT: check-in gửi là duyệt luôn (N49) và người tạo vẫn sửa được sau đó (N64), màn không có "Nhắn PT". Khung check-in chỉ chặn lần gửi đầu; sửa thì không theo khung (N69).
 
 ### HV-06 Check-in buổi tập
 
