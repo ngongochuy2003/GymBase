@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, HV-04, HV-05, HV-06, tab Hôm nay của PT-03 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** ecac073
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, đầu màn và tab Kế hoạch của PT-03, danh sách và nhiệm vụ hôm nay ở HV-01, HV-01a, HV-04, HV-05, HV-06, tab Hôm nay và check-in chờ duyệt của PT-03, PT-04 dùng API; các màn khác ở mục 2 còn dữ liệu mẫu; chưa làm HV-02 đủ bốn tab, HV-03, PT-06 chỉnh sửa kế hoạch) · **Đối chiếu code:** 4f4594a
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -98,17 +98,18 @@ nét chấm giữa hai vai trò là tác động chéo (kèm thông báo, xem m�
 | PT-02 | Tạo lộ trình | `tao-lo-trinh-screen.tsx` | Theo thiết kế phần 13; khối "Kế hoạch tập luyện" và bộ chọn ngày tự dựng; tạo qua API; lưu nháp và "Bắt đầu lại" (nút tự dựng) |
 | PT-02a | Chi tiết bữa ăn | `dat-bua-an-screen.tsx` | Tự dựng |
 | PT-02b | Chi tiết buổi tập | `dat-buoi-tap-screen.tsx` | Tự dựng |
-| PT-03 | Chi tiết lộ trình học viên | `chi-tiet-lo-trinh-hoc-vien-screen.tsx` | Đầu màn và tab Hôm nay theo thiết kế phần 14; ba tab còn lại, danh sách thành viên, đóng lộ trình tự dựng; đầu màn, công việc hôm nay và tab Kế hoạch đọc từ API |
-| PT-04 | Đánh giá check-in | `danh-gia-check-in-screen.tsx` | Bữa ăn theo thiết kế phần 14; buổi tập và trạng thái xem lại tự dựng |
+| PT-03 | Chi tiết lộ trình học viên | `chi-tiet-lo-trinh-hoc-vien-screen.tsx` | Đầu màn và tab Hôm nay theo thiết kế phần 14; ba tab còn lại, danh sách thành viên, đóng lộ trình tự dựng; đầu màn, công việc hôm nay, tab Kế hoạch và check-in chờ duyệt đọc từ API |
+| PT-04 | Đánh giá check-in | `danh-gia-check-in-screen.tsx` | Bữa ăn theo thiết kế phần 14; buổi tập và trạng thái xem lại tự dựng; đọc và đánh giá qua API |
 | PT-05 | Duyệt nhanh check-in | `duyet-nhanh-screen.tsx` | Tự dựng |
 | PT-06 | Chỉnh sửa kế hoạch | Không có | Chưa có thiết kế, chưa làm; nút ở PT-03 chưa dẫn đi đâu |
 
-PT-01 (sub-tab "tôi quản lý"), PT-02, đầu màn, công việc hôm nay và tab Kế hoạch của PT-03, danh sách và khối nhiệm vụ hôm
-nay của HV-01, HV-04, HV-05, HV-06 dùng API lộ trình. Phần còn lại đọc dữ liệu mẫu
+PT-01 (sub-tab "tôi quản lý"), PT-02, đầu màn, công việc hôm nay, tab Kế hoạch và check-in chờ duyệt của PT-03, PT-04,
+danh sách và khối nhiệm vụ hôm nay của HV-01, HV-04, HV-05, HV-06 dùng API lộ trình. Phần còn lại đọc dữ liệu mẫu
 (`features/lo-trinh/data/seed.ts` và các store cùng thư mục) nên thao tác ở phía này chưa hiện ở phía kia; với lộ trình thật,
-check-in chờ duyệt, hoạt động và các tab Tiến độ, Check-in của PT-03 để trống, chưa có "Đóng lộ trình". Màn ghi số đo
-còn đọc dữ liệu mẫu nên mở từ nhiệm vụ thật sẽ báo không tìm thấy; HV-07c còn là dữ liệu mẫu nên bấm một dòng thì HV-05
-báo chưa có check-in.
+hoạt động gần đây và tab Tiến độ của PT-03 để trống, check-in đã đánh giá chưa liệt kê lại được ở PT-03, chưa có "Đóng lộ
+trình". PT-05 còn dùng dữ liệu mẫu: số "cần duyệt" ở PT-01 là thật nhưng bấm vào chưa thấy bản thật, và "Xem chi tiết" ở đó
+sang PT-04 thì báo không tìm thấy. Màn ghi số đo còn đọc dữ liệu mẫu nên mở từ nhiệm vụ thật sẽ báo không tìm thấy; HV-07c
+còn là dữ liệu mẫu nên bấm một dòng thì HV-05 báo chưa có check-in.
 
 ## 3. Luồng học viên
 
@@ -479,6 +480,8 @@ Chưa có: tải tệp video hướng dẫn (N29, N41), danh sách bài tập c�
 
 **Tab Check-in:** mọi check-in bữa ăn và buổi tập của lộ trình, lọc Tất cả, Chờ duyệt, Đã duyệt, Cần bổ sung (kèm số lượng); lộ trình nhóm ghi tên học viên. Cân nặng và ảnh cơ thể không có ở đây (N16).
 
+**Trên app (check-in):** khối chờ duyệt đọc từ API, cũ trước, đếm theo tổng của server và có "Xem thêm"; tải lỗi thì báo kèm "Thử lại". Tab Check-in mới hiện các bản đang chờ duyệt, kèm dòng báo bản đã đánh giá chưa xem lại được; khối "Check-in gần đây" chưa có. Cả hai chờ API lịch sử.
+
 **Nhãn trạng thái nhiệm vụ chung:** Đã hoàn thành (khi mọi thành viên đang tham gia đã check-in; người chưa chấp nhận, đã từ chối hoặc không còn tham gia thì không chặn), Chờ check-in (trong khung mà chưa đủ người), Sắp tới HH:mm, Ngày mai (API chỉ trả việc hôm nay nên chưa dùng), Quá hạn (qua khung mà chưa đủ người). Người vào sau khi khung đóng không tính vào nhiệm vụ đó; việc đã qua khung mà không ai phải làm thì không liệt kê. Dòng phụ: mô tả khi chưa ai check-in, "n/m đã check-in" khi nhóm mới có một phần, "Cả nhóm đã check-in" hoặc "Đã check-in" khi xong.
 
 | Thao tác | Đích |
@@ -498,7 +501,7 @@ Chưa có thiết kế gốc cho tab Kế hoạch, Tiến độ, Check-in, danh 
 
 ### PT-04 Đánh giá check-in
 
-Điểm vào: PT-03 (nút "Xem" ở khối "Check-in chờ duyệt", hoặc một dòng ở tab Check-in), "Xem chi tiết" ở PT-05. Trên app: `danh-gia-check-in-screen.tsx`. Chỉ cho check-in **bữa ăn và buổi tập** (N16). Từ trên xuống:
+Điểm vào: PT-03 (nút "Xem" ở khối "Check-in chờ duyệt", hoặc một dòng ở tab Check-in), "Xem chi tiết" ở PT-05. Trên app: `danh-gia-check-in-screen.tsx`. Chỉ cho check-in **bữa ăn và buổi tập** (N16). Đọc và đánh giá qua API; server kiểm số phiên bản, một lần đánh giá và lộ trình còn chạy; đánh giá lộ trình thật chưa thêm dòng vào "Hoạt động gần đây". Từ trên xuống:
 
 | Khối | Nội dung |
 | --- | --- |
@@ -552,7 +555,7 @@ Gom lại để thống nhất tên khi làm giao diện. Đây là chữ trên 
 | Lộ trình | Đang thực hiện; Hoàn thành (PT đóng, hoặc tự đóng khi hết hạn với lý do "Hết thời gian", N72); Thất bại (PT đóng, hoặc tự đóng khi không còn ai với lý do "Không còn học viên tham gia", N71). Tạm dừng chưa dùng (N57). Nhãn "Tự tạo" cho lộ trình tự tạo |
 | Thành viên của lộ trình (PT) | Chờ chấp nhận, Đang tham gia, Đã từ chối, Đã hủy (lời mời bị hủy khi lộ trình đóng), Đã kết thúc (lộ trình đã đóng), Chấm dứt (bị chặn tài khoản) (N55, N59). App dùng đúng sáu nhãn này |
 | Nhiệm vụ chung của lộ trình (PT) | Đã hoàn thành (cả nhóm), Chờ check-in, Sắp tới HH:mm, Ngày mai, Quá hạn |
-| Nhiệm vụ bữa ăn, buổi tập (học viên) | Thiết kế: Sắp tới, Đến giờ check-in, Chờ check-in, Chưa tập, Đã gửi, Đã duyệt. App (khối ở HV-01): nút "Check-in ngay", dấu tick, dấu chéo |
+| Nhiệm vụ bữa ăn, buổi tập (học viên) | Thiết kế: Sắp tới, Đến giờ check-in, Chờ check-in, Chưa tập, Đã gửi, Đã duyệt. App (khối ở HV-01): nút "Check-in ngay", dấu tick, dấu chéo, nhãn "Cần bổ sung" khi PT yêu cầu bổ sung |
 | Nhiệm vụ cân nặng, ảnh cơ thể (học viên) | Thiết kế: Tối nay, Ngày mai (tùy thời điểm), Đã ghi. App: nút "Ghi ngay", dấu tick |
 | Check-in (học viên) | Chờ PT duyệt, Cần bổ sung, Đã duyệt |
 | Check-in (PT) | Chờ duyệt, Đã duyệt, Cần bổ sung, Quá hạn (kèm số ngày) |

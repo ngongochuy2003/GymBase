@@ -1,7 +1,7 @@
 # Phân quyền
 
 > **Trạng thái:** đã làm: policy theo hồ sơ, kiểm tra PT đã xác minh, kiểm người quản lý lộ trình, endpoint
-> `GET /auth/quyen-han`, quyền đọc check-in và ảnh check-in. Chưa có: quyền trên chỉ số cơ thể và tiến độ. Đăng nhập và token:
+> `GET /auth/quyen-han`, quyền đọc check-in và ảnh check-in, quyền đánh giá check-in. Chưa có: quyền trên chỉ số cơ thể và tiến độ. Đăng nhập và token:
 > [xac-thuc.md](xac-thuc.md).
 
 ## 1. Ba lớp, mỗi lớp trả lời một câu hỏi
@@ -55,7 +55,10 @@ lý thấy ai trong nhóm đã làm. Mọi hàm nhận id người gọi từ n�
 
 Dữ liệu của một học viên trong lộ trình (`BLDuocDocDuLieu`): chính học viên, hoặc người quản lý của lộ trình chứa dữ liệu,
 kể cả sau khi đóng (adr.md, N75). Check-in và ảnh check-in (`CheckInFileTruyCapPolicy`) dùng hàm này. Gửi check-in chỉ cho
-thành viên đang tham gia lộ trình còn chạy; sửa chỉ cho người đã gửi. V1 chưa dùng `pham_vi_chia_se`.
+thành viên đang tham gia lộ trình còn chạy; sửa chỉ cho người đã gửi. Đánh giá (`DanhGiaCheckInService`) chỉ cho PT phụ
+trách (`lo_trinh.pt_id`) khi lộ trình còn chạy, nên lộ trình tự tạo không ai đánh giá; hàng chờ duyệt chỉ gồm lộ trình đó,
+lọc theo lộ trình người khác quản lý thì 403. Chưa kiểm lại PT còn xác minh hay không lúc đánh giá. V1 chưa dùng
+`pham_vi_chia_se`.
 
 ## 5. Thêm một endpoint có quyền
 
