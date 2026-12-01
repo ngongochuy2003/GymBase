@@ -116,6 +116,39 @@ describe('GhiCanNangScreen (HV-08a)', () => {
     expect(screen.getByText('Còn 3,5 kg tới mục tiêu 70 kg')).toBeTruthy();
   });
 
+  test('bấm + và − đổi 0,1 kg và cập nhật so sánh', async () => {
+    gaLapChiSo({ lan_truoc: lanGhi({ tuan: 4, can_nang_kg: 66.5 }) });
+    await veForm();
+    await bam('Tăng 0,1 kg');
+    expect(oNhap().props.value).toBe('66,6');
+    expect(screen.getByText(/^Tăng 0,1 kg so với lần cân trước/)).toBeTruthy();
+    await bam('Giảm 0,1 kg');
+    await bam('Giảm 0,1 kg');
+    expect(oNhap().props.value).toBe('66,4');
+    expect(screen.getByText(/^Giảm 0,1 kg so với lần cân trước/)).toBeTruthy();
+  });
+
+  test('gõ vượt mục tiêu thì báo đã đạt, ký tự lạ bị bỏ qua', async () => {
+    gaLapChiSo({ can_nang_muc_tieu: { bat_dau: 60, muc_tieu: 70 } });
+    await veForm();
+    await fireEvent.changeText(oNhap(), '71');
+    expect(screen.getByText('Bạn đã đạt mục tiêu 70 kg')).toBeTruthy();
+    await fireEvent.changeText(oNhap(), '7a');
+    expect(oNhap().props.value).toBe('71');
+  });
+
+  test('xóa ảnh đã ghi rồi cập nhật thì gửi không kèm ảnh', async () => {
+    const put = gaLapChiSo({
+      hom_nay: lanGhi({ can_nang_kg: 66.8, anh: { tep_tin_id: 'tep-cu', url: 'https://x/cu.jpg' } }),
+    });
+    await veForm();
+    await bam('Xóa ảnh');
+    expect(screen.getByText('Đã thêm 0/1 ảnh')).toBeTruthy();
+    await bam('Cập nhật cân nặng');
+
+    expect(put).toHaveBeenCalledWith('/lo-trinh/lt/chi-so/nv', { can_nang_kg: 66.8 });
+  });
+
   test('lưu kèm ảnh thì tải ảnh tiến độ rồi gửi số đo và quay lại', async () => {
     const put = gaLapChiSo();
     mockLaunchLibrary.mockResolvedValue({ canceled: false, assets: [{ uri: 'can.jpg' }] });
@@ -233,6 +266,8 @@ describe('GhiAnhCoTheScreen (HV-08b)', () => {
     await veForm();
     expect(screen.getByText('Đã ghi lúc 06:50')).toBeTruthy();
     expect(dangChon('Cho PT xem')).toBe(true);
+    expect(screen.getByLabelText('Ảnh cơ thể đã thêm')).toBeTruthy();
+    expect(screen.getByLabelText('Ghi chú ảnh cơ thể').props.value).toBe('Ảnh cũ.');
 
     await fireEvent.press(screen.getByRole('radio', { name: 'Chỉ mình tôi' }));
     await bam('Cập nhật ảnh cơ thể');
