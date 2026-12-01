@@ -34,7 +34,8 @@ public sealed record TienDoDto(
 
 /// <summary>
 /// Bộ lọc lịch sử, bỏ trống là không lọc. <c>loai</c>: <c>bua_an</c>, <c>buoi_tap</c>; <c>ket_qua</c>: <c>da_check</c>,
-/// <c>bo_lo</c>; <c>trang_thai</c> duyệt: <c>cho_kiem_tra</c>, <c>dat</c>, <c>can_dieu_chinh</c>.
+/// <c>bo_lo</c>; <c>trang_thai</c> duyệt: <c>cho_kiem_tra</c>, <c>dat</c>, <c>can_dieu_chinh</c>, hoặc <c>da_danh_gia</c> (hai giá trị
+/// sau cùng gộp lại).
 /// </summary>
 public sealed record LocLichSu(string? loai, string? ket_qua, string? trang_thai);
 

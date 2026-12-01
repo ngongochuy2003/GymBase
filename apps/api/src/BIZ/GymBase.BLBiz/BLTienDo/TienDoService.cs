@@ -35,6 +35,7 @@ public sealed class TienDoService(
 {
     private const string DaCheck = "da_check";
     private const string BoLo = "bo_lo";
+    private const string DaDanhGia = "da_danh_gia";
 
     /// <summary>Tổng quan của <paramref name="hocVienId"/>, bỏ trống là của người gọi.</summary>
     /// <exception cref="ForbiddenException">Người gọi không phải học viên đó và không quản lý lộ trình.</exception>
@@ -123,7 +124,8 @@ public sealed class TienDoService(
             "trang_thai",
             nameof(TrangThaiNhatKy.cho_kiem_tra),
             nameof(TrangThaiNhatKy.dat),
-            nameof(TrangThaiNhatKy.can_dieu_chinh));
+            nameof(TrangThaiNhatKy.can_dieu_chinh),
+            DaDanhGia);
 
         var bayGio = timeProvider.GetUtcNow();
         var lich = LoTrinhService.Lich(loTrinh, await loTrinhs.DLFindLichAsync([loTrinhId], cancellationToken));
@@ -142,7 +144,9 @@ public sealed class TienDoService(
             .ToList();
         var daLoc = cungLoai
             .Where(m => loc.ket_qua is null || (m.NhiemVu.check_in is null ? BoLo : DaCheck) == loc.ket_qua)
-            .Where(m => loc.trang_thai is null || TrangThai(m) == loc.trang_thai)
+            .Where(m => loc.trang_thai is null || (loc.trang_thai == DaDanhGia
+                ? TrangThai(m) is nameof(TrangThaiNhatKy.dat) or nameof(TrangThaiNhatKy.can_dieu_chinh)
+                : TrangThai(m) == loc.trang_thai))
             .OrderByDescending(m => m.Ngay)
             .ThenByDescending(m => m.NhiemVu.dong_lich.gio_du_kien)
             .ThenBy(m => m.HocVienId)
@@ -236,7 +240,9 @@ public sealed class TienDoService(
             }
 
             var tepIds = await fileLienKet.BLLayTepAsync(
-                new DoiTuongTep(nameof(LoaiDoiTuongTepTin.chi_so_co_the), chiSo.Id), "progress", cancellationToken);
+                new DoiTuongTep(nameof(LoaiDoiTuongTepTin.chi_so_co_the), chiSo.Id),
+                ChiSoService.MucDichAnh,
+                cancellationToken);
             // Một bản ghi dính hai ảnh (TODO(DB) ở ChiSoService) thì không biết ảnh nào theo chế độ đã chọn: chỉ chủ ảnh xem.
             if (tepIds.Count > 1 && chiSo.hoc_vien_id != taiKhoanId)
             {

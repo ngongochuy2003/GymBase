@@ -27,7 +27,7 @@ public sealed class ChiSoService(
     TimeProvider timeProvider)
 {
     /// <summary>Mục đích upload của ảnh cân nặng và ảnh cơ thể.</summary>
-    private const string MucDichAnh = "progress";
+    internal const string MucDichAnh = "progress";
 
     /// <summary>Dữ liệu của màn ghi cho một nhiệm vụ đến hạn hôm nay của người gọi.</summary>
     /// <exception cref="ForbiddenException">Người gọi không đang tham gia lộ trình.</exception>

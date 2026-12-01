@@ -63,6 +63,7 @@ public sealed partial class LoTrinhTests
     [InlineData("trang_thai=dat", new[] { "0 bua_an dat" })]
     [InlineData("trang_thai=cho_kiem_tra", new[] { "1 bua_an cho_kiem_tra" })]
     [InlineData("trang_thai=can_dieu_chinh", new string[0])]
+    [InlineData("trang_thai=da_danh_gia", new[] { "0 bua_an dat" })]
     [InlineData("loai=buoi_tap&ket_qua=da_check", new string[0])]
     public async Task Lich_su_loc_theo_loai_ket_qua_va_trang_thai_duyet(string loc, string[] mongDoi)
     {
