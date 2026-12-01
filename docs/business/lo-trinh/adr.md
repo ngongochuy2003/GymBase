@@ -497,7 +497,7 @@ Nguồn: người dùng chốt ngày 30/11/2026 khi rà phần B của [12-thay-
 
 ## 1h. Chốt khi chuẩn bị làm API (30/11/2026)
 
-Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trước khi nối API thật cho các màn đã dựng. **Code:** đã làm phần tạo và xem lộ trình (N60 đến N62, N65 đến N67, N63 phần mời lúc tạo), lời mời (N71, trừ chấm dứt vì chặn tài khoản), nhiệm vụ theo ngày (N66, N68) và check-in bữa ăn, buổi tập (N13 phần học viên sửa, N49, N64, N69, N76 phần sửa không báo thêm), PT đánh giá từng check-in (N13, N39) và duyệt nhanh nhiều bản (N43), học viên ghi cân nặng, ảnh cơ thể (N16, N74, N76 phần không báo PT); các phần còn lại chưa làm. Đổi chế độ xem ảnh của ngày trước mới có API, chưa có màn.
+Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trước khi nối API thật cho các màn đã dựng. **Code:** đã làm phần tạo và xem lộ trình (N60 đến N62, N65 đến N67, N63 phần mời lúc tạo), lời mời (N71, trừ chấm dứt vì chặn tài khoản), nhiệm vụ theo ngày (N66, N68) và check-in bữa ăn, buổi tập (N13 phần học viên sửa, N49, N64, N69, N76 phần sửa không báo thêm), PT đánh giá từng check-in (N13, N39) và duyệt nhanh nhiều bản (N43), học viên ghi cân nặng, ảnh cơ thể (N16, N74, N76 phần không báo PT), đổi chế độ xem ảnh của ngày trước, tiến độ và lịch sử check-in (N19, N42, N74, N75), nhiệm vụ tiếp theo và cảnh báo quá hạn trên thẻ; các phần còn lại chưa làm.
 
 ### N60. Ai cũng tạo được lộ trình; chỉ PT đã xác minh tạo cho người khác
 
@@ -573,6 +573,11 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
   - Ảnh cân nặng không có lựa chọn người xem nên chỉ học viên xem; PT vẫn đọc được số kg.
   - Số đo ghi trong lộ trình không hiện ở hồ sơ (hồ sơ chỉ lấy số đo tự khai).
   - Đổi chế độ xem được cả khi lộ trình đã đóng hoặc đã thôi tham gia. URL ảnh đã cấp trước đó còn dùng được đến khi hết hạn.
+- **Cách hiểu của Claude khi làm phần tiến độ và lịch sử (02/12/2026), chờ xác nhận:**
+  - Một API tổng quan trả luôn mọi lần cân và mọi ảnh theo mốc, vì một lộ trình dài nhất 24 tuần nên số dòng nhỏ.
+  - "Đã check trên tổng" đếm trên số đến hạn như tuân thủ: bỏ bữa, nghỉ tập vẫn là đã check.
+  - Ảnh theo mốc chỉ gồm ảnh cơ thể, không gồm ảnh kèm lần cân.
+  - Thẻ PT-01 cảnh báo quá hạn khi nhiệm vụ đến hạn gần nhất trong 7 ngày của một người đang tham gia bị bỏ lỡ; chỉ xét bữa ăn, buổi tập.
 
 ### N75. PT xem lại dữ liệu của lộ trình đã đóng
 
