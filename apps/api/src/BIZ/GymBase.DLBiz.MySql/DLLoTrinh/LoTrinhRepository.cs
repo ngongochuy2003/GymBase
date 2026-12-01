@@ -116,6 +116,59 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
         });
     }
 
+    public Task<bool> DLUpdateKeHoachAsync(
+        lo_trinh loTrinh,
+        int phienBanCu,
+        IReadOnlyCollection<lich_nhiem_vu> dongDong,
+        IReadOnlyCollection<lich_nhiem_vu> dongMoi,
+        CancellationToken cancellationToken)
+    {
+        // EnableRetryOnFailure: transaction phải nằm trong execution strategy (xem HoSoNguoiDungRepository).
+        var strategy = db.Database.CreateExecutionStrategy();
+        return strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+            // Ghi lộ trình trước: khóa dòng này nên đóng lộ trình hay lần sửa khác phải đợi.
+            var daGhi = await db.Set<lo_trinh>()
+                .Where(l => l.Id == loTrinh.Id && l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong && l.phien_ban == phienBanCu)
+                .ExecuteUpdateAsync(
+                    update => update
+                        .SetProperty(l => l.ten_lo_trinh, loTrinh.ten_lo_trinh)
+                        .SetProperty(l => l.mo_ta, loTrinh.mo_ta)
+                        .SetProperty(l => l.muc_tieu_id, loTrinh.muc_tieu_id)
+                        .SetProperty(l => l.anh_bia_tep_tin_id, loTrinh.anh_bia_tep_tin_id)
+                        .SetProperty(l => l.phien_ban, loTrinh.phien_ban)
+                        .SetProperty(l => l.ngay_chinh_sua, loTrinh.ngay_chinh_sua)
+                        .SetProperty(l => l.nguoi_chinh_sua, loTrinh.nguoi_chinh_sua),
+                    cancellationToken) > 0;
+            if (!daGhi)
+            {
+                return false;
+            }
+
+            var dongIds = dongDong.Select(d => d.Id).ToList();
+            if (dongDong.FirstOrDefault() is { } mau)
+            {
+                await db.Set<lich_nhiem_vu>()
+                    .Where(d => dongIds.Contains(d.Id))
+                    .ExecuteUpdateAsync(
+                        update => update
+                            .SetProperty(d => d.hieu_luc_den, mau.hieu_luc_den)
+                            .SetProperty(d => d.trang_thai, mau.trang_thai)
+                            .SetProperty(d => d.ngay_chinh_sua, mau.ngay_chinh_sua)
+                            .SetProperty(d => d.nguoi_chinh_sua, mau.nguoi_chinh_sua),
+                        cancellationToken);
+            }
+
+            db.AddRange(dongMoi);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return true;
+        });
+    }
+
     public async Task<IReadOnlyList<lo_trinh>> DLFindDangHoatDongKetThucTruocAsync(
         DateOnly ngay, CancellationToken cancellationToken) =>
         await db.Set<lo_trinh>()

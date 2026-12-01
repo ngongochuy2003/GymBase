@@ -27,6 +27,9 @@ public static class BizErrorCodes
     /// <summary>422: lộ trình đã đóng nên không làm được thao tác này nữa.</summary>
     public const string RoadmapClosed = "ROADMAP_CLOSED";
 
+    /// <summary>422: sửa lộ trình mà gửi ngày bắt đầu, số tuần, loại hoặc học viên.</summary>
+    public const string RoadmapFieldLocked = "ROADMAP_FIELD_LOCKED";
+
     /// <summary>422: gửi check-in lần đầu khi chưa tới hoặc đã qua khung.</summary>
     public const string CheckInOutOfWindow = "CHECK_IN_OUT_OF_WINDOW";
 

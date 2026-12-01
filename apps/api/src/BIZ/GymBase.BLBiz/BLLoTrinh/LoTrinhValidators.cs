@@ -13,15 +13,11 @@ public sealed class LoTrinhTaoValidator : AppValidator<LoTrinhTaoDto>
 {
     public const int SoTuanNhoNhat = 4;
     public const int SoTuanLonNhat = 24;
-    public const int BuaAnToiDa = 6;
     private const int ThanhVienToiDa = 100;
-    private const int BaiTapToiDa = 30;
 
     public LoTrinhTaoValidator(TimeProvider timeProvider)
     {
-        RuleFor(x => x.ten_lo_trinh).NotEmpty().WithMessage("Nhập tên lộ trình.").MaximumLength(100);
-        RuleFor(x => x.muc_tieu).NotEmpty().WithMessage("Chọn mục tiêu.");
-        RuleFor(x => x.mo_ta).MaximumLength(300);
+        LoTrinhNoiDungRules.ApDung(this);
         RuleFor(x => x.so_tuan).InclusiveBetween(SoTuanNhoNhat, SoTuanLonNhat)
             .WithMessage($"Số tuần từ {SoTuanNhoNhat} đến {SoTuanLonNhat}.");
 
@@ -35,11 +31,39 @@ public sealed class LoTrinhTaoValidator : AppValidator<LoTrinhTaoDto>
             .Must(ids => ids.Count <= ThanhVienToiDa).WithMessage($"Tối đa {ThanhVienToiDa} học viên.")
             .Must(ids => ids.Distinct().Count() == ids.Count).WithMessage("Danh sách học viên bị trùng.");
 
-        RuleFor(x => x.can_nang_moi_tuan).InclusiveBetween(1, 3);
-        RuleFor(x => x.anh_moi_may_tuan).Must(chuKy => chuKy is null or 1 or 2 or 4).WithMessage("Chu kỳ chụp ảnh là 1, 2 hoặc 4 tuần.");
+        RuleFor(x => x).Must(x => x.lich_tap is null || x.lich_tap.All(t => t.tuan >= 1 && t.tuan <= x.so_tuan))
+            .OverridePropertyName(nameof(LoTrinhTaoDto.lich_tap)).WithMessage("Tuần tập nằm ngoài lộ trình.");
+    }
+}
 
-        RuleFor(x => x.bua_an).NotNull().Must(bua => bua.Count <= BuaAnToiDa).WithMessage($"Tối đa {BuaAnToiDa} bữa.");
-        RuleForEach(x => x.bua_an).ChildRules(bua =>
+/// <summary>
+/// Quy tắc của <see cref="LoTrinhSuaDto"/>. Số tuần của lộ trình, mã mục tiêu và ảnh do <see cref="SuaLoTrinhService"/> kiểm.
+/// </summary>
+public sealed class LoTrinhSuaValidator : AppValidator<LoTrinhSuaDto>
+{
+    public LoTrinhSuaValidator()
+    {
+        LoTrinhNoiDungRules.ApDung(this);
+    }
+}
+
+/// <summary>Quy tắc chung của tên, mục tiêu, ghi chú, bữa ăn, lịch tập và theo dõi định kỳ.</summary>
+public static class LoTrinhNoiDungRules
+{
+    public const int BuaAnToiDa = 6;
+    private const int BaiTapToiDa = 30;
+
+    public static void ApDung<T>(AbstractValidator<T> v)
+        where T : INoiDungLoTrinhDto
+    {
+        v.RuleFor(x => x.ten_lo_trinh).NotEmpty().WithMessage("Nhập tên lộ trình.").MaximumLength(100);
+        v.RuleFor(x => x.muc_tieu).NotEmpty().WithMessage("Chọn mục tiêu.");
+        v.RuleFor(x => x.mo_ta).MaximumLength(300);
+        v.RuleFor(x => x.can_nang_moi_tuan).InclusiveBetween(1, 3);
+        v.RuleFor(x => x.anh_moi_may_tuan).Must(chuKy => chuKy is null or 1 or 2 or 4).WithMessage("Chu kỳ chụp ảnh là 1, 2 hoặc 4 tuần.");
+
+        v.RuleFor(x => x.bua_an).NotNull().Must(bua => bua.Count <= BuaAnToiDa).WithMessage($"Tối đa {BuaAnToiDa} bữa.");
+        v.RuleForEach(x => x.bua_an).ChildRules(bua =>
         {
             bua.RuleFor(b => b.ten).NotEmpty().MaximumLength(40);
             bua.RuleFor(b => b.gio).Must(LaGio).WithMessage("Giờ dạng HH:mm.");
@@ -47,11 +71,9 @@ public sealed class LoTrinhTaoValidator : AppValidator<LoTrinhTaoDto>
             bua.RuleFor(b => b.kcal).InclusiveBetween(0, 9999);
         });
 
-        RuleFor(x => x.lich_tap).NotNull()
+        v.RuleFor(x => x.lich_tap).NotNull()
             .Must(tuan => tuan.Select(t => t.tuan).Distinct().Count() == tuan.Count).WithMessage("Lịch tập bị trùng tuần.");
-        RuleFor(x => x).Must(x => x.lich_tap is null || x.lich_tap.All(t => t.tuan >= 1 && t.tuan <= x.so_tuan))
-            .OverridePropertyName(nameof(LoTrinhTaoDto.lich_tap)).WithMessage("Tuần tập nằm ngoài lộ trình.");
-        RuleForEach(x => x.lich_tap).ChildRules(tuan =>
+        v.RuleForEach(x => x.lich_tap).ChildRules(tuan =>
         {
             tuan.RuleFor(t => t.buoi).NotNull()
                 .Must(buoi => buoi.Select(b => b.thu).Distinct().Count() == buoi.Count).WithMessage("Mỗi thứ chỉ một buổi tập.");

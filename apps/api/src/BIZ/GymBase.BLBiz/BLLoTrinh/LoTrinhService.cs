@@ -38,7 +38,7 @@ public sealed class LoTrinhService(
     TimeProvider timeProvider,
     ILogger<LoTrinhService> logger)
 {
-    private const string MucTieuTapLuyen = "muc_tieu_tap_luyen";
+    internal const string MucTieuTapLuyen = "muc_tieu_tap_luyen";
     private const string MuiGio = "Asia/Ho_Chi_Minh";
 
     // Cảnh báo quá hạn và nhiệm vụ tiếp theo trên thẻ chỉ xét trong khoảng này.
@@ -97,7 +97,7 @@ public sealed class LoTrinhService(
             phien_ban = 1,
             trang_thai = TrangThaiLoTrinh.dang_hoat_dong,
         };
-        var cacDong = TaoLich(loTrinh, dto);
+        var cacDong = TaoLich(loTrinh, dto, loTrinh.ngay_bat_dau);
         var thanhVien = dto.hoc_vien_ids.Select(hocVienId => new lo_trinh_thanh_vien
         {
             lo_trinh_id = loTrinh.Id,
@@ -407,7 +407,7 @@ public sealed class LoTrinhService(
         }
     }
 
-    private static List<lich_nhiem_vu> TaoLich(lo_trinh loTrinh, LoTrinhTaoDto dto)
+    internal static List<lich_nhiem_vu> TaoLich(lo_trinh loTrinh, INoiDungLoTrinhDto dto, DateOnly hieuLucTu)
     {
         lich_nhiem_vu Dong(LoaiNhiemVu loai, string tieuDe, TimeOnly gio, List<int> cacThu, object? chiTiet) => new()
         {
@@ -420,14 +420,14 @@ public sealed class LoTrinhService(
             chi_tiet = chiTiet is null ? "{}" : JsonSerializer.Serialize(chiTiet),
             co_nhac = loai is LoaiNhiemVu.bua_an or LoaiNhiemVu.buoi_tap,
             trang_thai = TrangThaiNhiemVu.dang_ap_dung,
-            hieu_luc_tu = loTrinh.ngay_bat_dau,
+            hieu_luc_tu = hieuLucTu,
         };
 
         var cacDong = dto.bua_an
             .Select(b => Dong(
                 LoaiNhiemVu.bua_an,
                 b.ten.Trim(),
-                LoTrinhTaoValidator.DocGio(b.gio),
+                LoTrinhNoiDungRules.DocGio(b.gio),
                 [.. MoiNgay],
                 new ChiTietBuaAn(ChuanHoa(b.mo_ta), b.kcal, b.anh_tep_tin_id)))
             .ToList();
@@ -443,7 +443,7 @@ public sealed class LoTrinhService(
                 var dong = Dong(
                     LoaiNhiemVu.buoi_tap,
                     buoi.ten.Trim(),
-                    LoTrinhTaoValidator.DocGio(buoi.gio),
+                    LoTrinhNoiDungRules.DocGio(buoi.gio),
                     [buoi.thu],
                     new ChiTietBuoiTap(ChuanHoa(buoi.nhom_co), buoi.thoi_luong_phut, baiTap));
                 dong.tuan = tuan.tuan;
@@ -566,9 +566,9 @@ public sealed class LoTrinhService(
     private static ThanhVienDto ThanhVien(lo_trinh_thanh_vien t, Dictionary<Guid, NguoiDto> nguoi) =>
         new(t.hoc_vien_id, nguoi[t.hoc_vien_id].ten_hien_thi, nguoi[t.hoc_vien_id].anh_dai_dien_url, t.trang_thai.ToString());
 
-    private static DateOnly NgayKetThuc(lo_trinh l) => l.ngay_ket_thuc ?? l.ngay_bat_dau;
+    internal static DateOnly NgayKetThuc(lo_trinh l) => l.ngay_ket_thuc ?? l.ngay_bat_dau;
 
-    private static int SoTuan(lo_trinh l) => (NgayKetThuc(l).DayNumber - l.ngay_bat_dau.DayNumber + 7) / 7;
+    internal static int SoTuan(lo_trinh l) => (NgayKetThuc(l).DayNumber - l.ngay_bat_dau.DayNumber + 7) / 7;
 
     internal static LichLoTrinh Lich(lo_trinh l, IReadOnlyCollection<lich_nhiem_vu> cacDong) =>
         new(l.ngay_bat_dau, NgayKetThuc(l), l.ngay_dong, cacDong);
@@ -576,11 +576,11 @@ public sealed class LoTrinhService(
     private static int TienDo(lo_trinh l, DateTimeOffset bayGio) =>
         (int)Math.Round(LichNhiemVuCalculator.BLTinhTienDo(Lich(l, []), bayGio) * 100);
 
-    private static string Gio(lich_nhiem_vu dong) => dong.gio_du_kien.ToString("HH:mm", CultureInfo.InvariantCulture);
+    internal static string Gio(lich_nhiem_vu dong) => dong.gio_du_kien.ToString("HH:mm", CultureInfo.InvariantCulture);
 
-    private static T Doc<T>(lich_nhiem_vu dong) => JsonSerializer.Deserialize<T>(dong.chi_tiet)!;
+    internal static T Doc<T>(lich_nhiem_vu dong) => JsonSerializer.Deserialize<T>(dong.chi_tiet)!;
 
-    private static string? ChuanHoa(string? giaTri) => string.IsNullOrWhiteSpace(giaTri) ? null : giaTri.Trim();
+    internal static string? ChuanHoa(string? giaTri) => string.IsNullOrWhiteSpace(giaTri) ? null : giaTri.Trim();
 
     private static TrangThaiLoTrinh? DocTrangThai(string? giaTri)
     {

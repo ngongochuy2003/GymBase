@@ -5,6 +5,8 @@ public sealed class GiaLapSuCo
 {
     public bool LoiKhiTaoLoTrinh { get; set; }
 
+    public bool LoiKhiSuaLoTrinh { get; set; }
+
     /// <summary>Request khác vừa ghi check-in của cùng nhiệm vụ: lần chèn này bị ràng buộc duy nhất chặn.</summary>
     public bool CheckInTrungLucGhi { get; set; }
 

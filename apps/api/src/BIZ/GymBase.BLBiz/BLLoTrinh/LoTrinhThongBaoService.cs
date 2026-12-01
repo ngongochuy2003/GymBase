@@ -1,3 +1,4 @@
+using System.Globalization;
 using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
 using GymBase.Base.Auth;
 using GymBase.Entities.Biz;
@@ -48,6 +49,26 @@ public sealed class LoTrinhThongBaoService(
             loTrinh.Id,
             $"tra_loi_loi_moi:{thanhVien.Id}");
     });
+
+    /// <summary>
+    /// Báo thành viên đang tham gia (trừ người sửa) rằng lộ trình vừa được sửa. Mã chống trùng theo lộ trình và ngày nên sửa
+    /// nhiều lần trong ngày chỉ báo một lần.
+    /// </summary>
+    public async Task BLBaoSuaAsync(lo_trinh loTrinh, IReadOnlyCollection<lo_trinh_thanh_vien> thanhVien, DateOnly ngay)
+    {
+        foreach (var nguoi in thanhVien.Where(
+            t => t.trang_thai == TrangThaiThanhVien.tham_gia && t.hoc_vien_id != loTrinh.nguoi_tao_id))
+        {
+            await GuiAsync(loTrinh, () => Task.FromResult(new TaoThongBaoRequest(
+                nguoi.hoc_vien_id,
+                nameof(LoaiThongBao.cap_nhat_lo_trinh),
+                "Lộ trình được cập nhật",
+                $"Lộ trình \"{loTrinh.ten_lo_trinh}\" vừa được cập nhật. Thay đổi về lịch, nếu có, áp dụng từ ngày mai.",
+                LoaiDoiTuong,
+                loTrinh.Id,
+                string.Create(CultureInfo.InvariantCulture, $"sua_lo_trinh:{loTrinh.Id}:{ngay:yyyy-MM-dd}"))));
+        }
+    }
 
     /// <summary>Báo người quản lý khi lộ trình tự đóng.</summary>
     public Task BLBaoTuDongAsync(lo_trinh loTrinh) => GuiAsync(loTrinh, () => Task.FromResult(new TaoThongBaoRequest(

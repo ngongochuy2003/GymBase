@@ -1,3 +1,4 @@
+using System.Text.Json;
 using GymBase.Base.Paging;
 
 namespace GymBase.BLBiz.BLLoTrinh;
@@ -7,7 +8,7 @@ namespace GymBase.BLBiz.BLLoTrinh;
 /// <see cref="hoc_vien_ids"/> chỉ gồm chính người gọi là lộ trình tự tạo; loại đơn hay nhóm suy từ số người.
 /// </summary>
 // TODO(ROUTE): nhận ảnh bìa và lời nhắn cho học viên khi PT-02 có hai ô này (spec #44, story 9).
-public sealed class LoTrinhTaoDto
+public sealed class LoTrinhTaoDto : INoiDungLoTrinhDto
 {
     public string ten_lo_trinh { get; init; } = string.Empty;
 
@@ -35,6 +36,92 @@ public sealed class LoTrinhTaoDto
     /// <summary>Chu kỳ chụp ảnh cơ thể tính bằng tuần (1, 2 hoặc 4); null là không theo dõi.</summary>
     public int? anh_moi_may_tuan { get; init; }
 }
+
+/// <summary>Phần nội dung chung của tạo và sửa lộ trình (quy tắc: <see cref="LoTrinhNoiDungRules"/>).</summary>
+public interface INoiDungLoTrinhDto
+{
+    string ten_lo_trinh { get; }
+
+    string muc_tieu { get; }
+
+    string? mo_ta { get; }
+
+    List<BuaAnTaoDto> bua_an { get; }
+
+    List<TuanTapTaoDto> lich_tap { get; }
+
+    int? can_nang_moi_tuan { get; }
+
+    int? anh_moi_may_tuan { get; }
+}
+
+/// <summary>
+/// Body của <c>PUT /lo-trinh/{id}</c>: cả phần sửa được, gửi gì thì kế hoạch thành đúng như vậy. <c>lich_tap</c> chỉ xét từ
+/// tuần chứa ngày mai; tuần vắng mặt trong khoảng đó là không còn buổi tập. Gửi một trong các trường không được sửa
+/// (<c>ngay_bat_dau</c>, <c>ngay_ket_thuc</c>, <c>so_tuan</c>, <c>loai_lo_trinh</c>, <c>hoc_vien_ids</c>) thì bị từ chối.
+/// </summary>
+public sealed class LoTrinhSuaDto : INoiDungLoTrinhDto
+{
+    public string ten_lo_trinh { get; init; } = string.Empty;
+
+    /// <summary>Mã trong danh mục <c>muc_tieu_tap_luyen</c>.</summary>
+    public string muc_tieu { get; init; } = string.Empty;
+
+    public string? mo_ta { get; init; }
+
+    /// <summary>null là không có ảnh bìa.</summary>
+    public Guid? anh_bia_tep_tin_id { get; init; }
+
+    public List<BuaAnTaoDto> bua_an { get; init; } = [];
+
+    public List<TuanTapTaoDto> lich_tap { get; init; } = [];
+
+    public int? can_nang_moi_tuan { get; init; }
+
+    public int? anh_moi_may_tuan { get; init; }
+
+    // Chỉ để biết app có gửi hay không, nên nhận mọi kiểu giá trị.
+    public JsonElement? ngay_bat_dau { get; init; }
+
+    public JsonElement? ngay_ket_thuc { get; init; }
+
+    public JsonElement? so_tuan { get; init; }
+
+    public JsonElement? loai_lo_trinh { get; init; }
+
+    public JsonElement? hoc_vien_ids { get; init; }
+}
+
+/// <summary>
+/// Dữ liệu nạp form sửa: kế hoạch có hiệu lực từ <c>ap_dung_tu</c> (ngày mai). <c>lich_tap</c> chỉ gồm các tuần từ
+/// <c>tu_tuan</c> (tuần chứa ngày mai) trở đi, vì tuần đã qua không sửa được.
+/// </summary>
+public sealed record LoTrinhBanSuaDto(
+    string ten_lo_trinh,
+    string? muc_tieu,
+    string? mo_ta,
+    Guid? anh_bia_tep_tin_id,
+    string? anh_bia_url,
+    string loai_lo_trinh,
+    DateOnly ngay_bat_dau,
+    DateOnly ngay_ket_thuc,
+    int so_tuan,
+    DateOnly ap_dung_tu,
+    int tu_tuan,
+    IReadOnlyList<BuaAnBanSuaDto> bua_an,
+    IReadOnlyList<TuanTapBanSuaDto> lich_tap,
+    int? can_nang_moi_tuan,
+    int? anh_moi_may_tuan);
+
+public sealed record BuaAnBanSuaDto(string ten, string gio, string? mo_ta, int? kcal, Guid? anh_tep_tin_id, string? anh_url);
+
+public sealed record TuanTapBanSuaDto(int tuan, IReadOnlyList<BuoiTapBanSuaDto> buoi);
+
+public sealed record BuoiTapBanSuaDto(
+    int thu, string ten, string gio, string? nhom_co, int? thoi_luong_phut, IReadOnlyList<BaiTapBanSuaDto> bai_tap);
+
+public sealed record BaiTapBanSuaDto(
+    string ten, int so_set, string? so_lan, string? link, Guid? anh_tep_tin_id, string? anh_url);
 
 public sealed record BuaAnTaoDto(string ten, string gio, string? mo_ta, int? kcal, Guid? anh_tep_tin_id);
 

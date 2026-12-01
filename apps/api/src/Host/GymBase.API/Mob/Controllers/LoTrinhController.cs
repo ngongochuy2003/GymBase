@@ -17,6 +17,7 @@ public sealed class LoTrinhController(
     LoTrinhNhapService nhapService,
     LoiMoiService loiMoiService,
     DongLoTrinhService dongService,
+    SuaLoTrinhService suaService,
     NhiemVuService nhiemVuService,
     CheckInService checkInService,
     ChiSoService chiSoService,
@@ -79,6 +80,17 @@ public sealed class LoTrinhController(
     public async Task<IActionResult> Dong(Guid id, [FromBody] DongLoTrinhDto dto, CancellationToken cancellationToken)
     {
         await dongService.BLDongLoTrinhAsync(id, dto, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpGet("{id:guid}/ban-sua")]
+    public async Task<ActionResult<LoTrinhBanSuaDto>> XemBanSua(Guid id, CancellationToken cancellationToken) =>
+        Ok(await suaService.BLXemBanSuaAsync(id, cancellationToken));
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Sua(Guid id, [FromBody] LoTrinhSuaDto dto, CancellationToken cancellationToken)
+    {
+        await suaService.BLSuaLoTrinhAsync(id, dto, cancellationToken);
         return NoContent();
     }
 

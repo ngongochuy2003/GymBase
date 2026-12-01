@@ -94,6 +94,37 @@ public sealed class InMemoryLoTrinhRepository(
             .ToList());
     }
 
+    public Task<bool> DLUpdateKeHoachAsync(
+        lo_trinh loTrinh,
+        int phienBanCu,
+        IReadOnlyCollection<lich_nhiem_vu> dongDong,
+        IReadOnlyCollection<lich_nhiem_vu> dongMoi,
+        CancellationToken cancellationToken)
+    {
+        if (suCo.LoiKhiSuaLoTrinh)
+        {
+            throw new InvalidOperationException("Database lỗi (giả lập).");
+        }
+
+        var cu = loTrinhs.Find(loTrinh.Id);
+        if (cu?.trang_thai != TrangThaiLoTrinh.dang_hoat_dong || cu.phien_ban != phienBanCu || !loTrinhs.TryReplace(loTrinh))
+        {
+            return Task.FromResult(false);
+        }
+
+        foreach (var dong in dongDong)
+        {
+            lich.TryReplace(dong);
+        }
+
+        foreach (var dong in dongMoi)
+        {
+            lich.TryAdd(dong);
+        }
+
+        return Task.FromResult(true);
+    }
+
     public Task<IReadOnlyList<lo_trinh>> DLFindDangHoatDongKetThucTruocAsync(
         DateOnly ngay, CancellationToken cancellationToken) =>
         suCo.LoiKhiTimLoTrinhQuaHan
