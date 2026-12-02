@@ -159,7 +159,9 @@ describe('HV-01 Nhiệm vụ hôm nay', () => {
     await ve(<LoTrinhScreen />);
 
     expect(screen.getByText('Nhiệm vụ hôm nay')).toBeTruthy();
-    expect(screen.getByText('1/5 hoàn thành')).toBeTruthy();
+    expect(screen.getByText('1/4 hoàn thành')).toBeTruthy();
+    // Cân nặng nằm ở khối riêng, không tính vào số hoàn thành của nhiệm vụ hôm nay.
+    expect(screen.getByText('Theo dõi định kỳ')).toBeTruthy();
     expect(screen.getAllByText('Check-in ngay')).toHaveLength(1);
     expect(screen.getAllByText('Ghi ngay')).toHaveLength(1);
 

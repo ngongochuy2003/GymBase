@@ -68,58 +68,77 @@ export function KhoiHomNay({
     }
   };
 
-  const soXong = nhiemVu.filter((nv) => nv.trangThai === 'da_check').length;
-  return (
-    <View className="gap-2">
-      <View className="px-1">
-        <Text className="text-xl font-bold text-foreground">Nhiệm vụ hôm nay</Text>
-        <View className="mt-0.5 flex-row items-center justify-between">
-          <Text className="text-sm text-muted-foreground">{nhanNgayDayDu(homNay)}</Text>
-          <Text className="text-sm text-muted-foreground">
-            {soXong}/{nhiemVu.length} hoàn thành
+  // Cân nặng và ảnh cơ thể là theo dõi định kỳ (lặp theo tuần), không phải việc ăn tập của ngày: tách khối riêng,
+  // không tính vào "x/y hoàn thành" của nhiệm vụ hôm nay.
+  const laDinhKy = (nv: NhiemVuHomNay) => nv.loai === 'can_nang' || nv.loai === 'anh_co_the';
+  const nhiemVuNgay = nhiemVu.filter((nv) => !laDinhKy(nv));
+  const nhiemVuDinhKy = nhiemVu.filter(laDinhKy);
+
+  const dongNhiemVu = (nv: NhiemVuHomNay, i: number) => {
+    const checkInNgay = nv.trangThai === 'check_in_ngay';
+    return (
+      <Pressable
+        key={nv.id}
+        accessibilityRole="button"
+        accessibilityLabel={`${nv.tieuDe}, ${nv.moTa}${nv.boLo ? ', Bỏ lỡ' : ''}${nv.canBoSung ? ', Cần bổ sung' : ''}`}
+        onPress={() => moNhiemVu(nv)}
+        className={cn(
+          'flex-row items-center gap-3 px-3 py-3',
+          checkInNgay
+            ? 'rounded-2xl border border-primary bg-card'
+            : i > 0 && 'border-t border-border',
+        )}
+      >
+        <View className="h-12 w-12 items-center justify-center rounded-full bg-secondary">
+          <Icon name={ICON_NHIEM_VU[nv.loai]} size={22} color={colors.text} />
+        </View>
+        <View className="flex-1">
+          <Text className="text-base font-bold text-foreground">{nv.tieuDe}</Text>
+          <Text className="text-sm text-muted-foreground" numberOfLines={1}>
+            {nv.moTa}
           </Text>
         </View>
-      </View>
-      <View>
-        {nhiemVu.map((nv, i) => {
-          const checkInNgay = nv.trangThai === 'check_in_ngay';
-          return (
-            <Pressable
-              key={nv.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${nv.tieuDe}, ${nv.moTa}${nv.boLo ? ', Bỏ lỡ' : ''}${nv.canBoSung ? ', Cần bổ sung' : ''}`}
-              onPress={() => moNhiemVu(nv)}
-              className={cn(
-                'flex-row items-center gap-3 px-3 py-3',
-                checkInNgay
-                  ? 'rounded-2xl border border-primary bg-card'
-                  : i > 0 && 'border-t border-border',
-              )}
-            >
-              <View className="h-12 w-12 items-center justify-center rounded-full bg-secondary">
-                <Icon name={ICON_NHIEM_VU[nv.loai]} size={22} color={colors.text} />
-              </View>
-              <View className="flex-1">
-                <Text className="text-base font-bold text-foreground">{nv.tieuDe}</Text>
-                <Text className="text-sm text-muted-foreground" numberOfLines={1}>
-                  {nv.moTa}
-                </Text>
-              </View>
-              {checkInNgay ? (
-                <View className="rounded-full bg-primary px-4 py-2">
-                  <Text className="text-sm font-bold text-primary-foreground">
-                    {nv.loai === 'bua_an' || nv.loai === 'buoi_tap' ? 'Check-in ngay' : 'Ghi ngay'}
-                  </Text>
-                </View>
-              ) : nv.canBoSung ? (
-                <NhanDuyet trangThai="can_bo_sung" />
-              ) : (
-                <DauTrangThai trangThai={nv.trangThai} />
-              )}
-            </Pressable>
-          );
-        })}
-      </View>
+        {checkInNgay ? (
+          <View className="rounded-full bg-primary px-4 py-2">
+            <Text className="text-sm font-bold text-primary-foreground">
+              {nv.loai === 'bua_an' || nv.loai === 'buoi_tap' ? 'Check-in ngay' : 'Ghi ngay'}
+            </Text>
+          </View>
+        ) : nv.canBoSung ? (
+          <NhanDuyet trangThai="can_bo_sung" />
+        ) : (
+          <DauTrangThai trangThai={nv.trangThai} />
+        )}
+      </Pressable>
+    );
+  };
+
+  const soXong = nhiemVuNgay.filter((nv) => nv.trangThai === 'da_check').length;
+  return (
+    <View className="gap-4">
+      {nhiemVuNgay.length > 0 ? (
+        <View className="gap-2">
+          <View className="px-1">
+            <Text className="text-xl font-bold text-foreground">Nhiệm vụ hôm nay</Text>
+            <View className="mt-0.5 flex-row items-center justify-between">
+              <Text className="text-sm text-muted-foreground">{nhanNgayDayDu(homNay)}</Text>
+              <Text className="text-sm text-muted-foreground">
+                {soXong}/{nhiemVuNgay.length} hoàn thành
+              </Text>
+            </View>
+          </View>
+          <View>{nhiemVuNgay.map(dongNhiemVu)}</View>
+        </View>
+      ) : null}
+      {nhiemVuDinhKy.length > 0 ? (
+        <View className="gap-2">
+          <View className="px-1">
+            <Text className="text-xl font-bold text-foreground">Theo dõi định kỳ</Text>
+            <Text className="mt-0.5 text-sm text-muted-foreground">Cân nặng và ảnh cơ thể</Text>
+          </View>
+          <View>{nhiemVuDinhKy.map(dongNhiemVu)}</View>
+        </View>
+      ) : null}
     </View>
   );
 }
