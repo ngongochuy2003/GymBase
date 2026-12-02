@@ -254,6 +254,8 @@ public sealed class LoTrinhService(
             taiKhoanId, theoId.Values.Select(l => l.pt_id).OfType<Guid>(), cancellationToken);
         var bayGio = timeProvider.GetUtcNow();
         var homNay = LichNhiemVuCalculator.BLNgayVietNam(bayGio.UtcDateTime);
+        var anhBia = await fileUrls.BLLayUrlsAsync(
+            taiKhoanId, theoId.Values.Select(l => l.anh_bia_tep_tin_id).OfType<Guid>().Distinct().ToList(), cancellationToken);
 
         bool DangChay(lo_trinh_thanh_vien t) => theoId[t.lo_trinh_id].trang_thai == TrangThaiLoTrinh.dang_hoat_dong;
         LoTrinhCuaToiDto The(lo_trinh_thanh_vien t)
@@ -271,6 +273,7 @@ public sealed class LoTrinhService(
                 LichNhiemVuCalculator.BLTinhTuan(Lich(l, []), homNay),
                 TienDo(l, bayGio),
                 l.ly_do_dong,
+                l.anh_bia_tep_tin_id is { } bia && anhBia.TryGetValue(bia, out var url) ? url.Url : null,
                 l.pt_id is { } ptId ? nguoi[ptId] : null);
         }
 
@@ -323,6 +326,10 @@ public sealed class LoTrinhService(
             loTrinh.muc_tieu_id is { } mucTieuId ? await danhMuc.BLTimMaTheoIdAsync(mucTieuId, cancellationToken) : null,
             loTrinh.mo_ta,
             loTrinh.ly_do_dong,
+            loTrinh.anh_bia_tep_tin_id is { } bia
+                && (await fileUrls.BLLayUrlsAsync(taiKhoanId, [bia], cancellationToken)).TryGetValue(bia, out var anhBia)
+                ? anhBia.Url
+                : null,
             loTrinh.pt_id is { } pt ? nguoi[pt] : null,
             thanhVien.Select(t => ThanhVien(t, nguoi)).ToList(),
             loiNhan);

@@ -382,6 +382,38 @@ public sealed partial class LoTrinhTests
     }
 
     [Fact]
+    public async Task Anh_bia_hien_o_the_va_chi_tiet_cho_thanh_vien_nguoi_duoc_moi_va_nguoi_quan_ly()
+    {
+        var body = Body(_hocVien, _hocVien2);
+        body["ngay_bat_dau"] = ThuHai.ToString("yyyy-MM-dd");
+        var id = (await Tao(_pt, body)).GetProperty("id").GetGuid();
+        await TraLoi(_hocVien, id, "tham-gia");
+        var anhBia = TaoTep(_pt);
+        await SuaDuoc(_pt, id, BodySuaCoAnh(null, anhBia));
+
+        Lay<DongHoThu>().CoDinh = null;
+        var theThanhVien = (await Doc(_hocVien, "/cua-toi")).GetProperty("dang_thuc_hien")[0];
+        Assert.StartsWith("https://fake.test/get/", theThanhVien.GetProperty("anh_bia_url").GetString());
+        var theLoiMoi = (await Doc(_hocVien2, "/cua-toi")).GetProperty("loi_moi")[0];
+        Assert.StartsWith("https://fake.test/get/", theLoiMoi.GetProperty("anh_bia_url").GetString());
+        Assert.StartsWith(
+            "https://fake.test/get/", (await Doc(_hocVien, $"/{id}")).GetProperty("anh_bia_url").GetString());
+        Assert.StartsWith(
+            "https://fake.test/get/", (await Doc(_pt, $"/{id}")).GetProperty("anh_bia_url").GetString());
+    }
+
+    [Fact]
+    public async Task Lo_trinh_khong_co_anh_bia_thi_anh_bia_url_la_null()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+
+        Lay<DongHoThu>().CoDinh = null;
+        var the = (await Doc(_hocVien, "/cua-toi")).GetProperty("dang_thuc_hien")[0];
+        Assert.Equal(JsonValueKind.Null, the.GetProperty("anh_bia_url").ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await Doc(_hocVien, $"/{id}")).GetProperty("anh_bia_url").ValueKind);
+    }
+
+    [Fact]
     public async Task Anh_cua_nguoi_khac_thi_400_va_giu_nguyen_lo_trinh()
     {
         var id = await TaoTuThuHai(_pt, _hocVien);

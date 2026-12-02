@@ -198,6 +198,7 @@ public sealed record LoTrinhCuaToiDto(
     int tuan_hien_tai,
     int tien_do,
     string? ly_do_dong,
+    string? anh_bia_url,
     NguoiDto? pt);
 
 public sealed record LoTrinhCuaToiDanhSachDto(
@@ -222,6 +223,7 @@ public sealed record LoTrinhChiTietDto(
     string? muc_tieu,
     string? mo_ta,
     string? ly_do_dong,
+    string? anh_bia_url,
     NguoiDto? pt,
     IReadOnlyList<ThanhVienDto> thanh_vien,
     string? loi_nhan);
