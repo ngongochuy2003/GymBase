@@ -583,6 +583,7 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
   - Ảnh cân nặng không có lựa chọn người xem nên chỉ học viên xem; PT vẫn đọc được số kg.
   - Số đo ghi trong lộ trình không hiện ở hồ sơ (hồ sơ chỉ lấy số đo tự khai).
   - Đổi chế độ xem được cả khi lộ trình đã đóng hoặc đã thôi tham gia. URL ảnh đã cấp trước đó còn dùng được đến khi hết hạn.
+- **Xác nhận ngày 02/12/2026 (quyền xem ảnh):** người quản lý lộ trình vẫn xem được ảnh check-in và ảnh "Cho PT xem" sau khi lộ trình đóng, sau khi học viên thôi tham gia hoặc bị chấm dứt. Lý do: quyền gắn với lộ trình mà ảnh thuộc về, PT cần xem lại quá trình để đánh giá kết quả, và học viên muốn ẩn một ảnh thì đổi sang "Chỉ mình tôi". Ảnh "Chỉ mình tôi" thì PT không xem ở bất kỳ lúc nào. ADR-0003 đã sửa theo.
 - **Cách hiểu của Claude khi làm phần tiến độ và lịch sử (02/12/2026), chờ xác nhận:**
   - Một API tổng quan trả luôn mọi lần cân và mọi ảnh theo mốc, vì một lộ trình dài nhất 24 tuần nên số dòng nhỏ.
   - "Đã check trên tổng" đếm trên số đến hạn như tuân thủ: bỏ bữa, nghỉ tập vẫn là đã check.
