@@ -27,6 +27,21 @@ describe('tinhLichNhac', () => {
     ]);
   });
 
+  it('cân nặng và ảnh cơ thể chỉ nhắc đúng giờ dự kiến, không có mốc trước 15 phút', () => {
+    const lich = tinhLichNhac(
+      [
+        { loai: 'nhac_can_nang', maSuKien: 'lt1:can', ngay: '2026-11-25', gio: '07:00' },
+        { loai: 'nhac_anh_co_the', maSuKien: 'lt1:anh', ngay: '2026-11-25', gio: '08:00' },
+      ],
+      NOW,
+    );
+
+    expect(lich.map((n) => [n.identifier, n.tieuDe, n.luc])).toEqual([
+      ['nhac_can_nang:lt1:can:2026-11-25:dung_luc', 'Đến lúc ghi cân nặng', luc(25, 7)],
+      ['nhac_anh_co_the:lt1:anh:2026-11-25:dung_luc', 'Đến lúc chụp ảnh cơ thể', luc(25, 8)],
+    ]);
+  });
+
   it('mốc đã qua thì bỏ; sự kiện bắt đầu trong vòng 15 phút chỉ còn mốc đúng lúc', () => {
     const lich = tinhLichNhac(
       [

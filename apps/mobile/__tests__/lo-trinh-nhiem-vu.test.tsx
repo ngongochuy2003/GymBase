@@ -312,13 +312,14 @@ describe('đồng bộ nhắc giờ', () => {
     };
   };
 
-  test('đặt nhắc ăn, nhắc tập theo lịch từ API, bỏ việc đã gửi', async () => {
+  test('đặt nhắc ăn, nhắc tập, nhắc cân nặng theo lịch từ API, bỏ việc đã gửi', async () => {
     const get = gaLapGet(NGAY);
     await ve(<NhacGioSync />);
 
     expect(get).toHaveBeenCalledWith('/lo-trinh/lt/nhiem-vu', { params: { so_ngay: 15 } });
     expect(mockDongBo.mock.calls.at(-1)?.[0]).toEqual([
       gioMay('nhac_tap', 'lt:tap', '2026-11-24', '17:30'),
+      gioMay('nhac_can_nang', 'lt:can', '2026-11-24', '07:00'),
       gioMay('nhac_an', 'lt:sang', '2026-11-25', '07:00'),
     ]);
   });
@@ -337,6 +338,22 @@ describe('đồng bộ nhắc giờ', () => {
         { loTrinhId: 'lt2', cacNgay },
       ]),
     ).toEqual([gioMay('nhac_an', 'lt1:sang', '2026-11-25', '07:00')]);
+  });
+
+  test('cân nặng, ảnh cơ thể chưa ghi cũng được nhắc; đã ghi thì thôi', () => {
+    const cacNgay = [
+      {
+        ngay: '2026-11-25',
+        nhiem_vu: [
+          nhiemVu('can', 'can_nang', { gio: '07:00', trang_thai: 'trong_khung' }),
+          nhiemVu('anh', 'anh_co_the', { gio: '08:00', trang_thai: 'da_ghi' }),
+        ],
+      },
+    ];
+
+    expect(suKienNhacCuaLoTrinh([{ loTrinhId: 'lt1', cacNgay }])).toEqual([
+      gioMay('nhac_can_nang', 'lt1:can', '2026-11-25', '07:00'),
+    ]);
   });
 
   test('chưa tải được lịch thì giữ nguyên nhắc đã đặt', async () => {

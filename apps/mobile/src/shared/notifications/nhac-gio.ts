@@ -1,12 +1,12 @@
 import { layNotificationAdapter, type NotificationAdapter } from './notification-adapter';
 
 /**
- * Nhắc ăn và nhắc tập theo giờ cố định, đặt lịch ngay trên máy (ADR-2, quyết định 12 đến 16): chạy không cần mạng, không
+ * Nhắc ăn, nhắc tập (hai mốc) và nhắc cân nặng, ảnh cơ thể (một mốc đúng giờ) theo giờ cố định, đặt lịch ngay trên máy (ADR-2, quyết định 12 đến 16): chạy không cần mạng, không
  * phụ thuộc FCM hay APNs. Lịch trên máy là bản sao có hạn dùng của kế hoạch; `dongBoNhacGioAsync` tính lại toàn bộ rồi thêm,
  * sửa, hủy cho khớp, nên chạy bao nhiêu lần cũng không nhân đôi.
  */
 
-export type LoaiNhac = 'nhac_an' | 'nhac_tap';
+export type LoaiNhac = 'nhac_an' | 'nhac_tap' | 'nhac_can_nang' | 'nhac_anh_co_the';
 export type MocNhac = 'truoc15' | 'dung_luc';
 
 /** Một sự kiện có giờ giấc cần nhắc, theo giờ của máy. */
@@ -35,12 +35,17 @@ export const PHUT_NHAC_TRUOC = 15;
 export const SO_NHAC_TOI_DA = 50;
 export const SO_NGAY_TOI_DA = 14;
 
-const TIEN_TO = ['nhac_an:', 'nhac_tap:'];
+const TIEN_TO = ['nhac_an:', 'nhac_tap:', 'nhac_can_nang:', 'nhac_anh_co_the:'];
 const NOI_DUNG = 'Mở GymBase để xem chi tiết.';
 const TIEU_DE: Record<LoaiNhac, Record<MocNhac, string>> = {
   nhac_tap: { truoc15: 'Sắp đến giờ tập', dung_luc: 'Đến giờ tập' },
   nhac_an: { truoc15: 'Sắp đến giờ ăn', dung_luc: 'Đến giờ ăn' },
+  // Cân nặng và ảnh cơ thể mở cả ngày, không có khung giờ gấp: chỉ nhắc đúng giờ dự kiến, không có mốc trước 15 phút.
+  nhac_can_nang: { truoc15: 'Sắp đến lúc cân', dung_luc: 'Đến lúc ghi cân nặng' },
+  nhac_anh_co_the: { truoc15: 'Sắp đến lúc chụp ảnh', dung_luc: 'Đến lúc chụp ảnh cơ thể' },
 };
+
+const CHI_NHAC_DUNG_LUC: readonly LoaiNhac[] = ['nhac_can_nang', 'nhac_anh_co_the'];
 
 const laNhacCuaMinh = (identifier: string) => TIEN_TO.some((t) => identifier.startsWith(t));
 
@@ -75,10 +80,10 @@ export function tinhLichNhac(
   for (const sk of suKien) {
     const batDau = docThoiDiem(sk.ngay, sk.gio);
     if (!batDau) continue;
-    const moc: [MocNhac, Date][] = [
-      ['truoc15', new Date(batDau.getTime() - PHUT_NHAC_TRUOC * 60 * 1000)],
-      ['dung_luc', batDau],
-    ];
+    const moc: [MocNhac, Date][] = [['dung_luc', batDau]];
+    if (!CHI_NHAC_DUNG_LUC.includes(sk.loai)) {
+      moc.unshift(['truoc15', new Date(batDau.getTime() - PHUT_NHAC_TRUOC * 60 * 1000)]);
+    }
     for (const [ten, luc] of moc) {
       if (luc.getTime() <= now.getTime() || luc.getTime() > gioiHan) continue;
       const identifier = `${sk.loai}:${sk.maSuKien}:${sk.ngay}:${ten}`;
