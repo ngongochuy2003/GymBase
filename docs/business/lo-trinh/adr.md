@@ -568,10 +568,11 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
 ### N73. Sửa kế hoạch: sửa được gì
 
 - **Chốt:** được sửa tên, ghi chú, ảnh bìa, mục tiêu, bữa ăn, lịch tập các tuần từ ngày mai, theo dõi định kỳ. Không được sửa ngày bắt đầu, loại, thành viên, **số tuần**. Hiệu lực từ ngày mai (N52).
-- **Cách hiểu của Claude khi làm phần sửa kế hoạch (02/12/2026), chờ xác nhận:**
-  - Tên, ghi chú, ảnh bìa, mục tiêu đổi ngay vì schema không lưu theo ngày; chỉ lịch (bữa ăn, lịch tập, theo dõi định kỳ) đổi từ ngày mai.
+- **Xác nhận ngày 02/12/2026 (sửa kế hoạch):** tên, ghi chú, ảnh bìa, mục tiêu đổi ngay; chỉ lịch (bữa ăn, lịch tập, theo dõi định kỳ) đổi từ ngày mai. Lý do: bốn thứ này không gắn với ngày nào nên không có "từ ngày mai" để áp, còn lịch phải giữ nguyên hôm nay để check-in đã gửi và nhiệm vụ đang làm không đổi giữa chừng. Thông báo thành viên khi đổi bất kỳ thứ gì giữ nguyên.
+- **Cách hiểu khi làm phần sửa kế hoạch (02/12/2026):**
   - Chỉ dòng lịch đổi nội dung mới bị đóng và thay; dòng giữ nguyên thì không đổi id. Dòng bị thay: `hieu_luc_den` là hôm nay, `trang_thai` là `ngung`.
   - Lịch tập chỉ sửa được từ tuần chứa ngày mai; tuần đã qua không đổi.
+  - Đổi lịch vào ngày cuối của lộ trình bị từ chối (422, `ROADMAP_FIELD_LOCKED`, kèm lời giải thích), vì ngày mai đã ngoài lộ trình và lịch mới không bao giờ áp dụng. Chọn cách chặn thay vì cho lưu rồi bỏ đó cho đơn giản; tên, ghi chú, ảnh bìa, mục tiêu vẫn sửa được.
   - Thông báo gửi khi có bất kỳ thay đổi nào (kể cả chỉ đổi tên), cho thành viên đang tham gia trừ người sửa; người có lời mời đang chờ không nhận. Lưu mà không đổi gì thì không ghi, không báo.
   - Ảnh của dòng cũ và ảnh bìa cũ vẫn gắn vào lộ trình (không dọn).
 
@@ -585,6 +586,7 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
   - Số đo ghi trong lộ trình không hiện ở hồ sơ (hồ sơ chỉ lấy số đo tự khai). (Đã đổi, xem bên dưới.)
   - Đổi chế độ xem được cả khi lộ trình đã đóng hoặc đã thôi tham gia. URL ảnh đã cấp trước đó còn dùng được đến khi hết hạn.
 - **Xác nhận ngày 02/12/2026 (quyền xem ảnh):** người quản lý lộ trình vẫn xem được ảnh check-in và ảnh "Cho PT xem" sau khi lộ trình đóng, sau khi học viên thôi tham gia hoặc bị chấm dứt. Lý do: quyền gắn với lộ trình mà ảnh thuộc về, PT cần xem lại quá trình để đánh giá kết quả, và học viên muốn ẩn một ảnh thì đổi sang "Chỉ mình tôi". Ảnh "Chỉ mình tôi" thì PT không xem ở bất kỳ lúc nào. ADR-0003 đã sửa theo.
+- **Làm thêm ngày 02/12/2026 (việc tồn):** "Hoạt động gần đây" của PT-03 dựng từ dữ liệu đã có (tham gia, từ chối, check-in, đánh giá, đóng) qua API đọc có phân trang, chỉ người quản lý xem, không có ảnh, ghi chú hay số đo; chưa có sửa kế hoạch và ghi số đo vì không lưu lúc xảy ra hoặc là dữ liệu riêng tư. Ảnh bìa lộ trình hiện ở thẻ "của tôi", thẻ lời mời và màn lời mời. HV-07a về 0 khi vượt đích, thẻ PT-01 đếm ngày theo giờ Việt Nam.
 - **Xác nhận ngày 02/12/2026 (số đo):**
   - Ảnh cân nặng có chế độ xem như ảnh cơ thể: mặc định "Chỉ mình tôi", chọn "Cho PT xem", đổi được về sau, PT chỉ thấy ảnh "Cho PT xem". Lý do: học viên có thể muốn PT thấy ảnh lúc cân (ví dụ ảnh số trên cân) nhưng không muốn lộ ảnh còn lại; hai loại ảnh dùng chung một quy tắc thì dễ nhớ và dễ kiểm. App hỏi chế độ xem chỉ khi đã chọn ảnh cân nặng.
   - Cân nặng ghi trong lộ trình cập nhật cân nặng ở hồ sơ. Hồ sơ lưu theo từng dòng không gắn lộ trình, nên mỗi lần cân thêm một dòng hồ sơ mới chỉ đổi cân nặng, chép chiều cao và tỷ lệ mỡ từ dòng mới nhất (không ghi đè, không làm mất chiều cao); cân nặng không đổi thì không thêm dòng. Dòng này không mang ảnh hay ghi chú, và việc ai xem được chỉ số hồ sơ vẫn theo `cong_khai_chi_so`, nên không lộ nếu người dùng không bật. Lộ trình vẫn đọc số kg từ dòng của lộ trình.

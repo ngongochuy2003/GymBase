@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và trừ "Hoạt động gần đây", HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** 30f8a6b
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** a717984
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -100,13 +100,13 @@ nét chấm giữa hai vai trò là tác động chéo (kèm thông báo, xem m�
 | PT-02 | Tạo lộ trình | `tao-lo-trinh-screen.tsx` | Theo thiết kế phần 13; khối "Kế hoạch tập luyện" và bộ chọn ngày tự dựng; tạo qua API; lưu nháp và "Bắt đầu lại" (nút tự dựng) |
 | PT-02a | Chi tiết bữa ăn | `dat-bua-an-screen.tsx` | Tự dựng |
 | PT-02b | Chi tiết buổi tập | `dat-buoi-tap-screen.tsx` | Tự dựng |
-| PT-03 | Chi tiết lộ trình học viên | `chi-tiet-lo-trinh-hoc-vien-screen.tsx` | Đầu màn và tab Hôm nay theo thiết kế phần 14; ba tab còn lại, danh sách thành viên, đóng lộ trình tự dựng; mọi phần đọc từ API trừ "Hoạt động gần đây" |
+| PT-03 | Chi tiết lộ trình học viên | `chi-tiet-lo-trinh-hoc-vien-screen.tsx` | Đầu màn và tab Hôm nay theo thiết kế phần 14; ba tab còn lại, danh sách thành viên, đóng lộ trình tự dựng; mọi phần đọc từ API |
 | PT-04 | Đánh giá check-in | `danh-gia-check-in-screen.tsx` | Bữa ăn theo thiết kế phần 14; buổi tập và trạng thái xem lại tự dựng; đọc và đánh giá qua API |
 | PT-05 | Duyệt nhanh check-in | `duyet-nhanh-screen.tsx` | Tự dựng; đọc và đánh giá qua API |
 | PT-06 | Chỉnh sửa kế hoạch | `sua-ke-hoach-screen.tsx` | Tự dựng theo PT-02, chờ thiết kế; đọc và lưu qua API |
 
-Các màn ở bảng trên dùng API lộ trình. Còn dùng dữ liệu mẫu (`features/lo-trinh/data/seed.ts` và các store cùng thư mục): khối
-"Hoạt động gần đây" của PT-03 (lộ trình thật để trống).
+Các màn ở bảng trên dùng API lộ trình. Dữ liệu mẫu (`features/lo-trinh/data/seed.ts` và các store cùng thư mục) chỉ còn cho test và
+các màn chưa nối.
 
 ## 3. Luồng học viên
 
@@ -120,7 +120,7 @@ chuyển vào HV-02. Học viên có thể có nhiều lộ trình từ nhiều 
 | Khối | Nội dung |
 | --- | --- |
 | Lời mời tham gia (N23) | Mỗi lời mời đang chờ là một thẻ: ảnh, tên lộ trình, tên PT, thời gian, nút "Xem chi tiết". Nằm trên các lộ trình đang thực hiện |
-| Lộ trình đang thực hiện | Thẻ gọn: ảnh bìa, tên, PT, ngày bắt đầu đến ngày kết thúc (số tuần), "Tuần x / y", thanh và % tiến độ |
+| Lộ trình đang thực hiện | Thẻ gọn: ảnh bìa (API trả `anh_bia_url`, chưa có ảnh thì hiện chữ cái đầu của tên), tên, PT, ngày bắt đầu đến ngày kết thúc (số tuần), "Tuần x / y", thanh và % tiến độ |
 | Nhiệm vụ hôm nay | Của lộ trình đang thực hiện đầu tiên: ngày, "x/y hoàn thành"; mỗi dòng có biểu tượng, tên, mô tả, nút "Check-in ngay" (bữa ăn, buổi tập) hoặc "Ghi ngay" (cân nặng, ảnh) khi đến giờ, dấu tick khi đã xong, dấu chéo khi không hoàn thành |
 | Đã kết thúc (n) | Thẻ gọn như trên, thay "Tuần x / y" bằng nhãn Hoàn thành hoặc Thất bại, kèm dòng "Lý do đóng: …" (chữ mới, chờ thiết kế). API trả lý do cho mọi thành viên của lộ trình; thông báo đóng thì không chứa lý do |
 
@@ -290,7 +290,7 @@ Chưa có thiết kế gốc nên dựng theo khuôn các màn tiến độ. Tr�
 
 | Khối | Nội dung |
 | --- | --- |
-| Cân nặng hiện tại | Số lớn (lần cân mới nhất), mức đổi so với lúc bắt đầu (xanh nếu đi về phía mục tiêu, cam nếu đi ngược), rồi ba ô Bắt đầu, Mục tiêu, Còn lại. Chưa đặt mục tiêu thì so với lần cân đầu, không tô màu và không có ba ô |
+| Cân nặng hiện tại | Số lớn (lần cân mới nhất), mức đổi so với lúc bắt đầu (xanh nếu đi về phía mục tiêu, cam nếu đi ngược), rồi ba ô Bắt đầu, Mục tiêu, Còn lại (tính theo chiều mục tiêu, đã vượt đích thì về 0). Chưa đặt mục tiêu thì so với lần cân đầu, không tô màu và không có ba ô |
 | Biểu đồ cân nặng | Cùng biểu đồ ở HV-07 tab Tổng quan: trục dọc co giãn theo dữ liệu, tối đa 8 điểm một màn, nhiều hơn thì cuộn ngang và mở sẵn ở đoạn mới nhất, bấm điểm để xem số kg |
 | Thống kê | Cao nhất, Thấp nhất, mức đổi trung bình mỗi tuần |
 | Lịch sử cân nặng | Từng lần cân, mới nhất ở trên: "Tuần n • Lần m", mức đổi so với lần trước (lần đầu ghi "Mốc đầu") và số kg |
@@ -379,7 +379,7 @@ Không phải một màn riêng mà là một cách dùng các màn có sẵn (N
 | Ba ô thống kê | **Chỉ hiện với PT đã xác minh** (N65). Số học viên (không đếm bản thân), số check-in cần duyệt (chỉ bữa ăn và buổi tập, N16; không có bản của lộ trình tự tạo), số lịch tập hôm nay (có đếm lộ trình tự tạo); tính trên danh sách đang lọc. Ô "check-in cần duyệt" có viền màu và mũi tên để biết bấm được |
 | Nút "Tạo lộ trình" | Hiện cho mọi người (N60) |
 | Bộ lọc (N27) | Ô chọn trạng thái (Đang hoạt động, Hoàn thành, Thất bại) và bộ chọn tháng (bảng 12 tháng, mũi tên đổi năm). Mặc định: đang hoạt động, tháng hiện tại. Dưới là dòng "n lộ trình" |
-| Thẻ lộ trình | Lộ trình đơn: ảnh và tên học viên. Lộ trình nhóm: ảnh ghép tối đa 4 thành viên và "Nhóm n người". Lộ trình tự tạo: ảnh và tên của chính mình kèm nhãn "Tự tạo". Tiếp theo: tên lộ trình, nhãn "n check-in chờ duyệt", menu `...`, nhãn trạng thái khi đã đóng, "Tiến độ lộ trình" kèm %, nhãn "Còn n ngày" hoặc "Hết hạn hôm nay" khi sắp hết, lý do đóng (nếu đã đóng), nhiệm vụ tiếp theo (hoặc cảnh báo "Đã quá hạn"), nút "Xem chi tiết" |
+| Thẻ lộ trình | Lộ trình đơn: ảnh và tên học viên. Lộ trình nhóm: ảnh ghép tối đa 4 thành viên và "Nhóm n người". Lộ trình tự tạo: ảnh và tên của chính mình kèm nhãn "Tự tạo". Tiếp theo: tên lộ trình, nhãn "n check-in chờ duyệt", menu `...`, nhãn trạng thái khi đã đóng, "Tiến độ lộ trình" kèm %, nhãn "Còn n ngày" hoặc "Hết hạn hôm nay" khi sắp hết (tính theo ngày Việt Nam, không theo múi giờ máy), lý do đóng (nếu đã đóng), nhiệm vụ tiếp theo (hoặc cảnh báo "Đã quá hạn"), nút "Xem chi tiết" |
 
 Dòng nhiệm vụ trên thẻ chỉ có ở lộ trình đang chạy và chỉ xét bữa ăn, buổi tập. "Đã quá hạn": nhiệm vụ đến hạn gần nhất (trong 7 ngày)
 của một người đang tham gia không có check-in; ai đã check-in nhiệm vụ đến hạn sau đó thì hết cảnh báo. Không quá hạn thì hiện
@@ -478,7 +478,7 @@ Chưa có: tải tệp video hướng dẫn (N29, N41), danh sách bài tập c�
 | --- | --- |
 | Công việc hôm nay | Danh sách **chung** cho cả lộ trình. Mỗi dòng: biểu tượng (đã xong thì dấu tick), tên, dòng phụ, nhãn trạng thái **của cả nhóm**. Lộ trình nhóm có thêm ảnh đại diện nhỏ của những người đã check-in |
 | Check-in chờ duyệt (n) | Chỉ bữa ăn và buổi tập (N16). Mỗi dòng: tên, thời điểm, nút "Xem"; lộ trình nhóm ghi thêm tên học viên. Ẩn khi không có bản nào |
-| Hoạt động gần đây | Các việc vừa xảy ra (học viên check-in, PT phản hồi) |
+| Hoạt động gần đây | Các việc vừa xảy ra, mới nhất trước, trang đầu 10 dòng: học viên tham gia hoặc từ chối lời mời, gửi check-in, PT duyệt hoặc yêu cầu bổ sung, lộ trình đóng. Chỉ có tên người và tên nhiệm vụ, không có ảnh, ghi chú, nhận xét hay số đo. Việc hết hạn tự đóng hiện dưới tên "Hệ thống". Ẩn khi chưa có việc nào hoặc chưa tải được. API `GET /lo-trinh/{id}/hoat-dong` có phân trang, chỉ người quản lý xem. Chưa có: sửa kế hoạch, ghi cân nặng và ảnh cơ thể (không lưu lúc xảy ra, hoặc là số đo riêng tư), nút "Xem thêm" |
 | Check-in gần đây | Tối đa 3 bản đã đánh giá (Đã duyệt, Cần bổ sung) của những ngày gần nhất; bấm một dòng mở PT-04. Ẩn khi chưa có |
 
 **Tab Kế hoạch:** chỉ xem. Kế hoạch dinh dưỡng (các bữa đang bật: giờ, kcal, món) và lịch tập của tuần hiện tại (thứ, tên buổi, giờ, nhóm cơ, thời lượng, các bài với set và số lần). Sửa ở nút "Chỉnh sửa kế hoạch".
@@ -498,7 +498,7 @@ Chưa có: tải tệp video hướng dẫn (N29, N41), danh sách bài tập c�
 | Ô "Buổi tập hoàn thành", "Bữa ăn đã check" ở tab Tiến độ | Tab Check-in lọc sẵn theo loại (N42) |
 | Bấm vào dòng "Nhóm n người" | Mở, đóng danh sách thành viên |
 | Chip thành viên ở tab Tiến độ | Đổi sang tiến độ của người đó |
-| "Chỉnh sửa kế hoạch" | PT-06: form giống PT-02 với dữ liệu hiện có. Thay đổi áp dụng **từ ngày mai**, hôm nay và quá khứ giữ nguyên (N52). Khóa khi lộ trình đã đóng |
+| "Chỉnh sửa kế hoạch" | PT-06: form giống PT-02 với dữ liệu hiện có. Lịch (bữa ăn, lịch tập, theo dõi định kỳ) áp dụng **từ ngày mai**, hôm nay và quá khứ giữ nguyên (N52); tên, ghi chú, ảnh bìa, mục tiêu đổi ngay (N73). Khóa khi lộ trình đã đóng; đổi lịch vào ngày cuối của lộ trình thì server từ chối và báo lỗi trên form |
 | "Nhắn tin" | Cuộc trò chuyện 1-1 với học viên. Nhắn cả nhóm làm sau (N56). Trên app nút chưa dẫn đi đâu |
 | "Xem tiến độ" | Chuyển sang tab Tiến độ của chính màn này |
 | Menu `...` | "Đóng lộ trình" (chỉ khi lộ trình đang chạy), mở hộp xác nhận |
@@ -508,7 +508,7 @@ Chưa có thiết kế gốc cho tab Kế hoạch, Tiến độ, Check-in, danh 
 
 ### PT-04 Đánh giá check-in
 
-Điểm vào: PT-03 (nút "Xem" ở khối "Check-in chờ duyệt", hoặc một dòng ở tab Check-in), "Xem chi tiết" ở PT-05. Trên app: `danh-gia-check-in-screen.tsx`. Chỉ cho check-in **bữa ăn và buổi tập** (N16). Đọc và đánh giá qua API; server kiểm số phiên bản, một lần đánh giá và lộ trình còn chạy; đánh giá lộ trình thật chưa thêm dòng vào "Hoạt động gần đây". Từ trên xuống:
+Điểm vào: PT-03 (nút "Xem" ở khối "Check-in chờ duyệt", hoặc một dòng ở tab Check-in), "Xem chi tiết" ở PT-05. Trên app: `danh-gia-check-in-screen.tsx`. Chỉ cho check-in **bữa ăn và buổi tập** (N16). Đọc và đánh giá qua API; server kiểm số phiên bản, một lần đánh giá và lộ trình còn chạy; đánh giá thêm một dòng vào "Hoạt động gần đây". Từ trên xuống:
 
 | Khối | Nội dung |
 | --- | --- |
@@ -628,7 +628,7 @@ Chưa có màn trên app:
 - HV-03 Nhiệm vụ hôm nay (dòng thời gian), "Nhắc nhở từ PT", "Check-in nhanh".
 - Lộ trình tự tạo (HV-09): dùng lại PT-02, PT-03, HV-01, chưa làm.
 - PT-06 Chỉnh sửa kế hoạch: thiết kế chính thức (app đang tự dựng theo PT-02).
-- Ô "Tuân thủ kế hoạch" (HV-02, PT-03), ô "lịch tập hôm nay" (PT-01), xem ảnh cơ thể lớn, "Hoạt động gần đây" của PT-03.
+- Ô "Tuân thủ kế hoạch" (HV-02, PT-03), ô "lịch tập hôm nay" (PT-01), xem ảnh cơ thể lớn.
 - Menu `...` ở thẻ lộ trình (HV-01, PT-01) và HV-02.
 - Màn tin nhắn từ "Nhắn PT", "Nhắn tin", "Nhắn tin học viên"; nhắn nhóm làm sau (N56).
 
