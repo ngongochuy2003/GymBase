@@ -106,7 +106,8 @@ public sealed class SuaLoTrinhService(
     /// </summary>
     /// <exception cref="ForbiddenException">Không phải người quản lý lộ trình.</exception>
     /// <exception cref="BusinessRuleException">
-    /// <see cref="BizErrorCodes.RoadmapClosed"/> hoặc <see cref="BizErrorCodes.RoadmapFieldLocked"/>.
+    /// <see cref="BizErrorCodes.RoadmapClosed"/> hoặc <see cref="BizErrorCodes.RoadmapFieldLocked"/> (cũng khi đổi lịch vào
+    /// ngày cuối của lộ trình).
     /// </exception>
     /// <exception cref="ConflictException">Lộ trình đã được sửa sau lúc nạp form, hoặc đang được request khác sửa.</exception>
     public async Task BLSuaLoTrinhAsync(Guid id, LoTrinhSuaDto dto, CancellationToken cancellationToken)
@@ -155,6 +156,14 @@ public sealed class SuaLoTrinhService(
             {
                 dongMoi.Add(dong);
             }
+        }
+
+        // Ngày mai đã ngoài lộ trình thì lịch mới không bao giờ áp dụng: báo rõ thay vì lưu rồi bỏ đó.
+        if (ngayMai > LoTrinhService.NgayKetThuc(loTrinh) && (dongCu.Count > 0 || dongMoi.Count > 0))
+        {
+            throw new BusinessRuleException(
+                "Hôm nay là ngày cuối của lộ trình nên không đổi lịch được. Bạn vẫn sửa được tên, ghi chú, ảnh bìa và mục tiêu.",
+                BizErrorCodes.RoadmapFieldLocked);
         }
 
         var ten = dto.ten_lo_trinh.Trim();

@@ -220,6 +220,35 @@ public sealed partial class LoTrinhTests
         Assert.All(CacDong(id), d => Assert.Null(d.hieu_luc_den));
     }
 
+    private async Task<DateTimeOffset> SangNgayCuoi(Guid id) =>
+        GioVietNam(DateOnly.Parse((await BanSua(_pt, id)).GetProperty("ngay_ket_thuc").GetString()!), 8);
+
+    [Fact]
+    public async Task Doi_lich_vao_ngay_cuoi_thi_422_vi_ngay_mai_da_het_lo_trinh_va_khong_doi_gi()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var ngayCuoi = await SangNgayCuoi(id);
+
+        var response = await SuaLoTrinh(_pt, id, BodySua("09:00"), ngayCuoi);
+
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, "ROADMAP_FIELD_LOCKED"), await Loi(response));
+        Assert.All(CacDong(id), d => Assert.Null(d.hieu_luc_den));
+        Assert.Equal(1, Bang<lo_trinh>().Find(id)!.phien_ban);
+    }
+
+    [Fact]
+    public async Task Doi_ten_vao_ngay_cuoi_van_duoc_vi_khong_dung_toi_lich()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var ngayCuoi = await SangNgayCuoi(id);
+        var body = BodySua();
+        body["ten_lo_trinh"] = "Tên mới ngày cuối";
+
+        await SuaDuoc(_pt, id, body, ngayCuoi);
+
+        Assert.Equal("Tên mới ngày cuối", Bang<lo_trinh>().Find(id)!.ten_lo_trinh);
+    }
+
     [Fact]
     public async Task Ban_sua_chi_co_cac_tuan_tu_ngay_mai_va_tuan_da_qua_giu_nguyen()
     {
