@@ -210,6 +210,12 @@ describe('HV-02 tiến độ thật', () => {
       pathname: '/lich-su-check-in',
       params: { id: 'lt', loai: 'bua_an' },
     });
+    // Ô tuân thủ kế hoạch tính cả hai loại nên mở lịch sử không lọc.
+    await fireEvent.press(screen.getByLabelText('Tuân thủ kế hoạch'));
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/lich-su-check-in',
+      params: { id: 'lt', loai: 'tat_ca' },
+    });
   });
 
   // Giảm 70 → 65 mà đang 72 là đã tăng; tăng 60 → 70 mà đang 58 là đã giảm.

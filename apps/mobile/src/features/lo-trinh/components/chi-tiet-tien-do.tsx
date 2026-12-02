@@ -173,8 +173,8 @@ export function KhoiChiSo({
   buaAn: { xong: number; tong: number };
   /** Vắng khi chưa có nhiệm vụ đến hạn. */
   tuanThu?: number;
-  /** Bấm ô buổi tập hoặc bữa ăn thì mở lịch sử check-in loại đó (N42). */
-  onMoLichSu?(loai: LoaiCheckIn): void;
+  /** Bấm ô buổi tập hoặc bữa ăn thì mở lịch sử check-in loại đó; ô tuân thủ kế hoạch mở cả hai loại (`tat_ca`) (N42). */
+  onMoLichSu?(loai: LoaiCheckIn | 'tat_ca'): void;
 }) {
   // Các số đếm lên từ 0 khi vào màn; số tổng (mẫu số) đứng yên.
   const buoiTapHien = useSoDemLen(buoiTap.xong, 0, 900, 450);
@@ -209,11 +209,11 @@ export function KhoiChiSo({
           </>
         }
       />
-      {/* TODO(ROUTE): ô "Tuân thủ kế hoạch" chưa có màn (adr.md, N42). */}
       <ChiSo
         ngan
         icon="check-circle"
         nhan={['Tuân thủ', 'kế hoạch']}
+        onPress={() => onMoLichSu?.('tat_ca')}
         giaTri={tuanThu === undefined ? '—' : `${tuanThuHien}%`}
       />
     </View>

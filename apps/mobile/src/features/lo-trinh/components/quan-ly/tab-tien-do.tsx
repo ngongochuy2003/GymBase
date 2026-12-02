@@ -22,7 +22,7 @@ export function TabTienDo({
 }: {
   chiTiet: ChiTietQuanLy;
   /** Bấm ô chỉ số thì sang tab Check-in lọc theo loại (N42). */
-  onXemCheckIn?(loai: LoaiCheckIn): void;
+  onXemCheckIn?(loai: LoaiCheckIn | 'tat_ca'): void;
 }) {
   const nguoi = thanhVienCoTienDo(chiTiet.thanhVien);
   const laNhom = chiTiet.loTrinh.loai === 'nhom';
