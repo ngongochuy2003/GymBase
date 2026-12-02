@@ -25,4 +25,29 @@ describe('TheLoTrinhCuaToi', () => {
       params: { id: lo.id },
     });
   });
+
+  test('thẻ đã kết thúc hiện kết quả và lý do đóng; thẻ đang chạy không có dòng lý do', async () => {
+    const lo = taoDuLieuMau(new Date()).cuaToi[0];
+    if (!lo) throw new Error('thiếu lộ trình mẫu');
+    await render(
+      <AppProviders>
+        <TheLoTrinhCuaToi
+          loTrinh={{ ...lo, trangThai: 'that_bai', lyDoDong: 'Chấn thương đầu gối' }}
+        />
+      </AppProviders>,
+    );
+    expect(screen.getByText('Thất bại')).toBeTruthy();
+    expect(screen.getByText('Lý do đóng: Chấn thương đầu gối')).toBeTruthy();
+  });
+
+  test('thẻ đang chạy không hiện dòng lý do', async () => {
+    const lo = taoDuLieuMau(new Date()).cuaToi[0];
+    if (!lo) throw new Error('thiếu lộ trình mẫu');
+    await render(
+      <AppProviders>
+        <TheLoTrinhCuaToi loTrinh={{ ...lo, trangThai: 'dang_hoat_dong', lyDoDong: undefined }} />
+      </AppProviders>,
+    );
+    expect(screen.queryByText(/Lý do đóng/)).toBeNull();
+  });
 });

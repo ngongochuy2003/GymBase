@@ -67,7 +67,7 @@ export function MenuLoTrinh({
 export function HopThoaiDongLoTrinh({
   hien,
   tenLoTrinh,
-  soNguoi,
+  soDuocBao,
   dangGui,
   loi,
   onHuy,
@@ -75,7 +75,8 @@ export function HopThoaiDongLoTrinh({
 }: {
   hien: boolean;
   tenLoTrinh: string;
-  soNguoi: number;
+  /** Số người sẽ nhận thông báo đóng; 0 (lộ trình tự tạo, chưa ai tham gia) thì không nói có thông báo. */
+  soDuocBao: number;
   /** Đang gửi thì khóa nút xác nhận để không đóng hai lần. */
   dangGui: boolean;
   /** Lỗi của lần đóng trước; hộp thoại vẫn mở và giữ lý do đã nhập. */
@@ -111,8 +112,10 @@ export function HopThoaiDongLoTrinh({
               Đóng lộ trình?
             </Text>
             <Text variant="muted" className="text-sm leading-5">
-              {tenLoTrinh}. Sau khi đóng, lộ trình chỉ để xem;{' '}
-              {soNguoi > 1 ? `cả ${soNguoi} học viên` : 'học viên'} sẽ nhận thông báo.
+              {tenLoTrinh}. Sau khi đóng, lộ trình chỉ để xem
+              {soDuocBao > 0
+                ? `; ${soDuocBao > 1 ? `cả ${soDuocBao} học viên` : 'học viên'} sẽ nhận thông báo.`
+                : '.'}
             </Text>
           </View>
 

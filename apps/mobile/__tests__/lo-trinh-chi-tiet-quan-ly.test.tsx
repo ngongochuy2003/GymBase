@@ -5,7 +5,12 @@ import { TheLoTrinhQuanLy } from '@/features/lo-trinh/components/the-lo-trinh-qu
 import { taoDuLieuMau } from '@/features/lo-trinh/data/seed';
 import { ChiTietLoTrinhHocVienScreen } from '@/features/lo-trinh/screens/chi-tiet-lo-trinh-hoc-vien-screen';
 import type { NhiemVuNhom, ThanhVienLoTrinh } from '@/features/lo-trinh/types';
-import { moTaTienDoNhiemVu, trangThaiNhiemVuNhom } from '@/features/lo-trinh/utils/nhiem-vu-nhom';
+import { HopThoaiDongLoTrinh } from '@/features/lo-trinh/components/quan-ly/hop-thoai-dong-lo-trinh';
+import {
+  moTaTienDoNhiemVu,
+  soNguoiDuocBaoKhiDong,
+  trangThaiNhiemVuNhom,
+} from '@/features/lo-trinh/utils/nhiem-vu-nhom';
 import { homNayVietNam } from '@/features/lo-trinh/utils/ngay';
 import { AppProviders } from '@/providers/app-providers';
 import { gaLapChiTietLoTrinh } from '../test-helpers/gia-lap-chi-tiet-lo-trinh';
@@ -204,6 +209,45 @@ async function moHopDong() {
   await fireEvent.press(screen.getByLabelText('Tùy chọn lộ trình'));
   await fireEvent.press(screen.getByLabelText('Đóng lộ trình'));
 }
+
+describe('hộp xác nhận đóng nói đúng người được báo', () => {
+  const hop = (soDuocBao: number) =>
+    render(
+      <AppProviders>
+        <HopThoaiDongLoTrinh
+          hien
+          tenLoTrinh="Tăng cơ"
+          soDuocBao={soDuocBao}
+          dangGui={false}
+          onHuy={jest.fn()}
+          onXacNhan={jest.fn()}
+        />
+      </AppProviders>,
+    );
+
+  test('đếm người đang tham gia và người có lời mời chờ; lộ trình tự tạo thì không ai', () => {
+    const nhom = [TV('a'), TV('b', 'cho_chap_nhan'), TV('c', 'cham_dut'), TV('d', 'tu_choi')];
+    expect(soNguoiDuocBaoKhiDong(nhom, false)).toBe(2);
+    expect(soNguoiDuocBaoKhiDong([TV('a')], true)).toBe(0);
+    expect(soNguoiDuocBaoKhiDong([TV('c', 'cham_dut')], false)).toBe(0);
+  });
+
+  test('một người được báo thì nói học viên sẽ nhận thông báo', async () => {
+    await hop(1);
+    expect(screen.getByText(/; học viên sẽ nhận thông báo/)).toBeTruthy();
+  });
+
+  test('nhiều người được báo thì nói cả n học viên', async () => {
+    await hop(3);
+    expect(screen.getByText(/cả 3 học viên sẽ nhận thông báo/)).toBeTruthy();
+  });
+
+  test('không ai được báo thì không nói có thông báo', async () => {
+    await hop(0);
+    expect(screen.getByText(/Sau khi đóng, lộ trình chỉ để xem/)).toBeTruthy();
+    expect(screen.queryByText(/nhận thông báo/)).toBeNull();
+  });
+});
 
 describe('đóng lộ trình (N28)', () => {
   test('bắt buộc nhập lý do; đóng qua API xong thì lộ trình chỉ xem', async () => {

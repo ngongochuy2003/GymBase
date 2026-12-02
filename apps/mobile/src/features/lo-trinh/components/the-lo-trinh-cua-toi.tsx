@@ -57,7 +57,15 @@ export function TheLoTrinhCuaToi({ loTrinh }: { loTrinh: TheCuaToi }) {
               </Text>
             </View>
           ) : (
-            <NhanTrangThai trangThai={loTrinh.trangThai} />
+            <>
+              <NhanTrangThai trangThai={loTrinh.trangThai} />
+              {loTrinh.lyDoDong ? (
+                // TODO(ROUTE): dòng lý do đóng ở thẻ "Đã kết thúc" chưa có trong bản thiết kế HV-01.
+                <Text className="text-xs text-muted-foreground" numberOfLines={2}>
+                  Lý do đóng: {loTrinh.lyDoDong}
+                </Text>
+              ) : null}
+            </>
           )}
         </View>
         <Icon name="chevron-right" size={22} color={colors.text} />

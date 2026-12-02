@@ -17,7 +17,7 @@ import { TabTienDo } from '../components/quan-ly/tab-tien-do';
 import { useThongBaoDanhGia, xoaThongBaoDanhGia } from '../data/danh-gia-check-in-store';
 import { useChiTietQuanLyApi, useDongLoTrinh } from '../hooks/use-chi-tiet-quan-ly';
 import type { LoaiCheckIn } from '../types';
-import { thanhVienDangThamGia } from '../utils/nhiem-vu-nhom';
+import { soNguoiDuocBaoKhiDong } from '../utils/nhiem-vu-nhom';
 
 type Tab = 'hom_nay' | 'ke_hoach' | 'tien_do' | 'check_in';
 
@@ -232,7 +232,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
           <HopThoaiDongLoTrinh
             hien={moDong}
             tenLoTrinh={chiTiet.loTrinh.ten}
-            soNguoi={thanhVienDangThamGia(chiTiet.thanhVien).length}
+            soDuocBao={soNguoiDuocBaoKhiDong(chiTiet.thanhVien, chiTiet.loTrinh.tuTao ?? false)}
             dangGui={dongLoTrinh.isPending}
             loi={dongLoTrinh.error?.message}
             onHuy={() => {
