@@ -560,7 +560,8 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
 - **Chốt:** qua ngày kết thúc mà chưa đóng, job chạy mỗi đêm chuyển lộ trình sang `hoan_thanh`, lý do "Hết thời gian", người đóng để trống. Thành viên đang tham gia chuyển `da_ket_thuc`, lời mời còn chờ chuyển `da_huy`, gửi thông báo đóng như khi đóng tay.
 - **Hệ quả:** trả lời M19.
 - **Cách hiểu của Claude khi làm phần đóng lộ trình (02/12/2026), chờ xác nhận:**
-  - Thông báo đóng chỉ gửi cho người đang tham gia lúc đóng. Người có lời mời bị hủy và người tự bấm đóng không nhận; job tự hoàn thành thì người tự tạo vẫn nhận.
+  - Thông báo đóng gửi cho người đang tham gia lúc đóng và người có lời mời bị hủy lúc đóng (xác nhận ngày 02/12/2026: họ đã nhận lời mời nên cần biết nó không còn hiệu lực; người đã từ chối từ trước thì không báo). Người tự bấm đóng không nhận; job tự hoàn thành thì người tự tạo vẫn nhận.
+  - Hộp xác nhận đóng chỉ nói có thông báo khi có người được báo, và thẻ "Đã kết thúc" ở HV-01 hiện kết quả cùng lý do đóng cho thành viên (xác nhận ngày 02/12/2026). Lý lẽ: lý do là thứ thành viên cần đọc để hiểu vì sao lộ trình dừng, còn thông báo đẩy hiện trên màn hình khóa nên vẫn không ghi lý do.
   - Thông báo không ghi lý do đóng, vì đó là chữ tự do có thể có chuyện sức khỏe mà push hiện cả trên màn hình khóa.
   - Job chạy 00:05 giờ Việt Nam và chạy thêm một lần lúc API khởi động để bù các đêm server tắt. Cả lượt lỗi thì thử lại sau 5 phút.
 
