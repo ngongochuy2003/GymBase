@@ -361,4 +361,61 @@ public sealed partial class LoTrinhTests
 
         Assert.DoesNotContain(Lay<InMemoryChiSoCoTheStore>().All(), c => c.lo_trinh_thanh_vien_id is null);
     }
+
+    private List<chi_so_co_the> HoSoTuLoTrinh() =>
+        Lay<InMemoryChiSoCoTheStore>().All().Where(c => c.hoc_vien_id == _hocVien && c.lo_trinh_thanh_vien_id is null).ToList();
+
+    [Fact]
+    public async Task Ghi_lai_can_nang_trong_ngay_thi_chi_giu_mot_dong_ho_so_va_giu_chieu_cao()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        Lay<InMemoryChiSoCoTheStore>().Add(new chi_so_co_the
+        {
+            hoc_vien_id = _hocVien,
+            nguoi_nhap_id = _hocVien,
+            ngay_do = GioVietNam(ThuHai.AddDays(-30), 8).UtcDateTime,
+            ngay_tao = GioVietNam(ThuHai.AddDays(-30), 8).UtcDateTime,
+            chieu_cao_cm = 172.5m,
+            can_nang_kg = 60m,
+        });
+
+        await GhiDuoc(_hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 63.4 }, GioVietNam(ThuHai, 8));
+        await GhiDuoc(_hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 63.1 }, GioVietNam(ThuHai, 12));
+        await GhiDuoc(_hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 62.9 }, GioVietNam(ThuHai, 21));
+
+        // Dòng cũ của hồ sơ và đúng một dòng do lộ trình tạo trong ngày, chỉ đổi cân nặng.
+        var hoSo = HoSoTuLoTrinh().OrderByDescending(c => c.ngay_do).ThenByDescending(c => c.ngay_tao).ToList();
+        Assert.Equal(2, hoSo.Count);
+        Assert.Equal((62.9m, 172.5m), (hoSo[0].can_nang_kg, hoSo[0].chieu_cao_cm));
+        Assert.Equal(60m, hoSo[1].can_nang_kg);
+        Assert.Single(SoDoLoTrinh());
+    }
+
+    [Fact]
+    public async Task Can_nang_o_ngay_khac_la_dong_ho_so_moi()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        await GhiDuoc(_hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 63.4 }, GioVietNam(ThuHai, 8));
+
+        await GhiDuoc(_hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 63 }, GioVietNam(ThuHai.AddDays(3), 8));
+
+        Assert.Equal([63m, 63.4m], HoSoTuLoTrinh().Select(c => c.can_nang_kg!.Value).Order().ToArray());
+    }
+
+    [Fact]
+    public async Task Ghi_ho_so_loi_thi_khong_luu_so_do_cua_lo_trinh_va_ghi_lai_duoc()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var bayGio = GioVietNam(ThuHai, 8);
+        Lay<GiaLapSuCo>().LoiKhiGhiHoSoTuLoTrinh = true;
+
+        var loi = await GhiChiSo(_hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 63.4 }, bayGio);
+
+        Assert.False(loi.IsSuccessStatusCode);
+        Assert.Empty(Lay<InMemoryChiSoCoTheStore>().All());
+        Lay<GiaLapSuCo>().LoiKhiGhiHoSoTuLoTrinh = false;
+        await GhiDuoc(_hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 63.4 }, bayGio);
+        Assert.Single(SoDoLoTrinh());
+        Assert.Single(HoSoTuLoTrinh());
+    }
 }

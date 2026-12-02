@@ -24,6 +24,9 @@ public sealed class GiaLapSuCo
 
     public bool LoiKhiTaoChiSo { get; set; }
 
+    /// <summary>Ghi cân nặng của lộ trình cùng dòng hồ sơ thì database lỗi; cả hai cùng không được lưu.</summary>
+    public bool LoiKhiGhiHoSoTuLoTrinh { get; set; }
+
     /// <summary>Đọc thành viên của lộ trình đã đóng thì database lỗi (mất kết nối ngay sau khi ghi việc đóng).</summary>
     public bool LoiKhiDocThanhVienSauDong { get; set; }
 

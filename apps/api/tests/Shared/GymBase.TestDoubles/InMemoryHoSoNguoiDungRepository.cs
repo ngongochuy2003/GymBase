@@ -189,6 +189,44 @@ public sealed class InMemoryChiSoCoTheRepository(InMemoryChiSoCoTheStore store, 
         IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<chi_so_co_the>>(store.All().Where(c => ids.Contains(c.Id)).ToList());
 
+    public Task<chi_so_co_the?> DLFindHoSoTuLoTrinhAsync(
+        Guid hocVienId, DateTime ngay, string dauHieu, CancellationToken cancellationToken) =>
+        Task.FromResult(store.All().FirstOrDefault(c => c.hoc_vien_id == hocVienId && c.lo_trinh_thanh_vien_id == null
+            && c.ngay_do == ngay && c.ghi_chu == dauHieu));
+
+    public Task DLSaveCanNangLoTrinhAsync(
+        chi_so_co_the chiSo, bool chiSoLaMoi, chi_so_co_the? hoSo, bool hoSoLaMoi, CancellationToken cancellationToken)
+    {
+        // Như transaction thật: lỗi thì chưa ghi gì.
+        if (suCo?.LoiKhiGhiHoSoTuLoTrinh == true || (chiSoLaMoi && suCo?.LoiKhiTaoChiSo == true))
+        {
+            throw new InvalidOperationException("Database lỗi (giả lập).");
+        }
+
+        if (chiSoLaMoi)
+        {
+            store.Add(chiSo);
+        }
+        else
+        {
+            store.Replace(chiSo);
+        }
+
+        if (hoSo is not null)
+        {
+            if (hoSoLaMoi)
+            {
+                store.Add(hoSo);
+            }
+            else
+            {
+                store.Replace(hoSo);
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task DLInsertAsync(chi_so_co_the chiSo, CancellationToken cancellationToken)
     {
         if (suCo?.LoiKhiTaoChiSo == true)

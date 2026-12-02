@@ -29,6 +29,9 @@ public sealed class ChiSoService(
     /// <summary>Mục đích upload của ảnh cân nặng và ảnh cơ thể.</summary>
     internal const string MucDichAnh = "progress";
 
+    /// <summary>Đặt ở <c>ghi_chu</c> của dòng hồ sơ do việc ghi cân nặng trong lộ trình tạo ra, để sửa đúng dòng đó.</summary>
+    internal const string DauHieuHoSoTuLoTrinh = "lo_trinh";
+
     /// <summary>Dữ liệu của màn ghi cho một nhiệm vụ đến hạn hôm nay của người gọi.</summary>
     /// <exception cref="ForbiddenException">Người gọi không đang tham gia lộ trình.</exception>
     /// <exception cref="BusinessRuleException">
@@ -127,10 +130,27 @@ public sealed class ChiSoService(
             ? CheDoXemAnh.cho_pt
             : CheDoXemAnh.rieng_tu;
 
+        // Cân nặng: số đo của lộ trình và dòng hồ sơ đi kèm ghi chung một transaction ở DL.
+        if (laCanNang)
+        {
+            var (hoSo, hoSoLaMoi) = await DongHoSoTuCanNangAsync(chiSo, now, cancellationToken);
+            try
+            {
+                await chiSos.DLSaveCanNangLoTrinhAsync(chiSo, cu is null, hoSo, hoSoLaMoi, cancellationToken);
+            }
+            catch when (cu is null)
+            {
+                // Tệp còn gắn vào dòng không tồn tại thì gửi lại bị từ chối.
+                await fileLienKet.BLGoAsync(doiTuong, MucDichAnh, [], CancellationToken.None);
+                throw;
+            }
+
+            return new ChiSoDaLuuDto(chiSo.Id);
+        }
+
         if (cu is not null)
         {
             await chiSos.DLUpdateAsync(chiSo, cancellationToken);
-            await CapNhatCanNangHoSoAsync(chiSo, now, cancellationToken);
             return new ChiSoDaLuuDto(chiSo.Id);
         }
 
@@ -147,40 +167,48 @@ public sealed class ChiSoService(
             throw;
         }
 
-        await CapNhatCanNangHoSoAsync(chiSo, now, cancellationToken);
         return new ChiSoDaLuuDto(chiSo.Id);
     }
 
     /// <summary>
-    /// Cân nặng ghi trong lộ trình cũng là cân nặng mới nhất của hồ sơ. Hồ sơ lưu theo dòng không gắn lộ trình, nên thêm một dòng
-    /// mới chép chiều cao và tỷ lệ mỡ từ dòng mới nhất, chỉ đổi cân nặng; dòng này không có ảnh và không mang ghi chú. Cân nặng
-    /// không đổi thì không thêm dòng.
+    /// Cân nặng ghi trong lộ trình cũng là cân nặng mới nhất của hồ sơ. Hồ sơ lưu theo dòng không gắn lộ trình. Mỗi ngày chỉ có
+    /// một dòng do lộ trình tạo (nhận ra bằng <see cref="DauHieuHoSoTuLoTrinh"/>): ghi lại trong ngày thì sửa đúng dòng đó và
+    /// chỉ đổi cân nặng; chưa có thì thêm dòng chép chiều cao và tỷ lệ mỡ từ dòng mới nhất. Dòng không mang ảnh hay ghi chú
+    /// riêng. Cân nặng không đổi so với dòng sẽ ghi thì không có gì để lưu (trả null).
     /// </summary>
-    private async Task CapNhatCanNangHoSoAsync(chi_so_co_the daGhi, DateTime now, CancellationToken cancellationToken)
+    private async Task<(chi_so_co_the? HoSo, bool LaMoi)> DongHoSoTuCanNangAsync(
+        chi_so_co_the daGhi, DateTime now, CancellationToken cancellationToken)
     {
-        if (daGhi.can_nang_kg is not { } canNang)
+        var canNang = daGhi.can_nang_kg!.Value;
+        var homNay = await chiSos.DLFindHoSoTuLoTrinhAsync(daGhi.hoc_vien_id, now.Date, DauHieuHoSoTuLoTrinh, cancellationToken);
+        if (homNay is not null)
         {
-            return;
+            if (homNay.can_nang_kg == canNang)
+            {
+                return (null, false);
+            }
+
+            homNay.can_nang_kg = canNang;
+            return (homNay, false);
         }
 
         var moiNhat = await chiSos.DLFindMoiNhatAsync(daGhi.hoc_vien_id, cancellationToken);
         if (moiNhat?.can_nang_kg == canNang)
         {
-            return;
+            return (null, false);
         }
 
-        await chiSos.DLInsertAsync(
-            new chi_so_co_the
-            {
-                hoc_vien_id = daGhi.hoc_vien_id,
-                nguoi_nhap_id = daGhi.hoc_vien_id,
-                ngay_do = now.Date,
-                can_nang_kg = canNang,
-                chieu_cao_cm = moiNhat?.chieu_cao_cm,
-                ty_le_mo_pct = moiNhat?.ty_le_mo_pct,
-                ngay_tao = now,
-            },
-            cancellationToken);
+        return (new chi_so_co_the
+        {
+            hoc_vien_id = daGhi.hoc_vien_id,
+            nguoi_nhap_id = daGhi.hoc_vien_id,
+            ngay_do = now.Date,
+            can_nang_kg = canNang,
+            chieu_cao_cm = moiNhat?.chieu_cao_cm,
+            ty_le_mo_pct = moiNhat?.ty_le_mo_pct,
+            ghi_chu = DauHieuHoSoTuLoTrinh,
+            ngay_tao = now,
+        }, true);
     }
 
     /// <summary>
