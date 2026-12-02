@@ -264,7 +264,9 @@ public sealed partial class LoTrinhTests
             _app.Services.GetRequiredService<IServiceScopeFactory>(), dongHo, NullLogger<DongLoTrinhWorker>.Instance);
         await worker.StartAsync(CancellationToken.None);
         var khoang = await dongHo.KhoangHen.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        await worker.StopAsync(CancellationToken.None);
+        // Dừng worker cũng có hạn: nếu nó không chịu dừng thì test lỗi sau 10 giây thay vì treo cả lượt chạy.
+        using var hanDung = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await worker.StopAsync(hanDung.Token);
         return khoang;
     }
 
