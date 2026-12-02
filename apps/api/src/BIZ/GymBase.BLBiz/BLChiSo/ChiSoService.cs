@@ -122,14 +122,15 @@ public sealed class ChiSoService(
         chiSo.ngay_do = now;
         chiSo.can_nang_kg = laCanNang ? Math.Round(dto.can_nang_kg!.Value, 2) : null;
         chiSo.ghi_chu = string.IsNullOrWhiteSpace(dto.ghi_chu) ? null : dto.ghi_chu.Trim();
-        // Chỉ ảnh cơ thể chọn được người xem; ảnh cân nặng chưa có lựa chọn nên giữ riêng tư.
-        chiSo.che_do_xem_anh = !laCanNang && dto.che_do_xem_anh == nameof(CheDoXemAnh.cho_pt)
+        // Ảnh cân nặng và ảnh cơ thể đều chọn được người xem; không chọn thì riêng tư.
+        chiSo.che_do_xem_anh = dto.che_do_xem_anh == nameof(CheDoXemAnh.cho_pt)
             ? CheDoXemAnh.cho_pt
             : CheDoXemAnh.rieng_tu;
 
         if (cu is not null)
         {
             await chiSos.DLUpdateAsync(chiSo, cancellationToken);
+            await CapNhatCanNangHoSoAsync(chiSo, now, cancellationToken);
             return new ChiSoDaLuuDto(chiSo.Id);
         }
 
@@ -146,7 +147,40 @@ public sealed class ChiSoService(
             throw;
         }
 
+        await CapNhatCanNangHoSoAsync(chiSo, now, cancellationToken);
         return new ChiSoDaLuuDto(chiSo.Id);
+    }
+
+    /// <summary>
+    /// Cân nặng ghi trong lộ trình cũng là cân nặng mới nhất của hồ sơ. Hồ sơ lưu theo dòng không gắn lộ trình, nên thêm một dòng
+    /// mới chép chiều cao và tỷ lệ mỡ từ dòng mới nhất, chỉ đổi cân nặng; dòng này không có ảnh và không mang ghi chú. Cân nặng
+    /// không đổi thì không thêm dòng.
+    /// </summary>
+    private async Task CapNhatCanNangHoSoAsync(chi_so_co_the daGhi, DateTime now, CancellationToken cancellationToken)
+    {
+        if (daGhi.can_nang_kg is not { } canNang)
+        {
+            return;
+        }
+
+        var moiNhat = await chiSos.DLFindMoiNhatAsync(daGhi.hoc_vien_id, cancellationToken);
+        if (moiNhat?.can_nang_kg == canNang)
+        {
+            return;
+        }
+
+        await chiSos.DLInsertAsync(
+            new chi_so_co_the
+            {
+                hoc_vien_id = daGhi.hoc_vien_id,
+                nguoi_nhap_id = daGhi.hoc_vien_id,
+                ngay_do = now.Date,
+                can_nang_kg = canNang,
+                chieu_cao_cm = moiNhat?.chieu_cao_cm,
+                ty_le_mo_pct = moiNhat?.ty_le_mo_pct,
+                ngay_tao = now,
+            },
+            cancellationToken);
     }
 
     /// <summary>
@@ -157,11 +191,10 @@ public sealed class ChiSoService(
     {
         var taiKhoanId = TaiKhoanIdHienTai();
         var chiSo = (await chiSos.DLFindByIdsAsync([id], cancellationToken)).FirstOrDefault();
-        // Số đo của người khác trả như không có, để không lộ sự tồn tại. Cân nặng không có lựa chọn người xem.
-        if (chiSo is null || chiSo.hoc_vien_id != taiKhoanId
-            || chiSo.lo_trinh_thanh_vien_id is null || chiSo.can_nang_kg is not null)
+        // Số đo của người khác hoặc số đo ngoài lộ trình (hồ sơ) trả như không có, để không lộ sự tồn tại.
+        if (chiSo is null || chiSo.hoc_vien_id != taiKhoanId || chiSo.lo_trinh_thanh_vien_id is null)
         {
-            throw new NotFoundException("Không tìm thấy ảnh cơ thể.");
+            throw new NotFoundException("Không tìm thấy ảnh.");
         }
 
         await cheDoXemValidator.ValidateOrThrowAsync(dto, cancellationToken);

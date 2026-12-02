@@ -5,7 +5,7 @@ namespace GymBase.BLBiz.BLChiSo;
 
 /// <summary>
 /// Số đo học viên ghi cho một nhiệm vụ của hôm nay; mỗi lần gửi thay toàn bộ bản đã ghi. Cân nặng cần <c>can_nang_kg</c>, ảnh
-/// tùy chọn. Ảnh cơ thể cần <c>anh_tep_tin_id</c>; <c>che_do_xem_anh</c> là <c>rieng_tu</c> (mặc định) hoặc <c>cho_pt</c>.
+/// tùy chọn. Ảnh cơ thể cần <c>anh_tep_tin_id</c>. <c>che_do_xem_anh</c> áp cho ảnh của cả hai loại: <c>rieng_tu</c> (mặc định) hoặc <c>cho_pt</c>.
 /// Ảnh là file đã upload với mục đích <c>progress</c>.
 /// </summary>
 public sealed record ChiSoGhiDto(
