@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { ApiError } from '@/core/api/api-error';
 import { KhoiHomNay } from '@/features/lo-trinh/components/khoi-hom-nay';
@@ -119,6 +120,32 @@ describe('CheckInBuaAnScreen (HV-04)', () => {
     expect(screen.getByText('Lộ trình: Tăng cơ 8 tuần')).toBeTruthy();
     expect(screen.getByText('19:00')).toBeTruthy();
     expect(screen.getByText('~ 650 kcal')).toBeTruthy();
+  });
+
+  test('quay lại khi chưa nhập gì thì thoát luôn, không hỏi', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    gaLapCheckIn();
+    await veForm();
+
+    await bam('Quay lại');
+
+    expect(alert).not.toHaveBeenCalled();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  test('quay lại khi đã nhập dở thì hỏi; chỉ "Bỏ thay đổi" mới thoát', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    gaLapCheckIn();
+    await veForm();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Đã ăn' }));
+
+    await bam('Quay lại');
+
+    expect(alert).toHaveBeenCalledWith('Bỏ thay đổi?', expect.any(String), expect.any(Array));
+    expect(mockBack).not.toHaveBeenCalled();
+    const nut = (alert.mock.calls[0]?.[2] ?? []).find((n) => n.text === 'Bỏ thay đổi');
+    nut?.onPress?.();
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
   test('gửi khi chưa chọn trạng thái thì báo lỗi và không gửi', async () => {

@@ -21,6 +21,7 @@ import { DauManCheckIn, GiaiThichPt, TheBuaAn } from '../components/check-in-bua
 import { KhungThe } from '../components/khung-the';
 import { TrangThaiTai } from '../components/trang-thai-tai';
 import { useFormCheckInBuaAn, useLuuCheckIn, type FormCheckIn } from '../hooks/use-check-in';
+import { useHoiBoThayDoi } from '../hooks/use-hoi-bo-thay-doi';
 import type { KeHoachBuaAn, TrangThaiBuaAn } from '../types';
 
 /** Số ảnh bữa ăn tối đa (HV-04). */
@@ -78,7 +79,6 @@ export function CheckInBuaAnScreen(props: {
 }
 
 function FormBuaAn({ du }: { du: FormCheckIn<KeHoachBuaAn> }) {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { daGui, keHoach } = du;
@@ -90,6 +90,12 @@ function FormBuaAn({ du }: { du: FormCheckIn<KeHoachBuaAn> }) {
   const [ghiChu, setGhiChu] = useState(daGui?.ghi_chu ?? '');
   const [loiTrangThai, setLoiTrangThai] = useState<string>();
   const [loiAnh, setLoiAnh] = useState<string>();
+  // Đổi so với lúc mở form (trống, hoặc dữ liệu đã gửi khi sửa) thì thoát phải hỏi.
+  const coThayDoi =
+    trangThaiBua !== ((daGui?.ket_qua as TrangThaiBuaAn | undefined) ?? null) ||
+    ghiChu !== (daGui?.ghi_chu ?? '') ||
+    anh.join('|') !== (daGui?.anh.map((a) => a.url) ?? []).join('|');
+  const { thoat, thoatSauKhiLuu } = useHoiBoThayDoi(coThayDoi);
 
   const themAnh = async (nguon: 'camera' | 'thu_vien') => {
     setLoiAnh(undefined);
@@ -133,7 +139,6 @@ function FormBuaAn({ du }: { du: FormCheckIn<KeHoachBuaAn> }) {
       return;
     }
     const ten = keHoach.ten.toLowerCase();
-    // TODO(ROUTE): hỏi bỏ thay đổi khi thoát lúc nhập dở (luong-man-hinh.md, HV-04: chưa có thiết kế).
     luu.mutate(
       {
         ketQua: trangThaiBua,
@@ -145,7 +150,7 @@ function FormBuaAn({ du }: { du: FormCheckIn<KeHoachBuaAn> }) {
           daDuyet: `Đã lưu check-in ${ten}`,
         },
       },
-      { onSuccess: () => router.back() },
+      { onSuccess: thoatSauKhiLuu },
     );
   };
 
@@ -161,7 +166,7 @@ function FormBuaAn({ du }: { du: FormCheckIn<KeHoachBuaAn> }) {
       <DauManCheckIn
         tieuDe={`${dangSua ? 'Sửa check-in' : 'Check-in'} ${keHoach.ten.toLowerCase()}`}
         phuDe={`Lộ trình: ${du.tenLoTrinh}`}
-        onQuayLai={() => router.back()}
+        onQuayLai={thoat}
       />
       <ScrollView
         className="flex-1"

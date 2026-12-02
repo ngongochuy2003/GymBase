@@ -26,6 +26,7 @@ import {
   themBua,
   useBanNhapLoTrinh,
 } from '../data/ban-nhap-lo-trinh-store';
+import { useHoiBoThayDoi } from '../hooks/use-hoi-bo-thay-doi';
 import { useLuuNhap, useNhapLoTrinh, useXoaNhap } from '../hooks/use-nhap-lo-trinh';
 import { useTaoLoTrinh } from '../hooks/use-tao-lo-trinh';
 import type { NguoiLoTrinh } from '../types';
@@ -132,6 +133,21 @@ function FormTaoLoTrinh({ banDau, onLamLai }: { banDau: FormNhap | null; onLamLa
     banDau?.anhCoThe ?? { bat: true, tanSuat: '2' },
   );
   const [ghiChu, setGhiChu] = useState(banDau?.ghiChu ?? '');
+  // Thoát khi đã đổi so với lúc mở form hoặc lần lưu nháp gần nhất thì phải hỏi (nháp đã lưu vẫn còn).
+  const hienTai = JSON.stringify([
+    ten,
+    mucTieu,
+    thoiGian,
+    ngayDaChon,
+    hocVienDaChon.map((h) => h.id),
+    buaAn,
+    lichTap,
+    canNang,
+    anhCoThe,
+    ghiChu,
+  ]);
+  const [mocDaLuu, setMocDaLuu] = useState(hienTai);
+  const { thoat } = useHoiBoThayDoi(hienTai !== mocDaLuu);
   const [loi, setLoi] = useState<Loi>({});
   const [loiKeHoach, setLoiKeHoach] = useState<string>();
 
@@ -179,23 +195,26 @@ function FormTaoLoTrinh({ banDau, onLamLai }: { banDau: FormNhap | null; onLamLa
     tao.reset();
     xoaNhap.reset();
     setLoiKeHoach(undefined);
-    luuNhap.mutate({
-      ten,
-      mucTieu,
-      thoiGian,
-      ngayBatDau,
-      // Không giữ ảnh đại diện: URL có hạn nên nạp lại sẽ hỏng.
-      hocVien: hocVien.map(({ id, ten: tenNguoi, tenNguoiDung }) => ({
-        id,
-        ten: tenNguoi,
-        tenNguoiDung,
-      })),
-      buaAn,
-      lichTap,
-      canNang,
-      anhCoThe,
-      ghiChu,
-    });
+    luuNhap.mutate(
+      {
+        ten,
+        mucTieu,
+        thoiGian,
+        ngayBatDau,
+        // Không giữ ảnh đại diện: URL có hạn nên nạp lại sẽ hỏng.
+        hocVien: hocVien.map(({ id, ten: tenNguoi, tenNguoiDung }) => ({
+          id,
+          ten: tenNguoi,
+          tenNguoiDung,
+        })),
+        buaAn,
+        lichTap,
+        canNang,
+        anhCoThe,
+        ghiChu,
+      },
+      { onSuccess: () => setMocDaLuu(hienTai) },
+    );
   };
 
   const batDauLai = () => {
@@ -228,6 +247,7 @@ function FormTaoLoTrinh({ banDau, onLamLai }: { banDau: FormNhap | null; onLamLa
     >
       <DauMan
         tieuDe="Tạo lộ trình"
+        onQuayLai={thoat}
         phai={
           <Pressable
             accessibilityRole="button"

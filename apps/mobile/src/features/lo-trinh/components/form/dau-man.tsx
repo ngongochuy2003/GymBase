@@ -7,7 +7,16 @@ import { Icon } from '@/shared/icons';
 import { palette } from '@/shared/theme/palette';
 
 /** Thanh đầu màn của PT-02 và PT-06; `phai` là hành động ở góc phải. */
-export function DauMan({ tieuDe, phai }: { tieuDe: string; phai?: ReactNode }) {
+export function DauMan({
+  tieuDe,
+  phai,
+  onQuayLai,
+}: {
+  tieuDe: string;
+  phai?: ReactNode;
+  /** Không truyền thì quay lại màn trước ngay. */
+  onQuayLai?(): void;
+}) {
   const router = useRouter();
   const { colorScheme } = useColorScheme();
   const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
@@ -17,7 +26,7 @@ export function DauMan({ tieuDe, phai }: { tieuDe: string; phai?: ReactNode }) {
         accessibilityRole="button"
         accessibilityLabel="Quay lại"
         hitSlop={8}
-        onPress={() => router.back()}
+        onPress={onQuayLai ?? (() => router.back())}
       >
         <Icon name="back" size={28} color={colors.text} />
       </Pressable>

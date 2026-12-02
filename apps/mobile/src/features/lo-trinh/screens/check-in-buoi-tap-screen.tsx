@@ -15,6 +15,7 @@ import { KhungThe } from '../components/khung-the';
 import { TrangThaiTai } from '../components/trang-thai-tai';
 import { useChonMotAnh } from '../hooks/use-chon-mot-anh';
 import { useFormCheckInBuoiTap, useLuuCheckIn, type FormCheckIn } from '../hooks/use-check-in';
+import { useHoiBoThayDoi } from '../hooks/use-hoi-bo-thay-doi';
 import type { KeHoachBuoiTap, TrangThaiBuoiTap } from '../types';
 
 /** Độ dài tối đa của ghi chú gửi PT (N6, cùng giới hạn với check-in bữa ăn). */
@@ -76,7 +77,6 @@ export function CheckInBuoiTapScreen(props: {
 }
 
 function FormBuoiTap({ du }: { du: FormCheckIn<KeHoachBuoiTap> }) {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { daGui, keHoach } = du;
@@ -94,11 +94,18 @@ function FormBuoiTap({ du }: { du: FormCheckIn<KeHoachBuoiTap> }) {
     xoa,
   } = useChonMotAnh(daGui?.anh[0]?.url, 'ảnh buổi tập');
 
+  // Đổi so với lúc mở form (mặc định "Đã tập", hoặc dữ liệu đã gửi khi sửa) thì thoát phải hỏi.
+  const coThayDoi =
+    trangThaiBuoi !== ((daGui?.ket_qua as TrangThaiBuoiTap | undefined) ?? 'da_tap') ||
+    ghiChu !== (daGui?.ghi_chu ?? '') ||
+    [...baiTapXong].sort().join('|') !== [...(daGui?.bai_tap_xong_ids ?? [])].sort().join('|') ||
+    anh !== daGui?.anh[0]?.url;
+  const { thoat, thoatSauKhiLuu } = useHoiBoThayDoi(coThayDoi);
+
   const doiTick = (id: string) =>
     setBaiTapXong((truoc) => (truoc.includes(id) ? truoc.filter((b) => b !== id) : [...truoc, id]));
 
   const gui = () => {
-    // TODO(ROUTE): hỏi bỏ thay đổi khi thoát lúc nhập dở (luong-man-hinh.md, HV-06: chưa có thiết kế).
     luu.mutate(
       {
         ketQua: trangThaiBuoi,
@@ -111,7 +118,7 @@ function FormBuoiTap({ du }: { du: FormCheckIn<KeHoachBuoiTap> }) {
           daDuyet: 'Đã lưu check-in buổi tập',
         },
       },
-      { onSuccess: () => router.back() },
+      { onSuccess: thoatSauKhiLuu },
     );
   };
 
@@ -127,7 +134,7 @@ function FormBuoiTap({ du }: { du: FormCheckIn<KeHoachBuoiTap> }) {
       <DauManCheckIn
         tieuDe={dangSua ? 'Sửa check-in buổi tập' : 'Check-in buổi tập'}
         phuDe={`Lộ trình: ${du.tenLoTrinh}`}
-        onQuayLai={() => router.back()}
+        onQuayLai={thoat}
       />
       <ScrollView
         className="flex-1"
