@@ -298,6 +298,25 @@ describe('HV-07a theo dõi cân nặng', () => {
     expect(screen.getByText('7,0 kg')).toBeTruthy();
   });
 
+  test.each([
+    ['giảm cân vượt đích', 70, 65, 63],
+    ['tăng cân vượt đích', 60, 70, 72],
+  ])('%s thì "Còn lại" về 0 chứ không dương', async (_ten, batDau, mucTieu, hienTai) => {
+    gaLap({
+      tienDo: () => ({
+        ...TIEN_DO,
+        can_nang_muc_tieu: { bat_dau: batDau, muc_tieu: mucTieu },
+        can_nang: [{ ghi_luc: '2026-11-02T00:00:00Z', tuan: 1, can_nang_kg: hienTai }],
+      }),
+    });
+    await veMan(<ChiTietCanNangScreen id="lt" />);
+    await cho();
+
+    expect(screen.getByText('Còn lại')).toBeTruthy();
+    // Chênh 2 kg so với đích nhưng đã vượt nên không còn gì để đi.
+    expect(screen.queryByText('2,0 kg')).toBeNull();
+  });
+
   test('chưa đặt mục tiêu thì so với lần cân đầu và không có ô mục tiêu', async () => {
     gaLap({ tienDo: () => ({ ...TIEN_DO, can_nang_muc_tieu: null }) });
     await veMan(<ChiTietCanNangScreen id="lt" />);
@@ -528,6 +547,19 @@ describe('thẻ PT-01', () => {
 
     expect(screen.getByText('Nhiệm vụ tiếp theo:')).toBeTruthy();
     expect(screen.getByText('Buổi tập Upper A (hôm nay, 17:30)')).toBeTruthy();
+  });
+
+  test('"Còn n ngày" tính theo ngày Việt Nam của thời điểm hiện tại, không theo múi giờ máy', async () => {
+    // 01:30 ngày 03/12 giờ Việt Nam, nhưng vẫn là 02/12 theo UTC.
+    const luc = new Date('2026-12-02T18:30:00Z');
+    await veMan(
+      <TheLoTrinhQuanLy
+        loTrinh={{ ...the({ ngay: homNayVietNam(), qua_han: false }), ngayKetThuc: '2026-12-05' }}
+        homNay={luc}
+      />,
+    );
+
+    expect(screen.getByText('Còn 2 ngày')).toBeTruthy();
   });
 
   test.each([

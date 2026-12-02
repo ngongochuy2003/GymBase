@@ -120,7 +120,7 @@ export function ChiTietCanNangScreen({ id }: { id?: string }) {
                 <OSoLieu
                   ngan
                   nhan="Còn lại"
-                  giaTri={`${soThapPhan(Math.round(Math.abs(mucTieu.den - cuoi.kg) * 10) / 10)} ${donVi}`}
+                  giaTri={`${soThapPhan(Math.round(Math.max(0, (mucTieu.den - cuoi.kg) * huong) * 10) / 10)} ${donVi}`}
                 />
               </View>
             ) : null}

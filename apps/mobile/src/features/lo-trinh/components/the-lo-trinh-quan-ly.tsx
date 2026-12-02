@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import type { LoaiNhiemVu, LoTrinhQuanLy } from '../types';
-import { soNgayConLai } from '../utils/ngay';
+import { docNgayIso, homNayVietNam, soNgayConLai } from '../utils/ngay';
 import { AnhDaiDien } from './anh-nguoi';
 import { NhanTrangThai, NhanTuTao, NutMenu, ThanhTienDo } from './thanh-phan-nho';
 
@@ -42,7 +42,8 @@ function NhomAvatar({ nguoi }: { nguoi: LoTrinhQuanLy['nguoiThamGia'] }) {
 export function TheLoTrinhQuanLy({ loTrinh, homNay }: { loTrinh: LoTrinhQuanLy; homNay: Date }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const conLai = soNgayConLai(loTrinh.ngayKetThuc, homNay);
+  // Hôm nay theo giờ Việt Nam như server, dù máy đặt múi giờ khác (adr.md, N66).
+  const conLai = soNgayConLai(loTrinh.ngayKetThuc, docNgayIso(homNayVietNam(homNay)));
   const dangChay = loTrinh.trangThai === 'dang_hoat_dong';
   const sapHet = dangChay && conLai >= 0 && conLai <= NGUONG_SAP_HET_NGAY;
   const nhom = loTrinh.loai === 'nhom';
