@@ -81,20 +81,24 @@ public sealed class LoTrinhThongBaoService(
         $"dong_lo_trinh:{loTrinh.Id}")));
 
     /// <summary>
-    /// Báo lộ trình đã đóng (tay hay hết hạn) cho người vừa chuyển sang đã kết thúc, trừ chính người đóng. Mỗi lộ trình một
-    /// dòng, không gộp. Không ghi lý do: đó là chữ tự do, có thể có chuyện sức khỏe, mà thông báo hiện cả trên màn hình khóa.
+    /// Báo lộ trình đã đóng (tay hay hết hạn) cho người vừa chuyển sang đã kết thúc và người có lời mời vừa bị hủy, trừ chính
+    /// người đóng. Mỗi lộ trình một dòng, không gộp. Không ghi lý do: đó là chữ tự do, có thể có chuyện sức khỏe, mà thông báo hiện cả trên màn hình khóa.
     /// </summary>
     public async Task BLBaoDongAsync(lo_trinh loTrinh, IReadOnlyCollection<lo_trinh_thanh_vien> thanhVien)
     {
         var ketQua = loTrinh.trang_thai == TrangThaiLoTrinh.hoan_thanh ? "hoàn thành" : "thất bại";
         foreach (var nguoi in thanhVien.Where(
-            t => t.trang_thai == TrangThaiThanhVien.da_ket_thuc && t.hoc_vien_id != loTrinh.nguoi_dong_id))
+            t => t.trang_thai is TrangThaiThanhVien.da_ket_thuc or TrangThaiThanhVien.da_huy
+                && t.hoc_vien_id != loTrinh.nguoi_dong_id))
         {
+            var noiDung = nguoi.trang_thai == TrangThaiThanhVien.da_huy
+                ? $"Lộ trình \"{loTrinh.ten_lo_trinh}\" đã đóng nên lời mời tham gia không còn hiệu lực."
+                : $"Lộ trình \"{loTrinh.ten_lo_trinh}\" đã đóng với kết quả {ketQua}.";
             await GuiAsync(loTrinh, () => Task.FromResult(new TaoThongBaoRequest(
                 nguoi.hoc_vien_id,
                 nameof(LoaiThongBao.cap_nhat_lo_trinh),
                 "Lộ trình đã đóng",
-                $"Lộ trình \"{loTrinh.ten_lo_trinh}\" đã đóng với kết quả {ketQua}.",
+                noiDung,
                 LoaiDoiTuong,
                 loTrinh.Id,
                 $"dong_lo_trinh:{loTrinh.Id}")));

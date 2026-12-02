@@ -87,6 +87,10 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
             }
 
             // Hủy lời mời trước: ai chấp nhận chen vào giữa hai lệnh thì lệnh sau vẫn chuyển họ sang đã kết thúc.
+            var loiMoiIds = await db.Set<lo_trinh_thanh_vien>()
+                .Where(t => t.lo_trinh_id == loTrinh.Id && t.trang_thai == TrangThaiThanhVien.cho_chap_nhan)
+                .Select(t => t.Id)
+                .ToListAsync(cancellationToken);
             await db.Set<lo_trinh_thanh_vien>()
                 .Where(t => t.lo_trinh_id == loTrinh.Id && t.trang_thai == TrangThaiThanhVien.cho_chap_nhan)
                 .ExecuteUpdateAsync(
@@ -106,7 +110,9 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
                     cancellationToken);
             var daKetThuc = await db.Set<lo_trinh_thanh_vien>()
                 .AsNoTracking()
-                .Where(t => t.lo_trinh_id == loTrinh.Id && t.trang_thai == TrangThaiThanhVien.da_ket_thuc)
+                .Where(t => t.lo_trinh_id == loTrinh.Id
+                    && (t.trang_thai == TrangThaiThanhVien.da_ket_thuc
+                        || (t.trang_thai == TrangThaiThanhVien.da_huy && loiMoiIds.Contains(t.Id))))
                 .OrderBy(t => t.ngay_moi)
                 .ThenBy(t => t.Id)
                 .ToListAsync(cancellationToken);

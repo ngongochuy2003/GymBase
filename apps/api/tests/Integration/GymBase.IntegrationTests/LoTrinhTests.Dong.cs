@@ -122,7 +122,7 @@ public sealed partial class LoTrinhTests
     }
 
     [Fact]
-    public async Task Dong_thi_nguoi_dang_tham_gia_duoc_bao_loi_moi_bi_huy_va_nguoi_dong_thi_khong()
+    public async Task Dong_thi_nguoi_tham_gia_va_nguoi_co_loi_moi_bi_huy_duoc_bao_con_nguoi_dong_thi_khong()
     {
         var id = await TaoId(_pt, _hocVien, _hocVien2);
         await TraLoi(_hocVien, id, "tham-gia");
@@ -136,7 +136,11 @@ public sealed partial class LoTrinhTests
         Assert.Contains("thất bại", thongBao.noi_dung);
         // Lý do là chữ tự do, có thể có chuyện sức khỏe nên không đưa lên màn hình khóa.
         Assert.DoesNotContain("Chấn thương", thongBao.noi_dung);
-        Assert.Empty(ThongBaoDong(_hocVien2));
+        // Người có lời mời đang chờ bị hủy cũng được báo, bằng câu nói về lời mời và không kèm lý do.
+        var loiMoiHuy = Assert.Single(ThongBaoDong(_hocVien2));
+        Assert.Equal(id, loiMoiHuy.doi_tuong_id);
+        Assert.Contains("lời mời", loiMoiHuy.noi_dung);
+        Assert.DoesNotContain("Chấn thương", loiMoiHuy.noi_dung);
         Assert.Empty(ThongBaoDong(_pt));
     }
 
@@ -207,7 +211,7 @@ public sealed partial class LoTrinhTests
         Assert.Equal(TrangThaiThanhVien.da_ket_thuc, ThanhVienCua(id, _hocVien).trang_thai);
         Assert.Equal(TrangThaiThanhVien.da_huy, ThanhVienCua(id, _hocVien2).trang_thai);
         Assert.Equal(id, Assert.Single(ThongBaoDong(_hocVien)).doi_tuong_id);
-        Assert.Empty(ThongBaoDong(_hocVien2));
+        Assert.Equal(id, Assert.Single(ThongBaoDong(_hocVien2)).doi_tuong_id);
     }
 
     [Fact]

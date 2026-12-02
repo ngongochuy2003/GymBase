@@ -68,10 +68,12 @@ public sealed class InMemoryLoTrinhRepository(
             return Task.FromResult<IReadOnlyList<lo_trinh_thanh_vien>?>(null);
         }
 
+        var vuaHuy = new HashSet<Guid>();
         foreach (var nguoi in thanhViens.All().Where(t => t.lo_trinh_id == loTrinh.Id))
         {
             if (nguoi.trang_thai == TrangThaiThanhVien.cho_chap_nhan)
             {
+                vuaHuy.Add(nguoi.Id);
                 nguoi.trang_thai = TrangThaiThanhVien.da_huy;
             }
             else if (nguoi.trang_thai == TrangThaiThanhVien.tham_gia)
@@ -88,7 +90,9 @@ public sealed class InMemoryLoTrinhRepository(
         }
 
         return Task.FromResult<IReadOnlyList<lo_trinh_thanh_vien>?>(thanhViens.All()
-            .Where(t => t.lo_trinh_id == loTrinh.Id && t.trang_thai == TrangThaiThanhVien.da_ket_thuc)
+            .Where(t => t.lo_trinh_id == loTrinh.Id
+                && (t.trang_thai == TrangThaiThanhVien.da_ket_thuc
+                    || (t.trang_thai == TrangThaiThanhVien.da_huy && vuaHuy.Contains(t.Id))))
             .OrderBy(t => t.ngay_moi)
             .ThenBy(t => t.Id)
             .ToList());

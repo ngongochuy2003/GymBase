@@ -28,7 +28,7 @@ public interface ILoTrinhRepository
     /// <summary>
     /// Trong một transaction: ghi việc đóng lộ trình (trạng thái, lý do, người và lúc đóng), chuyển lời mời đang chờ sang đã
     /// hủy và thành viên đang tham gia sang đã kết thúc (từ lúc đóng). Chỉ ghi khi lộ trình còn đang hoạt động; null là
-    /// không ghi gì. Trả các thành viên đã kết thúc, đọc trong cùng transaction: đọc lỗi thì việc đóng cũng không được ghi,
+    /// không ghi gì. Trả các thành viên đã kết thúc và các lời mời vừa bị hủy (cần báo), đọc trong cùng transaction: đọc lỗi thì việc đóng cũng không được ghi,
     /// nên không có chuyện đã đóng mà mất người cần báo.
     /// </summary>
     Task<IReadOnlyList<lo_trinh_thanh_vien>?> DLUpdateDongAsync(lo_trinh loTrinh, CancellationToken cancellationToken);
