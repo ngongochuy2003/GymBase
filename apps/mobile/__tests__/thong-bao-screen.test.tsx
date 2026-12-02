@@ -6,6 +6,10 @@ import { thongBaoApi } from '@/shared/notifications';
 import { ThemeProvider } from '@/shared/theme/theme';
 import type { HopThuDto, ThongBaoDto } from '@/shared/notifications';
 
+// Màn thông báo kéo theo public API của lo-trinh (tra cứu điều hướng), mà module đó dùng reanimated; trong test dùng bản giả.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
+
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({

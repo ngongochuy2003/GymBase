@@ -1,6 +1,6 @@
 import { Redirect, Stack } from 'expo-router';
 import { useSession } from '@/core/auth/session';
-import { NhacGioSync } from '@/features/lo-trinh';
+import { NhacGioSync, traCuuDieuHuongLoTrinh } from '@/features/lo-trinh';
 import { ProfileDraftProvider } from '@/features/profile';
 import { LoadingState, Screen } from '@/shared/components/ui';
 import { ThongBaoSync } from '@/shared/notifications';
@@ -10,7 +10,7 @@ import { useTheme } from '@/shared/theme/theme';
  * Nhóm đã đăng nhập: các màn chưa vào app (onboarding, thiết lập hồ sơ) là màn riêng trong Stack, phủ kín màn hình và không có thanh tab.
  */
 export default function ProtectedLayout() {
-  const { status } = useSession();
+  const { status, user } = useSession();
   const { colors } = useTheme();
 
   if (status === 'loading') {
@@ -28,7 +28,7 @@ export default function ProtectedLayout() {
   // Bản nháp thiết lập hồ sơ sống cùng nhóm đã đăng nhập: đăng xuất thì layout gỡ ra và bản nháp mất theo.
   return (
     <ProfileDraftProvider>
-      <ThongBaoSync />
+      <ThongBaoSync traCuu={traCuuDieuHuongLoTrinh(user?.id)} />
       <NhacGioSync />
       <Stack
         screenOptions={{

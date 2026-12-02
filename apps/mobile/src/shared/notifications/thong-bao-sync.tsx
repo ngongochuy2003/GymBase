@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { duongDanCuaThongBao } from './dieu-huong';
+import { duongDanCuaThongBaoAsync, thongBaoTuPhanHoi, type TraCuuDieuHuong } from './dieu-huong';
 import { THONG_BAO_QUERY_KEY } from './hooks';
 import { gopLanGoi } from './gop-lan-goi';
 import { layNotificationAdapter } from './notification-adapter';
@@ -13,11 +13,16 @@ import { dongBoThietBiAsync } from './thiet-bi';
  * Giữ thông báo chạy khi đã đăng nhập; không vẽ gì. Mount trong nhóm đã đăng nhập, nên đăng xuất thì tự gỡ.
  * - Vào app: tạo kênh, xin quyền, đăng ký thiết bị và token.
  * - Quay lại foreground: đăng ký lại và tải lại hộp thư (push chỉ là cái chuông, hộp thư mới là nguồn sự thật).
- * - Token đổi: đăng ký lại. Nhận push hoặc bấm vào push: tải lại hộp thư, bấm thì mở màn tương ứng.
+ * - Token đổi: đăng ký lại. Nhận push hoặc bấm vào push: tải lại hộp thư, bấm thì mở màn của đối tượng push trỏ tới.
  */
-export function ThongBaoSync() {
+export function ThongBaoSync({ traCuu }: { traCuu?: Partial<TraCuuDieuHuong> } = {}) {
   const client = useQueryClient();
   const router = useRouter();
+  // Giữ trong ref để đổi tra cứu (ví dụ đổi người dùng) không làm effect chạy lại và đăng ký thiết bị lần nữa.
+  const traCuuRef = useRef(traCuu);
+  useEffect(() => {
+    traCuuRef.current = traCuu;
+  });
 
   useEffect(() => {
     let dangChay = true;
@@ -51,9 +56,11 @@ export function ThongBaoSync() {
           }),
           adapter.addNotificationReceivedListener(lamMoi),
           // TODO(THONGBAO): bấm push khi app đã bị tắt hẳn chưa mở màn tương ứng; thêm useLastNotificationResponse.
-          adapter.addNotificationResponseReceivedListener(() => {
+          adapter.addNotificationResponseReceivedListener((phanHoi) => {
             lamMoi();
-            router.push(duongDanCuaThongBao());
+            void duongDanCuaThongBaoAsync(thongBaoTuPhanHoi(phanHoi), traCuuRef.current).then(
+              (href) => router.push(href),
+            );
           }),
         ]
       : [];

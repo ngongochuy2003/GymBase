@@ -1,5 +1,6 @@
 export { LoTrinhScreen } from './screens/lo-trinh-screen';
 export { NhacGioSync } from './components/nhac-gio-sync';
+export { traCuuDieuHuongLoTrinh } from './utils/dieu-huong-thong-bao';
 export { TaoLoTrinhScreen } from './screens/tao-lo-trinh-screen';
 export { SuaKeHoachScreen } from './screens/sua-ke-hoach-screen';
 export { DatBuaAnScreen } from './screens/dat-bua-an-screen';

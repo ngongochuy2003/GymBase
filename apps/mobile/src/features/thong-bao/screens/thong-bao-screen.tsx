@@ -5,9 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { toApiError } from '@/core/api/api-error';
+import { useOptionalSession } from '@/core/auth/session';
+import { traCuuDieuHuongLoTrinh } from '@/features/lo-trinh';
 import { Icon } from '@/shared/icons';
 import {
-  duongDanCuaThongBao,
+  duongDanCuaThongBaoAsync,
   useDanhDauDaDoc,
   useDanhDauTatCaDaDoc,
   useHopThu,
@@ -34,12 +36,13 @@ export function ThongBaoScreen() {
     else router.navigate('/home');
   }, [router]);
 
+  const nguoiDungId = useOptionalSession()?.user?.id;
   const handlePress = useCallback(
-    (thongBao: ThongBaoDto) => {
+    async (thongBao: ThongBaoDto) => {
       if (!thongBao.da_doc) danhDauDaDoc(thongBao.id);
-      router.push(duongDanCuaThongBao(thongBao));
+      router.push(await duongDanCuaThongBaoAsync(thongBao, traCuuDieuHuongLoTrinh(nguoiDungId)));
     },
-    [danhDauDaDoc, router],
+    [danhDauDaDoc, router, nguoiDungId],
   );
 
   const handleEndReached = useCallback(() => {
@@ -49,7 +52,12 @@ export function ThongBaoScreen() {
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <View className="flex-row items-center gap-2 px-4 py-2">
-        <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" hitSlop={8} onPress={handleBack}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại"
+          hitSlop={8}
+          onPress={handleBack}
+        >
           <Icon name="back" size={28} color={colors.text} />
         </Pressable>
         <Text variant="large" className="flex-1">

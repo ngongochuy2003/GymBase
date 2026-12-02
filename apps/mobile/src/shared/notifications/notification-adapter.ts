@@ -14,6 +14,11 @@ export interface ScheduledNotification {
   content: { data?: Record<string, unknown> | null };
 }
 
+/** Lần người dùng bấm vào một thông báo; chỉ phần app đọc: dữ liệu kèm theo (push của server có `loai_thong_bao`, `loai_doi_tuong`, `doi_tuong_id`). */
+export interface PhanHoiThongBao {
+  notification?: { request?: { content?: { data?: Record<string, unknown> | null } } };
+}
+
 /** Phần của `expo-notifications` mà app dùng. Tách ra để test bằng bản giả và để web, Jest không cần module native. */
 export interface NotificationAdapter {
   setNotificationHandler(handler: Record<string, unknown> | null): void;
@@ -23,7 +28,9 @@ export interface NotificationAdapter {
   getDevicePushTokenAsync(): Promise<{ type: string; data: unknown }>;
   addPushTokenListener(listener: (token: { data: unknown }) => void): NotificationSubscription;
   addNotificationReceivedListener(listener: () => void): NotificationSubscription;
-  addNotificationResponseReceivedListener(listener: () => void): NotificationSubscription;
+  addNotificationResponseReceivedListener(
+    listener: (phanHoi: PhanHoiThongBao) => void,
+  ): NotificationSubscription;
   scheduleNotificationAsync(request: Record<string, unknown>): Promise<string>;
   getAllScheduledNotificationsAsync(): Promise<ScheduledNotification[]>;
   cancelScheduledNotificationAsync(identifier: string): Promise<void>;
