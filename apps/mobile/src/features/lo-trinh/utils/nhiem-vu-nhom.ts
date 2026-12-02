@@ -9,16 +9,16 @@ export function thanhVienDangThamGia(thanhVien: readonly ThanhVienLoTrinh[]): Th
 }
 
 /**
- * Số người nhận thông báo khi đóng lộ trình: thành viên đang tham gia và người có lời mời đang chờ. Lộ trình tự tạo thì không
- * ai, vì người duy nhất là người đóng.
+ * Số người nhận thông báo khi đóng lộ trình: thành viên đang tham gia và người có lời mời đang chờ, trừ chính người đóng.
+ * Lộ trình tự tạo chỉ có người đóng nên ra 0; còn người khác thì vẫn được tính.
  */
 export function soNguoiDuocBaoKhiDong(
   thanhVien: readonly ThanhVienLoTrinh[],
-  tuTao: boolean,
+  nguoiDongId?: string,
 ): number {
-  return tuTao
-    ? 0
-    : thanhVien.filter((t) => t.thamGia === 'tham_gia' || t.thamGia === 'cho_chap_nhan').length;
+  return thanhVien.filter(
+    (t) => (t.thamGia === 'tham_gia' || t.thamGia === 'cho_chap_nhan') && t.id !== nguoiDongId,
+  ).length;
 }
 
 /** Thành viên đã từng tham gia nên có tiến độ để xem, kể cả sau khi lộ trình đóng. */

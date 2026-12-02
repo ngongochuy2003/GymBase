@@ -139,7 +139,10 @@ describe('GhiCanNangScreen (HV-08a)', () => {
 
   test('xóa ảnh đã ghi rồi cập nhật thì gửi không kèm ảnh', async () => {
     const put = gaLapChiSo({
-      hom_nay: lanGhi({ can_nang_kg: 66.8, anh: { tep_tin_id: 'tep-cu', url: 'https://x/cu.jpg' } }),
+      hom_nay: lanGhi({
+        can_nang_kg: 66.8,
+        anh: { tep_tin_id: 'tep-cu', url: 'https://x/cu.jpg' },
+      }),
     });
     await veForm();
     await bam('Xóa ảnh');
@@ -208,6 +211,12 @@ describe('GhiCanNangScreen (HV-08a)', () => {
       anh_tep_tin_id: 'tep-cu',
       che_do_xem_anh: 'rieng_tu',
     });
+  });
+
+  test('báo cân nặng cũng cập nhật hồ sơ và hiện theo chế độ công khai chỉ số', async () => {
+    gaLapChiSo();
+    await veForm();
+    expect(screen.getByText(/cập nhật cân nặng ở hồ sơ.*công khai chỉ số/)).toBeTruthy();
   });
 
   test('số ngoài khoảng thì báo lỗi, không gửi', async () => {

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/core/api/api-error';
+import { useSession } from '@/core/auth/session';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
@@ -71,6 +72,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const { user } = useSession();
   const { duLieu: chiTiet, hangCho, dangTai, loi, thuLai } = useChiTietQuanLyApi(id);
   const [tab, setTab] = useState<Tab>('hom_nay');
   const [moMenu, setMoMenu] = useState(false);
@@ -232,7 +234,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
           <HopThoaiDongLoTrinh
             hien={moDong}
             tenLoTrinh={chiTiet.loTrinh.ten}
-            soDuocBao={soNguoiDuocBaoKhiDong(chiTiet.thanhVien, chiTiet.loTrinh.tuTao ?? false)}
+            soDuocBao={soNguoiDuocBaoKhiDong(chiTiet.thanhVien, user?.id)}
             dangGui={dongLoTrinh.isPending}
             loi={dongLoTrinh.error?.message}
             onHuy={() => {

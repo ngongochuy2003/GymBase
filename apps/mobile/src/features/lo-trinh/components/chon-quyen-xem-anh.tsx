@@ -1,8 +1,9 @@
+import { useColorScheme } from 'nativewind';
 import { Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
-import { useTheme } from '@/shared/theme/theme';
+import { palette } from '@/shared/theme/palette';
 import type { QuyenXemAnh } from '../types';
 import { QUYEN_XEM } from '../utils/quyen-xem';
 import { KhungThe } from './khung-the';
@@ -15,7 +16,8 @@ export function ChonQuyenXemAnh({
   gia: QuyenXemAnh;
   onDoi(gia: QuyenXemAnh): void;
 }) {
-  const { colors } = useTheme();
+  const { colorScheme } = useColorScheme();
+  const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
   const lua = QUYEN_XEM.find((q) => q.gia === gia);
   return (
     <KhungThe icon="lock" tieuDe="Ai xem được ảnh">

@@ -260,7 +260,8 @@ function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto
 
         <GiaiThichPt
           tieuDe="PT xem trong tiến độ"
-          noiDung="Cân nặng được ghi thẳng vào tiến độ của bạn, không cần PT duyệt. Ảnh cân nặng chỉ PT xem khi bạn chọn Cho PT xem."
+          // TODO(ROUTE): dòng giải thích hồ sơ và công khai chỉ số chưa có trong bản thiết kế HV-08a.
+          noiDung="Cân nặng được ghi thẳng vào tiến độ của bạn, không cần PT duyệt. Ảnh cân nặng chỉ PT xem khi bạn chọn Cho PT xem. Lần ghi này cũng cập nhật cân nặng ở hồ sơ; nếu bạn bật công khai chỉ số, cân nặng này hiện theo hồ sơ."
         />
       </ScrollView>
     </KeyboardAvoidingView>

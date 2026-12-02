@@ -225,11 +225,19 @@ describe('hộp xác nhận đóng nói đúng người được báo', () => {
       </AppProviders>,
     );
 
-  test('đếm người đang tham gia và người có lời mời chờ; lộ trình tự tạo thì không ai', () => {
+  test('đếm người đang tham gia và người có lời mời chờ, trừ người đóng', () => {
     const nhom = [TV('a'), TV('b', 'cho_chap_nhan'), TV('c', 'cham_dut'), TV('d', 'tu_choi')];
-    expect(soNguoiDuocBaoKhiDong(nhom, false)).toBe(2);
-    expect(soNguoiDuocBaoKhiDong([TV('a')], true)).toBe(0);
-    expect(soNguoiDuocBaoKhiDong([TV('c', 'cham_dut')], false)).toBe(0);
+    expect(soNguoiDuocBaoKhiDong(nhom, 'pt')).toBe(2);
+    expect(soNguoiDuocBaoKhiDong([TV('c', 'cham_dut')], 'pt')).toBe(0);
+  });
+
+  test('lộ trình tự tạo: người đóng cũng là thành viên duy nhất nên không ai được báo', () => {
+    expect(soNguoiDuocBaoKhiDong([TV('toi')], 'toi')).toBe(0);
+  });
+
+  test('lộ trình tự tạo mà vẫn có người khác tham gia hoặc được mời thì họ được báo', () => {
+    const lo = [TV('toi'), TV('khac'), TV('moi', 'cho_chap_nhan')];
+    expect(soNguoiDuocBaoKhiDong(lo, 'toi')).toBe(2);
   });
 
   test('một người được báo thì nói học viên sẽ nhận thông báo', async () => {
