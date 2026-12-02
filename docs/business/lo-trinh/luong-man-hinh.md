@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** 22997d6
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** 375371b
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -121,7 +121,8 @@ chuyển vào HV-02. Học viên có thể có nhiều lộ trình từ nhiều 
 | --- | --- |
 | Lời mời tham gia (N23) | Mỗi lời mời đang chờ là một thẻ: ảnh, tên lộ trình, tên PT, thời gian, nút "Xem chi tiết". Nằm trên các lộ trình đang thực hiện |
 | Lộ trình đang thực hiện | Thẻ gọn: ảnh bìa (API trả `anh_bia_url`, chưa có ảnh thì hiện chữ cái đầu của tên), tên, PT, ngày bắt đầu đến ngày kết thúc (số tuần), "Tuần x / y", thanh và % tiến độ |
-| Nhiệm vụ hôm nay | Của lộ trình đang thực hiện đầu tiên: ngày, "x/y hoàn thành"; mỗi dòng có biểu tượng, tên, mô tả, nút "Check-in ngay" (bữa ăn, buổi tập) hoặc "Ghi ngay" (cân nặng, ảnh) khi đến giờ, dấu tick khi đã xong, dấu chéo khi không hoàn thành |
+| Nhiệm vụ hôm nay | Của lộ trình đang thực hiện đầu tiên, **chỉ bữa ăn và buổi tập**: ngày, "x/y hoàn thành" (chỉ đếm hai loại này); mỗi dòng có biểu tượng, tên, mô tả, nút "Check-in ngay" khi đến giờ, dấu tick khi đã xong, dấu chéo khi không hoàn thành |
+| Theo dõi định kỳ | Cân nặng và ảnh cơ thể của hôm nay, tách khỏi "Nhiệm vụ hôm nay" vì lặp theo tuần chứ không phải việc ăn tập hằng ngày. Khối riêng ngay dưới, không tính vào "x/y hoàn thành"; mỗi dòng có nút "Ghi ngay" khi đến giờ, dấu tick khi đã ghi |
 | Đã kết thúc (n) | Thẻ gọn như trên, thay "Tuần x / y" bằng nhãn Hoàn thành hoặc Thất bại, kèm dòng "Lý do đóng: …" (chữ mới, chờ thiết kế). API trả lý do cho mọi thành viên của lộ trình; thông báo đóng thì không chứa lý do |
 
 | Thao tác | Đích |
@@ -137,7 +138,7 @@ chuyển vào HV-02. Học viên có thể có nhiều lộ trình từ nhiều 
 | Chuyển sub-tab "Lộ trình tôi quản lý" | PT-01 |
 
 Trạng thái trống: "Chưa có lộ trình đang thực hiện" kèm lời giải thích lộ trình sẽ hiện khi học viên chấp nhận lời mời. Chưa có:
-gộp nhiệm vụ hôm nay của nhiều lộ trình (khối chỉ lấy lộ trình đầu tiên); lối vào HV-09. Khối "Nhiệm vụ hôm nay" ẩn khi hôm nay không có nhiệm vụ, và tải lại mỗi phút để khung đóng mở kịp; dòng bỏ lỡ là dấu chéo, không bấm được.
+gộp nhiệm vụ hôm nay của nhiều lộ trình (khối chỉ lấy lộ trình đầu tiên); lối vào HV-09. Mỗi khối ("Nhiệm vụ hôm nay", "Theo dõi định kỳ") ẩn khi hôm nay không có dòng nào của loại đó, và tải lại mỗi phút để khung đóng mở kịp; dòng bỏ lỡ là dấu chéo, không bấm được.
 
 ### HV-01a Chi tiết lời mời (N23, chưa có thiết kế chính thức)
 
@@ -232,7 +233,7 @@ Khi mở từ "Chỉnh sửa check-in": form điền sẵn dữ liệu đã gử
 - Ô kết quả lớn: Đã ăn hoặc Bỏ bữa; Đã tập, Tập một phần hoặc Nghỉ tập (xanh, cam, đỏ theo kết quả). Chưa duyệt thì thêm dòng "Đang chờ PT duyệt" hoặc "PT yêu cầu bổ sung".
 - Thẻ kế hoạch bữa hoặc buổi tập (buổi tập có danh sách bài, bài nào đã tick, "Xem hướng dẫn" ở bài có link).
 - Ảnh đã gửi (hoặc "Bạn không gửi ảnh nào"), ghi chú của học viên (hoặc "Bạn không ghi chú gì").
-- Khối "Đánh giá từ PT" khi đã duyệt, hoặc "Yêu cầu bổ sung từ PT" khi PT yêu cầu bổ sung: tên PT, giờ, nội dung.
+- Khối "Đánh giá từ PT" khi đã duyệt, hoặc "Yêu cầu bổ sung từ PT" khi PT yêu cầu bổ sung: tên PT, giờ, nội dung. PT duyệt mà không nhập nhận xét (tùy chọn) thì thay nội dung bằng dòng chữ nghiêng, mờ "(PT không để lại nhận xét)", không vẽ bong bóng rỗng.
 - Nút "Chỉnh sửa check-in" và "Nhắn PT".
 
 Ba trạng thái (N13; PT mở lại bản đã duyệt đang tạm hoãn, nên câu "nhắn PT để mở lại" chưa làm được):
