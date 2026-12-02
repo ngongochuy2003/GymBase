@@ -21,7 +21,8 @@ public sealed class LoTrinhController(
     NhiemVuService nhiemVuService,
     CheckInService checkInService,
     ChiSoService chiSoService,
-    TienDoService tienDoService) : BaseApiController
+    TienDoService tienDoService,
+    HoatDongLoTrinhService hoatDongService) : BaseApiController
 {
     [HttpGet("nhap")]
     public async Task<ActionResult<LoTrinhNhapDto>> XemNhap(CancellationToken cancellationToken) =>
@@ -146,6 +147,12 @@ public sealed class LoTrinhController(
         CancellationToken cancellationToken) =>
         Ok(await tienDoService.BLLayLichSuCheckInAsync(
             id, hocVienId, new LichSuCheckInLocDto(loai, ketQua, trangThai), request, cancellationToken));
+
+    /// <summary>Hoạt động gần đây của lộ trình, chỉ người quản lý xem; <c>page</c>, <c>page_size</c> phân trang.</summary>
+    [HttpGet("{id:guid}/hoat-dong")]
+    public async Task<ActionResult<TrangHoatDongLoTrinhDto>> LayHoatDong(
+        Guid id, [FromQuery] PagingRequest request, CancellationToken cancellationToken) =>
+        Ok(await hoatDongService.BLLayHoatDongAsync(id, request, cancellationToken));
 
     [HttpGet("{id:guid}/ke-hoach")]
     public async Task<ActionResult<KeHoachDto>> XemKeHoach(Guid id, CancellationToken cancellationToken) =>
