@@ -27,7 +27,13 @@ export function ThongBaoSync() {
       void client.invalidateQueries({ queryKey: ['lo-trinh'] });
     };
     // Các lần đồng bộ đến chồng nhau (vào app, foreground, token đổi) được gộp, tránh nhiều request đăng ký cùng lúc.
-    const dongBoMotLan = gopLanGoi(() => dongBoThietBiAsync());
+    // Token đã gửi lên server. `getDevicePushTokenAsync` của expo-notifications tự phát sự kiện token đổi mỗi lần lấy token,
+    // nên nếu listener đồng bộ vô điều kiện thì đồng bộ → lấy token → sự kiện → đồng bộ... lặp vô hạn (spam PUT /thiet-bi).
+    let tokenDaGui: string | null = null;
+    const dongBoMotLan = gopLanGoi(async () => {
+      const kq = await dongBoThietBiAsync();
+      tokenDaGui = kq.token;
+    });
     const dongBo = () => void dongBoMotLan();
 
     void (async () => {
@@ -39,7 +45,10 @@ export function ThongBaoSync() {
     const adapter = Platform.OS === 'web' ? null : layNotificationAdapter();
     const dangKy = adapter
       ? [
-          adapter.addPushTokenListener(dongBo),
+          adapter.addPushTokenListener((token) => {
+            if (typeof token?.data === 'string' && token.data === tokenDaGui) return;
+            dongBo();
+          }),
           adapter.addNotificationReceivedListener(lamMoi),
           // TODO(THONGBAO): bấm push khi app đã bị tắt hẳn chưa mở màn tương ứng; thêm useLastNotificationResponse.
           adapter.addNotificationResponseReceivedListener(() => {

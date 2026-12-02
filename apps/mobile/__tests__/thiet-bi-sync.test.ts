@@ -36,7 +36,7 @@ describe('dongBoThietBiAsync', () => {
 
     const ketQua = await dongBoThietBiAsync({ adapter, api: server, layMa, layMuiGio, os: 'android' });
 
-    expect(ketQua).toEqual({ daDangKy: true, coToken: true });
+    expect(ketQua).toMatchObject({ daDangKy: true, coToken: true });
     expect(server.dangKy).toHaveBeenCalledWith({
       ma_thiet_bi: 'gb-may-1',
       nen_tang: 'android',
@@ -51,7 +51,7 @@ describe('dongBoThietBiAsync', () => {
 
     const ketQua = await dongBoThietBiAsync({ adapter, api: server, layMa, layMuiGio, os: 'ios' });
 
-    expect(ketQua).toEqual({ daDangKy: true, coToken: false });
+    expect(ketQua).toMatchObject({ daDangKy: true, coToken: false });
     expect(adapter.getDevicePushTokenAsync).not.toHaveBeenCalled();
     expect(server.dangKy).toHaveBeenCalledWith(expect.objectContaining({ nen_tang: 'ios', push_token: null }));
   });
@@ -64,7 +64,7 @@ describe('dongBoThietBiAsync', () => {
 
     const ketQua = await dongBoThietBiAsync({ adapter, api: server, layMa, layMuiGio, os: 'android' });
 
-    expect(ketQua).toEqual({ daDangKy: true, coToken: false });
+    expect(ketQua).toMatchObject({ daDangKy: true, coToken: false });
     expect(server.dangKy).toHaveBeenCalledWith(expect.objectContaining({ push_token: null }));
   });
 
@@ -90,7 +90,7 @@ describe('dongBoThietBiAsync', () => {
 
     const ketQua = await dongBoThietBiAsync({ api: server, layMa, os: 'web' });
 
-    expect(ketQua).toEqual({ daDangKy: false, coToken: false });
+    expect(ketQua).toMatchObject({ daDangKy: false, coToken: false });
     expect(server.dangKy).not.toHaveBeenCalled();
   });
 
