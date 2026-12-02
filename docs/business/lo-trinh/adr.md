@@ -375,7 +375,7 @@ bảo làm luôn mà chưa trả lời các câu hỏi đi kèm, nên những ch
 - **Yêu cầu:** ở chi tiết lộ trình, bấm các thông số thì mở màn xem lịch sử check-in.
 - **Chốt:** học viên bấm "Buổi tập hoàn thành" hoặc "Bữa ăn đã check" mở màn Lịch sử check-in lọc sẵn theo loại, gồm cả bữa,
   buổi bỏ lỡ, nhóm theo ngày; bấm một check-in để xem chi tiết. PT bấm hai ô đó ở tab Tiến độ của PT-03 thì sang tab Check-in
-  lọc sẵn theo loại. Ô "Tuân thủ kế hoạch" **chưa làm**.
+  lọc sẵn theo loại. Ô "Tuân thủ kế hoạch" (cập nhật 02/12/2026): bấm mở lịch sử check-in không lọc loại, vì ô tính cả bữa ăn và buổi tập; PT bấm thì sang tab Check-in, không lọc.
 
 ### N43. PT duyệt nhanh check-in
 

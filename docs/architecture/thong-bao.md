@@ -1,6 +1,6 @@
 # Thông báo: thiết kế chi tiết
 
-> **Ngày viết:** 25/11/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, `FcmPushSender`, nhắc ăn và nhắc tập đặt lịch trên máy, màn thông báo và chuông ở header); chưa làm: thử `FcmPushSender` với Firebase thật, cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được, nút bấm push mở đúng màn khi app đã tắt hẳn, iOS, transaction chung với nghiệp vụ sinh thông báo, dọn dòng `thong_bao` cũ · **Cập nhật:** 02/12/2026 · **Đối chiếu code:** cf59761
+> **Ngày viết:** 25/11/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, `FcmPushSender`, nhắc ăn, nhắc tập, nhắc cân nặng và ảnh cơ thể đặt lịch trên máy, màn thông báo và chuông ở header); chưa làm: thử `FcmPushSender` với Firebase thật, cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được, iOS, transaction chung với nghiệp vụ sinh thông báo, dọn dòng `thong_bao` cũ · **Cập nhật:** 02/12/2026 · **Đối chiếu code:** 2de123b
 
 Quyết định và lý do: [ADR-2](../adr/0002-thong-bao-day-bang-fcm-truc-tiep-outbox.md). Tài liệu này mô tả cách làm. Cách thiết lập Firebase,
 chạy thử và xử lý sự cố: [thong-bao-fcm.md](../onboarding/thong-bao-fcm.md). Bảng `thong_bao`, `thiet_bi`:
@@ -20,7 +20,7 @@ Nghiệp vụ khác ──IThongBaoTao──▶ thong_bao (MySQL) ◀── App:
                                      │
                                 IPushSender ──▶ FCM ──▶ Android (iOS: chưa làm)
 
-App tự đặt lịch trên máy (nhắc ăn, nhắc tập): kế hoạch ──▶ dongBoNhacGioAsync ──▶ lịch hệ thống, không qua server
+App tự đặt lịch trên máy (nhắc ăn, nhắc tập, nhắc cân nặng, nhắc ảnh cơ thể): kế hoạch ──▶ dongBoNhacGioAsync ──▶ lịch hệ thống, không qua server
 ```
 
 | Thành phần | Việc |
@@ -92,7 +92,7 @@ sequenceDiagram
 | `kenh` | Khi nào | Worker | Hiện ở hộp thư |
 | --- | --- | --- | --- |
 | `push` | Loại thông báo mặc định (`tin_nhan`, `danh_gia`, `loi_moi_lo_trinh`, `check_in`, `cap_nhat_lo_trinh`) | Gửi qua FCM | Có |
-| `local` | `nhac_an`, `nhac_tap`, `nhac_can_nang`, `nhac_anh_co_the`: app tự đặt lịch trên máy (hai loại sau app chưa làm) | Bỏ qua | Có, từ `thoi_diem_du_kien` |
+| `local` | `nhac_an`, `nhac_tap`, `nhac_can_nang`, `nhac_anh_co_the`: app tự đặt lịch trên máy (hai loại sau chỉ nhắc đúng giờ dự kiến, không có mốc trước 15 phút) | Bỏ qua | Có, từ `thoi_diem_du_kien` |
 | `chi_hop_thu` | Người dùng đã tắt loại này (bảng `cai_dat_thong_bao`) | Bỏ qua | Có, không chuông |
 
 ```mermaid
@@ -256,7 +256,9 @@ Mount trong nhóm đã đăng nhập, không vẽ gì, đăng xuất thì tự g
 
 **Điều hướng khi bấm thông báo:** `duongDanCuaThongBaoAsync` (`shared/notifications/dieu-huong.ts`) rẽ theo `loai_thong_bao`, `loai_doi_tuong`, `doi_tuong_id`, dùng cho cả dòng trong hộp thư lẫn bấm push (push đã kèm ba trường này). Lời mời mở màn lời mời; `cap_nhat_lo_trinh` mở màn quản lý nếu người dùng là PT hoặc người tự tạo lộ trình, không thì màn tiến độ của học viên; `check_in` (PT) mở màn đánh giá; `danh_gia` (học viên) mở chi tiết check-in bữa ăn hoặc buổi tập. Việc cần hỏi server (loại check-in, vai trò) do nơi gọi truyền vào (`traCuuDieuHuongLoTrinh` của module lộ trình) để phần dùng chung không phụ thuộc module nghiệp vụ. Thiếu dữ liệu, loại chưa hỗ trợ (tin nhắn, nhắc giờ) hoặc tra cứu lỗi thì mở màn lộ trình.
 
-**Chưa làm:** bấm push khi app đã tắt hẳn chưa mở màn tương ứng (cần `useLastNotificationResponse`), là `TODO(THONGBAO)`; màn riêng cho tin nhắn khi có.
+Bấm push khi app đã tắt hẳn: lúc vào app, `ThongBaoSync` đọc lần bấm cuối (`getLastNotificationResponseAsync`) và điều hướng như khi app đang chạy; nhớ mã lần bấm để không mở lại.
+
+**Chưa làm:** màn riêng cho tin nhắn khi có.
 
 ### 7.2 Nhắc ăn và nhắc tập trên máy
 

@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** cf59761
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** 2de123b
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -223,7 +223,7 @@ Khi mở từ "Chỉnh sửa check-in": form điền sẵn dữ liệu đã gử
 | --- | --- |
 | Gửi | Quay về màn trước: nhiệm vụ chuyển "Đã gửi", hiện toast "Đã gửi check-in bữa trưa, PT sẽ xem và phản hồi sớm" |
 | Chụp ảnh, chọn thư viện | Camera hoặc thư viện, rồi quay lại HV-04 |
-| Quay lại khi đã nhập dở | Cần hỏi bỏ thay đổi (chưa có thiết kế, app chưa hỏi) |
+| Quay lại khi đã nhập dở | Hộp hỏi "Bỏ thay đổi?" với "Tiếp tục nhập" và "Bỏ thay đổi"; chưa đổi gì thì thoát luôn, gửi xong thì thoát không hỏi. Áp dụng cho nút quay lại trên màn và nút Back của Android; cử chỉ vuốt quay lại của iOS chưa chặn. Nội dung hộp hỏi tự dựng, chờ thiết kế |
 
 ### HV-05 Chi tiết check-in đã gửi
 
@@ -282,7 +282,7 @@ màn riêng của chúng.
 | "Chi tiết" cạnh biểu đồ | HV-07a |
 | "Xem tất cả" cạnh ảnh theo mốc | HV-07b |
 | Bấm ô "Buổi tập hoàn thành" hoặc "Bữa ăn đã check" | HV-07c, lọc sẵn theo loại (N42) |
-| Bấm ô "Tuân thủ kế hoạch" | Chưa có thiết kế |
+| Bấm ô "Tuân thủ kế hoạch" | HV-07c không lọc loại (ô tính cả bữa ăn và buổi tập); PT bấm thì sang tab Check-in, không lọc. Chờ thiết kế |
 | Bấm một ảnh | Xem ảnh lớn, so sánh mốc (chưa có thiết kế) |
 
 #### HV-07a Theo dõi cân nặng (tab Cân nặng, tự thiết kế)
@@ -424,7 +424,7 @@ API. Một form cuộn, năm khối:
 | Mũi tên `>` ở từng bữa | PT-02a |
 | "Thêm bữa" | Tạo bữa mới rồi mở PT-02a |
 | Bật một thứ, hoặc mũi tên `>` ở một buổi | PT-02b |
-| Quay lại khi đã nhập dở | Thoát về PT-01. Nháp đã lưu vẫn còn; thay đổi chưa lưu thì cần hỏi (chưa có thiết kế) |
+| Quay lại khi đã nhập dở | Thoát về PT-01. Nháp đã lưu vẫn còn; đã đổi so với lúc mở form hoặc lần "Lưu nháp" gần nhất thì hỏi "Bỏ thay đổi?" như HV-04 (nội dung hộp hỏi tự dựng, chờ thiết kế) |
 
 Trường hợp biên: PT chưa có bạn nào thì danh sách chọn trống, cần lời giải thích và lối sang kết bạn (chưa có thiết kế).
 
@@ -588,7 +588,7 @@ Gom lại để thống nhất tên khi làm giao diện. Đây là chữ trên 
 ## 6. Điểm giao nhau giữa hai vai trò
 
 Loại thông báo theo [12-thay-doi-schema.md](../../../database/diagrams/12-thay-doi-schema.md) phần B mục 4. Trên app, bấm thông báo
-nào cũng mở đúng màn: lời mời sang HV-01a; sửa hoặc đóng lộ trình sang chi tiết lộ trình (PT, người tự tạo vào màn quản lý, học viên vào màn tiến độ); check-in mới sang PT-04; PT đánh giá sang HV-05 (bữa ăn hay buổi tập). Bấm push khi app đã tắt hẳn vẫn chưa mở đúng màn (`TODO(THONGBAO)`).
+nào cũng mở đúng màn: lời mời sang HV-01a; sửa hoặc đóng lộ trình sang chi tiết lộ trình (PT, người tự tạo vào màn quản lý, học viên vào màn tiến độ); check-in mới sang PT-04; PT đánh giá sang HV-05 (bữa ăn hay buổi tập). Bấm push khi app đã tắt hẳn cũng mở đúng màn (đọc lần bấm cuối lúc vào app).
 
 | Sự kiện | Phía kia thấy gì | Thông báo |
 | --- | --- | --- |
@@ -629,20 +629,19 @@ Chưa có màn trên app:
 - HV-03 Nhiệm vụ hôm nay (dòng thời gian), "Nhắc nhở từ PT", "Check-in nhanh".
 - Lộ trình tự tạo (HV-09): dùng lại PT-02, PT-03, HV-01, chưa làm.
 - PT-06 Chỉnh sửa kế hoạch: thiết kế chính thức (app đang tự dựng theo PT-02).
-- Ô "Tuân thủ kế hoạch" (HV-02, PT-03), ô "lịch tập hôm nay" (PT-01), xem ảnh cơ thể lớn.
+- Ô "lịch tập hôm nay" (PT-01), xem ảnh cơ thể lớn. Ô "Tuân thủ kế hoạch" đã bấm được, mở lịch sử check-in không lọc; màn riêng cho ô này (nếu có) chờ thiết kế.
 - Menu `...` ở thẻ lộ trình (HV-01, PT-01) và HV-02.
 - Màn tin nhắn từ "Nhắn PT", "Nhắn tin", "Nhắn tin học viên"; nhắn nhóm làm sau (N56).
 
 Có màn nhưng còn thiếu so với quyết định:
 
 - PT-02: loại đơn hoặc nhóm, ngày bắt đầu và kết thúc, danh sách bạn tải dần, "Lưu nháp" và "Bắt đầu lại", lời nhắn và ảnh bìa.
-- PT-03 và danh sách thành viên: đổi bộ nhãn thành viên theo mục 5.
 - PT-02b: tải tệp video hướng dẫn (N29, N41), danh sách bài tập có sẵn (M14), kéo thả đổi thứ tự.
 
 Tự dựng, chờ thiết kế chính thức: HV-01a, HV-05 buổi tập, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-02a, PT-02b, PT-03 (tab Kế hoạch,
 Tiến độ, Check-in, danh sách thành viên, hộp đóng lộ trình), PT-04 (buổi tập, xem lại, báo học viên vừa sửa), PT-05.
 
-Mọi màn: trạng thái đang tải, lỗi, mất mạng; hộp xác nhận khi thoát giữa chừng (check-in, tạo lộ trình).
+Mọi màn: trạng thái đang tải, lỗi, mất mạng; hộp xác nhận khi thoát giữa chừng đã có ở check-in bữa ăn, buổi tập và tạo lộ trình, chưa có ở các form còn lại (sửa kế hoạch, ghi cân nặng, ghi ảnh cơ thể, PT-02a, PT-02b).
 
 ## 9. Việc viết tiếp ngoài luồng màn hình
 
