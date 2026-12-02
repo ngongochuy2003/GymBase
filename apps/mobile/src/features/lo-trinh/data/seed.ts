@@ -30,7 +30,7 @@ const ptTranDucAnh = nguoi('pt-1', 'Trần Đức Anh', 33);
 /**
  * Dữ liệu mẫu cho màn Lộ trình; ngày tính theo `homNay` để màn luôn có dữ liệu ở tháng hiện tại.
  */
-// TODO(ROUTE): chỉ còn cho test và cho phần chưa có API (hoạt động gần đây); nối xong thì bỏ file
+// TODO(ROUTE): chỉ còn cho test và các màn dựng bằng dữ liệu mẫu; nối xong thì bỏ file
 //   seed này.
 export function taoDuLieuMau(homNay: Date): {
   cuaToi: LoTrinhCuaToi[];
@@ -586,7 +586,6 @@ function taoCheckInQuanLyMau(
 }
 
 /** Chi tiết lộ trình của PT (PT-03) dựng từ thẻ ở PT-01, dành cho cả lộ trình đơn lẫn nhóm. */
-// TODO(ROUTE): thay bằng API hoạt động gần đây của lộ trình.
 export function taoChiTietQuanLyMau(lo: LoTrinhQuanLy, homNay: Date): ChiTietQuanLy {
   const thanhVien = taoThanhVienMau(lo);
   const dangChay = lo.trangThai === 'dang_hoat_dong';

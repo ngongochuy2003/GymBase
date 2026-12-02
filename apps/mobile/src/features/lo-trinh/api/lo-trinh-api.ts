@@ -3,6 +3,7 @@ import type {
   BaiTap,
   BuaAnKeHoach,
   CheckInHangCho,
+  HoatDongGanDay,
   KeHoachBuaAn,
   KeHoachBuoiTap,
   KeHoachLoTrinh,
@@ -169,6 +170,20 @@ export type LoTrinhChiTietDto = Omit<
   pt: NguoiDto | null;
   /** Lời nhắn PT gửi cho người gọi. */
   loi_nhan: string | null;
+};
+
+/** Một dòng của `GET /api/v1/mob/lo-trinh/{id}/hoat-dong`; `luc` là UTC, `nguoi` null là việc của hệ thống (hết hạn tự đóng). */
+export type HoatDongDto = {
+  id: string;
+  loai: 'tham_gia' | 'tu_choi' | 'check_in' | 'danh_gia' | 'dong';
+  luc: string;
+  nguoi: NguoiDto | null;
+  noi_dung: string;
+};
+
+export type TrangHoatDongDto = {
+  data: HoatDongDto[];
+  meta: { page: number; page_size: number; total: number; total_page: number };
 };
 
 export type KeHoachDto = {
@@ -462,6 +477,8 @@ export type NhapDto = {
 const SO_LO_TRINH_MOI_TRANG = 20;
 const SO_CHECK_IN_MOI_TRANG = 20;
 const SO_DONG_LICH_SU_MOI_TRANG = 20;
+/** Khối "Hoạt động gần đây" chỉ hiện trang đầu. */
+const SO_DONG_HOAT_DONG = 10;
 
 /** Body đóng lộ trình: kết quả người quản lý chọn và lý do (bắt buộc, tối đa 300 ký tự). */
 export type DongLoTrinhDto = { ket_qua: 'hoan_thanh' | 'that_bai'; ly_do: string };
@@ -585,11 +602,28 @@ export const loTrinhApi = {
     const { data } = await getMobClient().get<LoTrinhChiTietDto>(`/lo-trinh/${id}`);
     return data;
   },
+  /** Chỉ người quản lý lộ trình xem được. */
+  async hoatDong(id: string, page = 1): Promise<TrangHoatDongDto> {
+    const { data } = await getMobClient().get<TrangHoatDongDto>(`/lo-trinh/${id}/hoat-dong`, {
+      params: { page, page_size: SO_DONG_HOAT_DONG },
+    });
+    return data;
+  },
   async keHoach(id: string): Promise<KeHoachDto> {
     const { data } = await getMobClient().get<KeHoachDto>(`/lo-trinh/${id}/ke-hoach`);
     return data;
   },
 };
+
+/** Dòng hiển thị của khối "Hoạt động gần đây"; việc không có người làm hiện dưới tên "Hệ thống". */
+export function thanhHoatDong(trang: TrangHoatDongDto): HoatDongGanDay[] {
+  return trang.data.map((h) => ({
+    id: h.id,
+    nguoi: h.nguoi ? thanhNguoi(h.nguoi) : { id: 'he-thong', ten: 'Hệ thống' },
+    noiDung: h.noi_dung,
+    thoiDiem: gioVietNam(h.luc),
+  }));
+}
 
 export function thanhNguoi(dto: {
   tai_khoan_id: string;

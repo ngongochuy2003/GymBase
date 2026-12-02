@@ -74,7 +74,8 @@ export function useGuiDanhGia(id: string | undefined) {
 export function useDanhGiaTrongHang() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...body }: DanhGiaDto & { id: string }) => loTrinhApi.danhGiaCheckIn(id, body),
+    mutationFn: ({ id, ...body }: DanhGiaDto & { id: string }) =>
+      loTrinhApi.danhGiaCheckIn(id, body),
     onSettled: () => client.invalidateQueries({ queryKey: ['lo-trinh'] }),
   });
 }

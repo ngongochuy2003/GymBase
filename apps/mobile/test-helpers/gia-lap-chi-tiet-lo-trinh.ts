@@ -1,6 +1,7 @@
 import { ApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import type {
+  HoatDongDto,
   KeHoachDto,
   LoTrinhChiTietDto,
   NhiemVuDto,
@@ -78,6 +79,21 @@ export function gaLapChiTietLoTrinh() {
       throw new ApiError('Không tìm thấy dữ liệu.', 404);
     }
     const mau = taoChiTietQuanLyMau(lo, homNay);
+    if (duoi === 'hoat-dong') {
+      const data: HoatDongDto[] = mau.hoatDong.map((h) => ({
+        id: h.id,
+        loai: 'check_in',
+        luc: new Date().toISOString(),
+        nguoi: { tai_khoan_id: h.nguoi.id, ten_hien_thi: h.nguoi.ten, anh_dai_dien_url: null },
+        noi_dung: h.noiDung,
+      }));
+      return {
+        data: {
+          data,
+          meta: { page: 1, page_size: 10, total: data.length, total_page: data.length > 0 ? 1 : 0 },
+        },
+      };
+    }
     if (duoi === 'nhiem-vu') {
       const dangThamGia = mau.thanhVien.filter((t) => t.thamGia === 'tham_gia').map((t) => t.id);
       const nhiemVu: NhiemVuDto[] = mau.nhiemVuHomNay

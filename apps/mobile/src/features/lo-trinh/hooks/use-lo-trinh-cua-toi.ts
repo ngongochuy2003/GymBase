@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { loTrinhApi, thanhKeHoach, thanhTheCuaToi } from '../api/lo-trinh-api';
+import { loTrinhApi, thanhHoatDong, thanhKeHoach, thanhTheCuaToi } from '../api/lo-trinh-api';
 
 /** Câu trả lời của học viên cho một lời mời (N23). */
 export type TraLoiLoiMoi = 'tham_gia' | 'tu_choi';
@@ -35,6 +35,15 @@ export function useKeHoachLoTrinh(id: string | undefined) {
   return useQuery({
     queryKey: ['lo-trinh', 'ke-hoach', id],
     queryFn: () => loTrinhApi.keHoach(id!),
+    enabled: Boolean(id),
+  });
+}
+
+/** Hoạt động gần đây của lộ trình, trang đầu; chỉ người quản lý đọc được nên lỗi thì khối bị ẩn. */
+export function useHoatDongLoTrinh(id: string | undefined) {
+  return useQuery({
+    queryKey: ['lo-trinh', 'hoat-dong', id],
+    queryFn: async () => thanhHoatDong(await loTrinhApi.hoatDong(id!)),
     enabled: Boolean(id),
   });
 }

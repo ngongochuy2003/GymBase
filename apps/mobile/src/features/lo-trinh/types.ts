@@ -328,8 +328,6 @@ export interface ChiTietQuanLy {
   checkIn: CheckInQuanLy[];
   hoatDong: HoatDongGanDay[];
   keHoach: KeHoachLoTrinh;
-  /** Lộ trình thật chưa có API đóng (issue #56) và hoạt động gần đây. */
-  chuaCoSoLieu?: boolean;
   /** Chưa tải được công việc hôm nay. */
   chuaCoCongViec?: boolean;
 }

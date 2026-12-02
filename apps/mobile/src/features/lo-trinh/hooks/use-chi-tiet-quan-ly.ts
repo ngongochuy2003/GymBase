@@ -10,22 +10,19 @@ import {
 import type { ChiTietQuanLy } from '../types';
 import { thanhCongViecNhom } from '../utils/nhiem-vu';
 import { useHangChoDuyet } from './use-check-in';
-import { useChiTietQuanLy } from './use-lo-trinh';
-import { useKeHoachLoTrinh, useLoTrinhChiTiet } from './use-lo-trinh-cua-toi';
+import { useHoatDongLoTrinh, useKeHoachLoTrinh, useLoTrinhChiTiet } from './use-lo-trinh-cua-toi';
 import { useNhiemVuHomNayApi } from './use-nhiem-vu';
 
 /**
  * Chi tiết lộ trình của PT-03: đầu màn, công việc hôm nay, tab Kế hoạch và check-in chờ duyệt đọc từ API (tab Tiến độ và
- * Check-in tự tải phần của mình). Hoạt động gần đây chưa có API nên lấy dữ liệu mẫu khi id trùng dữ liệu mẫu; lộ trình
- * thật thì để trống và đặt `chuaCoSoLieu`.
+ * Check-in tự tải phần của mình). Hoạt động gần đây đọc từ API riêng; chưa tải được thì khối bị ẩn.
  */
-// TODO(ROUTE): "Hoạt động gần đây" cần nguồn dữ liệu; xong thì bỏ phần ghép dữ liệu mẫu.
 export function useChiTietQuanLyApi(id: string | undefined) {
   const chiTiet = useLoTrinhChiTiet(id);
   const keHoach = useKeHoachLoTrinh(id);
   const viec = useNhiemVuHomNayApi(chiTiet.data ? id : undefined);
   const hang = useHangChoDuyet(chiTiet.data ? id : undefined);
-  const mau = useChiTietQuanLy(id);
+  const hoatDong = useHoatDongLoTrinh(chiTiet.data ? id : undefined);
 
   let duLieu: ChiTietQuanLy | undefined;
   if (chiTiet.data && keHoach.data) {
@@ -38,8 +35,7 @@ export function useChiTietQuanLyApi(id: string | undefined) {
       nhiemVuHomNay: thanhCongViecNhom(viec.homNay?.nhiem_vu ?? []),
       chuaCoCongViec: !viec.homNay,
       checkIn: hang.danhSach,
-      hoatDong: mau?.hoatDong ?? [],
-      chuaCoSoLieu: !mau,
+      hoatDong: hoatDong.data ?? [],
     };
   }
   return {
