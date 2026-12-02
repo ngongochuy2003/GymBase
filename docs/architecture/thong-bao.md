@@ -1,6 +1,6 @@
 # Thông báo: thiết kế chi tiết
 
-> **Ngày viết:** 25/11/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, `FcmPushSender`, nhắc ăn và nhắc tập đặt lịch trên máy, màn thông báo và chuông ở header); chưa làm: thử `FcmPushSender` với Firebase thật, cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được, nút bấm push mở đúng màn khi app đã tắt hẳn, iOS, transaction chung với nghiệp vụ sinh thông báo, dọn dòng `thong_bao` cũ · **Cập nhật:** 01/12/2026 · **Đối chiếu code:** fa06a19
+> **Ngày viết:** 25/11/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, `FcmPushSender`, nhắc ăn và nhắc tập đặt lịch trên máy, màn thông báo và chuông ở header); chưa làm: thử `FcmPushSender` với Firebase thật, cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được, nút bấm push mở đúng màn khi app đã tắt hẳn, iOS, transaction chung với nghiệp vụ sinh thông báo, dọn dòng `thong_bao` cũ · **Cập nhật:** 02/12/2026 · **Đối chiếu code:** cf59761
 
 Quyết định và lý do: [ADR-2](../adr/0002-thong-bao-day-bang-fcm-truc-tiep-outbox.md). Tài liệu này mô tả cách làm. Cách thiết lập Firebase,
 chạy thử và xử lý sự cố: [thong-bao-fcm.md](../onboarding/thong-bao-fcm.md). Bảng `thong_bao`, `thiet_bi`:
@@ -254,7 +254,9 @@ Mount trong nhóm đã đăng nhập, không vẽ gì, đăng xuất thì tự g
 - Đăng ký thiết bị lấy token bằng `getDevicePushTokenAsync` (token FCM trên Android). Chưa có quyền hoặc không lấy được token thì vẫn đăng ký thiết bị, chỉ không có `push_token`.
 - Đăng xuất (`session.tsx`): hủy mọi nhắc local, gỡ token của thiết bị trên server, xóa cache ảnh; lỗi từng bước bị bỏ qua để đăng xuất vẫn xong.
 
-**Chưa làm:** bấm push khi app đã tắt hẳn chưa mở màn tương ứng (cần `useLastNotificationResponse`); `duongDanCuaThongBao` tạm mở màn lộ trình cho mọi loại, cần rẽ theo `loai_doi_tuong` khi có màn tin nhắn, kết nối PT, đánh giá. Cả hai là `TODO(THONGBAO)`.
+**Điều hướng khi bấm thông báo:** `duongDanCuaThongBaoAsync` (`shared/notifications/dieu-huong.ts`) rẽ theo `loai_thong_bao`, `loai_doi_tuong`, `doi_tuong_id`, dùng cho cả dòng trong hộp thư lẫn bấm push (push đã kèm ba trường này). Lời mời mở màn lời mời; `cap_nhat_lo_trinh` mở màn quản lý nếu người dùng là PT hoặc người tự tạo lộ trình, không thì màn tiến độ của học viên; `check_in` (PT) mở màn đánh giá; `danh_gia` (học viên) mở chi tiết check-in bữa ăn hoặc buổi tập. Việc cần hỏi server (loại check-in, vai trò) do nơi gọi truyền vào (`traCuuDieuHuongLoTrinh` của module lộ trình) để phần dùng chung không phụ thuộc module nghiệp vụ. Thiếu dữ liệu, loại chưa hỗ trợ (tin nhắn, nhắc giờ) hoặc tra cứu lỗi thì mở màn lộ trình.
+
+**Chưa làm:** bấm push khi app đã tắt hẳn chưa mở màn tương ứng (cần `useLastNotificationResponse`), là `TODO(THONGBAO)`; màn riêng cho tin nhắn khi có.
 
 ### 7.2 Nhắc ăn và nhắc tập trên máy
 

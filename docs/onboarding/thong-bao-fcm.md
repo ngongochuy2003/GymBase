@@ -1,6 +1,6 @@
 # Thông báo: hộp thư, đăng ký thiết bị và push FCM
 
-> **Ngày viết:** 24/11/2026 · **Cập nhật:** 01/12/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, FcmPushSender, nhắc ăn và nhắc tập local, màn thông báo và chuông trên mobile); chưa làm cài đặt kênh, push dự phòng, iOS; nhắc local theo lịch lộ trình thật · **Đối chiếu code:** fa06a19
+> **Ngày viết:** 24/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, FcmPushSender, nhắc ăn và nhắc tập local, màn thông báo và chuông trên mobile); chưa làm cài đặt kênh, push dự phòng, iOS; nhắc local theo lịch lộ trình thật · **Đối chiếu code:** cf59761
 
 Tài liệu này mô tả phần thông báo đã có trong code và cách thiết lập Firebase Cloud Messaging (FCM) để push tới máy thật.
 Lý do thiết kế nằm ở [ADR-2](../adr/0002-thong-bao-day-bang-fcm-truc-tiep-outbox.md); tài liệu này không lặp lại, chỉ nói "đang chạy thế nào" và "làm gì tiếp".
@@ -146,5 +146,5 @@ Không cần thẻ thanh toán: FCM miễn phí trên gói Spark. Bỏ qua mọi
 - **iOS:** `getDevicePushTokenAsync` trên iOS thường trả token APNs, không phải token FCM mà ADR-2 giả định. Muốn đi qua FCM cần thêm `@react-native-firebase/messaging` hoặc tương đương, rồi sửa ADR-2. Không ảnh hưởng Android.
 - Cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được (quyết định 19, 20); server tạo dòng hộp thư kênh `local` cho nhắc ăn, nhắc tập (quyết định 17, 18). Các việc này cần lộ trình có API.
 - Nhắc local: quyền báo thức chính xác trên Android 12 trở lên (`SCHEDULE_EXACT_ALARM`, mặc định bị từ chối từ Android 14) có thể làm nhắc lệch vài phút; cần thử trên máy thật, kể cả việc lịch có còn sau khi khởi động lại máy. Chưa có cách phát hiện lịch local bị mất (ADR-2, điểm còn mở).
-- Bấm push khi app đã tắt hẳn chưa mở màn tương ứng; điều hướng sau khi bấm thông báo đang tạm mở màn lộ trình. Tìm `TODO(THONGBAO)` trong repo.
+- Bấm push khi app đã tắt hẳn chưa mở màn tương ứng (cần `useLastNotificationResponse`). Khi app đang chạy thì bấm thông báo, từ hộp thư hay từ push, mở đúng màn của lộ trình và check-in; tin nhắn và nhắc giờ vẫn mở màn lộ trình. Tìm `TODO(THONGBAO)` trong repo.
 - Cập nhật `database/diagrams/08-thong-bao.md` cho khớp cột mới (`kenh`, `so_lan_thu`, `thoi_diem_thu_lai`, `thoi_diem_nhan`, `mui_gio`, bảng `cai_dat_thong_bao`).

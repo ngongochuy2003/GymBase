@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** 375371b
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** cf59761
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -588,7 +588,7 @@ Gom lại để thống nhất tên khi làm giao diện. Đây là chữ trên 
 ## 6. Điểm giao nhau giữa hai vai trò
 
 Loại thông báo theo [12-thay-doi-schema.md](../../../database/diagrams/12-thay-doi-schema.md) phần B mục 4. Trên app, bấm thông báo
-nào cũng đang mở tab Lộ trình (`TODO(THONGBAO)`), chưa mở đúng màn.
+nào cũng mở đúng màn: lời mời sang HV-01a; sửa hoặc đóng lộ trình sang chi tiết lộ trình (PT, người tự tạo vào màn quản lý, học viên vào màn tiến độ); check-in mới sang PT-04; PT đánh giá sang HV-05 (bữa ăn hay buổi tập). Bấm push khi app đã tắt hẳn vẫn chưa mở đúng màn (`TODO(THONGBAO)`).
 
 | Sự kiện | Phía kia thấy gì | Thông báo |
 | --- | --- | --- |
