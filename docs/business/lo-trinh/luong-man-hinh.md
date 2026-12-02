@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** a717984
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** 22997d6
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -336,7 +336,7 @@ vì thiết kế gốc chỉ có nhiệm vụ mà không có màn. Ghi nhận tr
 | Lưu | Quay về màn trước, toast "Đã ghi cân nặng x kg"; nhiệm vụ thành đã xong, PT không nhận thông báo. Số ngoài khoảng 20 đến 300 kg thì báo lỗi dưới ô, không lưu; server từ chối (hết ngày đến hạn, lộ trình đã đóng) thì báo trên nút, ở lại màn |
 
 Ghi lại trong ngày thì sửa bản đã ghi. Dòng mục tiêu chỉ hiện khi thành viên có đủ cân nặng đầu và đích; chưa có màn đặt hai số này
-nên lộ trình tạo từ app hiện không có dòng đó. Ảnh cân nặng theo chế độ xem học viên chọn (mặc định chỉ học viên xem). Lưu cân nặng cũng cập nhật cân nặng ở hồ sơ, giữ nguyên chiều cao.
+nên lộ trình tạo từ app hiện không có dòng đó. Ảnh cân nặng theo chế độ xem học viên chọn (mặc định chỉ học viên xem). Lưu cân nặng cũng cập nhật cân nặng ở hồ sơ, giữ nguyên chiều cao; nếu người dùng bật công khai chỉ số thì cân nặng này hiện theo hồ sơ, và phần giải thích cuối màn có một câu báo điều đó (chữ mới, chờ thiết kế).
 
 ### HV-08b Ghi ảnh cơ thể (tự dựng)
 

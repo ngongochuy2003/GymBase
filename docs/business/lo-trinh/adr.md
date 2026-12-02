@@ -559,20 +559,22 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
 
 - **Chốt:** qua ngày kết thúc mà chưa đóng, job chạy mỗi đêm chuyển lộ trình sang `hoan_thanh`, lý do "Hết thời gian", người đóng để trống. Thành viên đang tham gia chuyển `da_ket_thuc`, lời mời còn chờ chuyển `da_huy`, gửi thông báo đóng như khi đóng tay.
 - **Hệ quả:** trả lời M19.
+- **Xác nhận ngày 02/12/2026 (đóng lộ trình):**
+  - Thông báo đóng gửi cho người đang tham gia lúc đóng và người có lời mời bị hủy lúc đóng. Lý do: người có lời mời đã nhận thông báo mời nên cần biết lời mời không còn hiệu lực; người đã từ chối từ trước thì không báo. Người tự bấm đóng không nhận; job tự hoàn thành thì người tự tạo vẫn nhận.
+  - Hộp xác nhận đóng chỉ nói có thông báo khi có người được báo (người đóng không tính), để không hứa điều không xảy ra với lộ trình tự tạo hay chưa ai tham gia.
+  - Thẻ "Đã kết thúc" ở HV-01 hiện kết quả cùng lý do đóng cho thành viên. Lý do: đó là thứ thành viên cần đọc để hiểu vì sao lộ trình dừng.
+  - Thông báo đẩy vẫn không ghi lý do đóng, vì đó là chữ tự do có thể có chuyện sức khỏe mà thông báo hiện cả trên màn hình khóa.
 - **Cách hiểu của Claude khi làm phần đóng lộ trình (02/12/2026), chờ xác nhận:**
-  - Thông báo đóng gửi cho người đang tham gia lúc đóng và người có lời mời bị hủy lúc đóng (xác nhận ngày 02/12/2026: họ đã nhận lời mời nên cần biết nó không còn hiệu lực; người đã từ chối từ trước thì không báo). Người tự bấm đóng không nhận; job tự hoàn thành thì người tự tạo vẫn nhận.
-  - Hộp xác nhận đóng chỉ nói có thông báo khi có người được báo, và thẻ "Đã kết thúc" ở HV-01 hiện kết quả cùng lý do đóng cho thành viên (xác nhận ngày 02/12/2026). Lý lẽ: lý do là thứ thành viên cần đọc để hiểu vì sao lộ trình dừng, còn thông báo đẩy hiện trên màn hình khóa nên vẫn không ghi lý do.
-  - Thông báo không ghi lý do đóng, vì đó là chữ tự do có thể có chuyện sức khỏe mà push hiện cả trên màn hình khóa.
   - Job chạy 00:05 giờ Việt Nam và chạy thêm một lần lúc API khởi động để bù các đêm server tắt. Cả lượt lỗi thì thử lại sau 5 phút.
 
 ### N73. Sửa kế hoạch: sửa được gì
 
 - **Chốt:** được sửa tên, ghi chú, ảnh bìa, mục tiêu, bữa ăn, lịch tập các tuần từ ngày mai, theo dõi định kỳ. Không được sửa ngày bắt đầu, loại, thành viên, **số tuần**. Hiệu lực từ ngày mai (N52).
 - **Xác nhận ngày 02/12/2026 (sửa kế hoạch):** tên, ghi chú, ảnh bìa, mục tiêu đổi ngay; chỉ lịch (bữa ăn, lịch tập, theo dõi định kỳ) đổi từ ngày mai. Lý do: bốn thứ này không gắn với ngày nào nên không có "từ ngày mai" để áp, còn lịch phải giữ nguyên hôm nay để check-in đã gửi và nhiệm vụ đang làm không đổi giữa chừng. Thông báo thành viên khi đổi bất kỳ thứ gì giữ nguyên.
-- **Cách hiểu khi làm phần sửa kế hoạch (02/12/2026):**
+- **Quyết định theo ủy quyền ngày 02/12/2026 (sửa lịch vào ngày cuối):** chủ dự án để Claude chọn cách hợp lý. Đổi lịch vào ngày cuối của lộ trình bị từ chối (422, `ROADMAP_FIELD_LOCKED`, kèm lời giải thích), vì ngày mai đã ngoài lộ trình và lịch mới không bao giờ áp dụng. Chọn chặn thay vì cho lưu rồi bỏ đó vì đơn giản và người sửa biết ngay; tên, ghi chú, ảnh bìa, mục tiêu vẫn sửa được.
+- **Cách hiểu của Claude khi làm phần sửa kế hoạch (02/12/2026), chờ xác nhận:**
   - Chỉ dòng lịch đổi nội dung mới bị đóng và thay; dòng giữ nguyên thì không đổi id. Dòng bị thay: `hieu_luc_den` là hôm nay, `trang_thai` là `ngung`.
   - Lịch tập chỉ sửa được từ tuần chứa ngày mai; tuần đã qua không đổi.
-  - Đổi lịch vào ngày cuối của lộ trình bị từ chối (422, `ROADMAP_FIELD_LOCKED`, kèm lời giải thích), vì ngày mai đã ngoài lộ trình và lịch mới không bao giờ áp dụng. Chọn cách chặn thay vì cho lưu rồi bỏ đó cho đơn giản; tên, ghi chú, ảnh bìa, mục tiêu vẫn sửa được.
   - Thông báo gửi khi có bất kỳ thay đổi nào (kể cả chỉ đổi tên), cho thành viên đang tham gia trừ người sửa; người có lời mời đang chờ không nhận. Lưu mà không đổi gì thì không ghi, không báo.
   - Ảnh của dòng cũ và ảnh bìa cũ vẫn gắn vào lộ trình (không dọn).
 
@@ -582,14 +584,13 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
 - **Hệ quả:** trả lời M24.
 - **Cách hiểu của Claude khi làm phần ghi số đo (01/12/2026), chờ xác nhận:**
   - Chỉ ghi được vào ngày đến hạn, cả ngày đến 23:59; ngày khác không ghi được.
-  - Ảnh cân nặng không có lựa chọn người xem nên chỉ học viên xem; PT vẫn đọc được số kg. (Đã đổi, xem xác nhận 02/12/2026 bên dưới.)
-  - Số đo ghi trong lộ trình không hiện ở hồ sơ (hồ sơ chỉ lấy số đo tự khai). (Đã đổi, xem bên dưới.)
   - Đổi chế độ xem được cả khi lộ trình đã đóng hoặc đã thôi tham gia. URL ảnh đã cấp trước đó còn dùng được đến khi hết hạn.
 - **Xác nhận ngày 02/12/2026 (quyền xem ảnh):** người quản lý lộ trình vẫn xem được ảnh check-in và ảnh "Cho PT xem" sau khi lộ trình đóng, sau khi học viên thôi tham gia hoặc bị chấm dứt. Lý do: quyền gắn với lộ trình mà ảnh thuộc về, PT cần xem lại quá trình để đánh giá kết quả, và học viên muốn ẩn một ảnh thì đổi sang "Chỉ mình tôi". Ảnh "Chỉ mình tôi" thì PT không xem ở bất kỳ lúc nào. ADR-0003 đã sửa theo.
-- **Làm thêm ngày 02/12/2026 (việc tồn):** "Hoạt động gần đây" của PT-03 dựng từ dữ liệu đã có (tham gia, từ chối, check-in, đánh giá, đóng) qua API đọc có phân trang, chỉ người quản lý xem, không có ảnh, ghi chú hay số đo; chưa có sửa kế hoạch và ghi số đo vì không lưu lúc xảy ra hoặc là dữ liệu riêng tư. Ảnh bìa lộ trình hiện ở thẻ "của tôi", thẻ lời mời và màn lời mời. HV-07a về 0 khi vượt đích, thẻ PT-01 đếm ngày theo giờ Việt Nam.
+- **Quyết định theo ủy quyền ngày 02/12/2026 (việc tồn):** chủ dự án để Claude xử lý theo cách hợp lý. "Hoạt động gần đây" của PT-03 dựng từ dữ liệu đã có (tham gia, từ chối, check-in, đánh giá, đóng) qua API đọc có phân trang, chỉ người quản lý xem, không có ảnh, ghi chú hay số đo; chưa có sửa kế hoạch và ghi số đo vì không lưu lúc xảy ra hoặc là dữ liệu riêng tư. Ảnh bìa lộ trình hiện ở thẻ "của tôi", thẻ lời mời và màn lời mời. HV-07a về 0 khi vượt đích, thẻ PT-01 đếm ngày theo giờ Việt Nam.
 - **Xác nhận ngày 02/12/2026 (số đo):**
   - Ảnh cân nặng có chế độ xem như ảnh cơ thể: mặc định "Chỉ mình tôi", chọn "Cho PT xem", đổi được về sau, PT chỉ thấy ảnh "Cho PT xem". Lý do: học viên có thể muốn PT thấy ảnh lúc cân (ví dụ ảnh số trên cân) nhưng không muốn lộ ảnh còn lại; hai loại ảnh dùng chung một quy tắc thì dễ nhớ và dễ kiểm. App hỏi chế độ xem chỉ khi đã chọn ảnh cân nặng.
-  - Cân nặng ghi trong lộ trình cập nhật cân nặng ở hồ sơ. Hồ sơ lưu theo từng dòng không gắn lộ trình, nên mỗi lần cân thêm một dòng hồ sơ mới chỉ đổi cân nặng, chép chiều cao và tỷ lệ mỡ từ dòng mới nhất (không ghi đè, không làm mất chiều cao); cân nặng không đổi thì không thêm dòng. Dòng này không mang ảnh hay ghi chú, và việc ai xem được chỉ số hồ sơ vẫn theo `cong_khai_chi_so`, nên không lộ nếu người dùng không bật. Lộ trình vẫn đọc số kg từ dòng của lộ trình.
+  - Cân nặng ghi trong lộ trình cập nhật cân nặng ở hồ sơ. Hồ sơ lưu theo từng dòng không gắn lộ trình, nên mỗi ngày có tối đa một dòng hồ sơ do lộ trình tạo (đánh dấu bằng `ghi_chu` là `lo_trinh`): lần cân đầu trong ngày thêm dòng mới chỉ đổi cân nặng, chép chiều cao và tỷ lệ mỡ từ dòng mới nhất (không ghi đè, không làm mất chiều cao); ghi lại trong ngày thì sửa đúng dòng đó; cân nặng không đổi thì không ghi gì. Số đo của lộ trình và dòng hồ sơ ghi chung một transaction nên lỗi giữa chừng không để lệch. Dòng này không mang ảnh hay ghi chú, và việc ai xem được chỉ số hồ sơ vẫn theo `cong_khai_chi_so`, nên không lộ nếu người dùng không bật. Lộ trình vẫn đọc số kg từ dòng của lộ trình.
+  - Khi người dùng bật `cong_khai_chi_so`, cân nặng ghi trong lộ trình cũng hiện theo hồ sơ. Lý do: đó là cân nặng hiện tại của người dùng, để hai nơi hiện hai số khác nhau thì gây nhầm; người dùng đã chủ động bật công khai chỉ số thì số mới nhất phải đi theo. Màn ghi cân nặng có một dòng báo điều này (chữ mới, chờ thiết kế).
 - **Cách hiểu của Claude khi làm phần tiến độ và lịch sử (02/12/2026), chờ xác nhận:**
   - Một API tổng quan trả luôn mọi lần cân và mọi ảnh theo mốc, vì một lộ trình dài nhất 24 tuần nên số dòng nhỏ.
   - "Đã check trên tổng" đếm trên số đến hạn như tuân thủ: bỏ bữa, nghỉ tập vẫn là đã check.
