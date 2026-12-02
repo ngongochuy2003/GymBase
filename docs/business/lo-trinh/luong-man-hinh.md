@@ -327,6 +327,7 @@ vì thiết kế gốc chỉ có nhiệm vụ mà không có màn. Ghi nhận tr
 | Dải "đã ghi" | Chỉ khi đã ghi hôm nay: giờ ghi, số kg, "bạn có thể sửa lại bên dưới" |
 | Cân nặng hôm nay | Ô số kg ở giữa, nút − và + đổi 0,1 kg; gõ tối đa 3 chữ số và 1 chữ số thập phân. Dưới là dòng so với lần cân trước (hoặc "Đây là lần cân đầu tiên của lộ trình") và dòng còn bao nhiêu tới mục tiêu (hoặc "Bạn đã đạt mục tiêu") |
 | Ảnh cân nặng | Một ảnh tùy chọn: chụp hoặc chọn từ thư viện |
+| Ai xem được ảnh | Chỉ hiện khi đã chọn ảnh: "Chỉ mình tôi" (mặc định) hoặc "Cho PT xem", cùng khối với HV-08b |
 | Nút | "Lưu cân nặng", hoặc "Cập nhật cân nặng" khi đã ghi |
 | Giải thích | "PT xem trong tiến độ": cân nặng ghi thẳng vào tiến độ, không cần PT duyệt |
 
@@ -335,7 +336,7 @@ vì thiết kế gốc chỉ có nhiệm vụ mà không có màn. Ghi nhận tr
 | Lưu | Quay về màn trước, toast "Đã ghi cân nặng x kg"; nhiệm vụ thành đã xong, PT không nhận thông báo. Số ngoài khoảng 20 đến 300 kg thì báo lỗi dưới ô, không lưu; server từ chối (hết ngày đến hạn, lộ trình đã đóng) thì báo trên nút, ở lại màn |
 
 Ghi lại trong ngày thì sửa bản đã ghi. Dòng mục tiêu chỉ hiện khi thành viên có đủ cân nặng đầu và đích; chưa có màn đặt hai số này
-nên lộ trình tạo từ app hiện không có dòng đó. Ảnh cân nặng chỉ học viên xem được.
+nên lộ trình tạo từ app hiện không có dòng đó. Ảnh cân nặng theo chế độ xem học viên chọn (mặc định chỉ học viên xem). Lưu cân nặng cũng cập nhật cân nặng ở hồ sơ, giữ nguyên chiều cao.
 
 ### HV-08b Ghi ảnh cơ thể (tự dựng)
 

@@ -69,7 +69,7 @@ không chọn học viên thì người quản lý thấy cả nhóm, người k
 thời) thì người khác chủ ảnh không được liệt kê ảnh của lần đó.
 
 Ảnh cơ thể và ảnh cân nặng (`ChiSoFileTruyCapPolicy`, `BLDuocXemAnhCoThe`): chủ ảnh luôn xem được; người quản lý lộ trình
-chỉ xem ảnh để `cho_pt`, kể cả sau khi đóng (adr.md, N74, N75) và sau khi học viên thôi tham gia. Ảnh cân nặng luôn `rieng_tu`. Ghi số đo chỉ cho thành viên
+chỉ xem ảnh để `cho_pt`, kể cả sau khi đóng (adr.md, N74, N75) và sau khi học viên thôi tham gia. Ảnh cân nặng có chế độ xem như ảnh cơ thể (mặc định `rieng_tu`, chọn `cho_pt`, đổi được về sau). Ghi số đo chỉ cho thành viên
 đang tham gia lộ trình còn chạy (`BLKiemTraDangThamGia`, dùng chung với check-in); đổi chế độ xem chỉ cho chủ ảnh, người khác
 nhận 404.
 

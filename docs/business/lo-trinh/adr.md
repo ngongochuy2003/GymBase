@@ -580,10 +580,13 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
 - **Hệ quả:** trả lời M24.
 - **Cách hiểu của Claude khi làm phần ghi số đo (01/12/2026), chờ xác nhận:**
   - Chỉ ghi được vào ngày đến hạn, cả ngày đến 23:59; ngày khác không ghi được.
-  - Ảnh cân nặng không có lựa chọn người xem nên chỉ học viên xem; PT vẫn đọc được số kg.
-  - Số đo ghi trong lộ trình không hiện ở hồ sơ (hồ sơ chỉ lấy số đo tự khai).
+  - Ảnh cân nặng không có lựa chọn người xem nên chỉ học viên xem; PT vẫn đọc được số kg. (Đã đổi, xem xác nhận 02/12/2026 bên dưới.)
+  - Số đo ghi trong lộ trình không hiện ở hồ sơ (hồ sơ chỉ lấy số đo tự khai). (Đã đổi, xem bên dưới.)
   - Đổi chế độ xem được cả khi lộ trình đã đóng hoặc đã thôi tham gia. URL ảnh đã cấp trước đó còn dùng được đến khi hết hạn.
 - **Xác nhận ngày 02/12/2026 (quyền xem ảnh):** người quản lý lộ trình vẫn xem được ảnh check-in và ảnh "Cho PT xem" sau khi lộ trình đóng, sau khi học viên thôi tham gia hoặc bị chấm dứt. Lý do: quyền gắn với lộ trình mà ảnh thuộc về, PT cần xem lại quá trình để đánh giá kết quả, và học viên muốn ẩn một ảnh thì đổi sang "Chỉ mình tôi". Ảnh "Chỉ mình tôi" thì PT không xem ở bất kỳ lúc nào. ADR-0003 đã sửa theo.
+- **Xác nhận ngày 02/12/2026 (số đo):**
+  - Ảnh cân nặng có chế độ xem như ảnh cơ thể: mặc định "Chỉ mình tôi", chọn "Cho PT xem", đổi được về sau, PT chỉ thấy ảnh "Cho PT xem". Lý do: học viên có thể muốn PT thấy ảnh lúc cân (ví dụ ảnh số trên cân) nhưng không muốn lộ ảnh còn lại; hai loại ảnh dùng chung một quy tắc thì dễ nhớ và dễ kiểm. App hỏi chế độ xem chỉ khi đã chọn ảnh cân nặng.
+  - Cân nặng ghi trong lộ trình cập nhật cân nặng ở hồ sơ. Hồ sơ lưu theo từng dòng không gắn lộ trình, nên mỗi lần cân thêm một dòng hồ sơ mới chỉ đổi cân nặng, chép chiều cao và tỷ lệ mỡ từ dòng mới nhất (không ghi đè, không làm mất chiều cao); cân nặng không đổi thì không thêm dòng. Dòng này không mang ảnh hay ghi chú, và việc ai xem được chỉ số hồ sơ vẫn theo `cong_khai_chi_so`, nên không lộ nếu người dùng không bật. Lộ trình vẫn đọc số kg từ dòng của lộ trình.
 - **Cách hiểu của Claude khi làm phần tiến độ và lịch sử (02/12/2026), chờ xác nhận:**
   - Một API tổng quan trả luôn mọi lần cân và mọi ảnh theo mốc, vì một lộ trình dài nhất 24 tuần nên số dòng nhỏ.
   - "Đã check trên tổng" đếm trên số đến hạn như tuân thủ: bỏ bữa, nghỉ tập vẫn là đã check.
