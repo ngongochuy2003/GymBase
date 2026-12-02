@@ -254,6 +254,15 @@ describe('ChiTietCheckInBuaAnScreen (HV-05)', () => {
     expect(screen.getByText(/Muốn đổi, hãy nhắn PT/)).toBeTruthy();
   });
 
+  test('đã duyệt mà PT không nhập nhận xét: hiện dòng báo thay vì bong bóng rỗng', async () => {
+    gaLapCheckIn(
+      checkInGia({ trang_thai: 'dat', sua_duoc: false, danh_gia: { ...danhGia, nhan_xet: null } }),
+    );
+    await ve();
+    expect(screen.getByText('Đánh giá từ PT')).toBeTruthy();
+    expect(screen.getByText('(PT không để lại nhận xét)')).toBeTruthy();
+  });
+
   test('chờ duyệt: chưa có nhận xét, bấm chỉnh sửa mở form của đúng check-in', async () => {
     gaLapCheckIn(checkInGia({ ket_qua: 'bo_bua' }));
     await ve();

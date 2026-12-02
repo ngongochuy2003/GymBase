@@ -279,9 +279,16 @@ export function KhoiDanhGiaPt({
             {danhGia.thoiDiem}
           </Text>
         </View>
-        <View className="ml-[52px] rounded-2xl bg-secondary p-3">
-          <Text className="text-sm leading-5">{danhGia.noiDung}</Text>
-        </View>
+        {danhGia.noiDung.trim() ? (
+          <View className="ml-[52px] rounded-2xl bg-secondary p-3">
+            <Text className="text-sm leading-5">{danhGia.noiDung}</Text>
+          </View>
+        ) : (
+          // PT duyệt mà không nhập nhận xét (tùy chọn): không vẽ bong bóng rỗng.
+          <Text variant="muted" className="ml-[52px] text-sm italic">
+            (PT không để lại nhận xét)
+          </Text>
+        )}
       </View>
     </KhungThe>
   );
