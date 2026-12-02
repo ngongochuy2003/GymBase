@@ -46,6 +46,8 @@ export type TheCuaToiDto = {
   tuan_hien_tai: number;
   tien_do: number;
   ly_do_dong: string | null;
+  /** URL ký sẵn của ảnh bìa; null là chưa có ảnh. */
+  anh_bia_url?: string | null;
   pt: NguoiDto | null;
 };
 
@@ -163,6 +165,7 @@ export type LoTrinhChiTietDto = Omit<
   tuan_hien_tai: number;
   muc_tieu: string | null;
   mo_ta: string | null;
+  anh_bia_url?: string | null;
   pt: NguoiDto | null;
   /** Lời nhắn PT gửi cho người gọi. */
   loi_nhan: string | null;
@@ -627,6 +630,7 @@ export function thanhTheCuaToi(dto: TheCuaToiDto | LoTrinhChiTietDto): TheCuaToi
   return {
     ...thongTinChung(dto),
     tuanHienTai: dto.tuan_hien_tai,
+    anhBia: dto.anh_bia_url ?? undefined,
     pt: thanhPt(dto.pt),
   };
 }
