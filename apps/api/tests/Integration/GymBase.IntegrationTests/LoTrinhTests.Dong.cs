@@ -69,6 +69,9 @@ public sealed partial class LoTrinhTests
         var cuaToi = await Doc(_hocVien, "/cua-toi");
         Assert.Empty(Ids(cuaToi.GetProperty("dang_thuc_hien")));
         Assert.Equal([id], Ids(cuaToi.GetProperty("da_ket_thuc")));
+        // Thẻ "Đã kết thúc" của thành viên mang lý do đóng; người đã từ chối từ trước không được báo.
+        Assert.Equal("Đã đạt mục tiêu", cuaToi.GetProperty("da_ket_thuc")[0].GetProperty("ly_do_dong").GetString());
+        Assert.Empty(ThongBaoDong(hocVien3));
         Assert.Empty(Ids((await Doc(_hocVien2, "/cua-toi")).GetProperty("loi_moi")));
         Assert.Equal((HttpStatusCode.UnprocessableEntity, "ROADMAP_CLOSED"), await TraLoi(_hocVien2, id, "tham-gia"));
     }
