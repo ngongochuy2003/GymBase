@@ -1,14 +1,12 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { cn } from '@/lib/utils';
 import { TextField } from '@/shared/components/ui';
-import { Icon } from '@/shared/icons';
-import { useTheme } from '@/shared/theme/theme';
 import { DauManCheckIn, GiaiThichPt } from '../components/check-in-bua-an';
+import { ChonQuyenXemAnh } from '../components/chon-quyen-xem-anh';
 import { DaGhi, TheNhiemVuGhi } from '../components/ghi-chi-so';
 import { KhungThe } from '../components/khung-the';
 import { SoSanhAnh } from '../components/so-sanh-anh';
@@ -18,7 +16,6 @@ import { useChonMotAnh } from '../hooks/use-chon-mot-anh';
 import { useGhiChiSo, useNhiemVuChiSo } from '../hooks/use-chi-so';
 import type { QuyenXemAnh } from '../types';
 import { gioVietNam } from '../utils/ngay';
-import { QUYEN_XEM } from '../utils/quyen-xem';
 
 /** Độ dài tối đa của ghi chú (cùng giới hạn N6 với các ghi chú khác). */
 const TOI_DA_KY_TU_GHI_CHU = 300;
@@ -51,7 +48,6 @@ export function GhiAnhCoTheScreen({
 function FormAnhCoThe({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
   const luuChiSo = useGhiChiSo(loTrinhId, du);
   const homNay = du.hom_nay;
   const anhMocTruoc = du.lan_truoc?.anh
@@ -76,8 +72,6 @@ function FormAnhCoThe({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDt
       { onSuccess: () => router.back() },
     );
   };
-
-  const lua = QUYEN_XEM.find((q) => q.gia === quyenXem);
 
   return (
     <KeyboardAvoidingView
@@ -153,46 +147,7 @@ function FormAnhCoThe({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDt
           </View>
         </KhungThe>
 
-        <KhungThe icon="lock" tieuDe="Ai xem được ảnh">
-          <View accessibilityRole="radiogroup" className="flex-row gap-2">
-            {QUYEN_XEM.map((q) => {
-              const dangChon = quyenXem === q.gia;
-              return (
-                <Pressable
-                  key={q.gia}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: dangChon }}
-                  accessibilityLabel={q.nhan}
-                  onPress={() => setQuyenXem(q.gia)}
-                  className={cn(
-                    'flex-1 flex-row items-center justify-center gap-1.5 rounded-full border px-2 py-3',
-                    dangChon ? 'border-transparent bg-primary' : 'border-border bg-card',
-                  )}
-                >
-                  <Icon
-                    name={q.icon}
-                    size={18}
-                    color={dangChon ? colors.onPrimary : colors.muted}
-                  />
-                  <Text
-                    className={cn(
-                      'text-sm font-medium',
-                      dangChon ? 'text-primary-foreground' : 'text-muted-foreground',
-                    )}
-                    numberOfLines={1}
-                  >
-                    {q.nhan}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {lua ? (
-            <Text variant="muted" className="text-sm leading-5">
-              {lua.moTa}
-            </Text>
-          ) : null}
-        </KhungThe>
+        <ChonQuyenXemAnh gia={quyenXem} onDoi={setQuyenXem} />
 
         {luuChiSo.error ? (
           <Text accessibilityRole="alert" className="text-center text-sm text-destructive">

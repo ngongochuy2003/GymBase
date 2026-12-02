@@ -163,8 +163,29 @@ describe('GhiCanNangScreen (HV-08a)', () => {
     expect(put).toHaveBeenCalledWith('/lo-trinh/lt/chi-so/nv', {
       can_nang_kg: 63.4,
       anh_tep_tin_id: 'file-can.jpg',
+      che_do_xem_anh: 'rieng_tu',
     });
     expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  test('chỉ hỏi ai xem được khi có ảnh; mặc định chỉ mình tôi, chọn cho PT xem thì gửi kèm', async () => {
+    const put = gaLapChiSo();
+    mockLaunchLibrary.mockResolvedValue({ canceled: false, assets: [{ uri: 'can.jpg' }] });
+    await veForm();
+    expect(screen.queryByRole('radio', { name: 'Cho PT xem' })).toBeNull();
+
+    await bam('Chọn từ thư viện');
+    const dangChon = (ten: string) =>
+      screen.getByRole('radio', { name: ten }).props.accessibilityState.checked;
+    expect(dangChon('Chỉ mình tôi')).toBe(true);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Cho PT xem' }));
+    await bam('Lưu cân nặng');
+
+    expect(put).toHaveBeenCalledWith('/lo-trinh/lt/chi-so/nv', {
+      can_nang_kg: 60,
+      anh_tep_tin_id: 'file-can.jpg',
+      che_do_xem_anh: 'cho_pt',
+    });
   });
 
   test('đã ghi hôm nay thì mở lại với số đã ghi và giữ ảnh cũ', async () => {
@@ -185,6 +206,7 @@ describe('GhiCanNangScreen (HV-08a)', () => {
     expect(put).toHaveBeenCalledWith('/lo-trinh/lt/chi-so/nv', {
       can_nang_kg: 66.8,
       anh_tep_tin_id: 'tep-cu',
+      che_do_xem_anh: 'rieng_tu',
     });
   });
 

@@ -15,10 +15,12 @@ import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import { DauManCheckIn, GiaiThichPt } from '../components/check-in-bua-an';
 import { ChonMotAnh } from '../components/chon-mot-anh';
+import { ChonQuyenXemAnh } from '../components/chon-quyen-xem-anh';
 import { DaGhi, TheNhiemVuGhi } from '../components/ghi-chi-so';
 import { KhungThe } from '../components/khung-the';
 import { TrangThaiTai } from '../components/trang-thai-tai';
 import type { NhiemVuChiSoDto } from '../api/lo-trinh-api';
+import type { QuyenXemAnh } from '../types';
 import { useChonMotAnh } from '../hooks/use-chon-mot-anh';
 import { useGhiChiSo, useNhiemVuChiSo } from '../hooks/use-chi-so';
 import { gioVietNam } from '../utils/ngay';
@@ -92,6 +94,8 @@ function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto
   const [loi, setLoi] = useState<string>();
   const { anh, loi: loiAnh, chup, thuVien, xoa } = useChonMotAnh(homNay?.anh?.url, 'ảnh cân nặng');
 
+  const [quyenXem, setQuyenXem] = useState<QuyenXemAnh>(homNay?.che_do_xem_anh ?? 'rieng_tu');
+
   const kg = docCanNang(nhap);
 
   const doiChu = (chu: string) => {
@@ -110,7 +114,13 @@ function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto
       return;
     }
     luuChiSo.mutate(
-      { can_nang_kg: kg, anh, thongBao: `Đã ghi cân nặng ${soThapPhan(kg)} kg` },
+      {
+        can_nang_kg: kg,
+        anh,
+        // Chế độ xem chỉ có nghĩa khi có ảnh.
+        ...(anh ? { che_do_xem_anh: quyenXem } : {}),
+        thongBao: `Đã ghi cân nặng ${soThapPhan(kg)} kg`,
+      },
       { onSuccess: () => router.back() },
     );
   };
@@ -230,6 +240,8 @@ function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto
           ) : null}
         </KhungThe>
 
+        {anh ? <ChonQuyenXemAnh gia={quyenXem} onDoi={setQuyenXem} /> : null}
+
         {luuChiSo.error ? (
           <Text accessibilityRole="alert" className="text-center text-sm text-destructive">
             {luuChiSo.error.message}
@@ -248,7 +260,7 @@ function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto
 
         <GiaiThichPt
           tieuDe="PT xem trong tiến độ"
-          noiDung="Cân nặng được ghi thẳng vào tiến độ của bạn, không cần PT duyệt."
+          noiDung="Cân nặng được ghi thẳng vào tiến độ của bạn, không cần PT duyệt. Ảnh cân nặng chỉ PT xem khi bạn chọn Cho PT xem."
         />
       </ScrollView>
     </KeyboardAvoidingView>
