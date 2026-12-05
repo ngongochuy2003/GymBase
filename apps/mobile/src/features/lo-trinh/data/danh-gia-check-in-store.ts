@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 const DA_GUI = 'Đã gửi đánh giá cho học viên';
-const DA_SUA = 'Đã lưu. Thay đổi về lịch áp dụng từ ngày mai.';
+const DA_SUA = 'Đã lưu. Kế hoạch sẽ áp dụng từ ngày mai.';
 /** Banner đang chờ hiện và lộ trình của nó; `null` là không có. */
 let coBanner: { loTrinhId: string; chu: string } | null = null;
 const nguoiNghe = new Set<() => void>();
@@ -21,9 +21,27 @@ export function datThongBaoDanhGia(loTrinhId: string) {
   capNhat({ loTrinhId, chu: DA_GUI });
 }
 
-/** Banner ở PT-03 sau khi PT-06 lưu xong. */
+/** Lộ trình vừa sửa xong đang chờ toast; `null` là không có. */
+let vuaSua: string | null = null;
+
+function datVuaSua(loTrinhId: string | null) {
+  vuaSua = loTrinhId;
+  nguoiNghe.forEach((nghe) => nghe());
+}
+
+/** Toast ở PT-03 sau khi PT-06 lưu xong. */
 export function datThongBaoSuaKeHoach(loTrinhId: string) {
-  capNhat({ loTrinhId, chu: DA_SUA });
+  datVuaSua(loTrinhId);
+}
+
+export function xoaToastSuaKeHoach() {
+  datVuaSua(null);
+}
+
+export function useChuToastSuaKeHoach(loTrinhId: string | undefined): string | null {
+  return useSyncExternalStore(dangKy, () =>
+    vuaSua !== null && vuaSua === loTrinhId ? DA_SUA : null,
+  );
 }
 
 export function xoaThongBaoDanhGia() {
@@ -31,6 +49,7 @@ export function xoaThongBaoDanhGia() {
 }
 
 export function datLaiDanhGiaCheckIn() {
+  vuaSua = null;
   capNhat(null);
 }
 

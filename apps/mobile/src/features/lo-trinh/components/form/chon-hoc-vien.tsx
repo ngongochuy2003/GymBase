@@ -1,6 +1,8 @@
 import { useColorScheme } from 'nativewind';
 import { useState } from 'react';
-import { FlatList, Modal, Pressable, TextInput, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { FlatList } from '@/components/ui/scroll';
+import { TextInput } from '@/components/ui/font-text';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
@@ -14,10 +16,8 @@ import { HopKiem } from './thanh-phan-form';
 export interface ChonHocVienProps {
   /** Chính người đang tạo lộ trình, hiện thành dòng "Tôi". */
   toi: NguoiLoTrinh;
-  /**
-   * true: PT đã xác minh, chọn được từ danh sách bạn. false: ô cố định là chính mình. undefined: chưa biết quyền.
-   */
-  choChonBanBe: boolean | undefined;
+  /** false: chưa biết người này có phải PT đã xác minh không. */
+  daBietQuyen: boolean;
   /** Không kiểm tra được quyền. */
   loiQuyen: boolean;
   onThuLaiQuyen(): void;
@@ -49,23 +49,21 @@ function LoiThuLai({ loi, onThuLai }: { loi: string; onThuLai(): void }) {
   );
 }
 
-/** Chip người đã chọn; không có `onBo` thì chỉ đọc. */
-function ChipNguoi({ nguoi, onBo }: { nguoi: NguoiLoTrinh; onBo?(): void }) {
+/** Chip người đã chọn, có nút bỏ chọn. */
+function ChipNguoi({ nguoi, onBo }: { nguoi: NguoiLoTrinh; onBo(): void }) {
   const colors = useMau();
   return (
     <View className="flex-row items-center gap-1.5 rounded-full bg-secondary py-1 pl-1 pr-2">
       <AnhDaiDien uri={nguoi.anh} ten={nguoi.ten} className="h-7 w-7" />
       <Text className="text-sm font-bold text-foreground">{nguoi.ten}</Text>
-      {onBo ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Bỏ ${nguoi.ten}`}
-          hitSlop={8}
-          onPress={onBo}
-        >
-          <Icon name="close" size={16} color={colors.muted} />
-        </Pressable>
-      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Bỏ ${nguoi.ten}`}
+        hitSlop={8}
+        onPress={onBo}
+      >
+        <Icon name="close" size={16} color={colors.muted} />
+      </Pressable>
     </View>
   );
 }
@@ -205,12 +203,12 @@ function BangChon({
 }
 
 /**
- * Ô "Học viên tham gia". PT đã xác minh: hiện người đã chọn dưới dạng chip có nút xóa, bấm ô để mở bảng chọn. Người khác:
- * ô chỉ đọc, cố định là chính mình.
+ * Ô "Học viên tham gia" của PT đã xác minh: người đã chọn hiện dạng chip có nút xóa, bấm ô để mở bảng chọn. Người khác
+ * không thấy ô này vì chỉ tạo được lộ trình cho chính mình.
  */
 export function ChonHocVien({
   toi,
-  choChonBanBe,
+  daBietQuyen,
   loiQuyen,
   onThuLaiQuyen,
   daChon,
@@ -221,7 +219,7 @@ export function ChonHocVien({
   const [mo, setMo] = useState(false);
   const vien = coLoi ? 'border-destructive' : 'border-border';
 
-  if (choChonBanBe === undefined) {
+  if (!daBietQuyen) {
     return (
       <View className={cn(LOP_O, vien)}>
         {loiQuyen ? (
@@ -231,14 +229,6 @@ export function ChonHocVien({
         ) : (
           <Text className="px-1 text-base text-muted-foreground">Đang tải…</Text>
         )}
-      </View>
-    );
-  }
-
-  if (!choChonBanBe) {
-    return (
-      <View className={cn(LOP_O, vien)}>
-        <ChipNguoi nguoi={toi} />
       </View>
     );
   }

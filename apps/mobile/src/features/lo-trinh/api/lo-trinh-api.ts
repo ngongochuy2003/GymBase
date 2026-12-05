@@ -379,6 +379,7 @@ export type GhiChiSoDto = {
 
 /** Body của `POST /api/v1/mob/lo-trinh`. */
 export type TaoLoTrinhDto = {
+  anh_bia_tep_tin_id?: string;
   ten_lo_trinh: string;
   muc_tieu: string;
   ngay_bat_dau: string;
@@ -468,6 +469,24 @@ export type BanSuaDto = {
   phien_ban: number;
 };
 
+/**
+ * `POST /api/v1/mob/lo-trinh/{id}/sao-chep`: nội dung một lộ trình đã có (mọi tuần) để soạn lộ trình mới. Ảnh là bản chép
+ * mới, chưa gắn vào đâu; `muc_tieu` null khi mục tiêu cũ không còn dùng.
+ */
+export type SaoChepDto = Pick<
+  BanSuaDto,
+  | 'ten_lo_trinh'
+  | 'muc_tieu'
+  | 'mo_ta'
+  | 'anh_bia_tep_tin_id'
+  | 'anh_bia_url'
+  | 'so_tuan'
+  | 'bua_an'
+  | 'lich_tap'
+  | 'can_nang_moi_tuan'
+  | 'anh_moi_may_tuan'
+>;
+
 /** Nháp của người gọi; chưa lưu thì `du_lieu` là null. Server không đọc nội dung `du_lieu`. */
 export type NhapDto = {
   du_lieu: FormNhap | null;
@@ -498,6 +517,10 @@ export const loTrinhApi = {
     const { data } = await getMobClient().post<{ id: string }>('/lo-trinh', body);
     return data;
   },
+  async saoChep(id: string): Promise<SaoChepDto> {
+    const { data } = await getMobClient().post<SaoChepDto>(`/lo-trinh/${id}/sao-chep`);
+    return data;
+  },
   async banSua(id: string): Promise<BanSuaDto> {
     const { data } = await getMobClient().get<BanSuaDto>(`/lo-trinh/${id}/ban-sua`);
     return data;
@@ -519,8 +542,10 @@ export const loTrinhApi = {
     await getMobClient().post(`/lo-trinh/${id}/dong`, body);
   },
   async quanLy(loc: {
-    trangThai: TrangThaiLoTrinh;
-    thang: string;
+    /** Không truyền là mọi trạng thái. */
+    trangThai?: TrangThaiLoTrinh;
+    /** Không truyền là mọi tháng. */
+    thang?: string;
     page: number;
   }): Promise<TrangQuanLyDto> {
     const { data } = await getMobClient().get<TrangQuanLyDto>('/lo-trinh/quan-ly', {

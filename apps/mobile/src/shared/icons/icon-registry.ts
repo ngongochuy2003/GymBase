@@ -109,5 +109,7 @@ registerIcon('circle-half', MaterialCommunityIcons, 'circle-half-full');
 registerIcon('minus', Feather, 'minus');
 registerIcon('lock', Feather, 'lock');
 registerIcon('clipboard', MaterialCommunityIcons, 'clipboard-text-outline');
+registerIcon('radio-on', Ionicons, 'radio-button-on');
+registerIcon('check-circle-outline', Ionicons, 'checkmark-circle-outline');
 registerIcon('note', MaterialCommunityIcons, 'note-text-outline');
 registerIcon('chevron-up', Feather, 'chevron-up');

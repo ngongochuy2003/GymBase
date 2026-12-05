@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,7 @@ import { TabHomNay } from '../components/quan-ly/tab-hom-nay';
 import { TabKeHoach } from '../components/quan-ly/tab-ke-hoach';
 import { TabTienDo } from '../components/quan-ly/tab-tien-do';
 import { useThongBaoDanhGia, xoaThongBaoDanhGia } from '../data/danh-gia-check-in-store';
+import { useToastSuaKeHoach } from '../hooks/use-toast-sua-ke-hoach';
 import { useChiTietQuanLyApi, useDongLoTrinh } from '../hooks/use-chi-tiet-quan-ly';
 import type { LoaiCheckIn } from '../types';
 import { soNguoiDuocBaoKhiDong } from '../utils/nhiem-vu-nhom';
@@ -81,6 +83,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
   // Loại lọc sẵn cho tab Check-in khi đi từ ô chỉ số ở tab Tiến độ (N42).
   const [loaiCheckIn, setLoaiCheckIn] = useState<'tat_ca' | LoaiCheckIn>('tat_ca');
   const thongBao = useThongBaoDanhGia(id);
+  const toast = useToastSuaKeHoach(id);
 
   const moCheckIn = (c: { id: string }) =>
     router.push({
@@ -260,6 +263,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
           )}
         </View>
       )}
+      {toast}
     </View>
   );
 }

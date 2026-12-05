@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
@@ -7,7 +8,7 @@ import { Text } from '@/components/ui/text';
 import { SelectField } from '@/shared/components/select-field';
 import { TextField } from '@/shared/components/ui';
 import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
-import { ChonMotAnh } from '../components/chon-mot-anh';
+import { ChonAnhBia } from '../components/chon-anh-bia';
 import { DauMan } from '../components/form/dau-man';
 import { KeHoachDinhDuong } from '../components/form/ke-hoach-dinh-duong';
 import { KeHoachTapLuyen } from '../components/form/ke-hoach-tap-luyen';
@@ -196,13 +197,7 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
         </KhoiForm>
 
         <KhoiForm icon="image" tieuDe="Ảnh bìa" moTa="Một ảnh, không bắt buộc.">
-          <ChonMotAnh
-            anh={anhBia.anh}
-            nhanAnh="Ảnh bìa lộ trình"
-            onChup={anhBia.chup}
-            onThuVien={anhBia.thuVien}
-            onXoa={anhBia.xoa}
-          />
+          <ChonAnhBia anh={anhBia.anh} onThuVien={anhBia.thuVien} onXoa={anhBia.xoa} />
           {anhBia.loi ? (
             <Text accessibilityRole="alert" className="text-sm text-destructive">
               {anhBia.loi}

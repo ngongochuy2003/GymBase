@@ -14,6 +14,7 @@ export interface FormNhap {
   canNang: MucTheoDoi;
   anhCoThe: MucTheoDoi;
   ghiChu: string;
+  anhBia?: string;
 }
 
 /** Đổi mọi ảnh của kế hoạch; `doi` trả `undefined` thì bỏ ảnh. */
@@ -38,9 +39,14 @@ export function doiAnh(
 }
 
 /** Mọi ảnh form đang giữ, không trùng. Khác lúc tạo: nháp giữ cả ảnh của bữa đang tắt và tuần ngoài thời gian đã chọn. */
-export function moiAnh(buaAn: readonly BuaAnKeHoach[], lichTap: LichTapTheoTuan): string[] {
+export function moiAnh({
+  buaAn,
+  lichTap,
+  anhBia,
+}: Pick<FormNhap, 'buaAn' | 'lichTap' | 'anhBia'>): string[] {
   const buoi = [lichTap.chung, ...Object.values(lichTap.rieng)].flat();
   const anh = [
+    anhBia,
     ...buaAn.map((b) => b.anh),
     ...buoi.flatMap((b) => (b.baiTap ?? []).map((x) => x.anh)),
   ];

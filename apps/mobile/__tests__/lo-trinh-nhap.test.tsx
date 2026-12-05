@@ -50,8 +50,12 @@ const NHAP = {
     canNang: { bat: false, tanSuat: '2' },
     anhCoThe: { bat: true, tanSuat: '4' },
     ghiChu: 'Ngủ sớm',
+    anhBia: 'f-bia',
   },
-  anh: [{ tep_tin_id: 'f-bua', url: 'https://kho.test/bua.jpg' }],
+  anh: [
+    { tep_tin_id: 'f-bia', url: 'https://kho.test/bia.jpg' },
+    { tep_tin_id: 'f-bua', url: 'https://kho.test/bua.jpg' },
+  ],
 };
 
 function gaLapGet(nhap: () => unknown = () => NHAP_TRONG) {
@@ -75,6 +79,11 @@ async function moMan() {
 }
 
 const oTen = () => screen.findByLabelText('Tên lộ trình');
+/** Trả lời hộp hỏi lúc mở form đang có nháp rồi chờ form hiện. */
+async function dungNhap() {
+  await fireEvent.press(await screen.findByLabelText('Soạn tiếp'));
+  return oTen();
+}
 const daTai = (id: string) => ({ file_id: id }) as Awaited<ReturnType<typeof uploadMultipartFile>>;
 
 beforeEach(async () => {
@@ -107,7 +116,6 @@ describe('PT-02 lưu nháp', () => {
       anh_tep_tin_ids: ['f1'],
     });
     expect(uploadMultipartFile).toHaveBeenCalledWith('file:///a.jpg', 'lo_trinh');
-    expect(screen.getByLabelText('Bắt đầu lại')).toBeTruthy();
     expect(mockReplace).not.toHaveBeenCalled();
     expect(mockBack).not.toHaveBeenCalled();
 
@@ -115,6 +123,28 @@ describe('PT-02 lưu nháp', () => {
     await fireEvent.press(screen.getByLabelText('Lưu nháp'));
     await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
     expect(uploadMultipartFile).toHaveBeenCalledTimes(1);
+  });
+
+  test('dòng "Đã lưu nháp" tự ẩn sau khoảng 5 giây', async () => {
+    gaLapGet();
+    jest.spyOn(getMobClient(), 'put').mockResolvedValue({ data: undefined });
+    await moMan();
+    await oTen();
+    jest.useFakeTimers();
+    try {
+      await fireEvent.press(screen.getByLabelText('Lưu nháp'));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(100);
+      });
+      expect(screen.getByText(/^Đã lưu nháp/)).toBeTruthy();
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(5000);
+      });
+      expect(screen.queryByText(/^Đã lưu nháp/)).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('lưu lỗi thì báo và giữ nguyên form', async () => {
@@ -136,7 +166,10 @@ describe('PT-02 nạp nháp', () => {
     const post = jest.spyOn(getMobClient(), 'post').mockResolvedValue({ data: { id: 'moi' } });
     await moMan();
 
-    expect((await oTen()).props.value).toBe('Giảm mỡ dở dang');
+    expect((await dungNhap()).props.value).toBe('Giảm mỡ dở dang');
+    expect(screen.getByLabelText('Ảnh bìa lộ trình').props.source).toEqual({
+      uri: 'https://kho.test/bia.jpg',
+    });
     expect(screen.getByLabelText('Ghi chú cho học viên').props.value).toBe('Ngủ sớm');
     expect(screen.getByText(nhanNgayCoThu(congNgay(homNayVietNam(), 3)))).toBeTruthy();
     expect(await screen.findByLabelText('Bỏ Minh Quân')).toBeTruthy();
@@ -152,6 +185,7 @@ describe('PT-02 nạp nháp', () => {
       so_tuan: 8,
       hoc_vien_ids: ['quan'],
       mo_ta: 'Ngủ sớm',
+      anh_bia_tep_tin_id: 'f-bia',
       bua_an: [{ ten: 'Bữa xế', anh_tep_tin_id: 'f-bua' }],
       anh_moi_may_tuan: 4,
     });
@@ -160,7 +194,7 @@ describe('PT-02 nạp nháp', () => {
   test('thêm bữa sau khi nạp nháp không trùng id với bữa trong nháp', async () => {
     gaLapGet(() => NHAP);
     await moMan();
-    await oTen();
+    await dungNhap();
 
     let id: string | null = null;
     await act(() => {
@@ -183,34 +217,189 @@ describe('PT-02 nạp nháp', () => {
     loi = false;
     await fireEvent.press(thuLai);
 
-    expect((await oTen()).props.value).toBe('Giảm mỡ dở dang');
+    expect((await dungNhap()).props.value).toBe('Giảm mỡ dở dang');
   }, 20_000);
 });
 
-describe('PT-02 "Bắt đầu lại"', () => {
-  test('chưa có nháp thì không có nút', async () => {
+describe('PT-02 hỏi khi đang có nháp', () => {
+  test('chưa có nháp thì vào thẳng form', async () => {
     gaLapGet();
     await moMan();
     await oTen();
 
-    expect(screen.queryByLabelText('Bắt đầu lại')).toBeNull();
+    expect(screen.queryByLabelText('Soạn tiếp')).toBeNull();
   });
 
-  test('xác nhận thì xóa nháp trên server và form trở về trống', async () => {
+  test('có nháp thì hỏi trước, chưa trả lời thì chưa có form', async () => {
+    gaLapGet(() => NHAP);
+    await moMan();
+
+    expect(await screen.findByText(/soạn dở lộ trình “Giảm mỡ dở dang”/)).toBeTruthy();
+    expect(screen.queryByLabelText('Tên lộ trình')).toBeNull();
+  });
+
+  test('"Xóa nháp" xóa trên server rồi vào form trống', async () => {
     gaLapGet(() => NHAP);
     const xoa = jest.spyOn(getMobClient(), 'delete').mockResolvedValue({ data: undefined });
-    const hoi = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await moMan();
+
+    await fireEvent.press(await screen.findByLabelText('Xóa nháp'));
+
+    expect((await oTen()).props.value).toBe('');
+    expect(xoa).toHaveBeenCalledWith('/lo-trinh/nhap');
+    expect(layBanNhap().buaAn.map((b) => b.ten)).toEqual(['Bữa sáng', 'Bữa trưa', 'Bữa tối']);
+  });
+
+  test('xóa lỗi thì báo trong hộp hỏi và vẫn soạn tiếp được', async () => {
+    gaLapGet(() => NHAP);
+    jest.spyOn(getMobClient(), 'delete').mockRejectedValue(new ApiError('Máy chủ đang bận.', 500));
+    await moMan();
+
+    await fireEvent.press(await screen.findByLabelText('Xóa nháp'));
+
+    expect(await screen.findByText('Máy chủ đang bận.')).toBeTruthy();
+    expect((await dungNhap()).props.value).toBe('Giảm mỡ dở dang');
+  });
+});
+
+const THE_CU = {
+  id: 'cu',
+  ten_lo_trinh: 'Lộ trình cũ',
+  loai_lo_trinh: 'don',
+  trang_thai: 'hoan_thanh',
+  tu_tao: false,
+  ngay_bat_dau: '2026-01-05',
+  ngay_ket_thuc: '2026-02-01',
+  so_tuan: 4,
+  tien_do: 100,
+  ly_do_dong: null,
+  thanh_vien: [],
+  so_check_in_cho_duyet: 0,
+  nhiem_vu_tiep_theo: null,
+  anh_bia_url: null,
+};
+const BUOI = {
+  thu: 1,
+  ten: 'Upper A',
+  gio: '17:30',
+  nhom_co: null,
+  thoi_luong_phut: 60,
+  bai_tap: [],
+};
+const SAO_CHEP = {
+  ten_lo_trinh: 'Lộ trình cũ',
+  muc_tieu: 'giam_mo',
+  mo_ta: 'Uống đủ nước',
+  anh_bia_tep_tin_id: 'chep-bia',
+  anh_bia_url: 'https://kho.test/chep-bia.jpg',
+  so_tuan: 4,
+  bua_an: [
+    {
+      ten: 'Bữa cũ',
+      gio: '07:00',
+      mo_ta: null,
+      kcal: 500,
+      anh_tep_tin_id: null,
+      anh_url: null,
+    },
+  ],
+  lich_tap: [
+    { tuan: 1, buoi: [BUOI] },
+    { tuan: 2, buoi: [BUOI] },
+    { tuan: 3, buoi: [{ ...BUOI, ten: 'Upper B' }] },
+  ],
+  can_nang_moi_tuan: 3,
+  anh_moi_may_tuan: null,
+};
+
+describe('PT-02 "Nhập từ"', () => {
+  function gaLapCoLoTrinhCu() {
+    const get = gaLapGet();
+    const goc = get.getMockImplementation()!;
+    get.mockImplementation(async (url, config) => {
+      if (url !== '/lo-trinh/quan-ly') return goc(url, config);
+      const data = [THE_CU];
+      return {
+        data: {
+          data,
+          meta: { page: 1, page_size: 20, total: data.length, total_page: 1 },
+          thong_ke: { dang_hoat_dong: 0, hoan_thanh: 1, that_bai: 0, check_in_cho_duyet: 0 },
+        },
+      };
+    });
+    return {
+      get,
+      post: jest.spyOn(getMobClient(), 'post').mockImplementation(async (url) => ({
+        data: url === '/lo-trinh/cu/sao-chep' ? SAO_CHEP : { id: 'moi' },
+      })),
+    };
+  }
+
+  async function chonLoTrinhCu() {
+    await fireEvent.press(screen.getByLabelText('Nhập'));
+    await fireEvent.press(await screen.findByLabelText('Nhập từ Lộ trình cũ'));
+  }
+
+  test('form trống thì điền ngay nội dung lộ trình đã chọn, tạo dùng ảnh đã chép', async () => {
+    const { get, post } = gaLapCoLoTrinhCu();
     await moMan();
     await oTen();
 
-    await fireEvent.press(screen.getByLabelText('Bắt đầu lại'));
-    expect(xoa).not.toHaveBeenCalled();
-    await act(async () => hoi.mock.calls[0]?.[2]?.[1]?.onPress?.());
+    await chonLoTrinhCu();
 
-    await waitFor(() => expect(screen.getByLabelText('Tên lộ trình').props.value).toBe(''));
-    expect(xoa).toHaveBeenCalledWith('/lo-trinh/nhap');
-    expect(layBanNhap().buaAn.map((b) => b.ten)).toEqual(['Bữa sáng', 'Bữa trưa', 'Bữa tối']);
-    expect(screen.queryByLabelText('Bắt đầu lại')).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Tên lộ trình').props.value).toBe('Lộ trình cũ'),
+    );
+    // Danh sách để nhập lấy mọi trạng thái, mọi tháng.
+    expect(get).toHaveBeenCalledWith('/lo-trinh/quan-ly', {
+      params: expect.objectContaining({ trang_thai: undefined, thang: undefined }),
+    });
+    expect(screen.getByLabelText('Ghi chú cho học viên').props.value).toBe('Uống đủ nước');
+    expect(layBanNhap().buaAn.map((b) => b.ten)).toEqual(['Bữa cũ']);
+    // Tuần 2 giống tuần 1 nên theo lịch chung; tuần 3 khác và tuần 4 không có buổi nên để riêng.
+    expect(layBanNhap().lichTap.chung.map((b) => b.ten)).toEqual(['Upper A']);
+    expect(Object.keys(layBanNhap().lichTap.rieng)).toEqual(['3', '4']);
+
+    post.mockClear();
+    await fireEvent.press(screen.getByLabelText('Tạo lộ trình'));
+    // Học viên không nhập theo nên form còn đòi chọn.
+    expect(await screen.findByText('Chọn ít nhất một học viên')).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
+    expect(uploadMultipartFile).not.toHaveBeenCalled();
+  });
+
+  test('đang điền dở thì hỏi trước khi thay', async () => {
+    gaLapCoLoTrinhCu();
+    const hoi = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await moMan();
+    await fireEvent.changeText(await oTen(), 'Đang gõ');
+
+    await chonLoTrinhCu();
+
+    await waitFor(() => expect(hoi).toHaveBeenCalled());
+    expect(screen.getByLabelText('Tên lộ trình').props.value).toBe('Đang gõ');
+    await act(async () => hoi.mock.calls[0]?.[2]?.[1]?.onPress?.());
+    expect(screen.getByLabelText('Tên lộ trình').props.value).toBe('Lộ trình cũ');
+  });
+
+  test('lưu nháp sau khi nhập giữ ảnh đã chép mà không tải lên lại', async () => {
+    gaLapCoLoTrinhCu();
+    const put = jest.spyOn(getMobClient(), 'put').mockResolvedValue({ data: undefined });
+    await moMan();
+    await oTen();
+    await chonLoTrinhCu();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Tên lộ trình').props.value).toBe('Lộ trình cũ'),
+    );
+
+    await fireEvent.press(screen.getByLabelText('Lưu nháp'));
+
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    expect(put.mock.calls[0]?.[1]).toMatchObject({
+      du_lieu: { anhBia: 'chep-bia' },
+      anh_tep_tin_ids: ['chep-bia'],
+    });
+    expect(uploadMultipartFile).not.toHaveBeenCalled();
   });
 });
 
@@ -223,7 +412,7 @@ describe('PT-02 không giữ kế hoạch của nháp không còn', () => {
         <TaoLoTrinhScreen />
       </AppProviders>,
     );
-    await oTen();
+    await dungNhap();
     await lan1.unmount();
 
     nhap = NHAP_TRONG;

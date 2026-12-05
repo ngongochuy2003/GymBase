@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { uploadMultipartFile } from '@/shared/file/file-uploader';
 import { loTrinhApi, type BanSuaDto, type SuaLoTrinhDto } from '../api/lo-trinh-api';
 import type { MucTheoDoi } from '../components/form/theo-doi-dinh-ky';
-import type { BuaAnKeHoach, BuoiTapTuan, LichTapTheoTuan } from '../types';
+import type { BuaAnKeHoach, LichTapTheoTuan } from '../types';
+import { thanhBuaAn, thanhBuoiCuaTuan, thanhTheoDoi } from '../utils/ke-hoach-ban-sua';
 import { anhCanTaiLen, keHoachGuiDi } from '../utils/tao-yeu-cau';
 
 /** Form PT-06 lúc mở. Ảnh đã có hiện bằng URL; `idTheoAnh` giữ `file_id` của chúng để gửi lại mà không tải lại. */
@@ -36,44 +37,20 @@ function thanhFormSua(dto: BanSuaDto): FormSua {
     return url;
   };
   // Mỗi tuần là một bản độc lập (N51); tuần đã qua không sửa được nên để trống và không gửi đi.
-  const tuan = (so: number): BuoiTapTuan[] =>
-    (so < dto.tu_tuan ? [] : (dto.lich_tap.find((t) => t.tuan === so)?.buoi ?? [])).map((b) => ({
-      thu: b.thu,
-      ten: b.ten,
-      gio: b.gio,
-      nhomCo: b.nhom_co ?? undefined,
-      thoiLuongPhut: b.thoi_luong_phut ?? undefined,
-      baiTap: b.bai_tap.map((x, i) => ({
-        id: `bt-${so}-${b.thu}-${i}`,
-        ten: x.ten,
-        soSet: x.so_set,
-        soLan: x.so_lan ?? '',
-        link: x.link ?? undefined,
-        anh: anh(x.anh_tep_tin_id, x.anh_url),
-      })),
-    }));
+  const tuan = (so: number) => (so < dto.tu_tuan ? [] : thanhBuoiCuaTuan(dto.lich_tap, so, anh));
   return {
     ten: dto.ten_lo_trinh,
     mucTieu: dto.muc_tieu,
     ghiChu: dto.mo_ta ?? '',
     anhBia: anh(dto.anh_bia_tep_tin_id, dto.anh_bia_url),
-    buaAn: dto.bua_an.map((b, i) => ({
-      id: `bua-${i}`,
-      ten: b.ten,
-      gio: b.gio,
-      bat: true,
-      moTa: b.mo_ta ?? undefined,
-      kcal: b.kcal ?? undefined,
-      anh: anh(b.anh_tep_tin_id, b.anh_url),
-    })),
+    buaAn: thanhBuaAn(dto.bua_an, anh),
     lichTap: {
       chung: tuan(1),
       rieng: Object.fromEntries(
         Array.from({ length: dto.so_tuan - 1 }, (_, i) => [i + 2, tuan(i + 2)]),
       ),
     },
-    canNang: { bat: dto.can_nang_moi_tuan !== null, tanSuat: String(dto.can_nang_moi_tuan ?? 2) },
-    anhCoThe: { bat: dto.anh_moi_may_tuan !== null, tanSuat: String(dto.anh_moi_may_tuan ?? 2) },
+    ...thanhTheoDoi(dto),
     idTheoAnh,
     chiDoc: dto,
   };

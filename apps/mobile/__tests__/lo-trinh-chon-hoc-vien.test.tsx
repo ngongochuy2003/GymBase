@@ -172,16 +172,17 @@ describe('PT-02 ô "Học viên tham gia" của PT đã xác minh', () => {
 });
 
 describe('PT-02 ô "Học viên tham gia" của người chưa phải PT đã xác minh', () => {
-  test('cố định là chính mình, không mở, không bỏ được và không tải danh sách bạn', async () => {
+  test('không có ô học viên và nút "Nhập", không tải danh sách bạn, vẫn không bị báo thiếu', async () => {
     const get = gaLapApi({ laPt: false });
     await moManTao();
 
-    expect(await screen.findByText('Tôi')).toBeTruthy();
+    await screen.findByLabelText('Tạo lộ trình');
+    await waitFor(() => expect(screen.queryByText(/Học viên tham gia/)).toBeNull());
     expect(screen.queryByLabelText('Chọn học viên tham gia')).toBeNull();
-    expect(screen.queryByLabelText('Bỏ Tôi')).toBeNull();
+    expect(screen.queryByLabelText('Nhập')).toBeNull();
     expect(get).not.toHaveBeenCalledWith('/ban-be', expect.anything());
 
-    // Có sẵn học viên là mình nên ô này không bị báo thiếu.
+    // Học viên mặc định là mình nên không bị báo thiếu.
     await fireEvent.press(screen.getByLabelText('Tạo lộ trình'));
     expect(screen.getByText('Nhập tên lộ trình')).toBeTruthy();
     expect(screen.queryByText('Chọn ít nhất một học viên')).toBeNull();
@@ -202,6 +203,6 @@ describe('PT-02 ô "Học viên tham gia" của người chưa phải PT đã x�
 
     loi = false;
     await fireEvent.press(screen.getByRole('button', { name: 'Thử lại' }));
-    expect(await screen.findByText('Tôi')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/Học viên tham gia/)).toBeNull());
   });
 });

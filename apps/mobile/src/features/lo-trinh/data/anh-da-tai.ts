@@ -9,7 +9,15 @@ const idTheoAnh = new Map<string, string>();
 /** Ảnh đang gắn vào nháp trên server: lỗi lúc lưu hay tạo không làm mất file của chúng. */
 let trongNhap = new Set<string>();
 
+/** Ảnh chép từ lộ trình khác: chỉ có URL của server, không tải lại được nên không bao giờ bỏ `file_id` của chúng. */
+const chiCoTrenServer = new Set<string>();
+
 export const idCacAnh: ReadonlyMap<string, string> = idTheoAnh;
+
+export function themAnhChep(url: string, fileId: string) {
+  idTheoAnh.set(url, fileId);
+  chiCoTrenServer.add(url);
+}
 
 export async function taiAnhConThieu(cacAnh: readonly string[]) {
   for (const anh of cacAnh) {
@@ -33,11 +41,12 @@ export function datAnhTrongNhap(cacAnh: readonly string[]) {
 /** Server gắn ảnh trước khi lưu nên sau lỗi, file vừa tải có thể không dùng lại được: lần sau tải lại. */
 export function boAnhChuaVaoNhap() {
   for (const anh of idTheoAnh.keys()) {
-    if (!trongNhap.has(anh)) idTheoAnh.delete(anh);
+    if (!trongNhap.has(anh) && !chiCoTrenServer.has(anh)) idTheoAnh.delete(anh);
   }
 }
 
 export function xoaAnhDaTai() {
   idTheoAnh.clear();
+  chiCoTrenServer.clear();
   trongNhap = new Set();
 }

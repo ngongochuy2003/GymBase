@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import { TheLoTrinhQuanLy } from '@/features/lo-trinh/components/the-lo-trinh-quan-ly';
+import { datThongBaoSuaKeHoach } from '@/features/lo-trinh/data/danh-gia-check-in-store';
 import { taoDuLieuMau } from '@/features/lo-trinh/data/seed';
 import { ChiTietLoTrinhHocVienScreen } from '@/features/lo-trinh/screens/chi-tiet-lo-trinh-hoc-vien-screen';
 import type { NhiemVuNhom, ThanhVienLoTrinh } from '@/features/lo-trinh/types';
@@ -96,6 +97,17 @@ async function moManHinh(id: string) {
 }
 
 describe('PT-03 lộ trình đơn', () => {
+  test('vừa lưu bản sửa thì hiện toast kế hoạch áp dụng từ ngày mai rồi tự ẩn', async () => {
+    await moManHinh('ql-1');
+    await act(() => datThongBaoSuaKeHoach('ql-1'));
+
+    expect(screen.getByText('Đã lưu. Kế hoạch sẽ áp dụng từ ngày mai.')).toBeTruthy();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+    expect(screen.queryByText('Đã lưu. Kế hoạch sẽ áp dụng từ ngày mai.')).toBeNull();
+  });
+
   test('"Chỉnh sửa kế hoạch" mở PT-06 của đúng lộ trình', async () => {
     await moManHinh('ql-1');
     await fireEvent.press(screen.getByLabelText('Chỉnh sửa kế hoạch'));

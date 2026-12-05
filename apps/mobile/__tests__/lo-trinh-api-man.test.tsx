@@ -168,6 +168,12 @@ beforeEach(async () => {
 });
 afterEach(() => jest.restoreAllMocks());
 
+/** Chờ biết quyền: người chưa phải PT đã xác minh thì ô học viên biến mất. */
+async function choQuyen() {
+  await screen.findByLabelText('Tên lộ trình');
+  await waitFor(() => expect(screen.queryByText(/Học viên tham gia/)).toBeNull());
+}
+
 describe('PT-02 tạo lộ trình qua API', () => {
   test('hiện ngày bắt đầu có thứ và ngày kết thúc tự tính theo số tuần', async () => {
     gaLapGet({ laPt: false });
@@ -176,11 +182,13 @@ describe('PT-02 tạo lộ trình qua API', () => {
     const homNay = homNayVietNam();
 
     expect(screen.getByText(nhanNgayCoThu(homNay))).toBeTruthy();
-    expect(screen.queryByText(/^Kết thúc:/)).toBeNull();
+    expect(screen.queryByText(/^Lộ trình sẽ kết thúc vào/)).toBeNull();
     await fireEvent.press(screen.getByLabelText('Thời gian'));
     await fireEvent.press(screen.getByRole('radio', { name: '2 tháng (8 tuần)' }));
 
-    expect(screen.getByText(`Kết thúc: ${nhanNgayCoThu(congNgay(homNay, 55))}`)).toBeTruthy();
+    expect(
+      screen.getByText(`Lộ trình sẽ kết thúc vào ${nhanNgayCoThu(congNgay(homNay, 55))}`),
+    ).toBeTruthy();
   });
 
   test('bộ chọn ngày khóa ngày đã qua và nhận ngày khác', async () => {
@@ -224,7 +232,7 @@ describe('PT-02 tạo lộ trình qua API', () => {
       });
     });
     await ve(<TaoLoTrinhScreen />);
-    await screen.findByText('Tôi');
+    await choQuyen();
     await dienFormToiThieu();
 
     await fireEvent.press(screen.getByLabelText('Tạo lộ trình'));
@@ -261,7 +269,7 @@ describe('PT-02 tạo lộ trình qua API', () => {
       .spyOn(getMobClient(), 'post')
       .mockRejectedValue(new ApiError('Bạn đã dùng hết số lộ trình tự tạo của gói.', 422));
     await ve(<TaoLoTrinhScreen />);
-    await screen.findByText('Tôi');
+    await choQuyen();
 
     await fireEvent.press(screen.getByLabelText('Tạo lộ trình'));
     expect(screen.getByText('Nhập tên lộ trình')).toBeTruthy();
@@ -298,7 +306,7 @@ describe('PT-02 ảnh và kiểm lịch tập', () => {
       }),
     );
     await ve(<TaoLoTrinhScreen />);
-    await screen.findByText('Tôi');
+    await choQuyen();
     await dienFormToiThieu();
 
     await fireEvent.press(screen.getByLabelText('Tạo lộ trình'));
@@ -319,7 +327,7 @@ describe('PT-02 ảnh và kiểm lịch tập', () => {
       datBuaAn([{ id: 'sang', ten: 'Bữa sáng', gio: '07:00', bat: true, anh: 'file:///a.jpg' }]),
     );
     await ve(<TaoLoTrinhScreen />);
-    await screen.findByText('Tôi');
+    await choQuyen();
     await dienFormToiThieu();
 
     await fireEvent.press(screen.getByLabelText('Tạo lộ trình'));

@@ -28,7 +28,8 @@ function napNhap({ du_lieu, anh }: NhapDto, nguoiDungId: string | null): FormNha
   const url = new Map(anh.map((a) => [a.tep_tin_id, a.url]));
   const keHoach = doiAnh(du_lieu.buaAn, du_lieu.lichTap, (id) => url.get(id));
   datKeHoach(keHoach);
-  return { ...du_lieu, ...keHoach };
+  const anhBia = du_lieu.anhBia ? url.get(du_lieu.anhBia) : undefined;
+  return { ...du_lieu, ...keHoach, anhBia };
 }
 
 /** Nháp lúc mở form, đọc một lần mỗi lần mở. `data` null là chưa có nháp. */
@@ -47,12 +48,16 @@ export function useNhapLoTrinh() {
 export function useLuuNhap() {
   return useMutation({
     mutationFn: async (form: FormNhap) => {
-      const cacAnh = moiAnh(form.buaAn, form.lichTap);
+      const cacAnh = moiAnh(form);
       await taiAnhConThieu(cacAnh);
       const keHoach = doiAnh(form.buaAn, form.lichTap, (a) => idCacAnh.get(a));
       try {
         await loTrinhApi.luuNhap({
-          du_lieu: { ...form, ...keHoach },
+          du_lieu: {
+            ...form,
+            ...keHoach,
+            anhBia: form.anhBia ? idCacAnh.get(form.anhBia) : undefined,
+          },
           anh_tep_tin_ids: cacAnh.map((a) => idCacAnh.get(a)!),
         });
       } catch (loi) {
