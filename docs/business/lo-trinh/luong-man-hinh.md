@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 02/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** 2de123b
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 06/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** a3450bb
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -403,24 +403,24 @@ tự tạo (HV-09).
 
 ### PT-02 Tạo lộ trình
 
-Điểm vào: PT-01 nút "Tạo lộ trình" (nạp sẵn bản nháp nếu có). **Trên app:** `tao-lo-trinh-screen.tsx`, tạo qua
+Điểm vào: PT-01 nút "Tạo lộ trình". Đang có nháp thì mở màn là hỏi "Soạn tiếp bản nháp?": **Soạn tiếp** nạp sẵn, **Xóa nháp** xóa trên server rồi vào form trống (nút Back của Android rời màn, nháp giữ nguyên). **Trên app:** `tao-lo-trinh-screen.tsx`, tạo qua
 API. Một form cuộn, năm khối:
 
 | Khối | Trường | Ghi chú |
 | --- | --- | --- |
-| Thông tin cơ bản | Tên lộ trình (tối đa 100 ký tự), Mục tiêu, Ngày bắt đầu, Thời gian, Học viên tham gia (đều bắt buộc) | Mục tiêu chọn từ danh mục `muc_tieu_tap_luyen`. Ngày bắt đầu từ hôm nay trở đi, bộ chọn ngày hiện thứ (N34, N67). Thời gian: 1, 2, 3, 4 hoặc 6 tháng (4 đến 24 tuần); dưới ô hiện ngày kết thúc tự tính, không sửa (N67). Học viên tham gia (N60 đến N62): người chưa phải PT đã xác minh thấy cố định chính mình, chỉ đọc; PT đã xác minh chọn từ **danh sách bạn bè** (N25, N63) có dòng "Tôi" ở đầu, hiện dạng chip có nút xóa. Chọn "Tôi" thì không chọn thêm ai. Một người là lộ trình đơn, từ hai người là nhóm; không có ô chọn loại |
+| Thông tin cơ bản (nhãn ở dòng trên, ô nhập ở dòng dưới, cả PT-06) | Ảnh bìa (một ảnh, không bắt buộc, đứng đầu khối, rộng hết khối, tỉ lệ 19:8, chỉ chọn từ thư viện), Tên lộ trình (tối đa 100 ký tự), Mục tiêu, Ngày bắt đầu, Thời gian, Học viên tham gia (đều bắt buộc) | Mục tiêu chọn từ danh mục `muc_tieu_tap_luyen`. Ngày bắt đầu từ hôm nay trở đi, bộ chọn ngày hiện thứ (N34, N67). Thời gian: 1, 2, 3, 4 hoặc 6 tháng (4 đến 24 tuần); dưới ô hiện "Lộ trình sẽ kết thúc vào …" tự tính, không sửa (N67). Học viên tham gia (N60 đến N62): người chưa phải PT đã xác minh không thấy ô này, lộ trình là của chính họ, và cũng không có nút "Nhập"; PT đã xác minh chọn từ **danh sách bạn bè** (N25, N63) có dòng "Tôi" ở đầu, hiện dạng chip có nút xóa. Chọn "Tôi" thì không chọn thêm ai. Một người là lộ trình đơn, từ hai người là nhóm; không có ô chọn loại |
 | Kế hoạch dinh dưỡng | Hộp tick và giờ cho từng bữa (mặc định sáng, trưa, tối; nút "Thêm bữa", tối đa 6, xếp theo giờ, N40); dưới tên bữa là tóm tắt "~550 kcal • món ăn" hoặc nhắc "Chưa đặt món" | Mũi tên `>` ở mỗi bữa mở PT-02a (N21) |
 | Kế hoạch tập luyện | Hàng chip chọn tuần (số tuần theo Thời gian; tuần đã sửa riêng có chấm). Dải giải thích: Tuần 1 là bản các tuần sau tự theo; tuần khác đang theo Tuần 1 hoặc đã sửa riêng (kèm nút "Đặt lại" về theo Tuần 1). Hàng thứ T2 đến CN để bật buổi tập. Mỗi buổi: thứ, tên buổi (tối đa 60 ký tự), giờ; dưới là tóm tắt "3 bài • 60 phút • nhóm cơ" hoặc "Chưa đặt bài tập" | Mũi tên `>` ở mỗi buổi mở PT-02b (N20, N29). Thay hàng "Buổi tập" trong "Kế hoạch hằng ngày" của thiết kế gốc |
 | Theo dõi định kỳ | Hộp tick bật, tắt từng mục; cân nặng 1, 2 hoặc 3 lần mỗi tuần; ảnh cơ thể mỗi tuần, mỗi 2 tuần hoặc mỗi 4 tuần | Mặc định cân nặng 2 lần/tuần, ảnh mỗi 2 tuần (N4). PT không chọn thứ, hệ thống tự chia (N17) |
 | Ghi chú cho học viên | Văn bản, tối đa 300 ký tự, có bộ đếm | Học viên thấy ở lộ trình và ở HV-01a |
 
-**Còn thiếu so với quyết định (chưa có trên app):** lời nhắn cho học viên và ảnh bìa (HV-01a có hiện, form chưa có ô).
+**Còn thiếu so với quyết định (chưa có trên app):** lời nhắn cho học viên (HV-01a có hiện, form chưa có ô).
 
 | Thao tác | Đích |
 | --- | --- |
 | "Tạo lộ trình" | Kiểm các ô bắt buộc (báo dưới từng ô). Hợp lệ thì tạo lộ trình và **gửi lời mời** cho học viên đã chọn; học viên chấp nhận mới tham gia (N23). Không mời thêm được sau khi tạo (N63). Lộ trình tự tạo thì người tạo vào thẳng, không có lời mời. Đích: PT-03 của lộ trình vừa tạo. Trên app đã làm vậy |
-| "Lưu nháp" ở góc phải | Lưu nháp lên server, mỗi người một nháp (N53), **ở lại PT-02**. Nháp chỉ người soạn thấy. Giữ cả form và ảnh đã chọn; lưu xong hiện "Đã lưu nháp lúc HH:mm" |
-| "Bắt đầu lại" | Hỏi xác nhận rồi xóa nháp để soạn lộ trình mới (N53). Chỉ hiện khi có nháp. Chưa có thiết kế chỗ đặt nút: app đặt đầu form, bên phải |
+| Nút biểu tượng đánh dấu cạnh trái nút "Tạo lộ trình" (lưu nháp) | Lưu nháp lên server, mỗi người một nháp (N53), **ở lại PT-02**. Nháp chỉ người soạn thấy. Giữ cả form và ảnh đã chọn; lưu xong hiện "Đã lưu nháp lúc HH:mm", tự ẩn sau 5 giây |
+| "Nhập" ở góc phải | Mở bảng "Nhập từ lộ trình khác": mọi lộ trình mình quản lý, mọi trạng thái và mọi tháng, cuộn xuống tải thêm. Mỗi dòng có biểu tượng trạng thái (chấm trong vòng tròn: đang hoạt động; dấu tích: đã hoàn thành; dấu x: thất bại) và tên; dòng dưới là số tuần và tên học viên, dài thì cắt bằng "…". Chọn một lộ trình thì điền tên, mục tiêu, thời gian, ảnh bìa, bữa ăn, lịch tập, theo dõi định kỳ, ghi chú theo bản kế hoạch mới nhất của nó; học viên và ngày bắt đầu giữ nguyên. Đang điền dở thì hỏi trước khi thay. Mục tiêu đã ẩn khỏi danh mục thì để trống. Ảnh được chép thành tệp mới nên tính vào hạn mức tải lên trong ngày. Bố cục bảng chờ thiết kế |
 | Mũi tên `>` ở từng bữa | PT-02a |
 | "Thêm bữa" | Tạo bữa mới rồi mở PT-02a |
 | Bật một thứ, hoặc mũi tên `>` ở một buổi | PT-02b |
@@ -559,11 +559,11 @@ quản lý, kể cả lộ trình tự tạo (N32, N60).
 | --- | --- |
 | Dòng đầu | Ngày lịch mới bắt đầu áp dụng; hôm nay và những ngày đã qua giữ nguyên; tên, mục tiêu, ghi chú, ảnh bìa đổi ngay |
 | Thông tin cơ bản | Sửa được tên, mục tiêu. Chỉ đọc loại, ngày bắt đầu, thời gian, ngày kết thúc; danh sách học viên không hiện (N73) |
-| Ảnh bìa | Một ảnh, không bắt buộc, chụp hoặc chọn từ thư viện |
+| Ảnh bìa | Như PT-02: một ảnh, không bắt buộc, tỉ lệ 19:8, chọn từ thư viện |
 | Kế hoạch dinh dưỡng | Như PT-02 |
 | Kế hoạch tập luyện | Chỉ các tuần từ tuần chứa ngày mai. Mỗi tuần là một bản riêng, sửa tuần này không đổi tuần khác (N51) |
 | Theo dõi định kỳ, ghi chú | Như PT-02 |
-| "Lưu thay đổi" | Tải ảnh mới rồi ghi. Xong thì về PT-03 với banner "Đã lưu. Thay đổi về lịch áp dụng từ ngày mai." Server từ chối thì giữ form và hiện lỗi. Form gửi kèm phiên bản đã nạp: lộ trình đã được sửa sau đó (máy khác) thì nhận 409 "Lộ trình vừa được sửa. Hãy mở lại để xem bản mới.", không ghi đè |
+| "Lưu thay đổi" | Tải ảnh mới rồi ghi. Xong thì về PT-03 với toast "Đã lưu. Kế hoạch sẽ áp dụng từ ngày mai." (tự ẩn sau vài giây). Server từ chối thì giữ form và hiện lỗi. Form gửi kèm phiên bản đã nạp: lộ trình đã được sửa sau đó (máy khác) thì nhận 409 "Lộ trình vừa được sửa. Hãy mở lại để xem bản mới.", không ghi đè |
 
 Không có lưu nháp; thoát giữa chừng thì mất phần đang sửa, form tạo đang soạn dở không bị ảnh hưởng. Tab Kế hoạch của PT-03 vẫn
 hiện lịch của hôm nay, sang ngày mai mới hiện lịch mới. Thành viên đang tham gia nhận thông báo cập nhật lộ trình, gộp tối đa một
@@ -635,7 +635,7 @@ Chưa có màn trên app:
 
 Có màn nhưng còn thiếu so với quyết định:
 
-- PT-02: loại đơn hoặc nhóm, ngày bắt đầu và kết thúc, danh sách bạn tải dần, "Lưu nháp" và "Bắt đầu lại", lời nhắn và ảnh bìa.
+- PT-02: loại đơn hoặc nhóm, ngày bắt đầu và kết thúc, danh sách bạn tải dần, hộp hỏi dùng nháp, nút lưu nháp, bảng "Nhập từ lộ trình khác", lời nhắn.
 - PT-02b: tải tệp video hướng dẫn (N29, N41), danh sách bài tập có sẵn (M14), kéo thả đổi thứ tự.
 
 Tự dựng, chờ thiết kế chính thức: HV-01a, HV-05 buổi tập, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-02a, PT-02b, PT-03 (tab Kế hoạch,

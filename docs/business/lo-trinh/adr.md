@@ -597,6 +597,11 @@ Nguồn: người dùng trả lời ba vòng câu hỏi ngày 30/11/2026, trư�
   - Ảnh theo mốc chỉ gồm ảnh cơ thể, không gồm ảnh kèm lần cân.
   - Thẻ PT-01 cảnh báo quá hạn khi nhiệm vụ đến hạn gần nhất trong 7 ngày của một người đang tham gia bị bỏ lỡ; chỉ xét bữa ăn, buổi tập.
 
+- **Yêu cầu ngày 06/12/2026 (màn tạo lộ trình):**
+  - Mở màn khi đang có nháp thì hỏi dùng hay xóa; thay cho nút "Bắt đầu lại" của N53. Lưu nháp là nút chỉ có biểu tượng, nằm cạnh nút "Tạo lộ trình".
+  - Góc phải là "Nhập": chọn từ mọi lộ trình mình quản lý, không lọc. App gọi `POST /lo-trinh/{id}/sao-chep`; server chép ảnh thành tệp mới vì mỗi tệp chỉ gắn được vào một đối tượng.
+  - PT-02 có ô ảnh bìa đứng trước tên lộ trình.
+
 ### N75. PT xem lại dữ liệu của lộ trình đã đóng
 
 - **Chốt:** PT xem được (chỉ xem) check-in, cân nặng và ảnh để "Cho PT xem" của học viên trong lộ trình mình phụ trách, kể cả sau khi lộ trình đóng; không mở sang dữ liệu ngoài lộ trình. V1 chưa dùng `pham_vi_chia_se`: tham gia lộ trình là đồng ý cho PT xem dữ liệu của lộ trình đó, trừ ảnh "Chỉ mình tôi".
