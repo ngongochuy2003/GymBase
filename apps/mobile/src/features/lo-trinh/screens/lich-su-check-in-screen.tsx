@@ -66,7 +66,7 @@ function DongLichSu({ dong, onMo }: { dong: Dong; onMo?(): void }) {
         </Text>
       </View>
       {dong.trang_thai === 'bo_lo' ? (
-        <VienNhan nhan="Bỏ lỡ" nen="bg-destructive/15" chu="text-destructive" />
+        <VienNhan nhan="Bỏ lỡ" nen="bg-destructive/15" chu="text-destructive-strong" />
       ) : (
         <NhanDuyet trangThai={thanhTrangThaiDuyet(dong.trang_thai)} />
       )}

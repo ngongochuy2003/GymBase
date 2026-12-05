@@ -175,7 +175,7 @@ export function KeHoachTapLuyen({
                   {b.nhomCo ? ` • ${b.nhomCo}` : ''}
                 </Text>
               ) : (
-                <Text className="pl-[70px] pt-1 text-xs text-warning">Chưa đặt bài tập</Text>
+                <Text className="pl-[70px] pt-1 text-xs text-warning-strong">Chưa đặt bài tập</Text>
               )}
             </View>
           ))}

@@ -45,18 +45,23 @@ function KetQuaHocVien({
 }) {
   const { colors } = useTheme();
   const k = {
-    thanh_cong: { nen: 'bg-success/15', icon: 'check', nenIcon: 'bg-primary', chu: 'text-success' },
+    thanh_cong: {
+      nen: 'bg-success/15',
+      icon: 'check',
+      nenIcon: 'bg-primary',
+      chu: 'text-success-strong',
+    },
     canh_bao: {
       nen: 'bg-warning/15',
       icon: 'circle-half',
       nenIcon: 'bg-warning',
-      chu: 'text-warning',
+      chu: 'text-warning-strong',
     },
     loi: {
       nen: 'bg-destructive/15',
       icon: 'close',
       nenIcon: 'bg-destructive',
-      chu: 'text-destructive',
+      chu: 'text-destructive-strong',
     },
   }[kieu];
   return (

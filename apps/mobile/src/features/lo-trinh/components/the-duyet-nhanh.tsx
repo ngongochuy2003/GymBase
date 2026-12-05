@@ -14,9 +14,9 @@ import { VienNhan } from './quan-ly/thanh-phan';
 const TOI_DA_KY_TU_NHAN_XET = 300;
 
 const KIEU_VIEN = {
-  thanh_cong: { nen: 'bg-success/15', chu: 'text-success' },
-  canh_bao: { nen: 'bg-warning/15', chu: 'text-warning' },
-  loi: { nen: 'bg-destructive/15', chu: 'text-destructive' },
+  thanh_cong: { nen: 'bg-success/15', chu: 'text-success-strong' },
+  canh_bao: { nen: 'bg-warning/15', chu: 'text-warning-strong' },
+  loi: { nen: 'bg-destructive/15', chu: 'text-destructive-strong' },
 };
 
 /** Một check-in trong màn Duyệt nhanh: người gửi, kết quả, ảnh lớn, ghi chú và hai nút duyệt (N43). */
@@ -95,11 +95,7 @@ export function TheDuyetNhanh({
         onPress={onXemChiTiet}
         className="flex-row items-center gap-2"
       >
-        <Icon
-          name={muc.loai === 'bua_an' ? 'meal' : 'dumbbell'}
-          size={18}
-          color={colors.text}
-        />
+        <Icon name={muc.loai === 'bua_an' ? 'meal' : 'dumbbell'} size={18} color={colors.text} />
         <Text className="flex-1 text-sm font-medium">
           {muc.tieuDe} • {muc.thoiDiem}
         </Text>

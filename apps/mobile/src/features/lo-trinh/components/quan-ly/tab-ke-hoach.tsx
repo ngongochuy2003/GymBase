@@ -95,7 +95,7 @@ export function TabKeHoach({
                     ))}
                   </View>
                 ) : (
-                  <Text className="text-sm text-warning">Chưa đặt bài tập</Text>
+                  <Text className="text-sm text-warning-strong">Chưa đặt bài tập</Text>
                 )}
               </View>
             ))}

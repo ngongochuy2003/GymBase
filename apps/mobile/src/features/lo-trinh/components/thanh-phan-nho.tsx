@@ -12,14 +12,19 @@ const NHAN_TRANG_THAI: Record<
   dang_hoat_dong: {
     nhan: 'Đang thực hiện',
     nen: 'bg-success/15',
-    chu: 'text-success',
+    chu: 'text-success-strong',
     cham: 'bg-success',
   },
-  hoan_thanh: { nhan: 'Đã hoàn thành', nen: 'bg-info/15', chu: 'text-info', cham: 'bg-info' },
+  hoan_thanh: {
+    nhan: 'Đã hoàn thành',
+    nen: 'bg-info/15',
+    chu: 'text-info-strong',
+    cham: 'bg-info',
+  },
   that_bai: {
     nhan: 'Thất bại',
     nen: 'bg-destructive/15',
-    chu: 'text-destructive',
+    chu: 'text-destructive-strong',
     cham: 'bg-destructive',
   },
 };

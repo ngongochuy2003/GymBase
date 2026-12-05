@@ -22,7 +22,7 @@ function chuThayDoi(delta: number): string {
 /** Màu chữ của mức thay đổi: đi về phía mục tiêu là xanh, đi ngược là cam; không đổi hoặc chưa có mục tiêu là chữ nhạt. */
 function mauThayDoi(delta: number, huong: number): string {
   if (delta === 0 || huong === 0) return 'text-muted-foreground';
-  return delta * huong > 0 ? 'text-success' : 'text-warning';
+  return delta * huong > 0 ? 'text-success-strong' : 'text-warning-strong';
 }
 
 /** Một ô số liệu trong thẻ: nhãn nhạt phía trên, giá trị đậm phía dưới. `ngan` vẽ vạch dọc ngăn với ô bên trái. */

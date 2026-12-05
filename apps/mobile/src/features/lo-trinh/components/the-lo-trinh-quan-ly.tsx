@@ -68,9 +68,9 @@ export function TheLoTrinhQuanLy({ loTrinh, homNay }: { loTrinh: LoTrinhQuanLy; 
             {loTrinh.ten}
           </Text>
           {loTrinh.soCheckInChoDuyet > 0 ? (
-            <View className="mt-1.5 flex-row items-center gap-1 self-start rounded-full bg-warning/20 px-2.5 py-1">
-              <Icon name="calendar-check" size={14} color={colors.warning} />
-              <Text className="text-xs font-bold text-warning">
+            <View className="mt-1.5 flex-row items-center gap-1 self-start rounded-full bg-warning/15 px-2.5 py-1">
+              <Icon name="calendar-check" size={14} color={colors.warningStrong} />
+              <Text className="text-xs font-bold text-warning-strong">
                 {loTrinh.soCheckInChoDuyet} check-in chờ duyệt
               </Text>
             </View>
@@ -88,8 +88,8 @@ export function TheLoTrinhQuanLy({ loTrinh, homNay }: { loTrinh: LoTrinhQuanLy; 
           <View className="flex-row items-center gap-2">
             <Text className="text-sm text-foreground">Tiến độ lộ trình</Text>
             {sapHet ? (
-              <View className="rounded-full bg-warning/20 px-2 py-0.5">
-                <Text className="text-xs font-medium text-warning">
+              <View className="rounded-full bg-warning/15 px-2 py-0.5">
+                <Text className="text-xs font-medium text-warning-strong">
                   {conLai === 0 ? 'Hết hạn hôm nay' : `Còn ${conLai} ngày`}
                 </Text>
               </View>
