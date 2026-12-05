@@ -7,7 +7,7 @@ namespace GymBase.BLBiz.BLLoTrinh;
 /// Body của <c>POST /lo-trinh</c> (quy tắc: <see cref="LoTrinhTaoValidator"/>). Giờ dạng <c>HH:mm</c>, giờ Việt Nam.
 /// <see cref="hoc_vien_ids"/> chỉ gồm chính người gọi là lộ trình tự tạo; loại đơn hay nhóm suy từ số người.
 /// </summary>
-// TODO(ROUTE): nhận ảnh bìa và lời nhắn cho học viên khi PT-02 có hai ô này (spec #44, story 9).
+    // TODO(ROUTE): nhận lời nhắn cho học viên khi PT-02 có ô này (spec #44, story 9).
 public sealed class LoTrinhTaoDto : INoiDungLoTrinhDto
 {
     public string ten_lo_trinh { get; init; } = string.Empty;
@@ -21,6 +21,8 @@ public sealed class LoTrinhTaoDto : INoiDungLoTrinhDto
 
     /// <summary>Ghi chú cho học viên.</summary>
     public string? mo_ta { get; init; }
+
+    public Guid? anh_bia_tep_tin_id { get; init; }
 
     public List<Guid> hoc_vien_ids { get; init; } = [];
 
@@ -116,6 +118,19 @@ public sealed record LoTrinhBanSuaDto(
     int? can_nang_moi_tuan,
     int? anh_moi_may_tuan,
     int phien_ban);
+
+/// <summary>Nội dung để soạn lộ trình mới từ một lộ trình đã có. Ảnh là bản chép mới, chưa gắn vào đâu.</summary>
+public sealed record LoTrinhSaoChepDto(
+    string ten_lo_trinh,
+    string? muc_tieu,
+    string? mo_ta,
+    Guid? anh_bia_tep_tin_id,
+    string? anh_bia_url,
+    int so_tuan,
+    IReadOnlyList<BuaAnBanSuaDto> bua_an,
+    IReadOnlyList<TuanTapBanSuaDto> lich_tap,
+    int? can_nang_moi_tuan,
+    int? anh_moi_may_tuan);
 
 public sealed record BuaAnBanSuaDto(string ten, string gio, string? mo_ta, int? kcal, Guid? anh_tep_tin_id, string? anh_url);
 

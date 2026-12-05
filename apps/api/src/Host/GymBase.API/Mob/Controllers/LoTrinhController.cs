@@ -22,7 +22,8 @@ public sealed class LoTrinhController(
     CheckInService checkInService,
     ChiSoService chiSoService,
     TienDoService tienDoService,
-    HoatDongLoTrinhService hoatDongService) : BaseApiController
+    HoatDongLoTrinhService hoatDongService,
+    LoTrinhSaoChepService saoChepService) : BaseApiController
 {
     [HttpGet("nhap")]
     public async Task<ActionResult<LoTrinhNhapDto>> XemNhap(CancellationToken cancellationToken) =>
@@ -83,6 +84,11 @@ public sealed class LoTrinhController(
         await dongService.BLDongLoTrinhAsync(id, dto, cancellationToken);
         return NoContent();
     }
+
+    // POST vì mỗi lần gọi chép thêm một bộ ảnh.
+    [HttpPost("{id:guid}/sao-chep")]
+    public async Task<ActionResult<LoTrinhSaoChepDto>> SaoChep(Guid id, CancellationToken cancellationToken) =>
+        Ok(await saoChepService.BLSaoChepAsync(id, cancellationToken));
 
     [HttpGet("{id:guid}/ban-sua")]
     public async Task<ActionResult<LoTrinhBanSuaDto>> XemBanSua(Guid id, CancellationToken cancellationToken) =>

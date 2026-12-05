@@ -36,6 +36,7 @@ public static class BizBusinessExtensions
         services.AddScoped<LoiMoiService>();
         services.AddScoped<DongLoTrinhService>();
         services.AddScoped<SuaLoTrinhService>();
+        services.AddScoped<LoTrinhSaoChepService>();
         services.AddScoped<HoatDongLoTrinhService>();
         services.AddScoped<NhiemVuService>();
         services.AddScoped<IFileTruyCapPolicy, LoTrinhFileTruyCapPolicy>();

@@ -48,20 +48,10 @@ public sealed class SuaLoTrinhService(
             .ThenBy(d => d.Id)
             .ToList();
 
-        var buaAn = dong.Where(d => d.loai_nhiem_vu == LoaiNhiemVu.bua_an)
-            .Select(d => (Dong: d, ChiTiet: LoTrinhService.Doc<ChiTietBuaAn>(d)))
-            .ToList();
-        var buoiTap = dong.Where(d => d.loai_nhiem_vu == LoaiNhiemVu.buoi_tap)
-            .Select(d => (Dong: d, ChiTiet: LoTrinhService.Doc<ChiTietBuoiTap>(d)))
-            .ToList();
-        var anhIds = buaAn.Select(b => b.ChiTiet.anh_tep_tin_id)
-            .Concat(buoiTap.SelectMany(b => b.ChiTiet.bai_tap).Select(b => b.anh_tep_tin_id))
-            .Append(loTrinh.anh_bia_tep_tin_id)
-            .OfType<Guid>()
-            .Distinct()
-            .ToList();
+        var anhIds = NoiDungDeSoan.AnhCua(dong).Append(loTrinh.anh_bia_tep_tin_id).OfType<Guid>().Distinct().ToList();
         var urls = await fileUrls.BLLayUrlsAsync(taiKhoanId, anhIds, cancellationToken);
         string? Url(Guid? anhId) => anhId is { } a && urls.TryGetValue(a, out var url) ? url.Url : null;
+        var noiDung = NoiDungDeSoan.Dung(dong, anhId => anhId, Url);
 
         return new LoTrinhBanSuaDto(
             loTrinh.ten_lo_trinh,
@@ -75,28 +65,10 @@ public sealed class SuaLoTrinhService(
             LoTrinhService.SoTuan(loTrinh),
             ngayMai,
             tuTuan,
-            buaAn.Select(b => new BuaAnBanSuaDto(
-                b.Dong.tieu_de, LoTrinhService.Gio(b.Dong), b.ChiTiet.mo_ta, b.ChiTiet.kcal, b.ChiTiet.anh_tep_tin_id,
-                Url(b.ChiTiet.anh_tep_tin_id))).ToList(),
-            buoiTap.GroupBy(b => b.Dong.tuan ?? 1)
-                .OrderBy(t => t.Key)
-                .Select(t => new TuanTapBanSuaDto(t.Key, t
-                    .SelectMany(b => b.Dong.cac_thu_trong_tuan.Select(thu => (Thu: thu, b.Dong, b.ChiTiet)))
-                    .OrderBy(b => b.Thu)
-                    .Select(b => new BuoiTapBanSuaDto(
-                        b.Thu,
-                        b.Dong.tieu_de,
-                        LoTrinhService.Gio(b.Dong),
-                        b.ChiTiet.nhom_co,
-                        b.ChiTiet.thoi_luong_phut,
-                        b.ChiTiet.bai_tap
-                            .Select(x => new BaiTapBanSuaDto(
-                                x.ten, x.so_set, x.so_lan, x.link, x.anh_tep_tin_id, Url(x.anh_tep_tin_id)))
-                            .ToList()))
-                    .ToList()))
-                .ToList(),
-            dong.FirstOrDefault(d => d.loai_nhiem_vu == LoaiNhiemVu.can_nang)?.cac_thu_trong_tuan.Count,
-            dong.FirstOrDefault(d => d.loai_nhiem_vu == LoaiNhiemVu.anh_co_the)?.chu_ky_tuan,
+            noiDung.BuaAn,
+            noiDung.LichTap,
+            noiDung.CanNangMoiTuan,
+            noiDung.AnhMoiMayTuan,
             loTrinh.phien_ban);
     }
 
@@ -191,7 +163,7 @@ public sealed class SuaLoTrinhService(
         // Ảnh cũ không gỡ: dòng đã đóng và bản chụp của check-in đã gửi còn trỏ tới.
         var doiTuong = new DoiTuongTep(nameof(LoaiDoiTuongTepTin.lo_trinh), id);
         var daGan = await fileLienKet.BLLayTepAsync(doiTuong, LoTrinhService.MucDichAnh, cancellationToken);
-        var anhMoi = AnhCua(dongMoi).Append(dto.anh_bia_tep_tin_id).OfType<Guid>().Distinct().Except(daGan).ToList();
+        var anhMoi = NoiDungDeSoan.AnhCua(dongMoi).Append(dto.anh_bia_tep_tin_id).OfType<Guid>().Distinct().Except(daGan).ToList();
         // Gắn trước khi ghi để tệp sai thì lộ trình giữ nguyên.
         // TODO(DB): gắn tệp chưa chung transaction với DLUpdateKeHoachAsync; app tắt giữa hai bước thì tệp đã gắn mà
         //   kế hoạch không dùng, job dọn không đụng tới.
@@ -237,7 +209,7 @@ public sealed class SuaLoTrinhService(
         try
         {
             var loTrinh = await loTrinhs.DLGetByIdAsync(doiTuong.Id, CancellationToken.None);
-            var dangDung = AnhCua(await loTrinhs.DLFindLichAsync([doiTuong.Id], CancellationToken.None))
+            var dangDung = NoiDungDeSoan.AnhCua(await loTrinhs.DLFindLichAsync([doiTuong.Id], CancellationToken.None))
                 .Append(loTrinh?.anh_bia_tep_tin_id)
                 .ToHashSet();
             await fileLienKet.BLGoTepAsync(
@@ -294,14 +266,6 @@ public sealed class SuaLoTrinhService(
 
     private static ChiTietBuoiTap BoIdBaiTap(ChiTietBuoiTap buoi) =>
         buoi with { bai_tap = buoi.bai_tap.Select(b => b with { id = Guid.Empty }).ToList() };
-
-    private static IEnumerable<Guid?> AnhCua(IEnumerable<lich_nhiem_vu> cacDong) =>
-        cacDong.SelectMany(d => d.loai_nhiem_vu switch
-        {
-            LoaiNhiemVu.bua_an => [LoTrinhService.Doc<ChiTietBuaAn>(d).anh_tep_tin_id],
-            LoaiNhiemVu.buoi_tap => LoTrinhService.Doc<ChiTietBuoiTap>(d).bai_tap.Select(b => b.anh_tep_tin_id),
-            _ => [],
-        });
 
     private DateOnly NgayMai() => LichNhiemVuCalculator.BLNgayVietNam(timeProvider.GetUtcNow().UtcDateTime).AddDays(1);
 

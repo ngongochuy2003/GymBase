@@ -49,6 +49,16 @@ public interface IFileLienKet
     /// </summary>
     Task BLGoTepAsync(DoiTuongTep doiTuong, IReadOnlyCollection<Guid> fileIds, CancellationToken ct = default);
 
+    /// <summary>
+    /// Chép các file đang gắn vào <paramref name="nguon"/> thành file mới, chưa gắn vào đâu, của <paramref name="nguoiDungId"/>.
+    /// Dùng khi soạn đối tượng mới từ một đối tượng cũ: mỗi file chỉ gắn được vào một đối tượng. File không gắn vào nguồn thì
+    /// bỏ qua. Bản chép tính vào hạn mức tải lên trong ngày như file tải lên.
+    /// </summary>
+    /// <returns>Id file cũ sang id bản chép.</returns>
+    /// <exception cref="GymBase.Base.Exceptions.BusinessRuleException">Vượt hạn mức tải lên trong ngày.</exception>
+    Task<IReadOnlyDictionary<Guid, Guid>> BLSaoChepAsync(
+        Guid nguoiDungId, DoiTuongTep nguon, IReadOnlyCollection<Guid> fileIds, CancellationToken ct = default);
+
     /// <summary>Id các file mang <paramref name="mucDich"/> đang gắn vào <paramref name="doiTuong"/>, mới nhất trước.</summary>
     Task<IReadOnlyList<Guid>> BLLayTepAsync(DoiTuongTep doiTuong, string mucDich, CancellationToken ct = default);
 }

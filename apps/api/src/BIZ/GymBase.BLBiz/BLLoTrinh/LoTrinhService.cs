@@ -92,6 +92,7 @@ public sealed class LoTrinhService(
             ten_lo_trinh = dto.ten_lo_trinh.Trim(),
             mo_ta = ChuanHoa(dto.mo_ta),
             muc_tieu_id = mucTieuId,
+            anh_bia_tep_tin_id = dto.anh_bia_tep_tin_id,
             ngay_bat_dau = dto.ngay_bat_dau,
             ngay_ket_thuc = dto.ngay_bat_dau.AddDays(dto.so_tuan * 7 - 1),
             phien_ban = 1,
@@ -117,6 +118,7 @@ public sealed class LoTrinhService(
         //   mức đếm rồi mới ghi nên hai request cùng lúc có thể vượt.
         var anhIds = dto.bua_an.Select(b => b.anh_tep_tin_id)
             .Concat(dto.lich_tap.SelectMany(t => t.buoi).SelectMany(b => b.bai_tap ?? []).Select(b => b.anh_tep_tin_id))
+            .Append(dto.anh_bia_tep_tin_id)
             .OfType<Guid>()
             .Distinct()
             .ToList();

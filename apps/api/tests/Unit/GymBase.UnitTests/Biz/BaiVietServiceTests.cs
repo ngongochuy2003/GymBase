@@ -38,6 +38,10 @@ internal sealed class FakeFileLienKet : IFileLienKet
         DoiTuongTep doiTuong, string mucDich, IReadOnlyCollection<Guid> giuLaiIds, CancellationToken ct = default) =>
         Task.CompletedTask;
 
+    public Task<IReadOnlyDictionary<Guid, Guid>> BLSaoChepAsync(
+        Guid nguoiDungId, DoiTuongTep nguon, IReadOnlyCollection<Guid> fileIds, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, Guid>>(new Dictionary<Guid, Guid>());
+
     public Task BLGoTepAsync(DoiTuongTep doiTuong, IReadOnlyCollection<Guid> fileIds, CancellationToken ct = default) =>
         Task.CompletedTask;
 }

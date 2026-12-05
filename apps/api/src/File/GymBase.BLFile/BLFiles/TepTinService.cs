@@ -270,6 +270,61 @@ public sealed class TepTinService(
         DoiTuongTep doiTuong, string mucDich, CancellationToken ct = default) =>
         (await tepTins.DLFindLinkedAsync(DocLoai(doiTuong.Loai), doiTuong.Id, mucDich, ct)).Select(t => t.Id).ToList();
 
+    public async Task<IReadOnlyDictionary<Guid, Guid>> BLSaoChepAsync(
+        Guid nguoiDungId, DoiTuongTep nguon, IReadOnlyCollection<Guid> fileIds, CancellationToken ct = default)
+    {
+        var ketQua = new Dictionary<Guid, Guid>();
+        if (fileIds.Count == 0)
+        {
+            return ketQua;
+        }
+
+        var loaiNguon = DocLoai(nguon.Loai);
+        var caTep = (await tepTins.DLFindByIdsAsync(fileIds.Distinct().ToList(), ct))
+            .Where(t => t.trang_thai == TrangThaiTepTin.da_lien_ket
+                && t.loai_doi_tuong == loaiNguon && t.doi_tuong_id == nguon.Id)
+            .ToList();
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        // Kiểm hạn mức cho cả lô trước khi chép, để không chép dở.
+        var homNay = await LayTaiLenHomNayAsync(nguoiDungId, now, ct);
+        foreach (var nhom in caTep.GroupBy(t => FilePolicy.PhanLoai(t.loai_mime) ?? LoaiFile.TaiLieu))
+        {
+            KiemSoLuong(homNay, nhom.Key, nhom.Count());
+        }
+
+        KiemDungLuong(homNay, caTep.Sum(t => t.kich_thuoc_byte));
+
+        foreach (var goc in caTep)
+        {
+            var id = Guid.CreateVersion7();
+            var banChep = new tep_tin
+            {
+                Id = id,
+                nguoi_tai_len_id = nguoiDungId,
+                ten_tep_goc = goc.ten_tep_goc,
+                muc_dich = goc.muc_dich,
+                s3_bucket = goc.s3_bucket,
+                s3_key = $"{goc.muc_dich}/{now:yyyy}/{now:MM}/{id}{FilePolicy.DuoiTep(goc.loai_mime)}",
+                loai_mime = goc.loai_mime,
+                kich_thuoc_byte = goc.kich_thuoc_byte,
+                che_do_truy_cap = goc.che_do_truy_cap,
+                trang_thai = TrangThaiTepTin.da_tai_len,
+                ngay_tao = now,
+                ngay_xac_nhan = now,
+                // Gốc chưa xử lý xong (còn EXIF) thì bản chép cũng phải qua xử lý.
+                trang_thai_xu_ly = goc.trang_thai_xu_ly == TrangThaiXuLyTepTin.xong
+                    ? TrangThaiXuLyTepTin.xong
+                    : FilePolicy.TrangThaiXuLyBanDau(goc.loai_mime),
+                blurhash = goc.blurhash,
+            };
+            await storageResolver.Resolve(goc.s3_bucket).CopyAsync(goc.s3_key, banChep.s3_key, ct);
+            await tepTins.DLInsertAsync(banChep, ct);
+            ketQua[goc.Id] = id;
+        }
+
+        return ketQua;
+    }
+
     private static LoaiDoiTuongTepTin DocLoai(string loaiDoiTuong) =>
         Enum.TryParse<LoaiDoiTuongTepTin>(loaiDoiTuong, ignoreCase: false, out var loai)
             ? loai
@@ -353,33 +408,43 @@ public sealed class TepTinService(
 
     private async Task KiemHanMucAsync(Guid nguoiDungId, LoaiFile loai, long kichThuoc, DateTime now, CancellationToken ct)
     {
-        var dauNgayUtc = (now + GioVietNam).Date - GioVietNam;
-        var homNay = await tepTins.DLFindByUploaderSinceAsync(nguoiDungId, dauNgayUtc, ct);
+        var homNay = await LayTaiLenHomNayAsync(nguoiDungId, now, ct);
 
         if (homNay.Count(t => t.trang_thai == TrangThaiTepTin.cho_tai_len) >= _options.MaxPendingUploads)
         {
-            throw Vuot("Bạn đang có quá nhiều tệp chờ tải lên. Hãy thử lại sau ít phút.");
+            throw VuotHanMuc("Bạn đang có quá nhiều tệp chờ tải lên. Hãy thử lại sau ít phút.");
         }
 
-        var soLuong = homNay.Count(t => FilePolicy.PhanLoai(t.loai_mime) == loai);
-        var toiDaSoLuong = loai switch
+        KiemSoLuong(homNay, loai, 1);
+        KiemDungLuong(homNay, kichThuoc);
+    }
+
+    private Task<IReadOnlyList<tep_tin>> LayTaiLenHomNayAsync(Guid nguoiDungId, DateTime now, CancellationToken ct) =>
+        tepTins.DLFindByUploaderSinceAsync(nguoiDungId, (now + GioVietNam).Date - GioVietNam, ct);
+
+    private void KiemSoLuong(IReadOnlyList<tep_tin> homNay, LoaiFile loai, int them)
+    {
+        var toiDa = loai switch
         {
             LoaiFile.Anh => _options.MaxImagesPerDay,
             LoaiFile.Video => _options.MaxVideosPerDay,
             _ => _options.MaxDocumentsPerDay,
         };
-        if (soLuong >= toiDaSoLuong)
+        if (homNay.Count(t => FilePolicy.PhanLoai(t.loai_mime) == loai) + them > toiDa)
         {
-            throw Vuot("Bạn đã đạt số lượng tệp tối đa được tải lên trong ngày.");
+            throw VuotHanMuc("Bạn đã đạt số lượng tệp tối đa được tải lên trong ngày.");
         }
-
-        if (homNay.Sum(t => t.kich_thuoc_byte) + kichThuoc > _options.MaxBytesPerDay)
-        {
-            throw Vuot("Bạn đã đạt dung lượng tối đa được tải lên trong ngày.");
-        }
-
-        static BusinessRuleException Vuot(string detail) => new(detail, FileErrorCodes.QuotaExceeded);
     }
+
+    private void KiemDungLuong(IReadOnlyList<tep_tin> homNay, long them)
+    {
+        if (homNay.Sum(t => t.kich_thuoc_byte) + them > _options.MaxBytesPerDay)
+        {
+            throw VuotHanMuc("Bạn đã đạt dung lượng tối đa được tải lên trong ngày.");
+        }
+    }
+
+    private static BusinessRuleException VuotHanMuc(string detail) => new(detail, FileErrorCodes.QuotaExceeded);
 
     private string TenBucket(IFileStorage provider) =>
         string.Equals(provider.ProviderName, "LOCAL", StringComparison.OrdinalIgnoreCase)
