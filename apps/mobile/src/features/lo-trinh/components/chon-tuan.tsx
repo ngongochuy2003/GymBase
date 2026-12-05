@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import type { LichTapTheoTuan } from '../types';

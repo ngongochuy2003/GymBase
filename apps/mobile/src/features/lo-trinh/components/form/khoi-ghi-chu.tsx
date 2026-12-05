@@ -1,4 +1,5 @@
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
+import { TextInput } from '@/components/ui/font-text';
 import { useColorScheme } from 'nativewind';
 import { Text } from '@/components/ui/text';
 import { palette } from '@/shared/theme/palette';

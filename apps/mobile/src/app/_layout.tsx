@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import '../../global.css';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { useFonts } from 'expo-font';
 import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
 import { AppProviders } from '@/providers/app-providers';
 import { useSession } from '@/core/auth/session';
 import { useTheme } from '@/shared/theme/theme';
 import { LoadingState, Screen } from '@/shared/components/ui';
+import { APP_FONTS } from '@/shared/theme/fonts';
 
 export const unstable_settings = { initialRouteName: 'index', anchor: 'index' };
 
@@ -14,6 +16,8 @@ function Navigation() {
   const { status } = useSession();
 
   const { isDark, colors } = useTheme();
+  // Nạp lỗi thì vẫn vào app, chữ dùng font hệ thống.
+  const [daNapFont, loiFont] = useFonts(APP_FONTS);
 
   // Thư viện điều hướng có theme riêng (mặc định nền trắng). Không đồng bộ với theme của app thì mỗi lần chuyển màn ở chế độ
   // tối, nền trắng của navigator lộ ra sau màn đang trượt, nhìn như bị chớp.
@@ -35,7 +39,7 @@ function Navigation() {
     void SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
   }, [colors.background]);
 
-  if (status === 'loading')
+  if (status === 'loading' || (!daNapFont && !loiFont))
     return (
       <Screen>
         <LoadingState />

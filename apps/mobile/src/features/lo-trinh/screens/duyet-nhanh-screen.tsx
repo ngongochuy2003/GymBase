@@ -1,13 +1,6 @@
 import { useState } from 'react';
-import {
-  Image,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
+import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
@@ -36,8 +29,7 @@ const thongBaoLoi = (e: unknown) =>
 
 /** Câu báo cho các bản bị bỏ qua, theo mã lỗi server trả về. */
 const CHU_BO_QUA: Readonly<Record<string, (so: number) => string>> = {
-  CHECK_IN_CHANGED: (so) =>
-    `${so} check-in học viên vừa sửa, chưa ghi. Hãy xem lại rồi đánh giá.`,
+  CHECK_IN_CHANGED: (so) => `${so} check-in học viên vừa sửa, chưa ghi. Hãy xem lại rồi đánh giá.`,
   CHECK_IN_REVIEWED: (so) => `${so} check-in đã được đánh giá trước đó.`,
   ROADMAP_CLOSED: (so) => `${so} check-in thuộc lộ trình đã đóng, chưa ghi.`,
 };
@@ -151,9 +143,7 @@ export function DuyetNhanhScreen({ loTrinhId }: { loTrinhId?: string }) {
             daChon={m.id in daChon}
             dangGui={dangGui}
             onChon={() =>
-              m.id in daChon
-                ? boChon(m.id)
-                : setDaChon((cu) => ({ ...cu, [m.id]: m.phienBan }))
+              m.id in daChon ? boChon(m.id) : setDaChon((cu) => ({ ...cu, [m.id]: m.phienBan }))
             }
             onDuyet={() => void danhGiaMot(m.id, m.phienBan, 'dat')}
             onBoSung={(nhanXet, phienBan) =>

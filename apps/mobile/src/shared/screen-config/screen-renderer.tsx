@@ -1,4 +1,6 @@
-import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
+import { Text } from '@/components/ui/font-text';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/tokens';
 import { AppHeader, BottomTabBar, SubHeader } from '../ui-kit';

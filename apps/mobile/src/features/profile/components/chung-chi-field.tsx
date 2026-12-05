@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { Ionicons } from '@expo/vector-icons';
 import { FieldLabel } from '@/shared/components/field-label';
 import { UploadError, uploadMultipartFile } from '@/shared/file/file-uploader';

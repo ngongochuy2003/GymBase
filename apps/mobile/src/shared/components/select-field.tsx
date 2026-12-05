@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
+import { Text, TextInput } from '@/components/ui/font-text';
 import { cn } from '@/lib/utils';
 import { Icon } from '../icons';
 import { useTheme } from '../theme/theme';

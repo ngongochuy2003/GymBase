@@ -82,7 +82,8 @@ export function TabTienDo({
           <KhoiMucTieu
             loTrinh={du}
             tenMucTieu={danhMuc.items('muc_tieu_tap_luyen').find((m) => m.ma === du.maMucTieu)?.ten}
-            canNangHienTai={du.canNang.at(-1)?.kg}          />
+            canNangHienTai={du.canNang.at(-1)?.kg}
+          />
           {du.canNang.length > 0 ? (
             <KhoiCanNang diem={du.canNang} donVi="kg" />
           ) : (

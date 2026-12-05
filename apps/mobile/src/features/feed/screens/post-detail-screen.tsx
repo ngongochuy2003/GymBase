@@ -1,12 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  PanResponder,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, PanResponder, StyleSheet, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
+import { Text } from '@/components/ui/font-text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -117,10 +112,7 @@ export function PostDetailScreen({
       PanResponder.create({
         onMoveShouldSetPanResponder: (_evt, gestureState) => {
           // Vuốt sang phải dx > 20 và góc vuốt ngang chiếm ưu thế
-          return (
-            gestureState.dx > 20 &&
-            gestureState.dx > Math.abs(gestureState.dy) * 1.3
-          );
+          return gestureState.dx > 20 && gestureState.dx > Math.abs(gestureState.dy) * 1.3;
         },
         onPanResponderRelease: (_evt, gestureState) => {
           if (gestureState.dx > 60 || gestureState.vx > 0.3) {
@@ -167,8 +159,8 @@ export function PostDetailScreen({
           ? isLikedOverride
           : initial
         : isSaveAction
-        ? isSaved(post.id)
-        : initial;
+          ? isSaved(post.id)
+          : initial;
 
       const base = post.counts?.[template.id];
       const count =
@@ -204,11 +196,7 @@ export function PostDetailScreen({
         {...panResponder.panHandlers}
       >
         {/* Header với nút quay lại và tiêu đề giữ nguyên chuẩn giao diện */}
-        <SubHeader
-          title="Bài viết"
-          onBack={handleBack}
-          style={styles.subHeader}
-        />
+        <SubHeader title="Bài viết" onBack={handleBack} style={styles.subHeader} />
 
         {post ? (
           <ScrollView

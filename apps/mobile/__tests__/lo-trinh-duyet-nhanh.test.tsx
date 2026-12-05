@@ -236,14 +236,7 @@ describe('PT-05 duyệt nhiều', () => {
     gaLapHang([muc('sang'), muc('tap', { loai: 'buoi_tap', ket_qua: 'da_tap' })]);
     const post = jest
       .spyOn(getMobClient(), 'post')
-      .mockResolvedValue(
-        traLoi(
-          [],
-          [
-            { id: 'tap', ly_do: 'CHECK_IN_REVIEWED' },
-          ],
-        ),
-      );
+      .mockResolvedValue(traLoi([], [{ id: 'tap', ly_do: 'CHECK_IN_REVIEWED' }]));
     await moPt05();
     await fireEvent.press(screen.getByRole('radio', { name: 'Lọc loại Buổi tập' }));
 

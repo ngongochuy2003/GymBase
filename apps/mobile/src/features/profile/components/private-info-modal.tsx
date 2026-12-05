@@ -1,4 +1,6 @@
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
+import { Text } from '@/components/ui/font-text';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '@/shared/components/ui';
 import { useTheme } from '@/shared/theme/theme';

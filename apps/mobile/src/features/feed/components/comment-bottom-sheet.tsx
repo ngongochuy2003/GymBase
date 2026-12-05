@@ -5,24 +5,17 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
+import { Text, TextInput } from '@/components/ui/font-text';
 import { useOptionalSession } from '@/core/auth/session';
 import { Icon } from '@/shared/icons';
 import { theme } from '@/shared/theme/tokens';
 import { RemoteImage } from '@/shared/ui-kit';
-import {
-  formatRelativeTimeVi,
-  type BinhLuanDto,
-} from '../api/feed-api';
-import {
-  useAddCommentMutation,
-  usePostComments,
-} from '../hooks/use-post-comments';
+import { formatRelativeTimeVi, type BinhLuanDto } from '../api/feed-api';
+import { useAddCommentMutation, usePostComments } from '../hooks/use-post-comments';
 import type { FeedPostData } from '../types';
 
 export interface CommentBottomSheetProps {
@@ -95,9 +88,7 @@ const CommentItem = memo(function CommentItem({
             {comment.ten_nguoi_dung}
           </Text>
           <Text style={styles.timeDot}> · </Text>
-          <Text style={styles.timeLabel}>
-            {formatRelativeTimeVi(comment.ngay_tao)}
-          </Text>
+          <Text style={styles.timeLabel}>{formatRelativeTimeVi(comment.ngay_tao)}</Text>
           <View style={styles.spacer} />
           <Pressable
             accessibilityRole="button"
@@ -250,7 +241,8 @@ export function CommentBottomSheet({
 
   const totalLikes = post.counts?.like ?? 0;
   const totalComments = comments.length > 0 ? comments.length : (post.counts?.comment ?? 0);
-  const userAvatarUri = currentUserAvatar ?? (user as unknown as { anh_dai_dien_url?: string })?.anh_dai_dien_url;
+  const userAvatarUri =
+    currentUserAvatar ?? (user as unknown as { anh_dai_dien_url?: string })?.anh_dai_dien_url;
 
   return (
     <Modal
@@ -261,11 +253,7 @@ export function CommentBottomSheet({
       onRequestClose={onClose}
     >
       <View testID="comment-sheet-container" style={styles.modalOverlay}>
-        <Pressable
-          testID="comment-modal-backdrop"
-          style={styles.backdrop}
-          onPress={onClose}
-        />
+        <Pressable testID="comment-modal-backdrop" style={styles.backdrop} onPress={onClose} />
 
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -295,7 +283,11 @@ export function CommentBottomSheet({
           <View style={styles.statsBar}>
             <View style={styles.statsLeft}>
               <View style={styles.statItem}>
-                <Icon name="thumbs-up-filled" size={theme.iconSize.xs + 2} color={theme.colors.muted} />
+                <Icon
+                  name="thumbs-up-filled"
+                  size={theme.iconSize.xs + 2}
+                  color={theme.colors.muted}
+                />
                 <Text style={styles.statText}>{formatStatsCount(totalLikes)}</Text>
               </View>
               <View style={styles.statItem}>
@@ -350,17 +342,16 @@ export function CommentBottomSheet({
             ) : groupedComments.rootComments.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Text style={styles.emptyText}>Chưa có bình luận nào.</Text>
-                <Text style={styles.emptySubText}>Hãy là người đầu tiên chia sẻ suy nghĩ của bạn!</Text>
+                <Text style={styles.emptySubText}>
+                  Hãy là người đầu tiên chia sẻ suy nghĩ của bạn!
+                </Text>
               </View>
             ) : (
               groupedComments.rootComments.map((rootComment) => {
                 const replies = groupedComments.repliesMap.get(rootComment.id) ?? [];
                 return (
                   <View key={rootComment.id} style={styles.commentBlock}>
-                    <CommentItem
-                      comment={rootComment}
-                      onReplyPress={handleReplyPress}
-                    />
+                    <CommentItem comment={rootComment} onReplyPress={handleReplyPress} />
                     {replies.map((reply) => (
                       <CommentItem
                         key={reply.id}
@@ -394,11 +385,7 @@ export function CommentBottomSheet({
 
           {/* 5. Ô nhập bình luận cố định ở đáy */}
           <View style={styles.inputContainer}>
-            <RemoteImage
-              uri={userAvatarUri}
-              circle
-              style={styles.inputAvatar}
-            />
+            <RemoteImage uri={userAvatarUri} circle style={styles.inputAvatar} />
 
             <View style={styles.inputBox}>
               <TextInput
@@ -434,10 +421,7 @@ export function CommentBottomSheet({
                   onPress={handleSendComment}
                   disabled={!inputText.trim() || isSubmitting}
                   hitSlop={8}
-                  style={[
-                    styles.sendButton,
-                    Boolean(inputText.trim()) && styles.sendButtonActive,
-                  ]}
+                  style={[styles.sendButton, Boolean(inputText.trim()) && styles.sendButtonActive]}
                 >
                   {isSubmitting ? (
                     <ActivityIndicator size="small" color="#FFFFFF" />

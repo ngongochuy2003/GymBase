@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '../theme/theme';
 

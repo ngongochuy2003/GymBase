@@ -2,13 +2,13 @@ import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 
 import {
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
   type ImageLoadEvent,
 } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
+import { Text } from '@/components/ui/font-text';
 import { Icon } from '@/shared/icons';
 import { isVideoUrl } from '@/shared/file';
 import { theme } from '@/shared/theme/tokens';
@@ -83,10 +83,7 @@ export function PostImage({ uri }: PostImageProps) {
   return (
     <View
       testID="post-image-container"
-      style={[
-        styles.imageContainer,
-        { aspectRatio: aspectRatio ?? DEFAULT_POST_ASPECT_RATIO },
-      ]}
+      style={[styles.imageContainer, { aspectRatio: aspectRatio ?? DEFAULT_POST_ASPECT_RATIO }]}
     >
       <RemoteImage
         uri={uri}
@@ -373,8 +370,8 @@ function DefaultAction({ action }: { action: PostCardAction }) {
     ? isLike
       ? theme.colors.like
       : isSave
-      ? theme.colors.primary
-      : theme.colors.text
+        ? theme.colors.primary
+        : theme.colors.text
     : theme.colors.text;
   return (
     <Pressable
@@ -389,10 +386,7 @@ function DefaultAction({ action }: { action: PostCardAction }) {
       <Icon name={name} size={theme.iconSize.sm + 2} color={color} />
       {action.count !== undefined ? (
         <Text
-          style={[
-            styles.count,
-            action.active && isLike ? { color: theme.colors.like } : undefined,
-          ]}
+          style={[styles.count, action.active && isLike ? { color: theme.colors.like } : undefined]}
         >
           {formatCount(action.count)}
         </Text>
@@ -435,9 +429,7 @@ export const PostCard = memo(function PostCard({
   );
 
   const shouldTruncate = Boolean(truncateContent && content && content.length > maxContentLength);
-  const displayContent = shouldTruncate
-    ? content.slice(0, maxContentLength).trimEnd()
-    : content;
+  const displayContent = shouldTruncate ? content.slice(0, maxContentLength).trimEnd() : content;
 
   const handleMediaPress = useCallback(
     (index: number) => {

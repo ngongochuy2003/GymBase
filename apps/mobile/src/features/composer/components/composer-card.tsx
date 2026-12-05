@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/ui/font-text';
 import { Icon } from '@/shared/icons';
 import { theme } from '@/shared/theme/tokens';
 import { RemoteImage, Surface } from '@/shared/ui-kit';

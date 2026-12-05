@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/text';
@@ -66,7 +67,8 @@ export function ChiTietLoTrinhScreen({ id }: { id?: string }) {
               tenMucTieu={
                 danhMuc.items('muc_tieu_tap_luyen').find((m) => m.ma === tienDo.maMucTieu)?.ten
               }
-              canNangHienTai={tienDo.canNang.at(-1)?.kg}            />
+              canNangHienTai={tienDo.canNang.at(-1)?.kg}
+            />
           </Rise>
           {!coSoLieu ? (
             <Text variant="muted" className="text-center text-sm">

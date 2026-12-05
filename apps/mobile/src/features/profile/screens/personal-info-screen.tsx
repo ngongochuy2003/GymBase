@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AuthHeader } from '@/features/auth';
@@ -78,8 +79,10 @@ export function PersonalInfoScreen() {
     <Screen bottomInset>
       <AuthHeader onBack={() => router.back()} />
       <View className="gap-3 py-4">
-        <Text className="text-[28px] font-bold leading-9 text-foreground text-center">Thông tin cá nhân</Text>
-        <Text className="text-base leading-6 text-muted-foreground text-center">
+        <Text className="text-center text-[28px] font-bold leading-9 text-foreground">
+          Thông tin cá nhân
+        </Text>
+        <Text className="text-center text-base leading-6 text-muted-foreground">
           Cho GymBase biết đôi chút về bạn để cá nhân hóa trải nghiệm.
         </Text>
       </View>
