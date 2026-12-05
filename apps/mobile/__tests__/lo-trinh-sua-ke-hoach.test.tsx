@@ -194,7 +194,7 @@ describe('PT-06 chỉnh sửa kế hoạch', () => {
 
     await luu();
 
-    expect(screen.getByText('Nhập tên lộ trình')).toBeTruthy();
+    expect(screen.getByText('Vui lòng nhập tên lộ trình.')).toBeTruthy();
     expect(put).not.toHaveBeenCalled();
   });
 

@@ -124,7 +124,7 @@ function FormAnhCoThe({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDt
           ) : null}
           {thieuAnh && !anh ? (
             <Text accessibilityRole="alert" variant="destructive" className="text-sm">
-              Chọn một ảnh cơ thể
+              Vui lòng chọn một ảnh cơ thể.
             </Text>
           ) : null}
         </KhungThe>

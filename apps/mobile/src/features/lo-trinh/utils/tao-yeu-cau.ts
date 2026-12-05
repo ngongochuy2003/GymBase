@@ -50,12 +50,12 @@ export function loiLichTap(lichTap: LichTapTheoTuan, soTuan: number): string | u
   for (let tuan = 1; tuan <= soTuan; tuan += 1) {
     for (const buoi of buoiTapCuaTuan(lichTap, tuan)) {
       const o = `Tuần ${tuan}, ${tenThu(buoi.thu)}`;
-      if (!buoi.ten.trim()) return `${o}: nhập tên buổi tập`;
+      if (!buoi.ten.trim()) return `${o}: vui lòng nhập tên buổi tập.`;
       for (const [i, bai] of (buoi.baiTap ?? []).entries()) {
-        if (!bai.ten.trim()) return `${o}: nhập tên bài tập ${i + 1}`;
-        if (bai.soSet < 1) return `${o}: nhập số set của bài ${i + 1}`;
+        if (!bai.ten.trim()) return `${o}: vui lòng nhập tên bài tập ${i + 1}.`;
+        if (bai.soSet < 1) return `${o}: vui lòng nhập số set cho bài tập ${i + 1}.`;
         if (chu(bai.link) && !laLinkHopLe(chu(bai.link))) {
-          return `${o}: link hướng dẫn của bài ${i + 1} phải bắt đầu bằng https`;
+          return `${o}: vui lòng dán link bắt đầu bằng https:// cho bài tập ${i + 1}.`;
         }
       }
     }

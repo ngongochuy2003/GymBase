@@ -282,7 +282,7 @@ describe('đóng lộ trình (N28)', () => {
 
     // Thiếu lý do thì không gọi API.
     await fireEvent.press(screen.getByLabelText('Xác nhận đóng lộ trình'));
-    expect(screen.getByText('Nhập lý do đóng lộ trình')).toBeTruthy();
+    expect(screen.getByText('Vui lòng nhập lý do đóng lộ trình.')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByRole('radio', { name: 'Thất bại' }));

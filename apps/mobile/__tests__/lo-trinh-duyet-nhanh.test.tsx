@@ -136,7 +136,7 @@ describe('PT-05 đánh giá từng thẻ', () => {
 
     await bam('Cần bổ sung Bữa sang của Minh Quân');
     await bam('Gửi yêu cầu bổ sung Bữa sang của Minh Quân');
-    expect(screen.getByText('Nhập nội dung cần học viên bổ sung')).toBeTruthy();
+    expect(screen.getByText('Vui lòng nhập nội dung cần học viên bổ sung.')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
 
     await fireEvent.changeText(

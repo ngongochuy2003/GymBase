@@ -103,8 +103,8 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
   const [daKiem, setDaKiem] = useState(false);
   const [loiKeHoach, setLoiKeHoach] = useState<string>();
 
-  const loiTen = daKiem && !ten.trim() ? 'Nhập tên lộ trình' : undefined;
-  const loiMucTieu = daKiem && !mucTieu ? 'Chọn mục tiêu' : undefined;
+  const loiTen = daKiem && !ten.trim() ? 'Vui lòng nhập tên lộ trình.' : undefined;
+  const loiMucTieu = daKiem && !mucTieu ? 'Vui lòng chọn mục tiêu.' : undefined;
 
   const luu = () => {
     if (sua.isPending) return;

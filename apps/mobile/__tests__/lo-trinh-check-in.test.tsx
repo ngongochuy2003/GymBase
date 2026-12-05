@@ -152,7 +152,7 @@ describe('CheckInBuaAnScreen (HV-04)', () => {
     const { post } = gaLapCheckIn();
     await veForm();
     await bam('Gửi PT đánh giá');
-    expect(screen.getByText('Chọn trạng thái bữa ăn')).toBeTruthy();
+    expect(screen.getByText('Vui lòng chọn trạng thái bữa ăn.')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
   });
 

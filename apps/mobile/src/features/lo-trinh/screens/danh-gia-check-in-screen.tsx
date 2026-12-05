@@ -172,7 +172,7 @@ export function DanhGiaCheckInScreen({
     if (phienBanDaXem === undefined) return;
     const loiNhanXet = nhanXet.trim();
     if (trangThai === 'can_dieu_chinh' && !loiNhanXet) {
-      setLoi('Nhập nội dung cần học viên bổ sung');
+      setLoi('Vui lòng nhập nội dung cần học viên bổ sung.');
       return;
     }
     setLoi(undefined);

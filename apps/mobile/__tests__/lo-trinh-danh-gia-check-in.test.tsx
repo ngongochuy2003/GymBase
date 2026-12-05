@@ -84,11 +84,11 @@ describe('PT-04 check-in chờ duyệt', () => {
     const { post } = gaLapCheckIn(choDuyet());
     await moDanhGia();
     await bam('Yêu cầu bổ sung');
-    expect(screen.getByText('Nhập nội dung cần học viên bổ sung')).toBeTruthy();
+    expect(screen.getByText('Vui lòng nhập nội dung cần học viên bổ sung.')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
 
     await fireEvent.changeText(screen.getByLabelText('Nhận xét của PT'), ' Chụp rõ hơn nhé ');
-    expect(screen.queryByText('Nhập nội dung cần học viên bổ sung')).toBeNull();
+    expect(screen.queryByText('Vui lòng nhập nội dung cần học viên bổ sung.')).toBeNull();
     await bam('Yêu cầu bổ sung');
     expect(post).toHaveBeenCalledWith('/check-in/ci/danh-gia', {
       trang_thai: 'can_dieu_chinh',

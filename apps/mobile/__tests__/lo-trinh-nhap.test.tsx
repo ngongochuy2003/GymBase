@@ -363,7 +363,7 @@ describe('PT-02 "Nhập từ"', () => {
     post.mockClear();
     await fireEvent.press(screen.getByLabelText('Tạo lộ trình'));
     // Học viên không nhập theo nên form còn đòi chọn.
-    expect(await screen.findByText('Chọn ít nhất một học viên')).toBeTruthy();
+    expect(await screen.findByText('Vui lòng chọn ít nhất 1 học viên.')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
     expect(uploadMultipartFile).not.toHaveBeenCalled();
   });

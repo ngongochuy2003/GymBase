@@ -29,7 +29,7 @@ export const registerSchema = z
       .trim()
       .refine(
         (phone) => phone === '' || isVietnamMobile(phone),
-        'Nhập số di động Việt Nam, ví dụ 0912 345 678.',
+        'Số điện thoại chưa đúng, ví dụ 0912 345 678.',
       ),
     password: z
       .string()
@@ -42,7 +42,7 @@ export const registerSchema = z
   })
   .refine((form) => form.password === form.confirm, {
     path: ['confirm'],
-    message: 'Mật khẩu xác nhận không khớp.',
+    message: 'Mật khẩu nhập lại chưa khớp.',
   })
   .refine((form) => form.agreed, { path: ['agreed'], message: TERMS_REQUIRED_MESSAGE });
 export type RegisterForm = z.infer<typeof registerSchema>;

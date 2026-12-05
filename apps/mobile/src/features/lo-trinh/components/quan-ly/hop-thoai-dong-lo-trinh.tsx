@@ -165,7 +165,7 @@ export function HopThoaiDongLoTrinh({
             </View>
             {thieuLyDo ? (
               <Text accessibilityRole="alert" variant="destructive" className="text-sm">
-                Nhập lý do đóng lộ trình
+                Vui lòng nhập lý do đóng lộ trình.
               </Text>
             ) : null}
           </View>

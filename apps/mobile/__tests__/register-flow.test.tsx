@@ -128,9 +128,9 @@ test('malformed values get their own messages', async () => {
   await agreeAndSubmit();
 
   expect(await screen.findByText('Email chưa đúng định dạng, ví dụ ban@email.com.')).toBeTruthy();
-  expect(screen.getByText('Nhập số di động Việt Nam, ví dụ 0912 345 678.')).toBeTruthy();
+  expect(screen.getByText('Số điện thoại chưa đúng, ví dụ 0912 345 678.')).toBeTruthy();
   expect(screen.getByText('Mật khẩu cần ít nhất 8 ký tự.')).toBeTruthy();
-  expect(screen.getByText('Mật khẩu xác nhận không khớp.')).toBeTruthy();
+  expect(screen.getByText('Mật khẩu nhập lại chưa khớp.')).toBeTruthy();
   expect(register).not.toHaveBeenCalled();
 });
 

@@ -128,7 +128,7 @@ function FormBuaAn({ du }: { du: FormCheckIn<KeHoachBuaAn> }) {
 
   const gui = () => {
     if (!trangThaiBua) {
-      setLoiTrangThai('Chọn trạng thái bữa ăn');
+      setLoiTrangThai('Vui lòng chọn trạng thái bữa ăn.');
       return;
     }
     const ten = keHoach.ten.toLowerCase();

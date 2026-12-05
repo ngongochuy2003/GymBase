@@ -105,7 +105,7 @@ function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto
 
   const luu = () => {
     if (kg === null) {
-      setLoi(`Nhập cân nặng từ ${CAN_NANG_TOI_THIEU} đến ${CAN_NANG_TOI_DA} kg`);
+      setLoi(`Vui lòng nhập cân nặng từ ${CAN_NANG_TOI_THIEU} đến ${CAN_NANG_TOI_DA} kg.`);
       return;
     }
     luuChiSo.mutate(

@@ -272,9 +272,9 @@ describe('PT-02 tạo lộ trình qua API', () => {
     await choQuyen();
 
     await fireEvent.press(screen.getByLabelText('Tạo lộ trình'));
-    expect(screen.getByText('Nhập tên lộ trình')).toBeTruthy();
+    expect(screen.getByText('Vui lòng nhập tên lộ trình.')).toBeTruthy();
     expect(screen.getAllByRole('alert').map((a) => a.props.children)).toEqual(
-      expect.arrayContaining(['Chọn mục tiêu', 'Chọn thời gian']),
+      expect.arrayContaining(['Vui lòng chọn mục tiêu.', 'Vui lòng chọn thời gian của lộ trình.']),
     );
     expect(post).not.toHaveBeenCalled();
 
@@ -311,7 +311,7 @@ describe('PT-02 ảnh và kiểm lịch tập', () => {
 
     await fireEvent.press(screen.getByLabelText('Tạo lộ trình'));
 
-    expect(screen.getByText('Tuần 3, Thứ 3: nhập tên bài tập 1')).toBeTruthy();
+    expect(screen.getByText('Tuần 3, Thứ 3: vui lòng nhập tên bài tập 1.')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
   });
 

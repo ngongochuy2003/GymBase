@@ -195,10 +195,10 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
   const tuanHienThi = Math.min(tuanDangSua, soTuan);
 
   const kiemTra = (): Loi => ({
-    ten: ten.trim() ? undefined : 'Nhập tên lộ trình',
-    mucTieu: mucTieu ? undefined : 'Chọn mục tiêu',
-    thoiGian: thoiGian ? undefined : 'Chọn thời gian',
-    hocVien: hocVien.length > 0 ? undefined : 'Chọn ít nhất một học viên',
+    ten: ten.trim() ? undefined : 'Vui lòng nhập tên lộ trình.',
+    mucTieu: mucTieu ? undefined : 'Vui lòng chọn mục tiêu.',
+    thoiGian: thoiGian ? undefined : 'Vui lòng chọn thời gian của lộ trình.',
+    hocVien: hocVien.length > 0 ? undefined : 'Vui lòng chọn ít nhất 1 học viên.',
   });
 
   const taoLoTrinh = () => {

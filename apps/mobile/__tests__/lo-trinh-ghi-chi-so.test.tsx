@@ -225,7 +225,7 @@ describe('GhiCanNangScreen (HV-08a)', () => {
     await fireEvent.changeText(oNhap(), '301');
     await bam('Lưu cân nặng');
 
-    expect(screen.getByText('Nhập cân nặng từ 20 đến 300 kg')).toBeTruthy();
+    expect(screen.getByText('Vui lòng nhập cân nặng từ 20 đến 300 kg.')).toBeTruthy();
     expect(put).not.toHaveBeenCalled();
   });
 
@@ -270,7 +270,7 @@ describe('GhiAnhCoTheScreen (HV-08b)', () => {
     mockLaunchLibrary.mockResolvedValue({ canceled: false, assets: [{ uri: 'co-the.jpg' }] });
     await veForm();
     await bam('Lưu ảnh cơ thể');
-    expect(screen.getByText('Chọn một ảnh cơ thể')).toBeTruthy();
+    expect(screen.getByText('Vui lòng chọn một ảnh cơ thể.')).toBeTruthy();
     expect(put).not.toHaveBeenCalled();
 
     await bam('Chọn từ thư viện');

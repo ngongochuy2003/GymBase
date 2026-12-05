@@ -146,7 +146,7 @@ export function TheDuyetNhanh({
           />
           {thieu ? (
             <Text accessibilityRole="alert" variant="destructive" className="text-sm">
-              Nhập nội dung cần học viên bổ sung
+              Vui lòng nhập nội dung cần học viên bổ sung.
             </Text>
           ) : null}
         </View>

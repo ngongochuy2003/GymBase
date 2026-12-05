@@ -181,7 +181,11 @@ function DongBaiTap({
           autoCorrect={false}
           keyboardType="url"
           maxLength={500}
-          error={bai.link && !laLinkHopLe(bai.link) ? 'Link phải bắt đầu bằng https://' : undefined}
+          error={
+            bai.link && !laLinkHopLe(bai.link)
+              ? 'Link chưa đúng. Vui lòng dán link bắt đầu bằng https://.'
+              : undefined
+          }
           containerClassName="h-11 px-3"
         />
       </View>

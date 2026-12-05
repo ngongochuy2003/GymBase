@@ -184,8 +184,8 @@ describe('PT-02 ô "Học viên tham gia" của người chưa phải PT đã x�
 
     // Học viên mặc định là mình nên không bị báo thiếu.
     await fireEvent.press(screen.getByLabelText('Tạo lộ trình'));
-    expect(screen.getByText('Nhập tên lộ trình')).toBeTruthy();
-    expect(screen.queryByText('Chọn ít nhất một học viên')).toBeNull();
+    expect(screen.getByText('Vui lòng nhập tên lộ trình.')).toBeTruthy();
+    expect(screen.queryByText('Vui lòng chọn ít nhất 1 học viên.')).toBeNull();
   });
 
   test('chưa kiểm tra được quyền thì không cho chọn và thử lại được', async () => {
