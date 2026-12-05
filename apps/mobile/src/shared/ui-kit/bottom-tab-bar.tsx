@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../icons';
 import { theme } from '../theme/tokens';
@@ -27,15 +27,15 @@ export interface BottomTabBarProps {
 export function BottomTabBar({ tabs, activeId, onChange, renderIcon }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const bottomInset = insets.bottom;
+  // iOS: vùng vạch Home đã đủ làm khoảng đệm; Android giữ thêm 8 phía trên thanh điều hướng.
+  const paddingBottom = Platform.OS === 'ios' ? Math.max(bottomInset, 8) : 8 + bottomInset;
 
   return (
     <View
       style={[
         styles.bar,
-        bottomInset > 0 && {
-          paddingBottom: 8 + bottomInset,
-          height: 64 + bottomInset,
-        },
+        // 56 = chiều cao 64 trừ khoảng đệm dưới mặc định 8.
+        bottomInset > 0 && { paddingBottom, height: 56 + paddingBottom },
       ]}
       accessibilityRole="tablist"
     >
