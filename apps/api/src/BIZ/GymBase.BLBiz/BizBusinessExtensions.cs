@@ -35,6 +35,7 @@ public static class BizBusinessExtensions
         services.AddScoped<NguoiLoTrinhService>();
         services.AddScoped<LoiMoiService>();
         services.AddScoped<DongLoTrinhService>();
+        services.AddScoped<LoTrinhNhacGioService>();
         services.AddScoped<SuaLoTrinhService>();
         services.AddScoped<LoTrinhSaoChepService>();
         services.AddScoped<HoatDongLoTrinhService>();
@@ -54,6 +55,7 @@ public static class BizBusinessExtensions
     {
         services.TryAddSingleton(TimeProvider.System);
         services.AddHostedService<DongLoTrinhWorker>();
+        services.AddHostedService<LoTrinhNhacGioWorker>();
         return services;
     }
 }

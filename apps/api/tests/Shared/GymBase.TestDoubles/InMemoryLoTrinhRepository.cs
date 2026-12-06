@@ -143,6 +143,10 @@ public sealed class InMemoryLoTrinhRepository(
             : true;
     }
 
+    public Task<IReadOnlyList<lo_trinh>> DLFindDangHoatDongAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<lo_trinh>>(
+            loTrinhs.All().Where(l => l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong).ToList());
+
     public Task<IReadOnlyList<lo_trinh>> DLFindDangHoatDongKetThucTruocAsync(
         DateOnly ngay, CancellationToken cancellationToken) =>
         suCo.LoiKhiTimLoTrinhQuaHan

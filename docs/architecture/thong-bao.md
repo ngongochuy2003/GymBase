@@ -302,7 +302,7 @@ Còn lại:
 7. Bấm push khi app đã tắt hẳn mở đúng màn (`useLastNotificationResponse`), rẽ theo loại đối tượng.
 8. Nhắc local: thêm số phiên bản lộ trình để chỉ tính lại khi lịch đổi (quyết định 14).
 9. API cài đặt bật/tắt từng loại (đã có bảng `cai_dat_thong_bao`); tắt loại thì app không đặt lịch local loại đó.
-10. Server tạo dòng hộp thư kênh `local` cho nhắc ăn, nhắc tập (quyết định 17); push dự phòng khi lịch local không phủ được (quyết định 20, cần cột báo cáo phủ ở `thiet_bi`).
+10. Push dự phòng khi lịch local không phủ được (quyết định 20, cần cột báo cáo phủ ở `thiet_bi`).
 11. Unit of work để `BLTaoAsync` nằm cùng transaction với nghiệp vụ gọi nó, khi gắn vào tin nhắn thật, kết nối PT, đánh giá.
 12. iOS: token APNs khác token FCM; cần `@react-native-firebase/messaging` hoặc tương đương, rồi sửa ADR-2.
 13. Dọn dòng `thong_bao` cũ; cảnh báo khi tỷ lệ lỗi gửi tăng.

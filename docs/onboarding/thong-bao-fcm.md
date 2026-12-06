@@ -13,7 +13,7 @@ Lý do thiết kế nằm ở [ADR-2](../adr/0002-thong-bao-day-bang-fcm-truc-ti
 | Đăng ký thiết bị, push token, múi giờ; gỡ khi đăng xuất | Đã có |
 | Worker đẩy push: giành dòng có điều kiện, backoff, phân loại lỗi, gỡ token chết | Đã có, có test |
 | Gửi qua FCM (`FcmPushSender`) | Đã có code và test bằng HTTP giả; **chưa thử với Firebase thật**. Mặc định `PushProvider = LOG` chỉ ghi log |
-| Nhắc ăn, nhắc tập bằng local notification (ADR-2, quyết định 12 đến 16) | Đã có (mobile); đọc lịch thật của lộ trình đang tham gia. Server chưa tạo dòng hộp thư cho hai loại này (quyết định 17, 18) |
+| Nhắc ăn, nhắc tập bằng local notification (ADR-2, quyết định 12 đến 16) | Đã có (mobile); đọc lịch thật của lộ trình đang tham gia. Server ghi dòng hộp thư kênh `local` cho nhắc ăn, nhắc tập, cân nặng, ảnh cơ thể bằng `LoTrinhNhacGioWorker` (5 phút một lượt, tạo trước giờ nhắc 30 phút, bỏ nhiệm vụ đã xong; quyết định 17) |
 | Cài đặt bật/tắt từng loại (có bảng `cai_dat_thong_bao`, chưa có API) | Chưa |
 | Push dự phòng khi lịch local không phủ được (quyết định 20) | Chưa |
 | iOS (cần Apple Developer và khóa APNs) | Chưa |
@@ -144,7 +144,7 @@ Không cần thẻ thanh toán: FCM miễn phí trên gói Spark. Bỏ qua mọi
 ## 10. Còn lại
 
 - **iOS:** `getDevicePushTokenAsync` trên iOS thường trả token APNs, không phải token FCM mà ADR-2 giả định. Muốn đi qua FCM cần thêm `@react-native-firebase/messaging` hoặc tương đương, rồi sửa ADR-2. Không ảnh hưởng Android.
-- Cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được (quyết định 19, 20); server tạo dòng hộp thư kênh `local` cho nhắc ăn, nhắc tập (quyết định 17, 18). Các việc này cần lộ trình có API.
+- Cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được (quyết định 19, 20). Các việc này cần lộ trình có API.
 - Nhắc local: quyền báo thức chính xác trên Android 12 trở lên (`SCHEDULE_EXACT_ALARM`, mặc định bị từ chối từ Android 14) có thể làm nhắc lệch vài phút; cần thử trên máy thật, kể cả việc lịch có còn sau khi khởi động lại máy. Chưa có cách phát hiện lịch local bị mất (ADR-2, điểm còn mở).
 - Bấm thông báo, từ hộp thư hay từ push (kể cả khi app đã tắt hẳn), mở đúng màn của lộ trình và check-in; tin nhắn và nhắc giờ vẫn mở màn lộ trình. Tìm `TODO(THONGBAO)` trong repo.
 - Cập nhật `database/diagrams/08-thong-bao.md` cho khớp cột mới (`kenh`, `so_lan_thu`, `thoi_diem_thu_lai`, `thoi_diem_nhan`, `mui_gio`, bảng `cai_dat_thong_bao`).

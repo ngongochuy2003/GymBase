@@ -172,6 +172,11 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
         });
     }
 
+    public async Task<IReadOnlyList<lo_trinh>> DLFindDangHoatDongAsync(CancellationToken cancellationToken) =>
+        await db.Set<lo_trinh>()
+            .Where(l => l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<lo_trinh>> DLFindDangHoatDongKetThucTruocAsync(
         DateOnly ngay, CancellationToken cancellationToken) =>
         await db.Set<lo_trinh>()

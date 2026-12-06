@@ -47,6 +47,9 @@ public interface ILoTrinhRepository
         IReadOnlyCollection<lich_nhiem_vu> dongMoi,
         CancellationToken cancellationToken);
 
+    /// <summary>Mọi lộ trình còn đang hoạt động.</summary>
+    Task<IReadOnlyList<lo_trinh>> DLFindDangHoatDongAsync(CancellationToken cancellationToken);
+
     /// <summary>Lộ trình còn đang hoạt động mà ngày kết thúc trước <paramref name="ngay"/>.</summary>
     Task<IReadOnlyList<lo_trinh>> DLFindDangHoatDongKetThucTruocAsync(DateOnly ngay, CancellationToken cancellationToken);
 
