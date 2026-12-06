@@ -10,3 +10,9 @@ Thay đổi schema ứng dụng phải đi qua EF Core migrations của backend.
 Sinh `Migrations/Sql/SeedKhuVuc.sql` (tỉnh/thành và phường/xã) từ file Excel danh sách đơn vị hành chính; không
 kết nối database. Chạy từ gốc repo: `python database/scripts/tao-seed-khu-vuc.py <file.xlsx>`. SQL do migration
 `SeedDanhMuc` chạy. Migration đã áp dụng ở đâu đó thì không sinh đè file này: danh sách đổi thì thêm migration mới.
+
+## `nap-anh-seed-lo-trinh.mjs`
+
+Nạp 24 ảnh mẫu lên MinIO cho seed `database/seeds/02-lo-trinh.sql` (chỉ dùng ở máy dev). Điều kiện trước: đã chạy seed 01 và 02, MinIO
+đang chạy, có `ffmpeg` trong PATH. Chạy từ gốc repo: `node database/scripts/nap-anh-seed-lo-trinh.mjs`. Chạy lại an toàn (ghi đè cùng khóa).
+Không có credentials riêng: dùng `minioadmin` mặc định của MinIO dev, đổi bằng biến môi trường (xem đầu file).
