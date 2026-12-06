@@ -99,13 +99,40 @@ function TieuDeNhom({ children }: { children: string }) {
   return <Text className="px-1 pt-2 text-lg font-bold text-foreground">{children}</Text>;
 }
 
-function TrangThaiTrong({ icon, tieuDe, moTa }: { icon: string; tieuDe: string; moTa: string }) {
+/** Khối trống có hành động: icon trong vòng nền nhạt, tiêu đề, mô tả và một nút để đi tiếp (chính hoặc viền). */
+function TrangThaiTrong({
+  icon,
+  tieuDe,
+  moTa,
+  nut,
+}: {
+  icon: string;
+  tieuDe: string;
+  moTa: string;
+  nut?: { nhan: string; icon?: string; vien?: boolean; onPress(): void };
+}) {
   const { colors } = useTheme();
   return (
-    <View className="items-center gap-2 rounded-3xl border border-border bg-card px-6 py-10">
-      <Icon name={icon} size={36} color={colors.muted} />
-      <Text className="text-base font-bold text-foreground">{tieuDe}</Text>
-      <Text className="text-center text-sm text-muted-foreground">{moTa}</Text>
+    <View className="items-center gap-3 rounded-3xl border border-border bg-card px-6 py-8">
+      <View className="size-16 items-center justify-center rounded-full bg-secondary">
+        <Icon name={icon} size={32} color={colors.primary} />
+      </View>
+      <Text className="text-center text-lg font-bold text-foreground">{tieuDe}</Text>
+      <Text className="text-center text-sm leading-5 text-muted-foreground">{moTa}</Text>
+      {nut ? (
+        <Button
+          shape="pill"
+          variant={nut.vien ? 'outline' : 'default'}
+          accessibilityLabel={nut.nhan}
+          onPress={nut.onPress}
+          className="mt-1 min-h-0 gap-2 px-6 py-2.5"
+        >
+          {nut.icon ? (
+            <Icon name={nut.icon} size={20} color={nut.vien ? colors.text : colors.onPrimary} />
+          ) : null}
+          <Text>{nut.nhan}</Text>
+        </Button>
+      ) : null}
     </View>
   );
 }
@@ -165,6 +192,9 @@ export function LoTrinhScreen() {
   const [trangThai, setTrangThai] = useState<TrangThaiLoTrinh>('dang_hoat_dong');
   const [thang, setThang] = useState<ThangLoc>(() => thangHienTai(new Date(homNayVietNam())));
   const quanLy = useLoTrinhQuanLy(trangThai, thang);
+  const thangNay = thangHienTai(new Date(homNayVietNam()));
+  const locMacDinh =
+    trangThai === 'dang_hoat_dong' && thang.nam === thangNay.nam && thang.thang === thangNay.thang;
   // Quyền đọc riêng để ba ô không nhấp nháy khi đổi bộ lọc; số liệu vẫn theo `thong_ke` của server.
   const laPtDaXacMinh = useQuyenHan().data?.la_pt_da_xac_minh;
 
@@ -219,8 +249,21 @@ export function LoTrinhScreen() {
               ) : (
                 <TrangThaiTrong
                   icon="route-mine"
-                  tieuDe="Chưa có lộ trình đang thực hiện"
-                  moTa="Khi PT mời bạn vào một lộ trình và bạn chấp nhận, lộ trình sẽ hiện ở đây."
+                  tieuDe={
+                    loiMoi.length === 0 && daKetThuc.length === 0
+                      ? 'Bắt đầu hành trình của bạn'
+                      : 'Bạn chưa có lộ trình đang chạy'
+                  }
+                  moTa={
+                    loiMoi.length === 0 && daKetThuc.length === 0
+                      ? 'PT sẽ mời bạn vào lộ trình. Bạn chấp nhận là kế hoạch ăn tập hiện ngay tại đây.'
+                      : 'Lộ trình mới sẽ hiện ở đây khi bạn chấp nhận lời mời hoặc tự tạo.'
+                  }
+                  nut={{
+                    nhan: daKetThuc.length > 0 ? 'Tự tạo lộ trình mới' : 'Tự tạo lộ trình',
+                    icon: 'plus',
+                    onPress: () => router.push('/tao-lo-trinh'),
+                  }}
                 />
               )}
               {daKetThuc.length > 0 ? (
@@ -290,8 +333,32 @@ export function LoTrinhScreen() {
                   ) : (
                     <TrangThaiTrong
                       icon="route-manage"
-                      tieuDe="Không có lộ trình nào"
-                      moTa="Thử đổi trạng thái hoặc tháng, hoặc bấm Tạo lộ trình để bắt đầu."
+                      tieuDe={
+                        locMacDinh
+                          ? 'Chưa có lộ trình nào đang chạy'
+                          : 'Không có lộ trình nào ở bộ lọc này'
+                      }
+                      moTa={
+                        locMacDinh
+                          ? 'Chọn học viên trong danh sách bạn bè, đặt bữa ăn và lịch tập để bắt đầu.'
+                          : 'Thử đổi trạng thái hoặc tháng để xem các lộ trình khác.'
+                      }
+                      nut={
+                        locMacDinh
+                          ? {
+                              nhan: 'Tạo lộ trình',
+                              icon: 'plus',
+                              onPress: () => router.push('/tao-lo-trinh'),
+                            }
+                          : {
+                              nhan: 'Xóa bộ lọc',
+                              vien: true,
+                              onPress: () => {
+                                setTrangThai('dang_hoat_dong');
+                                setThang(thangHienTai(new Date(homNayVietNam())));
+                              },
+                            }
+                      }
                     />
                   )}
                   {quanLy.conTrangSau ? (

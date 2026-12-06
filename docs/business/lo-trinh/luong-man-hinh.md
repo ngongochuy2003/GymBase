@@ -137,7 +137,7 @@ chuyển vào HV-02. Học viên có thể có nhiều lộ trình từ nhiều 
 | Menu `...` trên thẻ | Chưa có thiết kế; trên app thẻ chưa có nút này |
 | Chuyển sub-tab "Lộ trình tôi quản lý" | PT-01 |
 
-Trạng thái trống: "Chưa có lộ trình đang thực hiện" kèm lời giải thích lộ trình sẽ hiện khi học viên chấp nhận lời mời. Chưa có:
+Trạng thái trống: khối có icon trong vòng nền nhạt, tiêu đề, mô tả và nút "Tự tạo lộ trình" (HV-09). Chưa có lộ trình nào (kể cả lời mời và đã kết thúc): "Bắt đầu hành trình của bạn", nói PT sẽ mời và lộ trình hiện ở đây khi chấp nhận. Chỉ còn lời mời hoặc lộ trình đã kết thúc: "Bạn chưa có lộ trình đang chạy", nút đổi thành "Tự tạo lộ trình mới" nếu đã có lộ trình kết thúc. Chưa có:
 gộp nhiệm vụ hôm nay của nhiều lộ trình (khối chỉ lấy lộ trình đầu tiên); lối vào HV-09. Mỗi khối ("Nhiệm vụ hôm nay", "Theo dõi định kỳ") ẩn khi hôm nay không có dòng nào của loại đó, và tải lại mỗi phút để khung đóng mở kịp; dòng bỏ lỡ là dấu chéo, không bấm được.
 
 ### HV-01a Chi tiết lời mời (N23, chưa có thiết kế chính thức)
@@ -405,7 +405,7 @@ Ngưỡng "sắp hết" trên app tạm là 7 ngày, chờ quyết định (M20)
 | Menu `...` trên thẻ | Chưa có thiết kế; trên app nút chưa mở gì |
 | Chuyển sub-tab "Lộ trình của tôi" | HV-01 |
 
-Trạng thái trống: "Không có lộ trình nào" kèm gợi ý đổi bộ lọc hoặc tạo lộ trình. Người chưa phải PT đã xác minh vẫn tạo được lộ trình
+Trạng thái trống: ở bộ lọc mặc định (đang hoạt động, tháng này) hiện "Chưa có lộ trình nào đang chạy" kèm nút "Tạo lộ trình"; đã đổi trạng thái hoặc tháng thì hiện "Không có lộ trình nào ở bộ lọc này" kèm nút "Xóa bộ lọc" đưa về bộ lọc mặc định. Người chưa phải PT đã xác minh vẫn tạo được lộ trình
 tự tạo (HV-09).
 
 ### PT-02 Tạo lộ trình

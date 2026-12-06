@@ -405,7 +405,7 @@ describe('PT-01 danh sách thật', () => {
     const get = gaLapGet({ laPt: false });
     await moQuanLy();
 
-    expect(await screen.findByText('Không có lộ trình nào')).toBeTruthy();
+    expect(await screen.findByText('Chưa có lộ trình nào đang chạy')).toBeTruthy();
     expect(screen.queryByText('học viên')).toBeNull();
     expect(screen.queryByText('lịch tập hôm nay')).toBeNull();
 
@@ -417,6 +417,22 @@ describe('PT-01 danh sách thật', () => {
         params: expect.objectContaining({ trang_thai: 'that_bai' }),
       }),
     );
+  });
+
+  test('rỗng ở bộ lọc mặc định thì mời tạo; đổi bộ lọc mà rỗng thì có "Xóa bộ lọc"', async () => {
+    gaLapGet({ laPt: false });
+    await moQuanLy();
+    await screen.findByText('Chưa có lộ trình nào đang chạy');
+    // Nút "Tạo lộ trình" của khối trống đứng sau nút cùng tên ở đầu danh sách.
+    await fireEvent.press(screen.getAllByLabelText('Tạo lộ trình')[1]!);
+    expect(mockPush).toHaveBeenLastCalledWith('/tao-lo-trinh');
+
+    await fireEvent.press(screen.getByLabelText('Trạng thái lộ trình'));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Thất bại' }));
+    expect(await screen.findByText('Không có lộ trình nào ở bộ lọc này')).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('Xóa bộ lọc'));
+    expect(await screen.findByText('Chưa có lộ trình nào đang chạy')).toBeTruthy();
   });
 
   test('còn trang sau thì tải thêm được', async () => {

@@ -143,7 +143,15 @@ describe('HV-01 Lộ trình của tôi', () => {
     gaLapGet();
     await ve(<LoTrinhScreen />);
 
-    expect(await screen.findByText('Chưa có lộ trình đang thực hiện')).toBeTruthy();
+    expect(await screen.findByText('Bắt đầu hành trình của bạn')).toBeTruthy();
+  });
+
+  test('chưa có lộ trình nào thì mời tự tạo lộ trình', async () => {
+    gaLapGet();
+    await ve(<LoTrinhScreen />);
+
+    await fireEvent.press(await screen.findByLabelText('Tự tạo lộ trình'));
+    expect(mockPush).toHaveBeenCalledWith('/tao-lo-trinh');
   });
 
   test('tải lỗi thì thử lại được', async () => {
