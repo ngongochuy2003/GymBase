@@ -15,6 +15,9 @@ export interface FormNhap {
   anhCoThe: MucTheoDoi;
   ghiChu: string;
   anhBia?: string;
+  /** Cân nặng đầu và đích của mục tiêu tăng hoặc giảm, dạng chuỗi như ô nhập (kg). */
+  canNangHienTai?: string;
+  canNangMucTieu?: string;
 }
 
 /** Đổi mọi ảnh của kế hoạch; `doi` trả `undefined` thì bỏ ảnh. */

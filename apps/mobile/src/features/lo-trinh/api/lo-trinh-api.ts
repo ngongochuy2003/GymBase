@@ -406,6 +406,10 @@ export type TaoLoTrinhDto = {
   }[];
   can_nang_moi_tuan?: number;
   anh_moi_may_tuan?: number;
+  /** Mục tiêu theo chỉ số: có thì gửi đủ cả ba trường. Hiện chỉ có `can_nang` (kg). */
+  chi_so_muc_tieu?: 'can_nang';
+  gia_tri_bat_dau?: number;
+  gia_tri_muc_tieu?: number;
 };
 
 /** Body của `PUT /api/v1/mob/lo-trinh/{id}`: cả phần sửa được. */

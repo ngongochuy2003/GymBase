@@ -45,6 +45,12 @@ import { useLuuNhap, useNhapLoTrinh, useXoaNhap } from '../hooks/use-nhap-lo-tri
 import type { NoiDungNhap } from '../hooks/use-nhap-tu-lo-trinh';
 import { useTaoLoTrinh } from '../hooks/use-tao-lo-trinh';
 import type { NguoiLoTrinh } from '../types';
+import {
+  chuanHoaCanNangDangNhap,
+  docCanNang,
+  loiCanNang,
+  mucTieuCoCanNang,
+} from '../utils/can-nang-muc-tieu';
 import { cauLoi } from '../utils/loi-gui';
 import { congNgay, homNayVietNam, nhanNgayCoThu } from '../utils/ngay';
 import { moiAnh, type FormNhap } from '../utils/nhap';
@@ -62,6 +68,7 @@ const THOI_GIAN: readonly SelectOption[] = [
 interface Loi {
   ten?: string;
   mucTieu?: string;
+  canNang?: string;
   thoiGian?: string;
   hocVien?: string;
 }
@@ -143,11 +150,17 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
   const [ten, setTen] = useState(banDau?.ten ?? '');
   const [mucTieu, setMucTieu] = useState<string | null>(banDau?.mucTieu ?? null);
   const [thoiGian, setThoiGian] = useState<string | null>(banDau?.thoiGian ?? null);
+  const [canNangHienTai, setCanNangHienTai] = useState(banDau?.canNangHienTai ?? '');
+  const [canNangMucTieu, setCanNangMucTieu] = useState(banDau?.canNangMucTieu ?? '');
   const homNay = homNayVietNam();
   const [ngayDaChon, setNgayDaChon] = useState(banDau?.ngayBatDau ?? homNay);
   // Để form qua nửa đêm thì ngày đã chọn không còn hợp lệ, lấy hôm nay.
   const ngayBatDau = ngayDaChon < homNay ? homNay : ngayDaChon;
   const danhMuc = useDanhMuc(['muc_tieu_tap_luyen']);
+  // Mục tiêu tăng hoặc giảm thì hỏi thêm cân nặng hiện tại và mục tiêu.
+  const coCanNang = mucTieuCoCanNang(
+    danhMuc.items('muc_tieu_tap_luyen').find((m) => m.ma === mucTieu)?.ten,
+  );
   const tao = useTaoLoTrinh();
   const luuNhap = useLuuNhap();
   const dangBan = tao.isPending || luuNhap.isPending;
@@ -186,6 +199,8 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
     anhCoThe,
     ghiChu,
     anhBia.anh,
+    canNangHienTai,
+    canNangMucTieu,
   ]);
   const [mocDaLuu, setMocDaLuu] = useState(hienTai);
   const { thoat } = useHoiBoThayDoi(hienTai !== mocDaLuu);
@@ -200,6 +215,7 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
     mucTieu: mucTieu ? undefined : 'Vui lòng chọn mục tiêu.',
     thoiGian: thoiGian ? undefined : 'Vui lòng chọn thời gian của lộ trình.',
     hocVien: hocVien.length > 0 ? undefined : 'Vui lòng chọn ít nhất 1 học viên.',
+    canNang: coCanNang ? loiCanNang(canNangHienTai, canNangMucTieu) : undefined,
   });
 
   const taoLoTrinh = () => {
@@ -209,6 +225,17 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
     setLoiKeHoach(loiTap);
     if (Object.values(ketQua).some(Boolean) || loiTap || dangBan) return;
     luuNhap.reset();
+    const giaTriBatDau = coCanNang ? docCanNang(canNangHienTai) : undefined;
+    const giaTriMucTieu = coCanNang ? docCanNang(canNangMucTieu) : undefined;
+    // TODO(CHISO): tạm cố định chỉ số mục tiêu là cân nặng; thêm lựa chọn tỷ lệ mỡ khi có thiết kế.
+    const mucTieuCanNang =
+      giaTriBatDau !== undefined && giaTriMucTieu !== undefined
+        ? {
+            chi_so_muc_tieu: 'can_nang' as const,
+            gia_tri_bat_dau: giaTriBatDau,
+            gia_tri_muc_tieu: giaTriMucTieu,
+          }
+        : {};
     tao.mutate(
       {
         ten_lo_trinh: ten.trim(),
@@ -222,6 +249,7 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
         anhBia: anhBia.anh,
         can_nang_moi_tuan: canNang.bat ? Number(canNang.tanSuat) : undefined,
         anh_moi_may_tuan: anhCoThe.bat ? Number(anhCoThe.tanSuat) : undefined,
+        ...mucTieuCanNang,
       },
       {
         onSuccess: ({ id }) => {
@@ -253,6 +281,8 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
         anhCoThe,
         ghiChu,
         anhBia: anhBia.anh,
+        canNangHienTai,
+        canNangMucTieu,
       },
       { onSuccess: () => setMocDaLuu(hienTai) },
     );
@@ -268,6 +298,8 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
     setCanNang(noiDung.canNang);
     setAnhCoThe(noiDung.anhCoThe);
     setGhiChu(noiDung.ghiChu);
+    setCanNangHienTai(noiDung.canNangHienTai ?? '');
+    setCanNangMucTieu(noiDung.canNangMucTieu ?? '');
     setLoi({});
     setLoiKeHoach(undefined);
     tao.reset();
@@ -384,6 +416,39 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
               triggerClassName="min-h-0 h-11"
             />
           </HangForm>
+          {coCanNang ? (
+            <View className="gap-1.5">
+              <View className="flex-row gap-3">
+                <View className="flex-1">
+                  <TextField
+                    hideLabel
+                    label="Cân nặng hiện tại (kg)"
+                    placeholder="Cân nặng hiện tại"
+                    keyboardType="decimal-pad"
+                    value={canNangHienTai}
+                    onChangeText={(chu) => setCanNangHienTai(chuanHoaCanNangDangNhap(chu))}
+                    containerClassName="h-11 px-3"
+                  />
+                </View>
+                <View className="flex-1">
+                  <TextField
+                    hideLabel
+                    label="Cân nặng mục tiêu (kg)"
+                    placeholder="Cân nặng mục tiêu"
+                    keyboardType="decimal-pad"
+                    value={canNangMucTieu}
+                    onChangeText={(chu) => setCanNangMucTieu(chuanHoaCanNangDangNhap(chu))}
+                    containerClassName="h-11 px-3"
+                  />
+                </View>
+              </View>
+              {loi.canNang ? (
+                <Text accessibilityRole="alert" className="text-xs text-destructive">
+                  {loi.canNang}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
           <HangForm nhan="Ngày bắt đầu" batBuoc>
             <ChonNgay
               label="Ngày bắt đầu"
