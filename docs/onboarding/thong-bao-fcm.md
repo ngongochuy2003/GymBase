@@ -45,7 +45,7 @@ Hai loại này không đi qua server: app tự đặt lịch trên máy nên ch
 - **Cửa sổ ngắn:** chỉ đặt các nhắc trong 14 ngày tới và tối đa 50 nhắc gần nhất (iOS giới hạn khoảng 64 lịch đang chờ). Mỗi lần đồng bộ nạp lại cửa sổ.
 - **Đồng bộ idempotent** (`dongBoNhacGioAsync`): tính lại toàn bộ nhắc cần có, rồi thêm, đặt lại (đổi giờ) và hủy cho khớp lịch trên máy. Identifier cố định `{loai}:{maSuKien}:{yyyy-MM-dd}:{truoc15|dung_luc}` nên đặt lại là thay thế, không nhân đôi. Chỉ chạm vào nhắc có tiền tố `nhac_an:` hoặc `nhac_tap:`.
 - **Khi nào đồng bộ:** vào app, khi kế hoạch hoặc check-in đổi (nhiệm vụ hôm nay đã check thì bỏ nhắc), và mỗi lần quay lại foreground (cũng là lúc quyền thông báo vừa đổi trong cài đặt, hoặc sang ngày mới). Đăng xuất hủy hết nhắc, để máy dùng chung không nhắc theo lịch của người trước.
-- **Nội dung trung tính** ("Sắp đến giờ tập", "Đến giờ ăn", "Mở GymBase để xem chi tiết."): nhắc hiện trên màn hình khóa nên không ghi giờ, bài tập hay món ăn. Mỗi nhắc đi qua kênh Android cùng tên loại (`nhac_tap`, `nhac_an`).
+- **Nội dung trung tính** ("Còn 15 phút nữa đến giờ tập", "Đến giờ ăn", "Mở GymBase để xem buổi tập và check-in."): nhắc hiện trên màn hình khóa nên không ghi giờ, bài tập hay món ăn. Mỗi nhắc đi qua kênh Android cùng tên loại (`nhac_tap`, `nhac_an`).
 - **Múi giờ:** lịch lộ trình là giờ Việt Nam, app đổi sang giờ của máy khi đặt nhắc.
 
 Mã nguồn: phần tính và đồng bộ ở `apps/mobile/src/shared/notifications/nhac-gio.ts` (không phụ thuộc lộ trình); phần đổi nhiệm vụ từ API thành sự kiện ở `features/lo-trinh/utils/nhac-gio.ts`; `NhacGioSync` gắn trong nhóm đã đăng nhập.

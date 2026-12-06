@@ -269,7 +269,7 @@ Hai loại này không đi qua server: app tự đặt lịch nên chạy không
 3. **Đồng bộ idempotent** (`dongBoNhacGioAsync`): tính lại toàn bộ nhắc cần có (`tinhLichNhac`), rồi hủy nhắc thừa, đặt nhắc thiếu, đặt lại nhắc đổi giờ. Identifier cố định
    `{loai}:{maSuKien}:{yyyy-MM-dd}:{truoc15|dung_luc}` nên đặt lại là thay thế, không nhân đôi; nhắc đã đúng giờ thì giữ nguyên (so mốc lưu trong `data.luc`). Chỉ chạm vào nhắc có tiền tố `nhac_an:` hoặc `nhac_tap:`; lỗi một nhắc được đếm và bỏ qua để các nhắc khác vẫn được đặt.
 4. **Khi nào chạy:** vào app, khi kế hoạch hoặc check-in đổi (việc hôm nay đã check thì bỏ nhắc), mỗi lần quay lại foreground (cũng là lúc quyền thông báo vừa đổi, hoặc sang ngày mới). Các lần gọi chồng nhau được gộp.
-5. **Nội dung trung tính** ("Sắp đến giờ tập", "Đến giờ ăn", "Mở GymBase để xem chi tiết."): nhắc hiện trên màn hình khóa nên không ghi giờ, bài tập hay món ăn. Mỗi nhắc đi qua kênh Android cùng tên loại.
+5. **Nội dung trung tính** ("Còn 15 phút nữa đến giờ tập", "Đến giờ ăn", "Mở GymBase để xem buổi tập và check-in."): nhắc hiện trên màn hình khóa nên không ghi giờ, bài tập hay món ăn. Mỗi nhắc đi qua kênh Android cùng tên loại.
 6. **Múi giờ** là múi giờ của máy: sự kiện đưa vào đã đổi sang giờ máy (lịch lộ trình là giờ Việt Nam). Server nhận `mui_gio` lúc đăng ký thiết bị, để dành cho khi cần quy đổi sang UTC (quyết định 18); hiện chưa dùng.
 
 Phần tính và đồng bộ (`shared/notifications/nhac-gio.ts`) không phụ thuộc lộ trình; phần đổi kế hoạch thành sự kiện nằm ở `features/lo-trinh/utils/nhac-gio.ts`; `NhacGioSync` nối hai phần.
