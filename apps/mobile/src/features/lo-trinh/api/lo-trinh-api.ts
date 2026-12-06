@@ -729,6 +729,7 @@ export function thanhDongCheckIn(dto: LichSuDto['data'][number]) {
 export function thanhLoTrinhChiTiet(dto: LoTrinhChiTietDto): LoTrinhQuanLy {
   return {
     ...thongTinChung(dto),
+    anhBia: dto.anh_bia_url ?? undefined,
     nguoiThamGia: dto.thanh_vien.map(thanhNguoi),
     soCheckInChoDuyet: 0,
   };

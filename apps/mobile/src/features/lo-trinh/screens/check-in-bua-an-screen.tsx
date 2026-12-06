@@ -139,7 +139,7 @@ function FormBuaAn({ du }: { du: FormCheckIn<KeHoachBuaAn> }) {
         anh,
         baiTapXong: [],
         thongBao: {
-          choDuyet: `Đã gửi check-in ${ten}, PT sẽ xem và phản hồi sớm`,
+          choDuyet: `Đã gửi check-in ${ten}. PT sẽ xem sớm.`,
           daDuyet: `Đã lưu check-in ${ten}`,
         },
       },

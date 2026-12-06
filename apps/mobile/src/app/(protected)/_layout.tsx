@@ -54,7 +54,10 @@ export default function ProtectedLayout() {
         <Stack.Screen name="check-in-bua-an" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="chi-tiet-check-in" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="check-in-buoi-tap" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="chi-tiet-check-in-buoi-tap" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen
+          name="chi-tiet-check-in-buoi-tap"
+          options={{ animation: 'slide_from_right' }}
+        />
         <Stack.Screen name="ghi-can-nang" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="ghi-anh-co-the" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="thong-bao" options={{ animation: 'slide_from_right' }} />

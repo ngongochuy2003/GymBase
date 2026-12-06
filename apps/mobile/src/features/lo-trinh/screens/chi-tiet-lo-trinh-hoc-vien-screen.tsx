@@ -11,24 +11,23 @@ import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import { DauLoTrinh } from '../components/quan-ly/dau-lo-trinh';
+import { ThanhTab } from '../components/thanh-tab';
 import { HopThoaiDongLoTrinh, MenuLoTrinh } from '../components/quan-ly/hop-thoai-dong-lo-trinh';
-import { TabCheckIn } from '../components/quan-ly/tab-check-in';
 import { TabHomNay } from '../components/quan-ly/tab-hom-nay';
-import { TabKeHoach } from '../components/quan-ly/tab-ke-hoach';
+import { NoiDungLoTrinh } from '../components/thong-tin-lo-trinh';
 import { TabTienDo } from '../components/quan-ly/tab-tien-do';
 import { useThongBaoDanhGia, xoaThongBaoDanhGia } from '../data/danh-gia-check-in-store';
 import { useToastSuaKeHoach } from '../hooks/use-toast-sua-ke-hoach';
 import { useChiTietQuanLyApi, useDongLoTrinh } from '../hooks/use-chi-tiet-quan-ly';
-import type { LoaiCheckIn } from '../types';
+import { useLoiMoi } from '../hooks/use-lo-trinh-cua-toi';
 import { soNguoiDuocBaoKhiDong } from '../utils/nhiem-vu-nhom';
 
-type Tab = 'hom_nay' | 'ke_hoach' | 'tien_do' | 'check_in';
+type Tab = 'hom_nay' | 'tien_do' | 'ke_hoach';
 
 const CAC_TAB: readonly { gia: Tab; nhan: string }[] = [
   { gia: 'hom_nay', nhan: 'Hôm nay' },
-  { gia: 'ke_hoach', nhan: 'Kế hoạch' },
   { gia: 'tien_do', nhan: 'Tiến độ' },
-  { gia: 'check_in', nhan: 'Check-in' },
+  { gia: 'ke_hoach', nhan: 'Kế hoạch' },
 ];
 
 /** Nút trên thanh hành động dưới cùng. */
@@ -80,8 +79,9 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
   const [moMenu, setMoMenu] = useState(false);
   const [moDong, setMoDong] = useState(false);
   const dongLoTrinh = useDongLoTrinh(id);
-  // Loại lọc sẵn cho tab Check-in khi đi từ ô chỉ số ở tab Tiến độ (N42).
-  const [loaiCheckIn, setLoaiCheckIn] = useState<'tat_ca' | LoaiCheckIn>('tat_ca');
+  // Kế hoạch giống học viên: lời nhắn, mô tả, bữa ăn và buổi tập (chọn tuần), theo dõi định kỳ.
+  const { duLieu: thongTin } = useLoiMoi(id);
+  const [tuan, setTuan] = useState<number | null>(null);
   const thongBao = useThongBaoDanhGia(id);
   const toast = useToastSuaKeHoach(id);
 
@@ -145,35 +145,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
             ) : null}
             <DauLoTrinh chiTiet={chiTiet} />
 
-            <View accessibilityRole="tablist" className="flex-row flex-wrap gap-2">
-              {CAC_TAB.map((t) => {
-                const dangChon = tab === t.gia;
-                return (
-                  <Pressable
-                    key={t.gia}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: dangChon }}
-                    onPress={() => {
-                      setLoaiCheckIn('tat_ca');
-                      setTab(t.gia);
-                    }}
-                    className={cn(
-                      'rounded-full border px-4 py-2',
-                      dangChon ? 'border-transparent bg-primary' : 'border-border bg-card',
-                    )}
-                  >
-                    <Text
-                      className={cn(
-                        'text-sm font-medium',
-                        dangChon ? 'text-primary-foreground' : 'text-foreground',
-                      )}
-                    >
-                      {t.nhan}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <ThanhTab<Tab> cac={CAC_TAB} chon={tab} onChon={setTab} />
 
             {tab === 'hom_nay' ? (
               <TabHomNay
@@ -187,24 +159,16 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
                 }
               />
             ) : null}
-            {tab === 'ke_hoach' ? <TabKeHoach chiTiet={chiTiet} /> : null}
-            {tab === 'tien_do' ? (
-              <TabTienDo
-                chiTiet={chiTiet}
-                onXemCheckIn={(loai) => {
-                  setLoaiCheckIn(loai);
-                  setTab('check_in');
-                }}
+            {tab === 'ke_hoach' && thongTin ? (
+              <NoiDungLoTrinh
+                duLieu={thongTin}
+                gopMucTieu
+                thuGon
+                tuan={tuan ?? chiTiet.tuanHienTai}
+                onDoiTuan={setTuan}
               />
             ) : null}
-            {tab === 'check_in' ? (
-              <TabCheckIn
-                loTrinhId={chiTiet.loTrinh.id}
-                laNhom={chiTiet.loTrinh.loai === 'nhom'}
-                onMo={moCheckIn}
-                loaiBanDau={loaiCheckIn}
-              />
-            ) : null}
+            {tab === 'tien_do' ? <TabTienDo chiTiet={chiTiet} /> : null}
           </ScrollView>
 
           <View
@@ -223,7 +187,6 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
               // TODO(ROUTE): mở cuộc trò chuyện với học viên, hoặc với nhóm (phần 15 của tài liệu thiết kế).
               onPress={() => undefined}
             />
-            <NutHanhDong icon="trend" nhan="Xem tiến độ" onPress={() => setTab('tien_do')} />
           </View>
 
           <MenuLoTrinh

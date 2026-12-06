@@ -221,7 +221,7 @@ describe('HV-01 Nhiệm vụ hôm nay', () => {
   });
 });
 
-describe('PT-03 Công việc hôm nay', () => {
+describe('PT-03 Lịch trình hôm nay', () => {
   test('trạng thái chung của nhóm và ảnh người đã check-in', async () => {
     gaLapGet([
       {
@@ -280,7 +280,7 @@ describe('PT-03 Công việc hôm nay', () => {
     gaLapGet(new ApiError('Lỗi.', 400));
     await ve(<ChiTietLoTrinhHocVienScreen id="lt" />);
 
-    expect(screen.getByText('Chưa xem được công việc hôm nay.')).toBeTruthy();
+    expect(screen.getByText('Chưa xem được lịch trình hôm nay.')).toBeTruthy();
   });
 });
 

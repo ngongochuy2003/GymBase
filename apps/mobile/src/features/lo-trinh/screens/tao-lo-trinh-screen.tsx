@@ -293,7 +293,7 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
     }
     Alert.alert(
       'Thay nội dung đang điền?',
-      'Những gì đang điền sẽ được thay bằng lộ trình đã chọn.',
+      'Nội dung đang điền sẽ bị thay bằng nội dung của lộ trình đã chọn.',
       [
         { text: 'Hủy', style: 'cancel' },
         { text: 'Thay', style: 'destructive', onPress: () => dienNoiDung(noiDung) },

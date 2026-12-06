@@ -441,14 +441,15 @@ describe('PT-03 đầu màn và tab Kế hoạch đọc từ API', () => {
 
     expect(await screen.findByText('Giảm mỡ 8 tuần')).toBeTruthy();
     expect(screen.getByText('Nhóm 2 người')).toBeTruthy();
-    expect(screen.getByText('Tuần 1 / 8')).toBeTruthy();
+    expect(screen.getByText('Tuần 1/8')).toBeTruthy();
     expect(screen.getByText('PT phụ trách')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Thành viên, nhóm 2 người'));
     expect(screen.getAllByText('Chờ chấp nhận')).toHaveLength(2);
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Kế hoạch' }));
+    await fireEvent.press(screen.getByLabelText('Bữa sáng'));
     expect(screen.getByText('Phở gà')).toBeTruthy();
-    expect(screen.getByText('Thứ 3 • Lower B')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Thứ 3 • Lower B'));
     expect(screen.getByText('• Squat — 5 set × 5 rep')).toBeTruthy();
   });
 

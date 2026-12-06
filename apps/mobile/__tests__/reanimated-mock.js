@@ -37,11 +37,12 @@ module.exports = {
   FadeInDown: new Builder(),
   ZoomIn: new Builder(),
   ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
-  Easing: { out: (f) => f, cubic: (t) => t },
+  Easing: { out: (f) => f, cubic: (t) => t, quad: (t) => t },
   useSharedValue: (value) => ({ value }),
   useAnimatedStyle: (factory) => factory(),
   withTiming: (value) => value,
   withDelay: (_delay, value) => value,
   withSpring: (value) => value,
+  withRepeat: (value) => value,
   interpolateColor: (_progress, _input, output) => output[0],
 };

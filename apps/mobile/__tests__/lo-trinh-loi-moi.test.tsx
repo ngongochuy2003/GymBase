@@ -132,7 +132,7 @@ describe('HV-01 Lộ trình của tôi', () => {
     expect(screen.getByText('PT Nguyễn Thu Trang mời bạn')).toBeTruthy();
     expect(screen.getByText('Tự lập tăng cơ')).toBeTruthy();
     expect(screen.getByText('Tự tạo')).toBeTruthy();
-    expect(screen.getByText('Tuần 1 / 8')).toBeTruthy();
+    expect(screen.getByText('Tuần 1/8')).toBeTruthy();
     expect(screen.getByText('Đã kết thúc (1)')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: `Xem chi tiết lời mời ${TEN}` }));

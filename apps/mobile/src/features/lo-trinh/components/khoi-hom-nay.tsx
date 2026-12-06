@@ -1,8 +1,17 @@
+import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
+import { systemReduceMotion } from '@/shared/motion';
 import { useTheme } from '@/shared/theme/theme';
 import type { LoaiNhiemVu, NhiemVuHomNay, TrangThaiNhiemVu } from '../types';
 import { nhanNgayDayDu } from '../utils/ngay';
@@ -14,6 +23,47 @@ const ICON_NHIEM_VU: Record<LoaiNhiemVu, string> = {
   can_nang: 'scale',
   anh_co_the: 'camera',
 };
+
+/**
+ * Nút "Check-in ngay" / "Ghi ngay": một vòng sáng cùng màu nút nở ra rồi mờ dần, lặp chậm để kéo mắt tới việc cần làm mà
+ * không giật. Bật "giảm chuyển động" của hệ thống thì chỉ còn nút tĩnh.
+ */
+function NutCheckInNgay({ nhan }: { nhan: string }) {
+  const { colors } = useTheme();
+  const nhip = useSharedValue(0);
+  useEffect(() => {
+    nhip.value = withRepeat(
+      withTiming(1, {
+        duration: 1600,
+        easing: Easing.out(Easing.quad),
+        reduceMotion: systemReduceMotion(),
+      }),
+      -1,
+      false,
+      undefined,
+      systemReduceMotion(),
+    );
+  }, [nhip]);
+  const vong = useAnimatedStyle(() => ({
+    opacity: 0.45 * (1 - nhip.value),
+    transform: [{ scale: 1 + 0.35 * nhip.value }],
+  }));
+  return (
+    <View className="items-center justify-center">
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 999 },
+          { backgroundColor: colors.primary },
+          vong,
+        ]}
+      />
+      <View className="rounded-full bg-primary px-4 py-2">
+        <Text className="text-sm font-bold text-primary-foreground">{nhan}</Text>
+      </View>
+    </View>
+  );
+}
 
 function DauTrangThai({ trangThai }: { trangThai: TrangThaiNhiemVu }) {
   const { colors } = useTheme();
@@ -99,11 +149,9 @@ export function KhoiHomNay({
           </Text>
         </View>
         {checkInNgay ? (
-          <View className="rounded-full bg-primary px-4 py-2">
-            <Text className="text-sm font-bold text-primary-foreground">
-              {nv.loai === 'bua_an' || nv.loai === 'buoi_tap' ? 'Check-in ngay' : 'Ghi ngay'}
-            </Text>
-          </View>
+          <NutCheckInNgay
+            nhan={nv.loai === 'bua_an' || nv.loai === 'buoi_tap' ? 'Check-in ngay' : 'Ghi ngay'}
+          />
         ) : nv.canBoSung ? (
           <NhanDuyet trangThai="can_bo_sung" />
         ) : (

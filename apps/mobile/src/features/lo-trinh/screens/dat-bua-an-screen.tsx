@@ -151,8 +151,8 @@ export function DatBuaAnScreen({ buaId }: { buaId?: string }) {
 
           <ThanhXong
             nhanXoa="Xóa bữa"
-            cauHoi="Xóa bữa ăn này?"
-            hauQua={`“${tenBua(bua)}” cùng món, năng lượng và ảnh đã đặt sẽ bị xóa khỏi kế hoạch.`}
+            cauHoi={`Xóa “${tenBua(bua)}”?`}
+            hauQua="Món ăn, năng lượng và ảnh của bữa này sẽ bị xóa khỏi kế hoạch. Không hoàn tác được."
             onXoa={() => {
               router.back();
               xoaBua(bua.id);

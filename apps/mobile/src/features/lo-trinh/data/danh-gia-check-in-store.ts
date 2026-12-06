@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 const DA_GUI = 'Đã gửi đánh giá cho học viên';
-const DA_SUA = 'Đã lưu. Kế hoạch sẽ áp dụng từ ngày mai.';
+const DA_SUA = 'Đã lưu kế hoạch. Thay đổi áp dụng từ ngày mai.';
 /** Banner đang chờ hiện và lộ trình của nó; `null` là không có. */
 let coBanner: { loTrinhId: string; chu: string } | null = null;
 const nguoiNghe = new Set<() => void>();

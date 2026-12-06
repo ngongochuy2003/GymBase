@@ -101,11 +101,11 @@ describe('PT-03 lộ trình đơn', () => {
     await moManHinh('ql-1');
     await act(() => datThongBaoSuaKeHoach('ql-1'));
 
-    expect(screen.getByText('Đã lưu. Kế hoạch sẽ áp dụng từ ngày mai.')).toBeTruthy();
+    expect(screen.getByText('Đã lưu kế hoạch. Thay đổi áp dụng từ ngày mai.')).toBeTruthy();
     await act(async () => {
       await jest.advanceTimersByTimeAsync(5000);
     });
-    expect(screen.queryByText('Đã lưu. Kế hoạch sẽ áp dụng từ ngày mai.')).toBeNull();
+    expect(screen.queryByText('Đã lưu kế hoạch. Thay đổi áp dụng từ ngày mai.')).toBeNull();
   });
 
   test('"Chỉnh sửa kế hoạch" mở PT-06 của đúng lộ trình', async () => {
@@ -120,39 +120,37 @@ describe('PT-03 lộ trình đơn', () => {
     expect(screen.getByText('Tăng 10 kg trong 3 tháng')).toBeTruthy();
     expect(screen.getByText('Nguyễn Văn Minh')).toBeTruthy();
     expect(screen.getByText('PT phụ trách')).toBeTruthy();
-    expect(screen.getByText(/^Tuần \d+ \/ 12$/)).toBeTruthy();
+    expect(screen.getByText(/^Tuần \d+\/12$/)).toBeTruthy();
+    // Lượt tham gia là vòng màu quanh avatar (đọc được qua nhãn truy cập), không còn nhãn chữ làm thêm dòng.
+    expect(screen.getByLabelText(/^Nguyễn Văn Minh, (đang tham gia|chờ chấp nhận)$/)).toBeTruthy();
+    expect(screen.queryByText('Đang tham gia')).toBeNull();
+    expect(screen.getAllByRole('tab')).toHaveLength(3);
     // Lộ trình đơn không có danh sách thành viên để mở.
     expect(screen.queryByLabelText(/^Thành viên/)).toBeNull();
 
-    expect(screen.getByText('Công việc hôm nay')).toBeTruthy();
+    expect(screen.getByText('Lịch trình hôm nay')).toBeTruthy();
     expect(screen.getByText('Đã hoàn thành')).toBeTruthy();
     expect(screen.getByText('Chờ check-in')).toBeTruthy();
     expect(screen.getByText('Sắp tới 17:30')).toBeTruthy();
 
-    expect(screen.getByText('Check-in chờ duyệt (2)')).toBeTruthy();
+    expect(screen.getByText('Check-in (2)')).toBeTruthy();
     expect(screen.getByLabelText('Xem Bữa trưa của Nguyễn Văn Minh')).toBeTruthy();
     expect(screen.getByText('Hoạt động gần đây')).toBeTruthy();
   });
 
-  test('bốn tab chuyển nội dung; "Xem tiến độ" nhảy tới tab Tiến độ', async () => {
+  test('ba tab chuyển nội dung', async () => {
     await moManHinh('ql-1');
     await fireEvent.press(screen.getByRole('tab', { name: 'Kế hoạch' }));
     expect(screen.getByText('Kế hoạch dinh dưỡng')).toBeTruthy();
     expect(screen.getByText('3 bữa mỗi ngày')).toBeTruthy();
-    expect(screen.getByText('Thứ 2 • Upper A')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Thứ 2 • Upper A'));
     expect(screen.getByText('• Đẩy ngực với tạ đòn — 4 set × 8–10 rep')).toBeTruthy();
-    expect(screen.queryByText('Công việc hôm nay')).toBeNull();
+    expect(screen.queryByText('Lịch trình hôm nay')).toBeNull();
 
-    await fireEvent.press(screen.getByRole('tab', { name: 'Check-in' }));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Tiến độ' }));
     await choTai();
-    expect(screen.getByLabelText('Lọc Cần bổ sung')).toBeTruthy();
-
-    await fireEvent.press(screen.getByLabelText('Xem tiến độ'));
-    await act(async () => {
-      jest.advanceTimersByTime(3000);
-    });
     expect(screen.getByRole('tab', { name: 'Tiến độ', selected: true })).toBeTruthy();
-    expect(screen.getByText('Ảnh cơ thể theo mốc')).toBeTruthy();
+    expect(screen.queryByText('Kế hoạch dinh dưỡng')).toBeNull();
   });
 });
 
@@ -174,7 +172,7 @@ describe('PT-03 lộ trình nhóm', () => {
 
   test('check-in chờ duyệt ghi tên học viên; mở danh sách thành viên thấy trạng thái tham gia', async () => {
     await moManHinh('ql-3');
-    expect(screen.getByText('Check-in chờ duyệt (5)')).toBeTruthy();
+    expect(screen.getByText('Check-in (5)')).toBeTruthy();
     // 5 check-in chia cho 4 người nên Lê Hoàng Nam có hai bản.
     expect(screen.getAllByLabelText('Xem Bữa trưa của Lê Hoàng Nam')).toHaveLength(2);
     expect(screen.getByLabelText('Xem Buổi tập Upper A của Phạm Thu Hà')).toBeTruthy();

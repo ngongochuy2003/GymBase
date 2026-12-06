@@ -3,7 +3,7 @@ import { useToast } from '@/shared/ui-kit';
 import { useThongBaoCheckIn, xoaThongBao } from '../data/check-in-store';
 
 /**
- * Hiện thông báo sau khi gửi check-in ("Đã gửi check-in bữa trưa, PT sẽ xem và phản hồi sớm") trên màn đang hiển thị khi
+ * Hiện thông báo sau khi gửi check-in ("Đã gửi check-in bữa trưa. PT sẽ xem sớm.") trên màn đang hiển thị khi
  * quay về từ form. Đặt phần tử trả về ở cuối màn hình.
  */
 export function useToastCheckIn() {

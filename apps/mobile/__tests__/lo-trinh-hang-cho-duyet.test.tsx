@@ -86,7 +86,7 @@ describe('PT-03 hàng chờ duyệt thật', () => {
     expect(get).toHaveBeenCalledWith('/check-in/cho-duyet', {
       params: { lo_trinh_id: 'lt', page: 1, page_size: 20 },
     });
-    expect(screen.getByText('Check-in chờ duyệt (2)')).toBeTruthy();
+    expect(screen.getByText('Check-in (2)')).toBeTruthy();
     expect(screen.queryByLabelText('Xem Bữa trưa của Minh Quân')).toBeNull();
 
     await fireEvent.press(screen.getByLabelText('Xem thêm check-in chờ duyệt'));
@@ -104,19 +104,13 @@ describe('PT-03 hàng chờ duyệt thật', () => {
     gaLap({ trang: [] }, true);
     await moPt03();
     await choTai();
-    expect(screen.getByText('Công việc hôm nay')).toBeTruthy();
+    expect(screen.getByText('Lịch trình hôm nay')).toBeTruthy();
     expect(screen.getByText('Không tải được check-in chờ duyệt.')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Check-in' }));
-    // Lịch sử cũng tải lỗi: không được báo như là không có check-in nào.
-    await choTai();
-    expect(screen.getByText('Không tải được check-in.')).toBeTruthy();
-    expect(screen.queryByText('Không có check-in nào ở mục này.')).toBeNull();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Hôm nay' }));
 
     gaLap({ trang: [[muc('c1', 'Bữa sáng')]] });
     await fireEvent.press(screen.getByLabelText('Thử tải lại check-in chờ duyệt'));
     await choTai();
-    expect(screen.getByText('Check-in chờ duyệt (1)')).toBeTruthy();
+    expect(screen.getByText('Check-in (1)')).toBeTruthy();
   });
 
   test('đánh giá xong ở PT-04 thì PT-03 báo đã gửi', async () => {

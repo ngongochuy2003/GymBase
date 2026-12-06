@@ -37,19 +37,37 @@ function ThanhTienDoChay({
   );
 }
 
+/** Một ô số liệu của khối mục tiêu: nhãn nhỏ trên, giá trị đậm dưới. */
+function SoMucTieu({ nhan, giaTri }: { nhan: string; giaTri: string }) {
+  return (
+    <View className="flex-1 gap-0.5 rounded-xl bg-secondary px-3 py-2">
+      <Text variant="muted" className="text-xs">
+        {nhan}
+      </Text>
+      <Text className="text-base font-bold" numberOfLines={1}>
+        {giaTri}
+      </Text>
+    </View>
+  );
+}
+
 /**
- * Tiến độ mục tiêu: cân nặng bắt đầu đến mục tiêu, phần trăm đã đi và số ngày còn lại. Chưa đặt số mục tiêu thì chỉ ghi
- * tên mục tiêu tập luyện và số ngày còn lại.
+ * Tiến độ mục tiêu. `anTen` (màn đã có thẻ đầu ghi tên lộ trình): nhãn "Mục tiêu" và tên mục tiêu tập luyện, phần trăm đã
+ * đi, ba ô Hiện tại, Mục tiêu, Còn lại, thanh tiến độ kèm hai đầu, rồi số kg đã đổi và số ngày còn lại. Không có `anTen`:
+ * tên lộ trình kèm "Từ x đến y". Chưa đặt số mục tiêu thì chỉ ghi tên mục tiêu tập luyện và số ngày còn lại.
  */
 export function KhoiMucTieu({
   loTrinh,
   tenMucTieu,
   canNangHienTai,
+  anTen = false,
 }: {
   loTrinh: Pick<TienDoLoTrinh, 'ten' | 'mucTieu' | 'ngayKetThuc'>;
   tenMucTieu?: string;
   /** Chưa cân lần nào thì coi như chưa đổi so với lúc bắt đầu. */
   canNangHienTai?: number;
+  /** Màn đã có thẻ đầu ghi tên lộ trình: khối này không nhắc lại tên lộ trình. */
+  anTen?: boolean;
 }) {
   const { colors } = useTheme();
   const { tu, den, donVi } = loTrinh.mucTieu ?? { tu: 0, den: 0, donVi: '' };
@@ -65,6 +83,10 @@ export function KhoiMucTieu({
   const tienTrinh = useChayLen(1000, 250);
   const phanTramHien = useSoDemLen(phanTram, 0, 1000, 250);
   const daDoiHien = useSoDemLen(daDoi, 1, 1000, 250);
+  const soKg = (so: number) => `${soThapPhan(so)} ${donVi}`;
+  const chuDaDoi = loTrinh.mucTieu
+    ? `${daTang ? 'Đã tăng' : 'Đã giảm'} ${soThapPhan(daDoiHien)} ${donVi} • `
+    : '';
   return (
     <View className="gap-3 rounded-2xl border border-border bg-card p-4">
       <View className="flex-row items-center gap-3">
@@ -72,28 +94,71 @@ export function KhoiMucTieu({
           <Icon name="target" size={26} color={colors.primary} />
         </View>
         <View className="flex-1 gap-0.5">
-          <Text className="text-lg font-bold leading-6" numberOfLines={2}>
-            {loTrinh.ten}
-          </Text>
-          {moTa ? (
-            <Text variant="muted" className="text-sm">
-              {moTa}
-            </Text>
-          ) : null}
+          {anTen ? (
+            <>
+              <Text variant="muted" className="text-xs">
+                Mục tiêu
+              </Text>
+              <Text className="text-lg font-bold leading-6" numberOfLines={2}>
+                {tenMucTieu ?? 'Chưa đặt mục tiêu'}
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text className="text-lg font-bold leading-6" numberOfLines={2}>
+                {loTrinh.ten}
+              </Text>
+              {moTa ? (
+                <Text variant="muted" className="text-sm">
+                  {moTa}
+                </Text>
+              ) : null}
+            </>
+          )}
         </View>
+        {anTen && loTrinh.mucTieu ? (
+          <Text className="text-2xl font-bold">{phanTramHien}%</Text>
+        ) : null}
+        {anTen && !loTrinh.mucTieu ? (
+          <View className="rounded-full bg-secondary px-3 py-1.5">
+            <Text className="text-sm font-bold">Còn {conLai} ngày</Text>
+          </View>
+        ) : null}
       </View>
-      {loTrinh.mucTieu ? (
-        <View className="flex-row items-center gap-3">
-          <ThanhTienDoChay phanTram={phanTram} tienTrinh={tienTrinh} />
-          <Text className="w-11 text-right font-bold">{phanTramHien}%</Text>
+
+      {anTen && loTrinh.mucTieu ? (
+        <View className="flex-row gap-2">
+          <SoMucTieu nhan="Hiện tại" giaTri={soKg(hienTai)} />
+          <SoMucTieu nhan="Mục tiêu" giaTri={soKg(den)} />
+          <SoMucTieu nhan="Còn lại" giaTri={soKg(Math.abs(den - hienTai))} />
         </View>
       ) : null}
-      <Text variant="muted" className="text-sm">
-        {loTrinh.mucTieu
-          ? `${daTang ? 'Đã tăng' : 'Đã giảm'} ${soThapPhan(daDoiHien)} ${donVi} • `
-          : ''}
-        Còn {conLai} ngày
-      </Text>
+
+      {loTrinh.mucTieu ? (
+        anTen ? (
+          <View className="gap-1">
+            <ThanhTienDoChay phanTram={phanTram} tienTrinh={tienTrinh} />
+            <View className="flex-row justify-between">
+              <Text variant="muted" className="text-xs">
+                {soKg(tu)}
+              </Text>
+              <Text variant="muted" className="text-xs">
+                {soKg(den)}
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <View className="flex-row items-center gap-3">
+            <ThanhTienDoChay phanTram={phanTram} tienTrinh={tienTrinh} />
+            <Text className="w-11 text-right font-bold">{phanTramHien}%</Text>
+          </View>
+        )
+      ) : null}
+      {anTen && !loTrinh.mucTieu ? null : (
+        <Text variant="muted" className="text-sm">
+          {chuDaDoi}Còn {conLai} ngày
+        </Text>
+      )}
     </View>
   );
 }

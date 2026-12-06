@@ -55,10 +55,10 @@ function OSoLieu({
  */
 // TODO(ROUTE): HV-07 chưa có bản thiết kế (luong-man-hinh.md, HV-07); màn này tự thiết kế theo khuôn các màn tiến độ.
 //   Lần cân mới ghi tuần và lần trong tuần, chưa hiện ngày.
-export function ChiTietCanNangScreen({ id }: { id?: string }) {
+export function ChiTietCanNangScreen({ id, hocVienId }: { id?: string; hocVienId?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { du, dangTai, loi, thuLai } = useTienDo(id);
+  const { du, dangTai, loi, thuLai } = useTienDo(id, hocVienId);
   const tienDo = laKhongXemDuoc(loi) ? undefined : du;
   const diem: readonly DiemCanNang[] = tienDo?.canNang ?? [];
   const dau = diem[0];

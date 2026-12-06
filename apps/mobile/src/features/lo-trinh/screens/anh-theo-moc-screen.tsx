@@ -163,10 +163,10 @@ function DoiCheDoXem({ anh }: { anh: AnhDaGhi }) {
  */
 // TODO(ROUTE): HV-07 chưa có bản thiết kế (luong-man-hinh.md, HV-07); màn này tự thiết kế theo khuôn các màn tiến độ.
 //   Chưa có xem ảnh lớn toàn màn hình.
-export function AnhTheoMocScreen({ id }: { id?: string }) {
+export function AnhTheoMocScreen({ id, hocVienId }: { id?: string; hocVienId?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { du, dangTai, loi, thuLai } = useTienDo(id);
+  const { du, dangTai, loi, thuLai } = useTienDo(id, hocVienId);
   const tienDo = laKhongXemDuoc(loi) ? undefined : du;
   const cacMoc = tienDo?.anhMoc ?? [];
   // Mặc định so sánh mốc đầu với mốc mới nhất.
@@ -262,7 +262,7 @@ export function AnhTheoMocScreen({ id }: { id?: string }) {
                             {kg === undefined ? 'Chưa ghi cân nặng' : `${soThapPhan(kg)} ${donVi}`}
                           </Text>
                           <NhanQuyenXem quyenXem={m.quyenXem} />
-                          <DoiCheDoXem anh={m} />
+                          {hocVienId ? null : <DoiCheDoXem anh={m} />}
                         </View>
                       </View>
                     );

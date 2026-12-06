@@ -115,7 +115,7 @@ function FormBuoiTap({ du }: { du: FormCheckIn<KeHoachBuoiTap> }) {
         // Nghỉ tập thì không có bài nào được tính, dù đã lỡ tick trước khi đổi trạng thái.
         baiTapXong: trangThaiBuoi === 'nghi_tap' ? [] : baiTapXong,
         thongBao: {
-          choDuyet: 'Đã gửi check-in buổi tập, PT sẽ xem và phản hồi sớm',
+          choDuyet: 'Đã gửi check-in buổi tập. PT sẽ xem sớm.',
           daDuyet: 'Đã lưu check-in buổi tập',
         },
       },

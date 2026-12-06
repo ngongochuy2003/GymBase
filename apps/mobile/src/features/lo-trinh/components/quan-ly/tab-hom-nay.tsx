@@ -22,7 +22,7 @@ const ICON_NHIEM_VU: Record<LoaiNhiemVu, string> = {
 const SO_CHECK_IN_GAN_DAY = 3;
 
 /**
- * Tab Hôm nay của chi tiết lộ trình PT (PT-03). Công việc hôm nay là của cả lộ trình (nhóm cũng một danh sách): nhãn trạng thái
+ * Tab Hôm nay của chi tiết lộ trình PT (PT-03). Lịch trình hôm nay là của cả lộ trình (nhóm cũng một danh sách): nhãn trạng thái
  * là của cả nhóm, thành viên nào đã check-in thì có ảnh đại diện nhỏ ở dòng đó. Dưới là check-in chờ duyệt (từng người một vì
  * PT duyệt riêng từng bản), hoạt động gần đây và các bản đã đánh giá của những ngày gần nhất.
  */
@@ -51,12 +51,12 @@ export function TabHomNay({
     <View className="gap-4">
       <View className="gap-1">
         <Text accessibilityRole="header" className="px-1 text-xl font-bold">
-          Công việc hôm nay
+          Lịch trình hôm nay
         </Text>
         {nhiemVuHomNay.length === 0 ? (
           <Text variant="muted" className="px-1 text-sm">
             {chiTiet.chuaCoCongViec
-              ? 'Chưa xem được công việc hôm nay.'
+              ? 'Chưa xem được lịch trình hôm nay.'
               : 'Lộ trình không còn nhiệm vụ hôm nay.'}
           </Text>
         ) : (
@@ -81,7 +81,7 @@ export function TabHomNay({
                     )}
                   >
                     <Icon
-                      name={xong ? 'check' : ICON_NHIEM_VU[nv.loai]}
+                      name={ICON_NHIEM_VU[nv.loai]}
                       size={22}
                       color={xong ? colors.onPrimary : colors.text}
                     />
@@ -110,7 +110,7 @@ export function TabHomNay({
       {checkIn.length > 0 ? (
         <KhungThe
           icon="calendar-check"
-          tieuDe={`Check-in chờ duyệt (${chiTiet.loTrinh.soCheckInChoDuyet})`}
+          tieuDe={`Check-in (${chiTiet.loTrinh.soCheckInChoDuyet})`}
           lienKet={onDuyetNhanh ? { nhan: 'Duyệt nhanh', onPress: onDuyetNhanh } : undefined}
         >
           <View>

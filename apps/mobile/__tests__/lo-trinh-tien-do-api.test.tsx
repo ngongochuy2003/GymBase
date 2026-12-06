@@ -177,6 +177,33 @@ async function cho() {
 }
 
 describe('HV-02 tiến độ thật', () => {
+  test('lộ trình đang thực hiện: ba tab, vào "Hôm nay"; Kế hoạch là dòng gọn bấm để mở', async () => {
+    const get = gaLap();
+    const goc = get.getMockImplementation()!;
+    get.mockImplementation(async (url, cauHinh) =>
+      url === '/lo-trinh/lt'
+        ? { data: { ...CHI_TIET, trang_thai: 'dang_hoat_dong', ly_do_dong: null } }
+        : goc(url, cauHinh),
+    );
+    await veMan(<ChiTietLoTrinhScreen id="lt" />);
+    await cho();
+
+    expect(screen.getByRole('tab', { name: 'Hôm nay', selected: true })).toBeTruthy();
+    expect(screen.getByText('Hôm nay chưa có nhiệm vụ.')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Kế hoạch' }));
+    expect(screen.getByText('Kế hoạch dinh dưỡng')).toBeTruthy();
+    expect(screen.queryByText('Khoai lang, cá hồi')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Bữa tối' }));
+    expect(screen.getByText('Khoai lang, cá hồi')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Tiến độ' }));
+    await cho();
+    expect(screen.getByText('Tăng cơ')).toBeTruthy();
+    expect(screen.getByText('63,5 kg')).toBeTruthy();
+    expect(screen.getByText('6,5 kg')).toBeTruthy();
+  });
+
   test('hiện mục tiêu, cân nặng, số đã check, tuân thủ, ảnh theo mốc và nhận xét của PT', async () => {
     const get = gaLap();
     await veMan(<ChiTietLoTrinhScreen id="lt" />);
@@ -186,7 +213,9 @@ describe('HV-02 tiến độ thật', () => {
       params: { hoc_vien_id: undefined },
     });
     expect(screen.getByText('Tăng cơ 8 tuần')).toBeTruthy();
-    expect(screen.getByText('Từ 60 kg → 70 kg')).toBeTruthy();
+    expect(screen.getByText('Tăng cơ')).toBeTruthy();
+    expect(screen.getByText('63,5 kg')).toBeTruthy();
+    expect(screen.getByText('6,5 kg')).toBeTruthy();
     expect(screen.getByText('35%')).toBeTruthy();
     expect(screen.getByText(/Đã tăng 3,5 kg • Còn 20 ngày/)).toBeTruthy();
     expect(screen.getByText('Cân nặng 2 tuần')).toBeTruthy();
@@ -460,7 +489,7 @@ describe('HV-07c lịch sử check-in', () => {
 });
 
 describe('PT-03 tiến độ và check-in', () => {
-  const moPt03 = async (tab: 'Tiến độ' | 'Check-in' | 'Hôm nay') => {
+  const moPt03 = async (tab: 'Tiến độ' | 'Hôm nay') => {
     await veMan(<ChiTietLoTrinhHocVienScreen id="lt" />);
     await cho();
     await fireEvent.press(screen.getByRole('tab', { name: tab }));
@@ -484,32 +513,8 @@ describe('PT-03 tiến độ và check-in', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Tiến độ của Mai Anh' }));
     await cho();
     expect(get).toHaveBeenCalledWith('/lo-trinh/lt/tien-do', { params: { hoc_vien_id: 'hv2' } });
-    expect(screen.getByText('Chưa có ảnh cơ thể nào.')).toBeTruthy();
+    expect(screen.getByText('Chưa có số liệu tiến độ.')).toBeTruthy();
     expect(screen.queryByText(/nên không hiện ở đây/)).toBeNull();
-  });
-
-  test('tab Check-in liệt kê mọi bản đã gửi, đếm theo trạng thái và lọc ở server', async () => {
-    const get = gaLap({ history: () => lichSu([dong()]) });
-    await moPt03('Check-in');
-
-    expect(get).toHaveBeenCalledWith('/lo-trinh/lt/lich-su-check-in', {
-      params: { ket_qua: 'da_check', page: 1, page_size: 20 },
-    });
-    expect(screen.getByText('Chờ duyệt (2)')).toBeTruthy();
-    expect(screen.getByText('Đã duyệt (5)')).toBeTruthy();
-    expect(screen.getByText('Cần bổ sung (1)')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Bữa sáng của Minh Quân'));
-    expect(mockPush).toHaveBeenLastCalledWith({
-      pathname: '/danh-gia-check-in',
-      params: { loTrinhId: 'lt', checkInId: 'ci1' },
-    });
-
-    await fireEvent.press(screen.getByRole('radio', { name: 'Lọc Cần bổ sung' }));
-    await fireEvent.press(screen.getByLabelText('Lọc loại Bữa ăn'));
-    await cho();
-    expect(get).toHaveBeenLastCalledWith('/lo-trinh/lt/lich-su-check-in', {
-      params: { loai: 'bua_an', trang_thai: 'can_dieu_chinh', page: 1, page_size: 20 },
-    });
   });
 
   test('tab Hôm nay có khối check-in gần đây gồm các bản đã đánh giá', async () => {

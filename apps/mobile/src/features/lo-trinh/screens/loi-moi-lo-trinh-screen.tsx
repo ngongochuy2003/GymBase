@@ -8,13 +8,10 @@ import { Text } from '@/components/ui/text';
 import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
-import { AnhDaiDien, AnhVuong } from '../components/anh-nguoi';
 import { HopThoaiLoiMoi } from '../components/hop-thoai-loi-moi';
-import { KhungThe } from '../components/khung-the';
-import { TabKeHoach } from '../components/quan-ly/tab-ke-hoach';
+import { NoiDungLoTrinh, TheThongTinLoTrinh } from '../components/thong-tin-lo-trinh';
 import { useLoiMoi, useTraLoiLoiMoi, type TraLoiLoiMoi } from '../hooks/use-lo-trinh-cua-toi';
 import { laKhongXemDuoc } from '../utils/loi-xem';
-import { ngayNganGon } from '../utils/ngay';
 
 /**
  * Chi tiết lời mời tham gia lộ trình (N23): thông tin chung, lời nhắn của PT, mục tiêu, kế hoạch và việc theo dõi định kỳ.
@@ -80,52 +77,8 @@ export function LoiMoiLoTrinhScreen({ id }: { id?: string }) {
         contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
         contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
       >
-        <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-          <AnhVuong uri={loTrinh.anhBia} ten={loTrinh.ten} className="h-40 w-full rounded-xl" />
-          <Text className="text-xl font-bold">{loTrinh.ten}</Text>
-          {loTrinh.pt ? (
-            <View className="flex-row items-center gap-2">
-              <AnhDaiDien uri={loTrinh.pt.anh} ten={loTrinh.pt.ten} className="size-8" />
-              <Text className="flex-1 text-sm">PT {loTrinh.pt.ten}</Text>
-            </View>
-          ) : null}
-          <Text variant="muted" className="text-sm">
-            {ngayNganGon(loTrinh.ngayBatDau)} – {ngayNganGon(loTrinh.ngayKetThuc)} (
-            {loTrinh.tongTuan} tuần) • {loTrinh.loai === 'nhom' ? 'Lộ trình nhóm' : 'Lộ trình đơn'}
-          </Text>
-        </View>
-
-        {duLieu.loiNhan ? (
-          <KhungThe icon="message" tieuDe="Lời nhắn từ PT">
-            <Text className="text-sm leading-5">{duLieu.loiNhan}</Text>
-          </KhungThe>
-        ) : null}
-
-        {mucTieu || duLieu.ghiChu ? (
-          <KhungThe icon="target" tieuDe="Mục tiêu">
-            {mucTieu ? <Text className="text-base">{mucTieu}</Text> : null}
-            {duLieu.ghiChu ? <Text className="text-sm leading-5">{duLieu.ghiChu}</Text> : null}
-          </KhungThe>
-        ) : null}
-
-        <TabKeHoach
-          chiTiet={{ keHoach: duLieu.keHoach, tuanHienTai: tuan }}
-          chonTuan={{ soTuan: loTrinh.tongTuan, onDoiTuan: setTuan }}
-        />
-
-        <KhungThe icon="scale" tieuDe="Theo dõi định kỳ">
-          {duLieu.canMoiTuan ? (
-            <Text className="text-sm leading-5">Cân nặng: {duLieu.canMoiTuan} lần mỗi tuần</Text>
-          ) : null}
-          {duLieu.chuKyAnhTuan ? (
-            <Text className="text-sm leading-5">
-              Ảnh cơ thể: {duLieu.chuKyAnhTuan} tuần một lần
-            </Text>
-          ) : null}
-          {!duLieu.canMoiTuan && !duLieu.chuKyAnhTuan ? (
-            <Text className="text-sm leading-5">Không theo dõi định kỳ.</Text>
-          ) : null}
-        </KhungThe>
+        <TheThongTinLoTrinh loTrinh={loTrinh} />
+        <NoiDungLoTrinh duLieu={duLieu} tenMucTieu={mucTieu} tuan={tuan} onDoiTuan={setTuan} />
 
         {gui.error ? (
           <Text accessibilityRole="alert" className="text-center text-sm text-destructive">

@@ -80,7 +80,15 @@ function DongLichSu({ dong, onMo }: { dong: Dong; onMo?(): void }) {
  * Mở từ hai ô chỉ số ở chi tiết lộ trình, lọc sẵn theo ô đã bấm. Mục có check-in thì bấm để xem chi tiết.
  */
 // TODO(ROUTE): HV-07c chưa có bản thiết kế.
-export function LichSuCheckInScreen({ id, loai }: { id?: string; loai?: string }) {
+export function LichSuCheckInScreen({
+  id,
+  loai,
+  hocVienId,
+}: {
+  id?: string;
+  loai?: string;
+  hocVienId?: string;
+}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [locLoai, setLocLoai] = useState<LocLoai>(
@@ -89,6 +97,7 @@ export function LichSuCheckInScreen({ id, loai }: { id?: string; loai?: string }
   const [locKetQua, setLocKetQua] = useState<LocKetQua>('tat_ca');
   const loTrinh = useLoTrinhChiTiet(id);
   const lichSu = useLichSu(id, {
+    hoc_vien_id: hocVienId,
     loai: locLoai === 'tat_ca' ? undefined : locLoai,
     ket_qua: locKetQua === 'tat_ca' ? undefined : locKetQua,
   });
