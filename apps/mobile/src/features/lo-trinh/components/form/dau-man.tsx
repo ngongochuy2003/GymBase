@@ -30,7 +30,7 @@ export function DauMan({
       >
         <Icon name="back" size={28} color={colors.text} />
       </Pressable>
-      <Text accessibilityRole="header" className="flex-1 text-2xl font-bold text-foreground">
+      <Text accessibilityRole="header" className="flex-1 text-xl font-bold text-foreground">
         {tieuDe}
       </Text>
       {phai}

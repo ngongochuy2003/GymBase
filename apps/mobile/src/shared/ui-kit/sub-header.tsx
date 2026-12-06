@@ -22,7 +22,7 @@ export function SubHeader({
   backIconSize,
 }: SubHeaderConfig) {
   const iconSize = backIconSize ?? theme.iconSize.lg - 2;
-  const resolvedTitleSize = titleSize ?? theme.font.size.xl - 2;
+  const resolvedTitleSize = titleSize ?? theme.font.size.lg;
 
   return (
     <View style={[styles.subHeader, style]}>

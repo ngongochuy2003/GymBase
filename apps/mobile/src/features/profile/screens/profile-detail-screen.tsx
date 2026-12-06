@@ -251,7 +251,7 @@ export function ProfileDetailScreen() {
       <View className="gap-3 py-4">
         <Text
           accessibilityRole="header"
-          className="text-center text-[28px] font-bold leading-9 text-foreground"
+          className="text-center text-[24px] font-bold leading-8 text-foreground"
         >
           Thiết lập hồ sơ
         </Text>

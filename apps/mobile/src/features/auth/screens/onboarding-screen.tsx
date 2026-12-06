@@ -23,7 +23,7 @@ export function OnboardingScreen() {
       <AuthHeader />
       <View className="items-center gap-4 pt-6">
         <SuccessBadge />
-        <Text className="text-center text-[28px] font-bold leading-9 text-foreground">
+        <Text className="text-center text-[24px] font-bold leading-8 text-foreground">
           Đăng nhập thành công!
         </Text>
         <AppText muted className="text-center">

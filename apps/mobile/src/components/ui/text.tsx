@@ -17,7 +17,7 @@ const textVariants = cva(
       variant: {
         default: '',
         h1: cn(
-          'text-[28px] font-bold leading-9 tracking-[-0.8px]',
+          'text-[24px] font-bold leading-8 tracking-[-0.8px]',
           Platform.select({ web: 'scroll-m-20 text-balance' }),
         ),
         h2: cn(

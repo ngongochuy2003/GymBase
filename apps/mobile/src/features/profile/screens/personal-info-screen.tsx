@@ -79,7 +79,7 @@ export function PersonalInfoScreen() {
     <Screen bottomInset>
       <AuthHeader onBack={() => router.back()} />
       <View className="gap-3 py-4">
-        <Text className="text-center text-[28px] font-bold leading-9 text-foreground">
+        <Text className="text-center text-[24px] font-bold leading-8 text-foreground">
           Thông tin cá nhân
         </Text>
         <Text className="text-center text-base leading-6 text-muted-foreground">

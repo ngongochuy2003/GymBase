@@ -104,7 +104,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
         >
           <Icon name="back" size={28} color={colors.text} />
         </Pressable>
-        <Text accessibilityRole="header" className="flex-1 text-2xl font-bold">
+        <Text accessibilityRole="header" className="flex-1 text-xl font-bold">
           Chi tiết lộ trình học viên
         </Text>
         {chiTiet && dangChay ? (
