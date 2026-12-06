@@ -24,7 +24,6 @@ const SO_O_ANH = 3;
  * nhận xét của PT, ảnh và ghi chú. Học viên chỉnh sửa được khi check-in chờ duyệt hoặc cần bổ sung; sau khi PT duyệt thì
  * ẩn nút sửa (N13).
  */
-// TODO(ROUTE): HV-05 chưa có bản thiết kế riêng, màn này dựng theo thẻ bữa ăn của HV-04 (luong-man-hinh.md, mục 8).
 export function ChiTietCheckInBuaAnScreen({ checkInId }: { checkInId?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();

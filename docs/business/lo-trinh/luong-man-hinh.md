@@ -105,8 +105,7 @@ nét chấm giữa hai vai trò là tác động chéo (kèm thông báo, xem m�
 | PT-05 | Duyệt nhanh check-in | `duyet-nhanh-screen.tsx` | Tự dựng; đọc và đánh giá qua API |
 | PT-06 | Chỉnh sửa kế hoạch | `sua-ke-hoach-screen.tsx` | Tự dựng theo PT-02, chờ thiết kế; đọc và lưu qua API |
 
-Các màn ở bảng trên dùng API lộ trình. Dữ liệu mẫu (`features/lo-trinh/data/seed.ts` và các store cùng thư mục) chỉ còn cho test và
-các màn chưa nối.
+Các màn ở bảng trên dùng API lộ trình. Dữ liệu mẫu (`features/lo-trinh/data/seed.ts`) chỉ còn cho test.
 
 ## 3. Luồng học viên
 
@@ -132,7 +131,7 @@ chuyển vào HV-02. Học viên có thể có nhiều lộ trình từ nhiều 
 | Nhiệm vụ bữa ăn hoặc buổi tập trong khung check-in | HV-04 hoặc HV-06. Qua khung mà chưa gửi thì thành bỏ lỡ, không mở form nữa |
 | Nhiệm vụ bữa ăn hoặc buổi tập đã gửi | HV-05 |
 | Nhiệm vụ cân nặng hoặc ảnh cơ thể (chưa ghi hay đã ghi) | HV-08a hoặc HV-08b; đã ghi thì điền sẵn để sửa |
-| Nhiệm vụ chưa tới khung check-in | Chưa mở gì. Khung mở từ 15 phút trước giờ dự kiến đến giờ của bữa ăn hoặc buổi tập kế tiếp, nhiệm vụ cuối ngày đến 23:59; cân nặng và ảnh mở cả ngày (N69) |
+| Nhiệm vụ chưa tới khung check-in, hoặc đã qua khung mà chưa gửi (bữa ăn, buổi tập) | Mở HV-04 hoặc HV-06 ở chế độ chỉ xem: có thông báo đầu form, không có nút gửi. Khung mở từ 15 phút trước giờ dự kiến đến giờ của bữa ăn hoặc buổi tập kế tiếp, nhiệm vụ cuối ngày đến 23:59; cân nặng và ảnh mở cả ngày (N69) |
 | Bấm tiêu đề khối "Nhiệm vụ hôm nay" | HV-03 (chưa làm; trên app không bấm được) |
 | Menu `...` trên thẻ | Chưa có thiết kế; trên app thẻ chưa có nút này |
 | Chuyển sub-tab "Lộ trình tôi quản lý" | PT-01 |

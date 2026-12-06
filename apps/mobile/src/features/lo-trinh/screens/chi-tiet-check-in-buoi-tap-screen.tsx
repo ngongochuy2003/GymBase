@@ -23,8 +23,6 @@ import { gioVietNam, homNayVietNam } from '../utils/ngay';
  * nhận xét của PT, các bài đã tick, ảnh và ghi chú. Học viên chỉnh sửa được khi check-in chờ duyệt hoặc cần bổ sung; sau
  * khi PT duyệt thì ẩn nút sửa (N13, cùng quy tắc với bữa ăn).
  */
-// TODO(ROUTE): chưa có bản thiết kế cho check-in buổi tập đã gửi (luong-man-hinh.md, HV-06: "chưa có thiết kế cho trạng
-//   thái PT đã đánh giá buổi tập"); màn này dựng theo khuôn chi tiết check-in bữa ăn.
 export function ChiTietCheckInBuoiTapScreen({ checkInId }: { checkInId?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();

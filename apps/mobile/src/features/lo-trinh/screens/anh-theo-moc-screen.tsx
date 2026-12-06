@@ -161,8 +161,7 @@ function DoiCheDoXem({ anh }: { anh: AnhDaGhi }) {
  * giữa hai mốc, rồi danh sách mọi mốc đã chụp (mới nhất ở trên) kèm chế độ xem của từng ảnh (N33), đổi được (N74). Mở
  * từ "Xem tất cả" cạnh ảnh theo mốc ở màn Chi tiết lộ trình.
  */
-// TODO(ROUTE): HV-07 chưa có bản thiết kế (luong-man-hinh.md, HV-07); màn này tự thiết kế theo khuôn các màn tiến độ.
-//   Chưa có xem ảnh lớn toàn màn hình.
+// TODO(ROUTE): chưa có xem ảnh lớn toàn màn hình.
 export function AnhTheoMocScreen({ id, hocVienId }: { id?: string; hocVienId?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();

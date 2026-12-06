@@ -79,7 +79,6 @@ function DongLichSu({ dong, onMo }: { dong: Dong; onMo?(): void }) {
  * HV-07c Lịch sử check-in (N42): bữa ăn và buổi tập theo ngày, mới nhất ở trên, gồm cả mục bỏ lỡ; lọc ở server, tải dần.
  * Mở từ hai ô chỉ số ở chi tiết lộ trình, lọc sẵn theo ô đã bấm. Mục có check-in thì bấm để xem chi tiết.
  */
-// TODO(ROUTE): HV-07c chưa có bản thiết kế.
 export function LichSuCheckInScreen({
   id,
   loai,

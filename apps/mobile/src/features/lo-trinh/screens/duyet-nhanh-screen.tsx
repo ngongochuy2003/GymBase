@@ -39,7 +39,7 @@ const CHU_BO_QUA: Readonly<Record<string, (so: number) => string>> = {
  * chọn nhiều bản hoặc duyệt tất cả bản đang hiện một lần. Bản học viên vừa sửa thì không ghi, báo PT xem lại (N13). Có
  * `loTrinhId` thì chỉ lộ trình đó.
  */
-// TODO(ROUTE): PT-05 chưa có bản thiết kế; ảnh phóng to chưa kéo, thu phóng được.
+// TODO(ROUTE): ảnh phóng to chưa kéo, thu phóng được.
 export function DuyetNhanhScreen({ loTrinhId }: { loTrinhId?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();

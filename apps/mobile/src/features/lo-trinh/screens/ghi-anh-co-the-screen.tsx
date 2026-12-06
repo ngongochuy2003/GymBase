@@ -25,7 +25,6 @@ const TOI_DA_KY_TU_GHI_CHU = 300;
  * Ghi ảnh cơ thể (HV-08b): ảnh mốc trước đặt cạnh ảnh mới để chụp cùng góc; chụp hoặc chọn một ảnh, chọn ai xem được (N33),
  * rồi lưu. Ghi trực tiếp, không gửi PT duyệt (N16). Đã ghi rồi thì mở lại với ảnh đã lưu để thay hoặc đổi chế độ xem.
  */
-// TODO(ROUTE): HV-08 chưa có bản thiết kế (luong-man-hinh.md, HV-08); màn này dựng theo khuôn các màn check-in.
 export function GhiAnhCoTheScreen({
   loTrinhId,
   nhiemVuId,

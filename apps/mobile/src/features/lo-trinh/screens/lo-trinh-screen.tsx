@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll';
 import { Button } from '@/components/ui/button';
@@ -25,7 +25,6 @@ import { TheLoiMoi } from '../components/the-loi-moi';
 import { TheLoTrinhCuaToi } from '../components/the-lo-trinh-cua-toi';
 import { TheLoTrinhQuanLy } from '../components/the-lo-trinh-quan-ly';
 import { useQuyenHan } from '@/shared/hooks/use-quyen-han';
-import { useLoTrinh } from '../hooks/use-lo-trinh';
 import { useLoTrinhCuaToi } from '../hooks/use-lo-trinh-cua-toi';
 import { useLoTrinhQuanLy } from '../hooks/use-lo-trinh-quan-ly';
 import { useNhiemVuHomNayApi } from '../hooks/use-nhiem-vu';
@@ -184,7 +183,7 @@ export function LoTrinhScreen() {
   const { user } = useSession();
   const thongBao = useThongBaoHeader();
   const { colors } = useTheme();
-  const { homNay } = useLoTrinh();
+  const homNay = useMemo(() => new Date(), []);
   const cuaToi = useLoTrinhCuaToi();
   const { loiMoi, dangChay, daKetThuc } = cuaToi;
   const toast = useToastCheckIn();

@@ -29,9 +29,10 @@ viết cùng lúc với code. Extension Todo Tree (cấu hình ở `.vscode/sett
 | `VERIFY` | Xác minh email, số điện thoại (OTP hoặc link) và quên mật khẩu qua email |
 | `PROFILE` | Màn thiết lập hồ sơ và chọn nhóm người dùng (hiện là màn giữ chỗ) |
 | `ASSET` | Logo, ảnh hero, carousel của màn chào mừng (hiện là khối màu giữ chỗ) |
-| `ROUTE` | Phần lộ trình chưa có API hoặc còn dùng dữ liệu mẫu (`features/lo-trinh/data/seed.ts`) và các nút chưa có màn đích |
+| `ROUTE` | Phần lộ trình còn thiếu: nút "Nhắn tin" chưa có màn đích, các menu `...`, ảnh xem toàn màn hình, tab của HV-02, và các thành phần tự dựng chưa có thiết kế |
 | `UI` | `AppHeader` và `BottomTabBar` trong ui-kit còn dùng token cũ (chỉ sáng); gộp `main-header.tsx`, `main-tab-bar.tsx` vào đó khi ui-kit chuyển sang NativeWind |
 | `LINK-GOOGLE` | Liên kết Google vào tài khoản mật khẩu có sẵn từ tab Cá nhân (backend và mobile) |
 | `IOS` | Đăng nhập Google trên iOS (plugin `iosUrlScheme`, client ID iOS) và Sign in with Apple |
 | `LEGAL` | Điều khoản sử dụng và Chính sách bảo mật thật (hiện là URL giữ chỗ) |
+| `CHISO` | Mục tiêu tăng hoặc giảm mới chỉ có `can_nang`; thêm các chỉ số khác (tỷ lệ mỡ, vòng eo…) và cho chọn chỉ số khi tạo lộ trình |
 | `THONGBAO` | Thông báo: mã thử (endpoint `thu-nghiem`, nút nhắc thử, màn chẩn đoán) chờ gỡ sau khi thử trên máy thật; bấm push mở đúng màn hình. Xem [thong-bao.md](thong-bao.md) |

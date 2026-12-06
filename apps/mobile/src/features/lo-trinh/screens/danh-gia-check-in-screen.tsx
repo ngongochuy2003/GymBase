@@ -142,8 +142,6 @@ function KhoiHocVienGui({
  * học viên". Check-in đã duyệt hoặc đang chờ bổ sung, và lộ trình đã đóng, chỉ xem. Học viên sửa trong lúc PT đang xem thì
  * server không ghi đánh giá; màn tải bản mới để PT xem lại rồi mới gửi.
  */
-// TODO(ROUTE): PT-04 chỉ có thiết kế cho bữa ăn; buổi tập dựng theo màn chi tiết check-in buổi tập của học viên. "Nhắn tin
-//   học viên" chưa có màn chat.
 export function DanhGiaCheckInScreen({
   checkInId,
   tuDuyetNhanh = false,

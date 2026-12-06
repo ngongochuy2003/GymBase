@@ -33,7 +33,6 @@ import { loiLichTap } from '../utils/tao-yeu-cau';
 
 const TIEU_DE = 'Chỉnh sửa kế hoạch';
 
-// TODO(ROUTE): PT-06 chờ thiết kế (luong-man-hinh.md, PT-06); màn này tự dựng theo PT-02.
 /**
  * PT-06 Chỉnh sửa kế hoạch: form PT-02 nạp dữ liệu hiện có (adr.md, N73). Ngày bắt đầu, thời gian, loại và học viên chỉ đọc;
  * thay đổi về lịch áp dụng từ ngày mai (N52). Dùng chung kho bữa ăn, lịch tập với PT-02 để mở được PT-02a, PT-02b.

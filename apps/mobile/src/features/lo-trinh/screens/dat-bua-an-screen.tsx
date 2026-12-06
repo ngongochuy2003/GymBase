@@ -25,8 +25,7 @@ const TOI_DA_KY_TU_TEN = 40;
  * ảnh minh họa món. Sửa tới đâu ghi vào bản nháp của form tới đó nên quay lại PT-02 là đủ, không cần nút lưu. Bữa lặp
  * mỗi ngày: đây là kế hoạch bữa mà học viên thấy ở HV-04.
  */
-// TODO(ROUTE): PT-02a chưa có bản thiết kế (luong-man-hinh.md, PT-02a); màn này tự thiết kế theo khuôn các màn check-in.
-//   Chưa có thực đơn khác nhau theo ngày; ảnh món chưa upload (shared/file), chỉ giữ đường dẫn cục bộ.
+// TODO(ROUTE): chưa có thực đơn khác nhau theo ngày; ảnh món chưa upload (shared/file), chỉ giữ đường dẫn cục bộ.
 export function DatBuaAnScreen({ buaId }: { buaId?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();

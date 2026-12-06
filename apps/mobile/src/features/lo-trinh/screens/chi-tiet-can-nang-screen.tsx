@@ -53,8 +53,7 @@ function OSoLieu({
  * đủ, thống kê, rồi lịch sử từng lần cân (mới nhất ở trên) kèm mức tăng giảm so với lần trước. Mở từ "Chi tiết" cạnh
  * biểu đồ ở màn Chi tiết lộ trình.
  */
-// TODO(ROUTE): HV-07 chưa có bản thiết kế (luong-man-hinh.md, HV-07); màn này tự thiết kế theo khuôn các màn tiến độ.
-//   Lần cân mới ghi tuần và lần trong tuần, chưa hiện ngày.
+// TODO(ROUTE): lần cân mới ghi tuần và lần trong tuần, chưa hiện ngày.
 export function ChiTietCanNangScreen({ id, hocVienId }: { id?: string; hocVienId?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();

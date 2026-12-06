@@ -51,7 +51,6 @@ function NutChinh({ icon, nhan, onPress }: { icon: string; nhan: string; onPress
  * Ghi cân nặng (HV-08a): nhập số kg (gõ hoặc bấm − và +), xem chênh lệch so với lần cân trước và khoảng còn lại tới mục
  * tiêu, rồi lưu. Ghi trực tiếp, không gửi PT duyệt (N16): PT xem trong tiến độ. Đã ghi rồi thì mở lại với số đã ghi để sửa.
  */
-// TODO(ROUTE): HV-08 chưa có bản thiết kế (luong-man-hinh.md, HV-08); màn này dựng theo khuôn các màn check-in.
 export function GhiCanNangScreen({
   loTrinhId,
   nhiemVuId,

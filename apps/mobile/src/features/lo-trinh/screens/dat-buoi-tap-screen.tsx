@@ -199,8 +199,7 @@ function DongBaiTap({
  * số lần, ảnh minh họa, thứ tự) của buổi rơi vào `thu` trong tuần `tuan`. Sửa tuần 1 thì các tuần chưa sửa riêng đổi theo;
  * sửa tuần khác thì tách riêng tuần đó (N29). Sửa tới đâu ghi vào bản nháp của form tới đó nên không cần nút lưu.
  */
-// TODO(ROUTE): PT-02b chưa có bản thiết kế (luong-man-hinh.md, PT-02b); màn này tự thiết kế theo khuôn các màn check-in.
-//   Hướng dẫn mới là link (N41), chưa tải tệp video; ảnh minh họa chưa upload (shared/file), chỉ giữ đường dẫn cục bộ.
+// TODO(ROUTE): hướng dẫn mới là link (N41), chưa tải tệp video; ảnh minh họa chưa upload (shared/file), chỉ giữ đường dẫn cục bộ.
 export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();

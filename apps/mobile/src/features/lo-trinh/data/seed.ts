@@ -29,9 +29,8 @@ const ptTranDucAnh = nguoi('pt-1', 'Trần Đức Anh', 33);
 
 /**
  * Dữ liệu mẫu cho màn Lộ trình; ngày tính theo `homNay` để màn luôn có dữ liệu ở tháng hiện tại.
+ * Chỉ còn dùng trong test (các màn đã đọc qua API).
  */
-// TODO(ROUTE): chỉ còn cho test và các màn dựng bằng dữ liệu mẫu; nối xong thì bỏ file
-//   seed này.
 export function taoDuLieuMau(homNay: Date): {
   cuaToi: LoTrinhCuaToi[];
   quanLy: LoTrinhQuanLy[];
