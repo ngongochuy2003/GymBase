@@ -25,7 +25,7 @@ export interface NhiemVuHomNay {
   trangThai: TrangThaiNhiemVu;
   /** Check-in đã gửi của nhiệm vụ này, để mở HV-05. */
   checkInId?: string;
-  /** Qua khung mà chưa gửi: không mở form nữa (N69). */
+  /** Qua khung mà chưa gửi: mở form ở chế độ chỉ xem, không gửi được (N69). */
   boLo?: boolean;
   /** Chỉ có ở nhiệm vụ bữa ăn. */
   buaAn?: BuaAnNhiemVu;

@@ -99,8 +99,6 @@ export function KhoiHomNay({
 
   /** Nhiệm vụ đang trong khung mở form (bữa ăn HV-04, buổi tập HV-06); đã gửi thì mở chi tiết (HV-05). */
   const moNhiemVu = (nv: NhiemVuHomNay) => {
-    // Chưa tới khung hoặc đã bỏ lỡ thì không mở gì (N69).
-    if (nv.boLo) return;
     // Cân nặng và ảnh cơ thể ghi trực tiếp (N16): chưa ghi hay đã ghi đều mở cùng một màn, đã ghi thì điền sẵn để sửa.
     const duongDan = {
       bua_an: { form: '/check-in-bua-an', chiTiet: '/chi-tiet-check-in' },
@@ -109,12 +107,18 @@ export function KhoiHomNay({
       anh_co_the: { form: '/ghi-anh-co-the', chiTiet: '/ghi-anh-co-the' },
     } as const;
     const params = { loTrinhId, nhiemVuId: nv.id };
-    if (nv.trangThai === 'check_in_ngay') router.push({ pathname: duongDan[nv.loai].form, params });
-    else if (nv.trangThai === 'da_check' || nv.trangThai === 'khong_hoan_thanh') {
+    if (nv.checkInId && (nv.trangThai === 'da_check' || nv.trangThai === 'khong_hoan_thanh')) {
+      router.push({ pathname: duongDan[nv.loai].chiTiet, params: { checkInId: nv.checkInId } });
+    } else if (nv.trangThai === 'check_in_ngay') {
+      router.push({ pathname: duongDan[nv.loai].form, params });
+    } else if (nv.loai === 'bua_an' || nv.loai === 'buoi_tap') {
+      // Chưa tới khung hoặc đã bỏ lỡ (N69): mở form để xem nội dung, không gửi được.
       router.push({
-        pathname: duongDan[nv.loai].chiTiet,
-        params: nv.checkInId ? { checkInId: nv.checkInId } : params,
+        pathname: duongDan[nv.loai].form,
+        params: { ...params, chiXem: nv.boLo ? 'bo_lo' : 'sap_toi' },
       });
+    } else {
+      router.push({ pathname: duongDan[nv.loai].chiTiet, params });
     }
   };
 

@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { TextField } from '@/shared/components/ui';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
+import { BaoChiXem, docLyDoChiXem, type LyDoChiXem } from '../components/bao-chi-xem';
 import { DauManCheckIn, GiaiThichPt, TheBuaAn } from '../components/check-in-bua-an';
 import { KhungThe } from '../components/khung-the';
 import { TrangThaiTai } from '../components/trang-thai-tai';
@@ -57,12 +58,14 @@ export function CheckInBuaAnScreen(props: {
   loTrinhId?: string;
   nhiemVuId?: string;
   checkInId?: string;
+  /** Chưa tới khung hoặc đã bỏ lỡ: chỉ xem, không gửi (N69). */
+  chiXem?: string;
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { du, ...tai } = useFormCheckInBuaAn(props);
 
-  if (du) return <FormBuaAn du={du} />;
+  if (du) return <FormBuaAn du={du} lyDoChiXem={docLyDoChiXem(props.chiXem)} />;
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <DauManCheckIn tieuDe="Check-in bữa ăn" phuDe="" onQuayLai={() => router.back()} />
@@ -71,7 +74,13 @@ export function CheckInBuaAnScreen(props: {
   );
 }
 
-function FormBuaAn({ du }: { du: FormCheckIn<KeHoachBuaAn> }) {
+function FormBuaAn({
+  du,
+  lyDoChiXem,
+}: {
+  du: FormCheckIn<KeHoachBuaAn>;
+  lyDoChiXem?: LyDoChiXem;
+}) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { daGui, keHoach } = du;
@@ -167,6 +176,7 @@ function FormBuaAn({ du }: { du: FormCheckIn<KeHoachBuaAn> }) {
         contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
         keyboardShouldPersistTaps="handled"
       >
+        {lyDoChiXem ? <BaoChiXem lyDo={lyDoChiXem} /> : null}
         <TheBuaAn keHoach={keHoach} />
 
         <KhungThe icon="meal" tieuDe="Trạng thái bữa ăn">
@@ -313,16 +323,18 @@ function FormBuaAn({ du }: { du: FormCheckIn<KeHoachBuaAn> }) {
           </Text>
         ) : null}
 
-        <Button
-          shape="pill"
-          disabled={luu.isPending}
-          accessibilityLabel={dangSua ? 'Gửi lại cho PT' : 'Gửi PT đánh giá'}
-          onPress={gui}
-          className="min-h-[56px]"
-        >
-          <Icon name="send" size={20} color={colors.onPrimary} />
-          <Text>{dangSua ? 'Gửi lại cho PT' : 'Gửi PT đánh giá'}</Text>
-        </Button>
+        {lyDoChiXem ? null : (
+          <Button
+            shape="pill"
+            disabled={luu.isPending}
+            accessibilityLabel={dangSua ? 'Gửi lại cho PT' : 'Gửi PT đánh giá'}
+            onPress={gui}
+            className="min-h-[56px]"
+          >
+            <Icon name="send" size={20} color={colors.onPrimary} />
+            <Text>{dangSua ? 'Gửi lại cho PT' : 'Gửi PT đánh giá'}</Text>
+          </Button>
+        )}
 
         {du.tuTao ? null : <GiaiThichPt />}
       </ScrollView>

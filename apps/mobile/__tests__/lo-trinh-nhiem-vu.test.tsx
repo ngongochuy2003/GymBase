@@ -154,7 +154,7 @@ describe('HV-01 Nhiệm vụ hôm nay', () => {
     },
   ];
 
-  test('nút chỉ hiện trong khung; qua khung là bỏ lỡ và không mở form', async () => {
+  test('nút chỉ hiện trong khung; chưa tới khung hoặc bỏ lỡ thì mở form ở chế độ chỉ xem', async () => {
     gaLapGet(ngay);
     await ve(<LoTrinhScreen />);
 
@@ -166,8 +166,16 @@ describe('HV-01 Nhiệm vụ hôm nay', () => {
     expect(screen.getAllByText('Ghi ngay')).toHaveLength(1);
 
     await fireEvent.press(screen.getByLabelText('Bữa sáng – 07:00, ≈ 550 kcal, Bỏ lỡ'));
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/check-in-bua-an',
+      params: { loTrinhId: 'lt', nhiemVuId: 'sang', chiXem: 'bo_lo' },
+    });
     await fireEvent.press(screen.getByLabelText('Buổi tập – 17:30, Upper A'));
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockPush).toHaveBeenLastCalledWith({
+      pathname: '/check-in-buoi-tap',
+      params: { loTrinhId: 'lt', nhiemVuId: 'tap', chiXem: 'sap_toi' },
+    });
+    mockPush.mockClear();
 
     await fireEvent.press(screen.getByLabelText('Bữa trưa – 12:00, Cơm gà'));
     expect(mockPush).toHaveBeenCalledWith({
@@ -309,6 +317,8 @@ describe('đồng bộ nhắc giờ', () => {
       maSuKien: ma,
       ngay: `${luc.getFullYear()}-${hai(luc.getMonth() + 1)}-${hai(luc.getDate())}`,
       gio: `${hai(luc.getHours())}:${hai(luc.getMinutes())}`,
+      loTrinhId: ma.split(':')[0],
+      nhiemVuId: ma.split(':')[1],
     };
   };
 

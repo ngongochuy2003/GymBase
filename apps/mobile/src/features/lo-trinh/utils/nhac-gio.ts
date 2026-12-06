@@ -29,6 +29,8 @@ export function suKienNhacCuaLoTrinh(
           maSuKien: `${loTrinhId}:${nv.id}`,
           ngay: dinhDangNgayIso(luc),
           gio: gioHienTai(luc),
+          loTrinhId,
+          nhiemVuId: nv.id,
         };
         const khoa = `${suKien.loai}|${suKien.ngay}|${suKien.gio}`;
         if (!theoKhoa.has(khoa)) theoKhoa.set(khoa, suKien);

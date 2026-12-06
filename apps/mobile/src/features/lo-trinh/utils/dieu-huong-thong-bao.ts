@@ -12,5 +12,14 @@ export function traCuuDieuHuongLoTrinh(nguoiDungId: string | undefined): TraCuuD
       const lo = await loTrinhApi.chiTiet(loTrinhId);
       return lo.tu_tao || (nguoiDungId !== undefined && lo.pt?.tai_khoan_id === nguoiDungId);
     },
+    // Học viên chỉ tham gia một lộ trình chạy cùng lúc nên thường chỉ phải hỏi một lần; nhiệm vụ của hôm nay thì tìm trong 1 ngày.
+    loTrinhCuaNhiemVu: async (nhiemVuId) => {
+      const { dang_thuc_hien } = await loTrinhApi.cuaToi();
+      for (const lo of dang_thuc_hien) {
+        const { cac_ngay } = await loTrinhApi.nhiemVu(lo.id, 1);
+        if (cac_ngay.some((n) => n.nhiem_vu.some((nv) => nv.id === nhiemVuId))) return lo.id;
+      }
+      return null;
+    },
   };
 }

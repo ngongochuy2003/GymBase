@@ -91,12 +91,59 @@ describe('thongBaoTuPhanHoi', () => {
       loai_thong_bao: 'danh_gia',
       loai_doi_tuong: 'nhat_ky_hoat_dong',
       doi_tuong_id: 'ci1',
+      lo_trinh_id: null,
+      nhiem_vu_id: null,
+    });
+  });
+
+  test('dòng nhắc giờ trong hộp thư hỏi lộ trình của nhiệm vụ rồi mở màn check-in', async () => {
+    const nhacAn = { loai_thong_bao: 'nhac_an', loai_doi_tuong: 'lich_nhiem_vu', doi_tuong_id: 'nv1' };
+    const loTrinhCuaNhiemVu = jest.fn(async (): Promise<string | null> => 'lt1');
+
+    expect(await duongDanCuaThongBaoAsync(nhacAn, { loTrinhCuaNhiemVu })).toEqual({
+      pathname: '/check-in-bua-an',
+      params: { loTrinhId: 'lt1', nhiemVuId: 'nv1' },
+    });
+    expect(loTrinhCuaNhiemVu).toHaveBeenCalledWith('nv1');
+
+    // Không tìm thấy (nhiệm vụ cũ, lộ trình đã đóng) hoặc tra cứu lỗi thì về màn lộ trình.
+    loTrinhCuaNhiemVu.mockResolvedValueOnce(null);
+    expect(await duongDanCuaThongBaoAsync(nhacAn, { loTrinhCuaNhiemVu })).toBe('/route');
+    loTrinhCuaNhiemVu.mockRejectedValueOnce(new Error('mạng'));
+    expect(await duongDanCuaThongBaoAsync(nhacAn, { loTrinhCuaNhiemVu })).toBe('/route');
+  });
+
+  test('nhắc giờ trên máy mang mã lộ trình và nhiệm vụ thì mở thẳng màn check-in', async () => {
+    const thongBao = thongBaoTuPhanHoi({
+      notification: {
+        request: {
+          content: {
+            data: { loai_thong_bao: 'nhac_an', lo_trinh_id: 'lt1', nhiem_vu_id: 'nv1' },
+          },
+        },
+      },
+    });
+    expect(await duongDanCuaThongBaoAsync(thongBao)).toEqual({
+      pathname: '/check-in-bua-an',
+      params: { loTrinhId: 'lt1', nhiemVuId: 'nv1' },
+    });
+    expect(
+      await duongDanCuaThongBaoAsync({ ...thongBao, loai_thong_bao: 'nhac_tap' }),
+    ).toEqual({
+      pathname: '/check-in-buoi-tap',
+      params: { loTrinhId: 'lt1', nhiemVuId: 'nv1' },
     });
   });
 
   test('push không kèm dữ liệu (nhắc giờ trên máy) thì để rỗng và mở màn lộ trình', async () => {
     const thongBao = thongBaoTuPhanHoi({ notification: { request: { content: { data: null } } } });
-    expect(thongBao).toEqual({ loai_thong_bao: '', loai_doi_tuong: null, doi_tuong_id: null });
+    expect(thongBao).toEqual({
+      loai_thong_bao: '',
+      loai_doi_tuong: null,
+      doi_tuong_id: null,
+      lo_trinh_id: null,
+      nhiem_vu_id: null,
+    });
     expect(await duongDanCuaThongBaoAsync(thongBao)).toBe('/route');
     expect(thongBaoTuPhanHoi(undefined).doi_tuong_id).toBeNull();
   });

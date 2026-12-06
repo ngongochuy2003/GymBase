@@ -18,6 +18,9 @@ export interface SuKienNhac {
   ngay: string;
   /** `HH:mm`. */
   gio: string;
+  /** Lộ trình và nhiệm vụ của lịch, để bấm vào nhắc mở đúng màn check-in. */
+  loTrinhId?: string;
+  nhiemVuId?: string;
 }
 
 export interface NhacCanDat {
@@ -27,6 +30,8 @@ export interface NhacCanDat {
   luc: Date;
   tieuDe: string;
   noiDung: string;
+  loTrinhId?: string;
+  nhiemVuId?: string;
 }
 
 /** Quyết định 13: hai mốc cố định, người dùng không chỉnh. */
@@ -106,6 +111,8 @@ export function tinhLichNhac(
         luc,
         tieuDe: TIEU_DE[sk.loai][ten],
         noiDung: NOI_DUNG[sk.loai],
+        loTrinhId: sk.loTrinhId,
+        nhiemVuId: sk.nhiemVuId,
       });
     }
   }
@@ -157,7 +164,12 @@ export async function dongBoNhacGioAsync(
 
   for (const nhac of canCo) {
     const hienCo = daLapTheoId.get(nhac.identifier);
-    if (hienCo && hienCo.content.data?.luc === nhac.luc.getTime()) {
+    // Nhắc đặt từ bản cũ chưa mang mã nhiệm vụ thì đặt lại để bấm vào mở đúng màn.
+    if (
+      hienCo &&
+      hienCo.content.data?.luc === nhac.luc.getTime() &&
+      hienCo.content.data?.nhiem_vu_id === nhac.nhiemVuId
+    ) {
       ketQua.giuNguyen++;
       continue;
     }
@@ -167,7 +179,12 @@ export async function dongBoNhacGioAsync(
         content: {
           title: nhac.tieuDe,
           body: nhac.noiDung,
-          data: { loai_thong_bao: nhac.loai, luc: nhac.luc.getTime() },
+          data: {
+            loai_thong_bao: nhac.loai,
+            luc: nhac.luc.getTime(),
+            lo_trinh_id: nhac.loTrinhId,
+            nhiem_vu_id: nhac.nhiemVuId,
+          },
         },
         trigger: { type: 'date', date: nhac.luc, channelId: nhac.loai },
       });
