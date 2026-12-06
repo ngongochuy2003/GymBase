@@ -22,6 +22,7 @@ import { useTheme } from '@/shared/theme/theme';
 import { ChonAnhBia } from '../components/chon-anh-bia';
 import { ChonHocVien } from '../components/form/chon-hoc-vien';
 import { ChonNgay } from '../components/form/chon-ngay';
+import { DangTaoLoTrinh } from '../components/form/dang-tao';
 import { DauMan } from '../components/form/dau-man';
 import { KeHoachDinhDuong } from '../components/form/ke-hoach-dinh-duong';
 import { KeHoachTapLuyen } from '../components/form/ke-hoach-tap-luyen';
@@ -346,17 +347,14 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
         <KhoiForm
           icon="clipboard"
           tieuDe="Thông tin cơ bản"
-          moTa="Thiết lập mục tiêu và đối tượng cho lộ trình."
+          moTa="Tên, mục tiêu và thời gian của lộ trình."
         >
-          <View className="gap-2">
-            <Text className="text-base text-foreground">Ảnh bìa</Text>
-            <ChonAnhBia anh={anhBia.anh} onThuVien={anhBia.thuVien} onXoa={anhBia.xoa} />
-            {anhBia.loi ? (
-              <Text accessibilityRole="alert" className="text-sm text-destructive">
-                {anhBia.loi}
-              </Text>
-            ) : null}
-          </View>
+          <ChonAnhBia
+            anh={anhBia.anh}
+            loi={anhBia.loi}
+            onThuVien={anhBia.thuVien}
+            onXoa={anhBia.xoa}
+          />
           <HangForm nhan="Tên lộ trình" batBuoc>
             <TextField
               hideLabel
@@ -459,7 +457,7 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
           onDoiAnhCoThe={setAnhCoThe}
         />
 
-        <KhoiGhiChu giaTri={ghiChu} onDoi={setGhiChu} />
+        <KhoiGhiChu giaTri={ghiChu} onDoi={setGhiChu} choMinh={laPtDaXacMinh === false} />
       </ScrollView>
 
       <View
@@ -502,6 +500,7 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
         </View>
       </View>
       {moNhapTu ? <NhapTuLoTrinh onDong={() => setMoNhapTu(false)} onNhap={nhapNoiDung} /> : null}
+      {tao.isPending ? <DangTaoLoTrinh {...tao.tienDo} /> : null}
     </KeyboardAvoidingView>
   );
 }

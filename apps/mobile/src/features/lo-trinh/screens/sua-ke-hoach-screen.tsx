@@ -8,6 +8,7 @@ import { Text } from '@/components/ui/text';
 import { SelectField } from '@/shared/components/select-field';
 import { TextField } from '@/shared/components/ui';
 import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
+import { useQuyenHan } from '@/shared/hooks/use-quyen-han';
 import { ChonAnhBia } from '../components/chon-anh-bia';
 import { DauMan } from '../components/form/dau-man';
 import { KeHoachDinhDuong } from '../components/form/ke-hoach-dinh-duong';
@@ -91,6 +92,8 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
   const insets = useSafeAreaInsets();
   const { chiDoc } = banDau;
   const danhMuc = useDanhMuc(['muc_tieu_tap_luyen']);
+  // Chưa biết quyền thì giữ chữ nói về học viên.
+  const choMinh = useQuyenHan().data?.la_pt_da_xac_minh === false;
   const sua = useSuaLoTrinh(id, banDau.idTheoAnh);
   const { buaAn, lichTap } = useBanNhapLoTrinh();
   const [ten, setTen] = useState(banDau.ten);
@@ -157,8 +160,18 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
         <KhoiForm
           icon="clipboard"
           tieuDe="Thông tin cơ bản"
-          moTa="Ngày bắt đầu, thời gian, loại và học viên không đổi được."
+          moTa={
+            choMinh
+              ? 'Ngày bắt đầu, thời gian và loại không đổi được.'
+              : 'Ngày bắt đầu, thời gian, loại và học viên không đổi được.'
+          }
         >
+          <ChonAnhBia
+            anh={anhBia.anh}
+            loi={anhBia.loi}
+            onThuVien={anhBia.thuVien}
+            onXoa={anhBia.xoa}
+          />
           <HangForm nhan="Tên lộ trình" batBuoc>
             <TextField
               hideLabel
@@ -196,15 +209,6 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
           <DongChiDoc nhan="Ngày kết thúc" giaTri={nhanNgayCoThu(chiDoc.ngay_ket_thuc)} />
         </KhoiForm>
 
-        <KhoiForm icon="image" tieuDe="Ảnh bìa" moTa="Một ảnh, không bắt buộc.">
-          <ChonAnhBia anh={anhBia.anh} onThuVien={anhBia.thuVien} onXoa={anhBia.xoa} />
-          {anhBia.loi ? (
-            <Text accessibilityRole="alert" className="text-sm text-destructive">
-              {anhBia.loi}
-            </Text>
-          ) : null}
-        </KhoiForm>
-
         <KeHoachDinhDuong
           buaAn={buaAn}
           onDoi={datBuaAn}
@@ -238,7 +242,7 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
           onDoiAnhCoThe={setAnhCoThe}
         />
 
-        <KhoiGhiChu giaTri={ghiChu} onDoi={setGhiChu} />
+        <KhoiGhiChu giaTri={ghiChu} onDoi={setGhiChu} choMinh={choMinh} />
       </ScrollView>
 
       <View

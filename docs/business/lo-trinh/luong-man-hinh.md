@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 06/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** a3450bb
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 06/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** a3450bb (+ thay đổi chưa commit)
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -408,17 +408,17 @@ API. Một form cuộn, năm khối:
 
 | Khối | Trường | Ghi chú |
 | --- | --- | --- |
-| Thông tin cơ bản (nhãn ở dòng trên, ô nhập ở dòng dưới, cả PT-06) | Ảnh bìa (một ảnh, không bắt buộc, đứng đầu khối, rộng hết khối, tỉ lệ 19:8, chỉ chọn từ thư viện), Tên lộ trình (tối đa 100 ký tự), Mục tiêu, Ngày bắt đầu, Thời gian, Học viên tham gia (đều bắt buộc) | Mục tiêu chọn từ danh mục `muc_tieu_tap_luyen`. Ngày bắt đầu từ hôm nay trở đi, bộ chọn ngày hiện thứ (N34, N67). Thời gian: 1, 2, 3, 4 hoặc 6 tháng (4 đến 24 tuần); dưới ô hiện "Lộ trình sẽ kết thúc vào …" tự tính, không sửa (N67). Học viên tham gia (N60 đến N62): người chưa phải PT đã xác minh không thấy ô này, lộ trình là của chính họ, và cũng không có nút "Nhập"; PT đã xác minh chọn từ **danh sách bạn bè** (N25, N63) có dòng "Tôi" ở đầu, hiện dạng chip có nút xóa. Chọn "Tôi" thì không chọn thêm ai. Một người là lộ trình đơn, từ hai người là nhóm; không có ô chọn loại |
+| Thông tin cơ bản (nhãn ở dòng trên, ô nhập ở dòng dưới, cả PT-06) | Ảnh bìa (một ảnh, không bắt buộc, đứng đầu khối, rộng hết khối, tỉ lệ 95:28, chỉ chọn từ thư viện), Tên lộ trình (tối đa 100 ký tự), Mục tiêu, Ngày bắt đầu, Thời gian, Học viên tham gia (đều bắt buộc) | Mục tiêu chọn từ danh mục `muc_tieu_tap_luyen`. Ngày bắt đầu từ hôm nay trở đi, bộ chọn ngày hiện thứ (N34, N67). Thời gian: 1, 2, 3, 4 hoặc 6 tháng (4 đến 24 tuần); dưới ô hiện "Lộ trình sẽ kết thúc vào …" tự tính, không sửa (N67). Học viên tham gia (N60 đến N62): người chưa phải PT đã xác minh không thấy ô này, lộ trình là của chính họ, và cũng không có nút "Nhập"; PT đã xác minh chọn từ **danh sách bạn bè** (N25, N63) có dòng "Tôi" ở đầu, hiện dạng chip có nút xóa. Chọn "Tôi" thì không chọn thêm ai. Một người là lộ trình đơn, từ hai người là nhóm; không có ô chọn loại |
 | Kế hoạch dinh dưỡng | Hộp tick và giờ cho từng bữa (mặc định sáng, trưa, tối; nút "Thêm bữa", tối đa 6, xếp theo giờ, N40); dưới tên bữa là tóm tắt "~550 kcal • món ăn" hoặc nhắc "Chưa đặt món" | Mũi tên `>` ở mỗi bữa mở PT-02a (N21) |
 | Kế hoạch tập luyện | Hàng chip chọn tuần (số tuần theo Thời gian; tuần đã sửa riêng có chấm). Dải giải thích: Tuần 1 là bản các tuần sau tự theo; tuần khác đang theo Tuần 1 hoặc đã sửa riêng (kèm nút "Đặt lại" về theo Tuần 1). Hàng thứ T2 đến CN để bật buổi tập. Mỗi buổi: thứ, tên buổi (tối đa 60 ký tự), giờ; dưới là tóm tắt "3 bài • 60 phút • nhóm cơ" hoặc "Chưa đặt bài tập" | Mũi tên `>` ở mỗi buổi mở PT-02b (N20, N29). Thay hàng "Buổi tập" trong "Kế hoạch hằng ngày" của thiết kế gốc |
 | Theo dõi định kỳ | Hộp tick bật, tắt từng mục; cân nặng 1, 2 hoặc 3 lần mỗi tuần; ảnh cơ thể mỗi tuần, mỗi 2 tuần hoặc mỗi 4 tuần | Mặc định cân nặng 2 lần/tuần, ảnh mỗi 2 tuần (N4). PT không chọn thứ, hệ thống tự chia (N17) |
-| Ghi chú cho học viên | Văn bản, tối đa 300 ký tự, có bộ đếm | Học viên thấy ở lộ trình và ở HV-01a |
+| Ghi chú cho học viên (người chưa phải PT đã xác minh: "Ghi chú") | Văn bản, tối đa 300 ký tự, có bộ đếm | Học viên thấy ở lộ trình và ở HV-01a |
 
 **Còn thiếu so với quyết định (chưa có trên app):** lời nhắn cho học viên (HV-01a có hiện, form chưa có ô).
 
 | Thao tác | Đích |
 | --- | --- |
-| "Tạo lộ trình" | Kiểm các ô bắt buộc (báo dưới từng ô). Hợp lệ thì tạo lộ trình và **gửi lời mời** cho học viên đã chọn; học viên chấp nhận mới tham gia (N23). Không mời thêm được sau khi tạo (N63). Lộ trình tự tạo thì người tạo vào thẳng, không có lời mời. Đích: PT-03 của lộ trình vừa tạo. Trên app đã làm vậy |
+| "Tạo lộ trình" | Kiểm các ô bắt buộc (báo dưới từng ô). Hợp lệ thì tạo lộ trình và **gửi lời mời** cho học viên đã chọn; học viên chấp nhận mới tham gia (N23). Không mời thêm được sau khi tạo (N63). Lộ trình tự tạo thì người tạo vào thẳng, không có lời mời. Đích: PT-03 của lộ trình vừa tạo. Trên app đã làm vậy. Trong lúc tạo có lớp chờ chặn thao tác, đếm ảnh đang tải và thanh tiến độ |
 | Nút biểu tượng đánh dấu cạnh trái nút "Tạo lộ trình" (lưu nháp) | Lưu nháp lên server, mỗi người một nháp (N53), **ở lại PT-02**. Nháp chỉ người soạn thấy. Giữ cả form và ảnh đã chọn; lưu xong hiện "Đã lưu nháp lúc HH:mm", tự ẩn sau 5 giây |
 | "Nhập" ở góc phải | Mở bảng "Nhập từ lộ trình khác": mọi lộ trình mình quản lý, mọi trạng thái và mọi tháng, cuộn xuống tải thêm. Mỗi dòng có biểu tượng trạng thái (chấm trong vòng tròn: đang hoạt động; dấu tích: đã hoàn thành; dấu x: thất bại) và tên; dòng dưới là số tuần và tên học viên, dài thì cắt bằng "…". Chọn một lộ trình thì điền tên, mục tiêu, thời gian, ảnh bìa, bữa ăn, lịch tập, theo dõi định kỳ, ghi chú theo bản kế hoạch mới nhất của nó; học viên và ngày bắt đầu giữ nguyên. Đang điền dở thì hỏi trước khi thay. Mục tiêu đã ẩn khỏi danh mục thì để trống. Ảnh được chép thành tệp mới nên tính vào hạn mức tải lên trong ngày. Bố cục bảng chờ thiết kế |
 | Mũi tên `>` ở từng bữa | PT-02a |
@@ -434,17 +434,14 @@ Trường hợp biên: PT chưa có bạn nào thì danh sách chọn trống, c
 
 | Khối | Nội dung |
 | --- | --- |
-| Tên bữa | Tối đa 40 ký tự (N40) |
-| Thời gian ăn | Giờ của bữa, cùng một giá trị với giờ ở hàng bữa ăn của PT-02 (đổi một nơi thì cả hai cập nhật) |
-| Món ăn | Một ô nhiều dòng, tối đa 300 ký tự (N6): món ăn kèm ghi chú món ưu tiên hoặc điều cần tránh (N30). Có bộ đếm ký tự |
-| Năng lượng | Số kcal PT nhập tay, tối đa 4 chữ số, chỉ nhận chữ số (N30) |
-| Ảnh món ăn | Một ảnh tùy chọn: "Chụp ảnh" hoặc "Chọn từ thư viện", có nút xóa |
+| Thông tin bữa ăn | Tên bữa (tối đa 40 ký tự, N40). Giờ ăn, cùng một giá trị với giờ ở hàng bữa ăn của PT-02 (đổi một nơi thì cả hai cập nhật). Năng lượng: số kcal PT nhập tay, tối đa 4 chữ số, chỉ nhận chữ số (N30) |
+| Món ăn | Mô tả một ô nhiều dòng, tối đa 300 ký tự (N6): món ăn kèm ghi chú món ưu tiên hoặc điều cần tránh (N30), có bộ đếm ký tự. Ảnh món ăn: một ảnh tùy chọn, "Chụp ảnh" hoặc "Chọn từ thư viện", có nút xóa |
 
 | Thao tác | Đích |
 | --- | --- |
 | Sửa bất kỳ ô nào | Ghi ngay vào form PT-02, không có nút lưu riêng |
 | "Xong" hoặc quay lại | Về PT-02; dữ liệu bữa được giữ trong form (chưa thành lộ trình cho đến khi bấm "Tạo lộ trình") |
-| "Xóa bữa" | Về PT-02, bỏ bữa khỏi kế hoạch |
+| Nút thùng rác cạnh trái "Xong" (xóa bữa) | Hỏi xác nhận; đồng ý thì về PT-02, bỏ bữa khỏi kế hoạch |
 
 Dữ liệu này là "Kế hoạch bữa" học viên thấy ở HV-04: mô tả món, kcal (hiện dạng "~550 kcal" dưới tên món), ảnh. Không có P, C, F (N37).
 
@@ -457,13 +454,12 @@ Dữ liệu này là "Kế hoạch bữa" học viên thấy ở HV-04: mô tả
 | Dải thông báo (từ Tuần 2 trở đi) | Tuần đang theo Tuần 1 ("sửa ở đây sẽ tách riêng tuần này") hoặc đã sửa riêng (N29) |
 | Thông tin buổi tập | Tên buổi (ví dụ Upper A), nhóm cơ, giờ tập, thời lượng (phút). Tên và giờ là cùng giá trị với hàng buổi tập ở PT-02 |
 | Bài tập | Danh sách đánh số. Mỗi bài: tên (PT tự gõ), số set, số lần (chữ tự do như "8–10 rep", "45 giây"), ảnh minh họa tùy chọn, link hướng dẫn `https` tùy chọn (N41), nút đưa lên, đưa xuống (nút ở đầu, ở cuối bị tắt) và xóa. Nút "Thêm bài tập" (mặc định 3 set, 10 rep) |
-| Xóa buổi tập | Nút ở cuối |
 
 | Thao tác | Đích |
 | --- | --- |
 | Sửa bất kỳ ô nào | Ghi ngay vào form PT-02. Lúc tạo: sửa Tuần 1 thì các tuần chưa sửa riêng đổi theo; sửa ở tuần khác thì tách riêng tuần đó. Sau khi lộ trình đã tạo, mỗi tuần là một bản độc lập, sửa Tuần 1 không đổi tuần khác (N51) |
 | "Xong" hoặc quay lại | Về PT-02, buổi tập được giữ trong form |
-| "Xóa buổi tập" | Về PT-02, bỏ buổi khỏi tuần đang sửa (tuần khác không đổi) |
+| Nút thùng rác cạnh trái "Xong" (xóa buổi) | Hỏi xác nhận; đồng ý thì về PT-02, bỏ buổi khỏi tuần đang sửa. Lúc tạo mà xóa ở Tuần 1 thì các tuần đang theo Tuần 1 cũng mất buổi đó, hộp hỏi nói rõ |
 
 Chưa có: tải tệp video hướng dẫn (N29, N41), danh sách bài tập có sẵn để chọn (M14), kéo thả đổi thứ tự (đang dùng nút lên, xuống).
 
@@ -558,8 +554,7 @@ quản lý, kể cả lộ trình tự tạo (N32, N60).
 | Khối | Nội dung |
 | --- | --- |
 | Dòng đầu | Ngày lịch mới bắt đầu áp dụng; hôm nay và những ngày đã qua giữ nguyên; tên, mục tiêu, ghi chú, ảnh bìa đổi ngay |
-| Thông tin cơ bản | Sửa được tên, mục tiêu. Chỉ đọc loại, ngày bắt đầu, thời gian, ngày kết thúc; danh sách học viên không hiện (N73) |
-| Ảnh bìa | Như PT-02: một ảnh, không bắt buộc, tỉ lệ 19:8, chọn từ thư viện |
+| Thông tin cơ bản | Ảnh bìa đứng đầu khối, như PT-02. Sửa được tên, mục tiêu. Chỉ đọc loại, ngày bắt đầu, thời gian, ngày kết thúc; danh sách học viên không hiện (N73) |
 | Kế hoạch dinh dưỡng | Như PT-02 |
 | Kế hoạch tập luyện | Chỉ các tuần từ tuần chứa ngày mai. Mỗi tuần là một bản riêng, sửa tuần này không đổi tuần khác (N51) |
 | Theo dõi định kỳ, ghi chú | Như PT-02 |

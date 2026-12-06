@@ -19,11 +19,16 @@ export function themAnhChep(url: string, fileId: string) {
   chiCoTrenServer.add(url);
 }
 
-export async function taiAnhConThieu(cacAnh: readonly string[]) {
-  for (const anh of cacAnh) {
-    if (!idTheoAnh.has(anh)) {
-      idTheoAnh.set(anh, (await uploadMultipartFile(anh, 'lo_trinh')).file_id);
-    }
+/** `onTienDo` được gọi trước ảnh đầu tiên và sau mỗi ảnh, chỉ đếm những ảnh phải tải. */
+export async function taiAnhConThieu(
+  cacAnh: readonly string[],
+  onTienDo?: (daTai: number, tong: number) => void,
+) {
+  const thieu = [...new Set(cacAnh)].filter((anh) => !idTheoAnh.has(anh));
+  onTienDo?.(0, thieu.length);
+  for (const [i, anh] of thieu.entries()) {
+    idTheoAnh.set(anh, (await uploadMultipartFile(anh, 'lo_trinh')).file_id);
+    onTienDo?.(i + 1, thieu.length);
   }
 }
 

@@ -151,6 +151,20 @@ describe('PT-06 chỉnh sửa kế hoạch', () => {
     expect(screen.queryByText(/theo Tuần 1/)).toBeNull();
   });
 
+  test('người chưa phải PT đã xác minh: không nhắc tới học viên', async () => {
+    const get = gaLapGet();
+    const goc = get.getMockImplementation()!;
+    get.mockImplementation(async (url, config) =>
+      url === '/auth/quyen-han' ? { data: { la_pt_da_xac_minh: false } } : goc(url, config),
+    );
+    await moMan();
+    await oTen();
+
+    expect(await screen.findByLabelText('Ghi chú')).toBeTruthy();
+    expect(screen.getByText('Ngày bắt đầu, thời gian và loại không đổi được.')).toBeTruthy();
+    expect(screen.queryByLabelText('Ghi chú cho học viên')).toBeNull();
+  });
+
   test('lưu mà không đổi gì thì gửi lại đúng bản đang có, không tải ảnh, rồi quay lại', async () => {
     gaLapGet();
     const put = jest.spyOn(getMobClient(), 'put').mockResolvedValue({ data: undefined });

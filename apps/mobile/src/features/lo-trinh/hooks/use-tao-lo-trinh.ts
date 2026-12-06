@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { loTrinhApi, type TaoLoTrinhDto } from '../api/lo-trinh-api';
 import { boAnhChuaVaoNhap, idCacAnh, taiAnhConThieu } from '../data/anh-da-tai';
@@ -10,13 +11,22 @@ export type YeuCauTao = Omit<TaoLoTrinhDto, 'bua_an' | 'lich_tap' | 'anh_bia_tep
   anhBia?: string;
 };
 
+/** Số ảnh đã tải xong trên tổng số ảnh phải tải của lần tạo đang chạy. */
+export interface TienDoTaiAnh {
+  daTai: number;
+  tong: number;
+}
+
 /** Tải ảnh bìa, ảnh món, ảnh bài tập lên rồi tạo lộ trình. */
 export function useTaoLoTrinh() {
   const client = useQueryClient();
-  return useMutation({
+  const [tienDo, setTienDo] = useState<TienDoTaiAnh>({ daTai: 0, tong: 0 });
+  const tao = useMutation({
     mutationFn: async ({ buaAn, lichTap, anhBia, ...thongTin }: YeuCauTao) => {
       const cacAnh = anhCanTaiLen(buaAn, lichTap, thongTin.so_tuan);
-      await taiAnhConThieu(anhBia ? [...cacAnh, anhBia] : cacAnh);
+      await taiAnhConThieu(anhBia ? [...cacAnh, anhBia] : cacAnh, (daTai, tong) =>
+        setTienDo({ daTai, tong }),
+      );
       try {
         return await loTrinhApi.tao({
           ...thongTin,
@@ -30,4 +40,5 @@ export function useTaoLoTrinh() {
     },
     onSuccess: () => client.invalidateQueries({ queryKey: ['lo-trinh'] }),
   });
+  return { ...tao, tienDo };
 }

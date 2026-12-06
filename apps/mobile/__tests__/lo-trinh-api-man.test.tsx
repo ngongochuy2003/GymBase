@@ -315,6 +315,32 @@ describe('PT-02 ảnh và kiểm lịch tập', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  test('đang tạo thì phủ lớp chờ đếm ảnh đang tải, lỗi thì gỡ', async () => {
+    gaLapGet({ laPt: false });
+    let xongAnh: (() => void) | undefined;
+    jest.mocked(uploadMultipartFile).mockImplementation(
+      () =>
+        new Promise((xong) => {
+          xongAnh = () =>
+            xong({ file_id: 'f1' } as Awaited<ReturnType<typeof uploadMultipartFile>>);
+        }),
+    );
+    jest.spyOn(getMobClient(), 'post').mockRejectedValue(new ApiError('Máy chủ đang bận.', 500));
+    await act(() =>
+      datBuaAn([{ id: 'sang', ten: 'Bữa sáng', gio: '07:00', bat: true, anh: 'file:///a.jpg' }]),
+    );
+    await ve(<TaoLoTrinhScreen />);
+    await choQuyen();
+    await dienFormToiThieu();
+
+    await fireEvent.press(screen.getByLabelText('Tạo lộ trình'));
+    expect(await screen.findByText('Đang tải ảnh 1/1…')).toBeTruthy();
+
+    await act(async () => xongAnh?.());
+    expect(await screen.findByText('Máy chủ đang bận.')).toBeTruthy();
+    expect(screen.queryByText('Đang tạo lộ trình')).toBeNull();
+  });
+
   test('tạo lỗi rồi bấm lại thì tải ảnh lại, không dùng file đã có thể bị gắn', async () => {
     gaLapGet({ laPt: false });
     const taiAnh = jest.mocked(uploadMultipartFile);

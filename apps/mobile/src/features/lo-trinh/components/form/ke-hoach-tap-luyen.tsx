@@ -68,7 +68,7 @@ export function KeHoachTapLuyen({
       moTa={
         docLap
           ? 'Mỗi tuần là một bản riêng: sửa tuần này không đổi tuần khác.'
-          : 'Lập Tuần 1, các tuần sau tự điền theo và có thể sửa riêng.'
+          : 'Chọn ngày tập, đặt tên buổi và giờ.'
       }
     >
       <ChonTuan
