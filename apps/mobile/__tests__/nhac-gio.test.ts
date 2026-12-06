@@ -14,8 +14,18 @@ import {
 const NOW = new Date(2026, 10, 24, 12, 0, 0);
 const luc = (ngay: number, gio: number, phut = 0) => new Date(2026, 10, ngay, gio, phut, 0);
 
-const tap = (maSuKien: string, ngay: string, gio: string): SuKienNhac => ({ loai: 'nhac_tap', maSuKien, ngay, gio });
-const an = (maSuKien: string, ngay: string, gio: string): SuKienNhac => ({ loai: 'nhac_an', maSuKien, ngay, gio });
+const tap = (maSuKien: string, ngay: string, gio: string): SuKienNhac => ({
+  loai: 'nhac_tap',
+  maSuKien,
+  ngay,
+  gio,
+});
+const an = (maSuKien: string, ngay: string, gio: string): SuKienNhac => ({
+  loai: 'nhac_an',
+  maSuKien,
+  ngay,
+  gio,
+});
 
 describe('tinhLichNhac', () => {
   it('mỗi sự kiện có hai mốc: 15 phút trước và đúng lúc, identifier cố định', () => {
@@ -52,7 +62,11 @@ describe('tinhLichNhac', () => {
       NOW,
     );
 
-    expect(lich.map((n) => `${n.loai}:${n.moc}`)).toEqual(['nhac_tap:dung_luc', 'nhac_an:truoc15', 'nhac_an:dung_luc']);
+    expect(lich.map((n) => `${n.loai}:${n.moc}`)).toEqual([
+      'nhac_tap:dung_luc',
+      'nhac_an:truoc15',
+      'nhac_an:dung_luc',
+    ]);
   });
 
   it('mốc trùng đúng thời điểm đặt lịch cũng bỏ (không đặt lịch cho quá khứ)', () => {
@@ -62,15 +76,25 @@ describe('tinhLichNhac', () => {
   });
 
   it('chỉ lấy các nhắc trong cửa sổ số ngày tới', () => {
-    const lich = tinhLichNhac([tap('trong', '2026-12-07', '12:00'), tap('ngoai', '2026-12-09', '12:00')], NOW, {
-      soNgayToiDa: 14,
-    });
+    const lich = tinhLichNhac(
+      [tap('trong', '2026-12-07', '12:00'), tap('ngoai', '2026-12-09', '12:00')],
+      NOW,
+      {
+        soNgayToiDa: 14,
+      },
+    );
 
     expect(new Set(lich.map((n) => n.identifier.split(':')[1]))).toEqual(new Set(['trong']));
   });
 
   it('chỉ giữ các nhắc gần nhất khi quá số lượng tối đa, sắp theo thời gian', () => {
-    const suKien = Array.from({ length: 40 }, (_, i) => an(`m${i}`, '2026-11-25', `${String(Math.floor(i / 2) + 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`));
+    const suKien = Array.from({ length: 40 }, (_, i) =>
+      an(
+        `m${i}`,
+        '2026-11-25',
+        `${String(Math.floor(i / 2) + 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`,
+      ),
+    );
 
     const lich = tinhLichNhac(suKien, NOW);
 
@@ -80,26 +104,42 @@ describe('tinhLichNhac', () => {
   });
 
   it('cùng một sự kiện xuất hiện hai lần thì chỉ tính một lần', () => {
-    const lich = tinhLichNhac([tap('a', '2026-11-25', '17:30'), tap('a', '2026-11-25', '17:30')], NOW);
+    const lich = tinhLichNhac(
+      [tap('a', '2026-11-25', '17:30'), tap('a', '2026-11-25', '17:30')],
+      NOW,
+    );
 
     expect(lich).toHaveLength(2);
   });
 
   it('nội dung trung tính: không ghi giờ, tên bài tập hay món ăn', () => {
-    const lich = tinhLichNhac([tap('a', '2026-11-25', '17:30'), an('b', '2026-11-25', '19:00')], NOW);
+    const lich = tinhLichNhac(
+      [tap('a', '2026-11-25', '17:30'), an('b', '2026-11-25', '19:00')],
+      NOW,
+    );
 
     expect(new Set(lich.map((n) => n.tieuDe))).toEqual(
-      new Set(['Sắp đến giờ tập', 'Đến giờ tập', 'Sắp đến giờ ăn', 'Đến giờ ăn']),
+      new Set([
+        'Còn 15 phút nữa đến giờ tập',
+        'Đến giờ tập',
+        'Còn 15 phút nữa đến giờ ăn',
+        'Đến giờ ăn',
+      ]),
     );
     for (const nhac of lich) {
-      expect(nhac.noiDung).toBe('Mở GymBase để xem chi tiết.');
+      expect(nhac.noiDung).toMatch(/^Mở GymBase để /);
       expect(`${nhac.tieuDe} ${nhac.noiDung}`).not.toMatch(/\d{1,2}[:h]\d{2}/);
     }
   });
 
   it('bỏ qua sự kiện sai định dạng ngày hoặc giờ thay vì ném lỗi', () => {
     const lich = tinhLichNhac(
-      [tap('a', '25/11/2026', '17:30'), tap('b', '2026-11-25', '25:99'), tap('c', '2026-11-25', 'abc'), tap('ok', '2026-11-25', '17:30')],
+      [
+        tap('a', '25/11/2026', '17:30'),
+        tap('b', '2026-11-25', '25:99'),
+        tap('c', '2026-11-25', 'abc'),
+        tap('ok', '2026-11-25', '17:30'),
+      ],
       NOW,
     );
 
@@ -107,11 +147,18 @@ describe('tinhLichNhac', () => {
   });
 });
 
-type Dat = { identifier: string; content: { title: string; data?: Record<string, unknown> }; trigger: { date: Date; channelId?: string } };
+type Dat = {
+  identifier: string;
+  content: { title: string; data?: Record<string, unknown> };
+  trigger: { date: Date; channelId?: string };
+};
 
 function taoAdapter(daLap: { identifier: string; luc?: number }[] = []) {
   const lap = new Map<string, { identifier: string; content: { data?: Record<string, unknown> } }>(
-    daLap.map((r) => [r.identifier, { identifier: r.identifier, content: { data: r.luc === undefined ? {} : { luc: r.luc } } }]),
+    daLap.map((r) => [
+      r.identifier,
+      { identifier: r.identifier, content: { data: r.luc === undefined ? {} : { luc: r.luc } } },
+    ]),
   );
   const adapter = {
     getAllScheduledNotificationsAsync: jest.fn(async () => [...lap.values()]),
@@ -140,9 +187,16 @@ describe('dongBoNhacGioAsync', () => {
         identifier: 'nhac_tap:a:2026-11-25:dung_luc',
         content: expect.objectContaining({
           title: 'Đến giờ tập',
-          data: expect.objectContaining({ loai_thong_bao: 'nhac_tap', luc: luc(25, 17, 30).getTime() }),
+          data: expect.objectContaining({
+            loai_thong_bao: 'nhac_tap',
+            luc: luc(25, 17, 30).getTime(),
+          }),
         }),
-        trigger: expect.objectContaining({ type: 'date', date: luc(25, 17, 30), channelId: 'nhac_tap' }),
+        trigger: expect.objectContaining({
+          type: 'date',
+          date: luc(25, 17, 30),
+          channelId: 'nhac_tap',
+        }),
       }),
     );
   });
@@ -164,11 +218,16 @@ describe('dongBoNhacGioAsync', () => {
     await dongBoNhacGioAsync(suKien, { adapter, now: NOW });
     mock.scheduleNotificationAsync.mockClear();
 
-    const ketQua = await dongBoNhacGioAsync([tap('a', '2026-11-25', '18:00')], { adapter, now: NOW });
+    const ketQua = await dongBoNhacGioAsync([tap('a', '2026-11-25', '18:00')], {
+      adapter,
+      now: NOW,
+    });
 
     expect(ketQua.doi + ketQua.them).toBeGreaterThan(0);
     expect(lap.size).toBe(2);
-    expect(lap.get('nhac_tap:a:2026-11-25:dung_luc')?.content.data?.luc).toBe(luc(25, 18, 0).getTime());
+    expect(lap.get('nhac_tap:a:2026-11-25:dung_luc')?.content.data?.luc).toBe(
+      luc(25, 18, 0).getTime(),
+    );
   });
 
   it('sự kiện bị hủy hoặc đã hoàn thành thì hủy cả hai mốc', async () => {
@@ -191,7 +250,9 @@ describe('dongBoNhacGioAsync', () => {
   });
 
   it('nhắc cũ đã hết hạn (mốc đã qua) được dọn khi đồng bộ', async () => {
-    const { adapter, lap } = taoAdapter([{ identifier: 'nhac_an:cu:2026-11-20:dung_luc', luc: luc(20, 7).getTime() }]);
+    const { adapter, lap } = taoAdapter([
+      { identifier: 'nhac_an:cu:2026-11-20:dung_luc', luc: luc(20, 7).getTime() },
+    ]);
 
     const ketQua = await dongBoNhacGioAsync([], { adapter, now: NOW });
 
@@ -210,7 +271,11 @@ describe('dongBoNhacGioAsync', () => {
 
   it('không có adapter thì bỏ qua', async () => {
     await expect(dongBoNhacGioAsync(suKien, { adapter: null, now: NOW })).resolves.toEqual({
-      them: 0, doi: 0, huy: 0, giuNguyen: 0, loi: 0,
+      them: 0,
+      doi: 0,
+      huy: 0,
+      giuNguyen: 0,
+      loi: 0,
     });
   });
 });
@@ -225,7 +290,11 @@ describe('datNhacThuAsync', () => {
     expect(mock.scheduleNotificationAsync).toHaveBeenCalledWith(
       expect.objectContaining({
         identifier: id,
-        trigger: expect.objectContaining({ type: 'date', channelId: 'nhac_tap', date: new Date(NOW.getTime() + 30_000) }),
+        trigger: expect.objectContaining({
+          type: 'date',
+          channelId: 'nhac_tap',
+          date: new Date(NOW.getTime() + 30_000),
+        }),
       }),
     );
   });
@@ -251,11 +320,17 @@ describe('chanDoanNhacGioAsync', () => {
       { identifier: 'nhac_an:b:2026-11-25:truoc15' },
       { identifier: 'nhac_thu:1' },
     ]);
-    return Object.assign(adapter, { getPermissionsAsync: jest.fn(async () => ({ granted: true })) }, phan) as NotificationAdapter;
+    return Object.assign(
+      adapter,
+      { getPermissionsAsync: jest.fn(async () => ({ granted: true })) },
+      phan,
+    ) as NotificationAdapter;
   }
 
   it('báo quyền thông báo, quyền báo thức chính xác và số nhắc đang chờ trên máy', async () => {
-    const adapter = adapterChanDoan({ getExactAlarmPermissionsAsync: jest.fn(async () => ({ granted: false })) });
+    const adapter = adapterChanDoan({
+      getExactAlarmPermissionsAsync: jest.fn(async () => ({ granted: false })),
+    });
 
     await expect(chanDoanNhacGioAsync(adapter)).resolves.toEqual({
       quyenThongBao: true,
@@ -285,7 +360,11 @@ describe('xinBaoThucChinhXacAsync', () => {
     const xin = jest.fn(async () => ({ granted: true }));
     const { adapter } = taoAdapter();
 
-    await expect(xinBaoThucChinhXacAsync(Object.assign(adapter, { requestExactAlarmPermissionsAsync: xin }) as NotificationAdapter)).resolves.toBe(true);
+    await expect(
+      xinBaoThucChinhXacAsync(
+        Object.assign(adapter, { requestExactAlarmPermissionsAsync: xin }) as NotificationAdapter,
+      ),
+    ).resolves.toBe(true);
     expect(xin).toHaveBeenCalledTimes(1);
   });
 

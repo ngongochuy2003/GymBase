@@ -13,6 +13,8 @@ const ICON_THEO_LOAI: Record<string, string> = {
   nhac_an: 'meal',
   danh_gia: 'thumbs-up',
   loi_moi_lo_trinh: 'user',
+  cap_nhat_lo_trinh: 'calendar',
+  check_in: 'check-circle',
 };
 
 export interface DongThongBaoProps {
@@ -35,7 +37,11 @@ export function DongThongBao({ thongBao, onPress }: DongThongBaoProps) {
       )}
     >
       <View className="h-10 w-10 items-center justify-center rounded-full bg-secondary">
-        <Icon name={ICON_THEO_LOAI[thongBao.loai_thong_bao] ?? 'bell'} size={20} color={colors.primary} />
+        <Icon
+          name={ICON_THEO_LOAI[thongBao.loai_thong_bao] ?? 'bell'}
+          size={20}
+          color={colors.primary}
+        />
       </View>
       <View className="flex-1 gap-0.5">
         <Text className={cn('text-base', chuaDoc && 'font-bold')} numberOfLines={2}>
