@@ -31,7 +31,10 @@ public sealed partial class LoTrinhTests
     private lo_trinh LoTrinhCua(Guid id) => Bang<lo_trinh>().Find(id)!;
 
     private thong_bao[] ThongBaoDong(Guid nguoiNhan) =>
-        ThongBao(nguoiNhan).Where(t => t.tieu_de == "Lộ trình đã đóng").ToArray();
+        ThongBao(nguoiNhan)
+            .Where(t => t.tieu_de is "Lộ trình đã hoàn thành" or "Lộ trình đã kết thúc" or "Lời mời không còn hiệu lực"
+                || t.tieu_de!.EndsWith("đã tự đóng"))
+            .ToArray();
 
     [Theory]
     [InlineData("hoan_thanh")]
@@ -136,7 +139,8 @@ public sealed partial class LoTrinhTests
         Assert.Equal(LoaiThongBao.cap_nhat_lo_trinh, thongBao.loai_thong_bao);
         Assert.Equal("lo_trinh", thongBao.loai_doi_tuong);
         Assert.Equal(id, thongBao.doi_tuong_id);
-        Assert.Contains("thất bại", thongBao.noi_dung);
+        Assert.Equal("Lộ trình đã kết thúc", thongBao.tieu_de);
+        Assert.DoesNotContain("thất bại", thongBao.tieu_de + thongBao.noi_dung);
         // Lý do là chữ tự do, có thể có chuyện sức khỏe nên không đưa lên màn hình khóa.
         Assert.DoesNotContain("Chấn thương", thongBao.noi_dung);
         // Người có lời mời đang chờ bị hủy cũng được báo, bằng câu nói về lời mời và không kèm lý do.

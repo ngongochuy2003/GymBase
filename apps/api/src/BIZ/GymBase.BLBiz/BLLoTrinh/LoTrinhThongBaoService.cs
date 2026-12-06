@@ -28,8 +28,8 @@ public sealed class LoTrinhThongBaoService(
             await GuiAsync(loTrinh, async () => new TaoThongBaoRequest(
                 nguoi.hoc_vien_id,
                 nameof(LoaiThongBao.loi_moi_lo_trinh),
-                "Lời mời tham gia lộ trình",
-                $"{await TenAsync(loTrinh.nguoi_tao_id)} mời bạn vào lộ trình \"{loTrinh.ten_lo_trinh}\".",
+                $"{await TenAsync(loTrinh.nguoi_tao_id)} mời bạn tham gia lộ trình",
+                $"\"{loTrinh.ten_lo_trinh}\" đang chờ bạn trả lời.",
                 LoaiDoiTuong,
                 loTrinh.Id,
                 $"loi_moi_lo_trinh:{loTrinh.Id}"));
@@ -39,12 +39,15 @@ public sealed class LoTrinhThongBaoService(
     /// <summary>Báo người quản lý khi học viên tham gia hoặc từ chối.</summary>
     public Task BLBaoTraLoiAsync(lo_trinh loTrinh, lo_trinh_thanh_vien thanhVien) => GuiAsync(loTrinh, async () =>
     {
-        var cach = thanhVien.trang_thai == TrangThaiThanhVien.tham_gia ? "đã tham gia" : "đã từ chối";
+        var ten = await TenAsync(thanhVien.hoc_vien_id);
+        var tieuDe = thanhVien.trang_thai == TrangThaiThanhVien.tham_gia
+            ? $"{ten} đã tham gia lộ trình"
+            : $"{ten} đã từ chối lời mời";
         return new TaoThongBaoRequest(
             loTrinh.nguoi_tao_id,
             nameof(LoaiThongBao.cap_nhat_lo_trinh),
-            "Học viên đã trả lời lời mời",
-            $"{await TenAsync(thanhVien.hoc_vien_id)} {cach} lộ trình \"{loTrinh.ten_lo_trinh}\".",
+            tieuDe,
+            $"\"{loTrinh.ten_lo_trinh}\".",
             LoaiDoiTuong,
             loTrinh.Id,
             $"tra_loi_loi_moi:{thanhVien.Id}");
@@ -62,8 +65,8 @@ public sealed class LoTrinhThongBaoService(
             await GuiAsync(loTrinh, () => Task.FromResult(new TaoThongBaoRequest(
                 nguoi.hoc_vien_id,
                 nameof(LoaiThongBao.cap_nhat_lo_trinh),
-                "Lộ trình được cập nhật",
-                $"Lộ trình \"{loTrinh.ten_lo_trinh}\" vừa được cập nhật. Thay đổi về lịch, nếu có, áp dụng từ ngày mai.",
+                $"\"{loTrinh.ten_lo_trinh}\" vừa được cập nhật",
+                "Lịch mới áp dụng từ ngày mai.",
                 LoaiDoiTuong,
                 loTrinh.Id,
                 string.Create(CultureInfo.InvariantCulture, $"sua_lo_trinh:{loTrinh.Id}:{ngay:yyyy-MM-dd}"))));
@@ -74,8 +77,8 @@ public sealed class LoTrinhThongBaoService(
     public Task BLBaoTuDongAsync(lo_trinh loTrinh) => GuiAsync(loTrinh, () => Task.FromResult(new TaoThongBaoRequest(
         loTrinh.nguoi_tao_id,
         nameof(LoaiThongBao.cap_nhat_lo_trinh),
-        "Lộ trình đã đóng",
-        $"Lộ trình \"{loTrinh.ten_lo_trinh}\" đã đóng: {loTrinh.ly_do_dong}.",
+        $"\"{loTrinh.ten_lo_trinh}\" đã tự đóng",
+        $"{loTrinh.ly_do_dong}.",
         LoaiDoiTuong,
         loTrinh.Id,
         $"dong_lo_trinh:{loTrinh.Id}")));
@@ -86,18 +89,23 @@ public sealed class LoTrinhThongBaoService(
     /// </summary>
     public async Task BLBaoDongAsync(lo_trinh loTrinh, IReadOnlyCollection<lo_trinh_thanh_vien> thanhVien)
     {
-        var ketQua = loTrinh.trang_thai == TrangThaiLoTrinh.hoan_thanh ? "hoàn thành" : "thất bại";
+        // Thất bại cũng chỉ nói "đã kết thúc": thông báo hiện cả trên màn hình khóa.
+        var tieuDeKetQua = loTrinh.trang_thai == TrangThaiLoTrinh.hoan_thanh
+            ? "Lộ trình đã hoàn thành"
+            : "Lộ trình đã kết thúc";
         foreach (var nguoi in thanhVien.Where(
             t => t.trang_thai is TrangThaiThanhVien.da_ket_thuc or TrangThaiThanhVien.da_huy
                 && t.hoc_vien_id != loTrinh.nguoi_dong_id))
         {
-            var noiDung = nguoi.trang_thai == TrangThaiThanhVien.da_huy
-                ? $"Lộ trình \"{loTrinh.ten_lo_trinh}\" đã đóng nên lời mời tham gia không còn hiệu lực."
-                : $"Lộ trình \"{loTrinh.ten_lo_trinh}\" đã đóng với kết quả {ketQua}.";
+            var huy = nguoi.trang_thai == TrangThaiThanhVien.da_huy;
+            var tieuDe = huy ? "Lời mời không còn hiệu lực" : tieuDeKetQua;
+            var noiDung = huy
+                ? $"\"{loTrinh.ten_lo_trinh}\" đã đóng nên lời mời tham gia không còn hiệu lực."
+                : $"\"{loTrinh.ten_lo_trinh}\".";
             await GuiAsync(loTrinh, () => Task.FromResult(new TaoThongBaoRequest(
                 nguoi.hoc_vien_id,
                 nameof(LoaiThongBao.cap_nhat_lo_trinh),
-                "Lộ trình đã đóng",
+                tieuDe,
                 noiDung,
                 LoaiDoiTuong,
                 loTrinh.Id,
@@ -112,8 +120,8 @@ public sealed class LoTrinhThongBaoService(
         GuiAsync(loTrinh, async () => new TaoThongBaoRequest(
             loTrinh.pt_id!.Value,
             nameof(LoaiThongBao.check_in),
-            "Check-in mới",
-            $"{await TenAsync(nhatKy.hoc_vien_id)} vừa check-in \"{tenNhiemVu}\" trong lộ trình \"{loTrinh.ten_lo_trinh}\".",
+            $"{await TenAsync(nhatKy.hoc_vien_id)} vừa check-in",
+            $"{tenNhiemVu} · \"{loTrinh.ten_lo_trinh}\". Bấm để xem và duyệt.",
             nameof(LoaiDoiTuongTepTin.nhat_ky_hoat_dong),
             nhatKy.Id,
             $"check_in:{nhatKy.Id}"));
@@ -123,12 +131,14 @@ public sealed class LoTrinhThongBaoService(
         GuiAsync(loTrinh, async () =>
         {
             var duyet = nhatKy.trang_thai == TrangThaiNhatKy.dat;
-            var cach = duyet ? "đã duyệt" : "yêu cầu bổ sung";
+            var pt = await TenAsync(loTrinh.pt_id!.Value);
             return new TaoThongBaoRequest(
                 nhatKy.hoc_vien_id,
                 nameof(LoaiThongBao.danh_gia),
-                duyet ? "Check-in đã được duyệt" : "PT yêu cầu bổ sung check-in",
-                $"{await TenAsync(loTrinh.pt_id!.Value)} {cach} check-in \"{tenNhiemVu}\" trong lộ trình \"{loTrinh.ten_lo_trinh}\".",
+                duyet ? $"{pt} đã duyệt check-in của bạn" : $"{pt} cần bạn bổ sung check-in",
+                duyet
+                    ? $"{tenNhiemVu} · \"{loTrinh.ten_lo_trinh}\"."
+                    : $"{tenNhiemVu} · \"{loTrinh.ten_lo_trinh}\". Bấm để xem {pt} cần gì.",
                 nameof(LoaiDoiTuongTepTin.nhat_ky_hoat_dong),
                 nhatKy.Id,
                 $"danh_gia:{nhatKy.Id}:{nhatKy.phien_ban}");

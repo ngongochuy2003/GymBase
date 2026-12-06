@@ -312,7 +312,7 @@ public sealed partial class LoTrinhTests
     }
 
     private thong_bao[] ThongBaoSua(Guid nguoiNhan) =>
-        ThongBao(nguoiNhan).Where(t => t.tieu_de == "Lộ trình được cập nhật").ToArray();
+        ThongBao(nguoiNhan).Where(t => t.tieu_de!.EndsWith("vừa được cập nhật")).ToArray();
 
     [Fact]
     public async Task Bao_nguoi_dang_tham_gia_mot_lan_moi_ngay_khong_bao_nguoi_chua_nhan_loi()

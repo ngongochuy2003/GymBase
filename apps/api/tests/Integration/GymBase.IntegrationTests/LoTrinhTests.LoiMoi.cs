@@ -165,8 +165,8 @@ public sealed partial class LoTrinhTests
     }
 
     [Theory]
-    [InlineData("tham-gia", "đã tham gia")]
-    [InlineData("tu-choi", "đã từ chối")]
+    [InlineData("tham-gia", "đã tham gia lộ trình")]
+    [InlineData("tu-choi", "đã từ chối lời mời")]
     public async Task Pt_duoc_bao_khi_hoc_vien_tra_loi(string cach, string cauBao)
     {
         var id = await TaoId(_pt, _hocVien, _hocVien2);
@@ -176,7 +176,7 @@ public sealed partial class LoTrinhTests
         var thongBao = Assert.Single(ThongBao(_pt));
         Assert.Equal(LoaiThongBao.cap_nhat_lo_trinh, thongBao.loai_thong_bao);
         Assert.Equal(id, thongBao.doi_tuong_id);
-        Assert.Contains($"Minh Quân {cauBao}", thongBao.noi_dung);
+        Assert.Contains($"Minh Quân {cauBao}", thongBao.tieu_de);
     }
 
     [Fact]
