@@ -32,10 +32,7 @@ export function useSavedPosts() {
     return savedPostsStorage.toggleSavePost(postId);
   }, []);
 
-  const isSaved = useCallback(
-    (postId: string) => savedIds.includes(postId),
-    [savedIds],
-  );
+  const isSaved = useCallback((postId: string) => savedIds.includes(postId), [savedIds]);
 
   return {
     savedIds,

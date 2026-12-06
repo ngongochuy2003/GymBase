@@ -27,10 +27,7 @@ describe('Feed interactions and header divider', () => {
     await render(<ScreenRenderer config={config} />);
 
     const headerContainer = screen.getByTestId('screen-header-container');
-    const flatStyle = Object.assign(
-      {},
-      ...[headerContainer.props.style].flat().filter(Boolean),
-    );
+    const flatStyle = Object.assign({}, ...[headerContainer.props.style].flat().filter(Boolean));
     expect(flatStyle.borderBottomWidth).toBeUndefined();
   });
 
@@ -88,5 +85,28 @@ describe('Feed interactions and header divider', () => {
 
     await fireEvent.press(screen.getByTestId('option-copy-link'));
     expect(onCopyLink).toHaveBeenCalledWith(samplePost);
+  });
+
+  test('PostCard kích hoạt onPressAuthor khi bấm vào tên hoặc avatar tác giả', async () => {
+    const onPressAuthor = jest.fn();
+
+    await render(
+      <PostCard
+        author={samplePost.author}
+        timeLabel={samplePost.timeLabel}
+        content={samplePost.content}
+        actions={[]}
+        onPressAuthor={onPressAuthor}
+      />,
+    );
+
+    await fireEvent.press(screen.getByTestId('post-author-name-pressable'));
+    expect(onPressAuthor).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByTestId('post-author-avatar-pressable'));
+    expect(onPressAuthor).toHaveBeenCalledTimes(2);
+
+    expect(screen.getByText('Minh Lê')).toBeTruthy();
+    expect(screen.getByText('5 phút trước')).toBeTruthy();
   });
 });

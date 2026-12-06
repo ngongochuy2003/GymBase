@@ -99,6 +99,13 @@ export function LoiMoiLoTrinhScreen({ id }: { id?: string }) {
           <Text className="text-sm leading-5">Ảnh cơ thể: {loiMoi.chuKyAnhTuan} tuần một lần</Text>
         </KhungThe>
 
+        <KhungThe icon="shield-check" tieuDe="Phạm vi chia sẻ dữ liệu">
+          <Text className="text-sm leading-5 text-muted-foreground">
+            Khi chấp nhận tham gia, PT sẽ được xem lịch tập, nhật ký bữa ăn, cân nặng và ảnh tiến độ
+            thuộc lộ trình này.
+          </Text>
+        </KhungThe>
+
         {traLoi ? (
           <Text variant="muted" className="text-center text-sm">
             {traLoi === 'tham_gia'

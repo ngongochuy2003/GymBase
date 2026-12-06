@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isVideoUrl } from '@/shared/file';
 import { Icon } from '@/shared/icons';
+import { useThemeColors } from '@/shared/theme/theme';
 import { theme } from '@/shared/theme/tokens';
 import { PostVideoPlayer, RemoteImage } from '@/shared/ui-kit';
 import type { MediaItem } from '../types';
@@ -25,6 +26,8 @@ export interface MediaGridProps {
 
 export function MediaGrid({ items, max = 10, onAdd, onRemove, renderItem }: MediaGridProps) {
   const [previewVideoUri, setPreviewVideoUri] = useState<string | null>(null);
+  const { colors, isDark } = useThemeColors();
+  const tileBg = isDark ? colors.background : theme.colors.surfaceMuted;
 
   return (
     <View style={styles.grid}>
@@ -35,7 +38,7 @@ export function MediaGrid({ items, max = 10, onAdd, onRemove, renderItem }: Medi
         const isVideo = item.type === 'video' || isVideoUrl(item.uri);
 
         return (
-          <View key={item.id} style={styles.tile}>
+          <View key={item.id} style={[styles.tile, { backgroundColor: tileBg }]}>
             {/* Nội dung Media Thumbnail */}
             {isVideo && Platform.OS === 'web' ? (
               // @ts-ignore: React Native Web video element
@@ -100,11 +103,11 @@ export function MediaGrid({ items, max = 10, onAdd, onRemove, renderItem }: Medi
           accessibilityRole="button"
           accessibilityLabel="Thêm ảnh/video"
           onPress={onAdd}
-          style={[styles.tile, styles.add]}
+          style={[styles.tile, styles.add, { backgroundColor: tileBg, borderColor: colors.border }]}
         >
-          <Icon name="add-square" size={32} color={theme.colors.muted} />
-          <Text style={styles.addText}>Thêm ảnh/video</Text>
-          <Text style={styles.addText}>(tối đa {max})</Text>
+          <Icon name="add-square" size={32} color={colors.muted} />
+          <Text style={[styles.addText, { color: colors.muted }]}>Thêm ảnh/video</Text>
+          <Text style={[styles.addText, { color: colors.muted }]}>(tối đa {max})</Text>
         </Pressable>
       ) : null}
 

@@ -40,6 +40,27 @@ public sealed class InMemoryDanhMucRepository : InMemoryBaseRepository<danh_muc>
     public Task<Guid?> DLFindIdByMaAsync(string maDinhDanh, string ma, CancellationToken cancellationToken) =>
         Task.FromResult(Store.All().FirstOrDefault(e => e.ma_dinh_danh == maDinhDanh && e.ma == ma && e.tinh_trang)?.Id);
 
+    public Task<IReadOnlyList<Guid>> DLGetIdVaConDangDungAsync(
+        string maDinhDanh,
+        string ma,
+        CancellationToken cancellationToken)
+    {
+        var chaId = Store.All()
+            .FirstOrDefault(e => e.ma_dinh_danh == maDinhDanh && e.ma == ma && e.tinh_trang)?.Id;
+
+        if (!chaId.HasValue)
+        {
+            return Task.FromResult<IReadOnlyList<Guid>>([]);
+        }
+
+        var conIds = Store.All()
+            .Where(e => e.tinh_trang && e.danh_muc_cap_tren_id == chaId.Value)
+            .Select(e => e.Id)
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<Guid>>([chaId.Value, .. conIds]);
+    }
+
     private static IEnumerable<danh_muc> CreateMockCategories() =>
     [
         CreateMock(1, "muc_tieu_tap_luyen", "tang_co", "Tăng cơ"),

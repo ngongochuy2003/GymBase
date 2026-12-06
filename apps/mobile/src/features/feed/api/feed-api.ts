@@ -68,8 +68,6 @@ export interface BinhLuanCreateDto {
   tuong_tac_cha_id?: string | null;
 }
 
-
-
 export function formatRelativeTimeVi(isoDate: string | null | undefined, now = new Date()): string {
   if (!isoDate) return 'Vừa xong';
   const parsed = new Date(isoDate);
@@ -90,22 +88,37 @@ export function formatRelativeTimeVi(isoDate: string | null | undefined, now = n
   return parsed.toLocaleDateString('vi-VN');
 }
 
+function sanitizeAuthorName(name?: string | null): string {
+  if (!name) return 'Người dùng GymBase';
+  const trimmed = name.trim();
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed);
+  if (isUuid) {
+    return 'Người dùng GymBase';
+  }
+  return trimmed;
+}
+
 export function mapBaiVietDtoToFeedPost(dto: BaiVietDto, now?: Date): FeedPostData {
   const resolvedUrls = (dto.hinh_anh_urls ?? []).map((url) => resolveMediaUrl(url));
   // URL ký đổi mỗi lần nên nhớ thông tin theo đúng URL vừa nhận, để RemoteImage cache theo file_id và vẽ blurhash.
   resolvedUrls.forEach((url, index) => {
     const meta = dto.hinh_anh_meta?.[index];
     if (url && (meta?.file_id || meta?.blurhash)) {
-      ghiNhoThongTinAnh(url, { fileId: meta.file_id ?? undefined, blurhash: meta.blurhash ?? undefined });
+      ghiNhoThongTinAnh(url, {
+        fileId: meta.file_id ?? undefined,
+        blurhash: meta.blurhash ?? undefined,
+      });
     }
   });
   const images = resolvedUrls.filter((url): url is string => Boolean(url));
+  const authorId = dto.tac_gia_id || dto.tac_gia?.id;
 
   return {
     id: dto.id,
-    authorId: dto.tac_gia_id,
+    authorId,
     author: {
-      name: dto.tac_gia?.ten_hien_thi || 'Tài khoản GymBase',
+      id: authorId,
+      name: sanitizeAuthorName(dto.tac_gia?.ten_hien_thi),
       avatarUri: resolveMediaUrl(dto.tac_gia?.anh_dai_dien_url),
     },
     timeLabel: formatRelativeTimeVi(dto.ngay_dang ?? dto.ngay_tao, now),
@@ -143,14 +156,8 @@ export interface FeedRepository {
   reportPost(postId: string, reason: ReportReasonId, description?: string): Promise<void>;
 }
 
-export function createFeedRepository(
-  client: AxiosInstance = getMobClient(),
-): FeedRepository {
-  async function getPaginatedFeed(
-    tab: string,
-    page = 1,
-    pageSize = 10,
-  ): Promise<FeedPageResult> {
+export function createFeedRepository(client: AxiosInstance = getMobClient()): FeedRepository {
+  async function getPaginatedFeed(tab: string, page = 1, pageSize = 10): Promise<FeedPageResult> {
     const response = await client.get<PagingResultDto<BaiVietDto>>('/baiviet/feed', {
       params: { tab, page, page_size: pageSize },
     });
@@ -225,7 +232,10 @@ export function createFeedRepository(
         });
       } catch (error) {
         // TODO(BAO_CAO_BAI_VIET): Bỏ fallback 404/405 khi backend bổ sung endpoint POST /baiviet/{id}/bao-cao.
-        if (isAxiosError(error) && (error.response?.status === 404 || error.response?.status === 405)) {
+        if (
+          isAxiosError(error) &&
+          (error.response?.status === 404 || error.response?.status === 405)
+        ) {
           return;
         }
         throw error;
@@ -235,5 +245,3 @@ export function createFeedRepository(
 }
 
 export const feedRepository = createFeedRepository();
-
-

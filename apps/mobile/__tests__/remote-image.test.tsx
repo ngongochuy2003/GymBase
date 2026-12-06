@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { theme } from '@/shared/theme/tokens';
 import { resolveMediaUrl } from '@/core/config/api-origin';
 import { RemoteImage } from '@/shared/ui-kit/remote-image';
@@ -56,5 +56,36 @@ describe('RemoteImage Component', () => {
     expect(fallback).toBeTruthy();
     const fallbackFlatStyle = Object.assign({}, ...[fallback.props.style].flat().filter(Boolean));
     expect(fallbackFlatStyle.borderRadius).toBe(theme.radius.chip);
+  });
+
+  it('thử tải lại ảnh khi uri thay đổi sau một lần lỗi', async () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { rerender } = await render(
+        <RemoteImage
+          uri="http://localhost:9000/gymbase-files/old.jpg"
+          accessibilityLabel="Ảnh bài viết"
+          style={{ width: 200, height: 200 }}
+        />,
+      );
+
+      await fireEvent(screen.getByLabelText('Ảnh bài viết'), 'error', {
+        nativeEvent: { error: 'Connection refused' },
+      });
+      expect(screen.getByTestId('image-fallback')).toBeTruthy();
+
+      await rerender(
+        <RemoteImage
+          uri="http://192.168.1.10:9000/gymbase-files/new.jpg"
+          accessibilityLabel="Ảnh bài viết"
+          style={{ width: 200, height: 200 }}
+        />,
+      );
+
+      expect(screen.queryByTestId('image-fallback')).toBeNull();
+      expect(screen.getByLabelText('Ảnh bài viết')).toBeTruthy();
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 });

@@ -1,6 +1,8 @@
-﻿using Amazon.S3;
+﻿using System.Collections.Concurrent;
+using Amazon.S3;
 using Amazon.S3.Model;
 using Amazon.S3.Util;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -11,45 +13,79 @@ public sealed class S3FileStorage : IFileStorage
     private readonly IAmazonS3 _s3Client;
     private readonly StorageOptions _options;
     private readonly ILogger<S3FileStorage> _logger;
+    private readonly IHttpContextAccessor? _httpContextAccessor;
     private bool _bucketChecked;
     private readonly SemaphoreSlim _bucketLock = new(1, 1);
-    private readonly Lazy<IAmazonS3> _signer;
+    private readonly ConcurrentDictionary<string, IAmazonS3> _signers = new(StringComparer.OrdinalIgnoreCase);
 
     public string ProviderName => string.Equals(_options.DefaultProvider, "MINIO", StringComparison.OrdinalIgnoreCase) ? "MINIO" : "S3";
 
-    public S3FileStorage(IAmazonS3 s3Client, IOptions<StorageOptions> options, ILogger<S3FileStorage> logger)
+    public S3FileStorage(
+        IAmazonS3 s3Client,
+        IOptions<StorageOptions> options,
+        ILogger<S3FileStorage> logger,
+        IHttpContextAccessor? httpContextAccessor = null)
     {
         _s3Client = s3Client;
         _options = options.Value;
         _logger = logger;
-        _signer = new Lazy<IAmazonS3>(CreateSigner);
+        _httpContextAccessor = httpContextAccessor;
     }
 
     public bool SupportsPresign => true;
 
     /// <summary>
-    /// Client dùng để ký URL. Chữ ký gắn với host, nên khi thiết bị gọi MinIO bằng địa chỉ khác (<c>PublicServiceUrl</c>) thì phải ký bằng
-    /// chính địa chỉ đó; không có thì dùng client thường.
+    /// Xác định địa chỉ MinIO/S3 mà thiết bị gọi trực tiếp: ưu tiên <c>PublicServiceUrl</c>; khi dev local với <c>ServiceUrl</c> là
+    /// <c>localhost</c>/<c>127.0.0.1</c> mà thiết bị gọi API bằng IP LAN hoặc <c>10.0.2.2</c> thì thay host theo request để điện thoại tải/upload được.
     /// </summary>
-    private IAmazonS3 CreateSigner()
+    private string? ResolvePublicEndpoint()
     {
-        if (string.IsNullOrWhiteSpace(_options.PublicServiceUrl))
+        if (!string.IsNullOrWhiteSpace(_options.PublicServiceUrl))
+        {
+            return _options.PublicServiceUrl;
+        }
+
+        if (!string.IsNullOrWhiteSpace(_options.ServiceUrl) && Uri.TryCreate(_options.ServiceUrl, UriKind.Absolute, out var serviceUri)
+            && IsLoopbackHost(serviceUri.Host))
+        {
+            var reqHost = _httpContextAccessor?.HttpContext?.Request.Host.Host;
+            if (!string.IsNullOrWhiteSpace(reqHost) && !IsLoopbackHost(reqHost))
+            {
+                var builder = new UriBuilder(serviceUri) { Host = reqHost };
+                return builder.Uri.GetLeftPart(UriPartial.Authority);
+            }
+        }
+
+        return _options.ServiceUrl;
+    }
+
+    private static bool IsLoopbackHost(string host) =>
+        string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(host, "127.0.0.1", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Client dùng để ký URL. Chữ ký gắn với host, nên khi thiết bị gọi MinIO bằng địa chỉ khác với <c>ServiceUrl</c> thì phải ký bằng
+    /// chính địa chỉ đó; giống nhau thì dùng luôn client thường.
+    /// </summary>
+    private IAmazonS3 GetSigner(string? endpoint)
+    {
+        if (string.IsNullOrWhiteSpace(endpoint) || string.Equals(endpoint, _options.ServiceUrl, StringComparison.OrdinalIgnoreCase))
         {
             return _s3Client;
         }
 
-        var config = new AmazonS3Config { ServiceURL = _options.PublicServiceUrl, ForcePathStyle = _options.ForcePathStyle };
-        return new AmazonS3Client(new Amazon.Runtime.BasicAWSCredentials(_options.AccessKey, _options.SecretKey), config);
+        return _signers.GetOrAdd(endpoint, ep =>
+        {
+            var config = new AmazonS3Config { ServiceURL = ep, ForcePathStyle = _options.ForcePathStyle };
+            return new AmazonS3Client(new Amazon.Runtime.BasicAWSCredentials(_options.AccessKey, _options.SecretKey), config);
+        });
     }
 
     /// <summary>
     /// <c>GetPreSignedUrlRequest</c> mặc định HTTPS dù endpoint là http (MinIO dev), nên phải đặt theo địa chỉ dùng để ký.
     /// </summary>
-    private Protocol GiaoThuc()
-    {
-        var url = string.IsNullOrWhiteSpace(_options.PublicServiceUrl) ? _options.ServiceUrl : _options.PublicServiceUrl;
-        return url != null && url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? Protocol.HTTP : Protocol.HTTPS;
-    }
+    private static Protocol GiaoThuc(string? endpoint) =>
+        endpoint != null && endpoint.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? Protocol.HTTP : Protocol.HTTPS;
 
     public PresignedUpload CreatePresignedUpload(string key, string contentType, long maxBytes, TimeSpan expiry)
     {
@@ -95,21 +131,24 @@ public sealed class S3FileStorage : IFileStorage
     /// <summary>Địa chỉ nhận form POST: path-style <c>{endpoint}/{bucket}</c> khi có endpoint riêng (MinIO), nếu không thì host của bucket trên S3.</summary>
     private string UrlForm()
     {
-        var endpoint = string.IsNullOrWhiteSpace(_options.PublicServiceUrl) ? _options.ServiceUrl : _options.PublicServiceUrl;
+        var endpoint = ResolvePublicEndpoint();
         return string.IsNullOrWhiteSpace(endpoint)
             ? $"https://{_options.BucketName}.s3.{_options.Region}.amazonaws.com/"
             : $"{endpoint.TrimEnd('/')}/{_options.BucketName}";
     }
 
-    public string CreatePresignedGetUrl(string key, TimeSpan expiry) =>
-        _signer.Value.GetPreSignedURL(new GetPreSignedUrlRequest
+    public string CreatePresignedGetUrl(string key, TimeSpan expiry)
+    {
+        var endpoint = ResolvePublicEndpoint();
+        return GetSigner(endpoint).GetPreSignedURL(new GetPreSignedUrlRequest
         {
             BucketName = _options.BucketName,
             Key = key,
             Verb = HttpVerb.GET,
             Expires = DateTime.UtcNow.Add(expiry),
-            Protocol = GiaoThuc(),
+            Protocol = GiaoThuc(endpoint),
         });
+    }
 
     public async Task CopyAsync(string sourceKey, string destinationKey, CancellationToken ct = default)
     {

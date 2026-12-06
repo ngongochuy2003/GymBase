@@ -1,12 +1,5 @@
 import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/shared/icons';
 import { theme } from '@/shared/theme/tokens';
 import type { FeedPostData, ReportReasonId } from '../types';
@@ -56,18 +49,9 @@ export function PostOptionsSheet({
   }
 
   return (
-    <Modal
-      visible={Boolean(post)}
-      transparent
-      animationType="slide"
-      onRequestClose={handleClose}
-    >
+    <Modal visible={Boolean(post)} transparent animationType="slide" onRequestClose={handleClose}>
       <View style={styles.overlay}>
-        <Pressable
-          testID="options-sheet-backdrop"
-          style={styles.backdrop}
-          onPress={handleClose}
-        />
+        <Pressable testID="options-sheet-backdrop" style={styles.backdrop} onPress={handleClose} />
         <View style={styles.sheet}>
           <View style={styles.handleBar} />
 
@@ -116,9 +100,7 @@ export function PostOptionsSheet({
                     size={theme.iconSize.md}
                     color={isSaved ? theme.colors.primary : theme.colors.text}
                   />
-                  <Text style={styles.rowText}>
-                    {isSaved ? 'Bỏ lưu bài viết' : 'Lưu bài viết'}
-                  </Text>
+                  <Text style={styles.rowText}>{isSaved ? 'Bỏ lưu bài viết' : 'Lưu bài viết'}</Text>
                 </Pressable>
                 <View style={styles.rowDivider} />
                 <Pressable
@@ -138,7 +120,11 @@ export function PostOptionsSheet({
                   onPress={() => setStep('more')}
                 >
                   <Text style={[styles.rowText, styles.rowTextFlex]}>Lựa chọn khác</Text>
-                  <Icon name="chevron-right" size={theme.iconSize.sm + 2} color={theme.colors.muted} />
+                  <Icon
+                    name="chevron-right"
+                    size={theme.iconSize.sm + 2}
+                    color={theme.colors.muted}
+                  />
                 </Pressable>
               </View>
             </View>
@@ -155,7 +141,11 @@ export function PostOptionsSheet({
                   hitSlop={8}
                   style={styles.backButton}
                 >
-                  <Icon name="chevron-left" size={theme.iconSize.md + 2} color={theme.colors.text} />
+                  <Icon
+                    name="chevron-left"
+                    size={theme.iconSize.md + 2}
+                    color={theme.colors.text}
+                  />
                 </Pressable>
                 <Text style={styles.subHeaderTitle}>Lựa chọn khác</Text>
                 <View style={styles.backButton} />
@@ -189,7 +179,11 @@ export function PostOptionsSheet({
                   hitSlop={8}
                   style={styles.backButton}
                 >
-                  <Icon name="chevron-left" size={theme.iconSize.md + 2} color={theme.colors.text} />
+                  <Icon
+                    name="chevron-left"
+                    size={theme.iconSize.md + 2}
+                    color={theme.colors.text}
+                  />
                 </Pressable>
                 <Text style={styles.subHeaderTitle}>Báo cáo bài viết</Text>
                 <View style={styles.backButton} />

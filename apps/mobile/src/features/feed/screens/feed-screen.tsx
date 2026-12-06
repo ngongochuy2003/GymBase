@@ -1,14 +1,18 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { type Href, useRouter } from 'expo-router';
+import { getMobClient } from '@/core/api/mobile-client';
 import { useSession } from '@/core/auth/session';
 import { useHeaderActions, useTabNavigation } from '@/shared/navigation';
 import { ScreenRenderer, registerSection, type ScreenConfig } from '@/shared/screen-config';
 import { useToast } from '@/shared/ui-kit';
 import { resolveMediaUrl } from '../api/feed-api';
 import { CommentBottomSheet } from '../components/comment-bottom-sheet';
+import { KienThucSection } from '../components/kien-thuc-section';
 import { PostList } from '../components/post-list';
 import { PostOptionsSheet } from '../components/post-options-sheet';
+import { TapLuyenSection } from '../components/tap-luyen-section';
 import { feedFilters, postActionTemplates } from '../config/feed-config';
 import { feedTabs } from '../config/tabs';
 import {
@@ -22,6 +26,8 @@ import type { FeedPostData, ReportReasonId } from '../types';
 import { copyPostLink } from '../utils/post-actions';
 
 registerSection('postList', PostList);
+registerSection('tapLuyen', TapLuyenSection);
+registerSection('kienThuc', KienThucSection);
 
 export function FeedScreen() {
   const router = useRouter();
@@ -219,63 +225,119 @@ export function FeedScreen() {
     [router],
   );
 
-  const avatarUri = useMemo(() => {
-    if (user) {
-      const userPost = posts.find((p) => p.author.name === user.ho_ten);
-      if (userPost?.author.avatarUri) {
-        return userPost.author.avatarUri;
-      }
-    }
-    if (
-      user?.email?.toLowerCase().includes('tuanminh30042005') ||
-      user?.id === '01a1d5ef-6706-74df-bfc8-0f150d22cad2'
-    ) {
-      return resolveMediaUrl('/api/v1/mob/files/f7c8dabf-aa78-45af-833c-6884551708e1/content');
-    }
-    return undefined;
+  const handleOpenAuthorProfile = useCallback(
+    (post: FeedPostData) => {
+      const authorId = post.authorId ?? post.author.id;
+      if (!authorId) return;
+      router.push({
+        pathname: '/(protected)/ho-so',
+        params: { taiKhoanId: authorId },
+      });
+    },
+    [router],
+  );
+
+  const cachedAvatarUri = useMemo(() => {
+    if (!user) return undefined;
+    const userPost = posts.find(
+      (p) =>
+        p.author.avatarUri &&
+        ((p.authorId && p.authorId === user.id) || p.author.name === user.ho_ten),
+    );
+    return userPost?.author.avatarUri;
   }, [posts, user]);
+
+  const isMinhLeFallback = Boolean(
+    !cachedAvatarUri &&
+    (user?.email?.toLowerCase().includes('tuanminh30042005') ||
+      user?.id === '01a1d5ef-6706-74df-bfc8-0f150d22cad2'),
+  );
+
+  const { data: fetchedAvatarUrl } = useQuery({
+    queryKey: ['user-avatar-url', user?.id],
+    enabled: isMinhLeFallback,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data } = await getMobClient().get<{ url?: string }>(
+        '/files/f7c8dabf-aa78-45af-833c-6884551708e1/url',
+      );
+      return resolveMediaUrl(data?.url);
+    },
+  });
+
+  const avatarUri = cachedAvatarUri ?? fetchedAvatarUrl;
 
   const isLoading = feed.isPending || (feed.isFetching && !feed.isFetchingNextPage);
 
-  const config = useMemo<ScreenConfig>(
-    () => ({
+  const handleFilterChange = useCallback(
+    (nextId: string) => {
+      if (nextId === 'find-pt') {
+        router.push('/tim-pt' as unknown as Href);
+        return;
+      }
+      setActiveFilter(nextId);
+    },
+    [router],
+  );
+
+  const config = useMemo<ScreenConfig>(() => {
+    const laTabKhamPha = activeFilter === 'workout' || activeFilter === 'knowledge';
+    return {
       id: 'feed',
-      scrollable: false, // Dùng FlatList ảo hóa trong PostList làm scroll view chính
+      scrollable: laTabKhamPha, // Dùng FlatList ảo hóa trong PostList cho Dành cho bạn; ScrollView cho Tập luyện / Kiến thức
       header: {
         ...headerActions,
       },
-      sections: [
-        {
-          id: 'posts',
-          type: 'postList',
-          props: {
-            posts: postsWithSaved,
-            actionTemplates: postActionTemplates,
-            onActionPress: handleActionPress,
-            filterChipsProps: {
-              items: feedFilters,
-              activeId: activeFilter,
-              onChange: setActiveFilter,
+      sections: laTabKhamPha
+        ? [
+            {
+              id: 'filters',
+              type: 'filterChips',
+              props: {
+                items: feedFilters,
+                activeId: activeFilter,
+                onChange: handleFilterChange,
+              },
             },
-            onEndReached: handleEndReached,
-            hasNextPage: feed.hasNextPage,
-            isFetchingNextPage: feed.isFetchingNextPage,
-            onRefresh: handleRefresh,
-            refreshing: feed.isRefetching,
-            isLoading,
-            isError: feed.isError,
-            onRetry: handleRetry,
-            onPostPress: handleOpenPostDetail,
-            onImagePress: (post: FeedPostData) => handleOpenPostDetail(post),
-            onMorePress: (post: FeedPostData) => setOptionsPost(post),
-            onDeletePress: handleDeletePress,
-          },
-        },
-      ],
+            {
+              id: activeFilter,
+              type: activeFilter === 'workout' ? 'tapLuyen' : 'kienThuc',
+              props: {},
+            },
+          ]
+        : [
+            {
+              id: 'posts',
+              type: 'postList',
+              props: {
+                posts: postsWithSaved,
+                actionTemplates: postActionTemplates,
+                onActionPress: handleActionPress,
+                filterChipsProps: {
+                  items: feedFilters,
+                  activeId: activeFilter,
+                  onChange: handleFilterChange,
+                },
+                onEndReached: handleEndReached,
+                hasNextPage: feed.hasNextPage,
+                isFetchingNextPage: feed.isFetchingNextPage,
+                onRefresh: handleRefresh,
+                refreshing: feed.isRefetching,
+                isLoading,
+                isError: feed.isError,
+                onRetry: handleRetry,
+                onPostPress: handleOpenPostDetail,
+                onImagePress: (post: FeedPostData) => handleOpenPostDetail(post),
+                onMorePress: (post: FeedPostData) => setOptionsPost(post),
+                onDeletePress: handleDeletePress,
+                onAuthorPress: handleOpenAuthorProfile,
+              },
+            },
+          ],
       bottomTabs: feedTabs,
       activeTabId: 'home',
-    }),
-    [
+    };
+  }, [
       activeFilter,
       feed.hasNextPage,
       feed.isError,
@@ -284,6 +346,8 @@ export function FeedScreen() {
       handleActionPress,
       handleDeletePress,
       handleEndReached,
+      handleFilterChange,
+      handleOpenAuthorProfile,
       handleOpenPostDetail,
       handleRefresh,
       handleRetry,

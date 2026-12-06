@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../icons';
+import { useThemeColors } from '../theme/theme';
 import { theme } from '../theme/tokens';
 
 export interface TabItem {
@@ -27,11 +28,13 @@ export interface BottomTabBarProps {
 export function BottomTabBar({ tabs, activeId, onChange, renderIcon }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const bottomInset = insets.bottom;
+  const { colors } = useThemeColors();
 
   return (
     <View
       style={[
         styles.bar,
+        { backgroundColor: colors.surface },
         bottomInset > 0 && {
           paddingBottom: 8 + bottomInset,
           height: 64 + bottomInset,
@@ -42,10 +45,10 @@ export function BottomTabBar({ tabs, activeId, onChange, renderIcon }: BottomTab
       {tabs.map((tab) => {
         const active = tab.id === activeId;
         const color = tab.isCenter
-          ? theme.colors.onPrimary
+          ? colors.onPrimary
           : active
-            ? theme.colors.primary
-            : theme.colors.muted;
+            ? colors.primary
+            : colors.muted;
         const iconName = active && tab.activeIcon ? tab.activeIcon : tab.icon;
         return (
           <Pressable

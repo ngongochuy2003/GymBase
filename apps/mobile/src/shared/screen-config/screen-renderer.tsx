@@ -1,6 +1,7 @@
 import { Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/tokens';
+import { useThemeColors } from '../theme/theme';
 import { AppHeader, BottomTabBar, SubHeader } from '../ui-kit';
 import { CollapsibleHeaderContext } from './collapsible-header-context';
 import { getSection } from './section-registry';
@@ -10,6 +11,7 @@ import { useCollapsibleHeader } from './use-collapsible-header';
 /** Dựng một màn hình từ `ScreenConfig`: header, thanh phụ, các section theo registry, tab bar. */
 export function ScreenRenderer({ config, onTabPress, overlay }: ScreenRendererProps) {
   const insets = useSafeAreaInsets();
+  const { colors } = useThemeColors();
   const visibleSections = config.sections.filter((section) => section.visible !== false);
   const hasHeader = Boolean(config.header || config.subHeader);
   const isCollapsible = config.collapsibleHeader !== false && hasHeader;
@@ -29,7 +31,7 @@ export function ScreenRenderer({ config, onTabPress, overlay }: ScreenRendererPr
   });
 
   return (
-    <SafeAreaView style={styles.root} edges={['left', 'right']}>
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['left', 'right']}>
       <View style={styles.container}>
         {hasHeader ? (
           <Animated.View
@@ -38,7 +40,7 @@ export function ScreenRenderer({ config, onTabPress, overlay }: ScreenRendererPr
             pointerEvents={isHeaderVisible ? 'auto' : 'none'}
             style={[
               styles.top,
-              { paddingTop: insets.top },
+              { paddingTop: insets.top, backgroundColor: colors.background },
               isCollapsible && [
                 styles.collapsibleTop,
                 {
@@ -89,8 +91,12 @@ export function ScreenRenderer({ config, onTabPress, overlay }: ScreenRendererPr
               const Component = getSection(section.type);
               if (!Component) {
                 return (
-                  <View key={section.id} accessibilityRole="alert" style={styles.unknown}>
-                    <Text style={styles.unknownText}>
+                  <View
+                    key={section.id}
+                    accessibilityRole="alert"
+                    style={[styles.unknown, { borderColor: colors.muted }]}
+                  >
+                    <Text style={[styles.unknownText, { color: colors.muted }]}>
                       {`Section chưa đăng ký: "${section.type}" (${section.id})`}
                     </Text>
                   </View>

@@ -40,4 +40,23 @@ public sealed class DanhMucRepository(AppDbContext db) : BaseRepository<danh_muc
         Set.Where(e => e.ma_dinh_danh == maDinhDanh && e.ma == ma && e.tinh_trang)
             .Select(e => (Guid?)e.Id)
             .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> DLGetIdVaConDangDungAsync(
+        string maDinhDanh,
+        string ma,
+        CancellationToken cancellationToken)
+    {
+        var chaId = await DLFindIdByMaAsync(maDinhDanh, ma, cancellationToken);
+        if (!chaId.HasValue)
+        {
+            return [];
+        }
+
+        var conIds = await Set.AsNoTracking()
+            .Where(e => e.tinh_trang && e.danh_muc_cap_tren_id == chaId.Value)
+            .Select(e => e.Id)
+            .ToListAsync(cancellationToken);
+
+        return [chaId.Value, .. conIds];
+    }
 }

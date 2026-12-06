@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Icon } from '@/shared/icons';
 import { isVideoUrl } from '@/shared/file';
+import { useThemeColors } from '@/shared/theme/theme';
 import { theme } from '@/shared/theme/tokens';
 import { resolveMediaUrl } from '@/core/config/api-origin';
 import { RemoteImage, Surface } from '@/shared/ui-kit';
@@ -83,10 +84,7 @@ export function PostImage({ uri }: PostImageProps) {
   return (
     <View
       testID="post-image-container"
-      style={[
-        styles.imageContainer,
-        { aspectRatio: aspectRatio ?? DEFAULT_POST_ASPECT_RATIO },
-      ]}
+      style={[styles.imageContainer, { aspectRatio: aspectRatio ?? DEFAULT_POST_ASPECT_RATIO }]}
     >
       <RemoteImage
         uri={uri}
@@ -337,7 +335,7 @@ export interface PostCardAction {
 }
 
 export interface PostCardProps {
-  author: { name: string; avatarUri?: string };
+  author: { id?: string; name: string; avatarUri?: string };
   timeLabel: string;
   content: string;
   imageUri?: string;
@@ -355,6 +353,8 @@ export interface PostCardProps {
   onPressContent?(): void;
   /** Bấm vào ảnh bài viết */
   onPressImage?(index: number): void;
+  /** Bấm vào tên hoặc avatar tác giả để xem hồ sơ */
+  onPressAuthor?(): void;
   /** Bố cục ảnh: 'carousel' (vuốt ngang theo mockup), 'grid' (lưới chia ô), 'stack' (xếp dọc). Mặc định 'carousel'. */
   imageLayout?: 'carousel' | 'grid' | 'stack';
   /** Có hiển thị badge dấu cộng trên avatar không (mặc định: true). */
@@ -367,6 +367,7 @@ function formatCount(value: number): string {
 }
 
 function DefaultAction({ action }: { action: PostCardAction }) {
+  const { colors } = useThemeColors();
   const isLike = action.id === 'like';
   const isSave = action.id === 'save';
   const name = action.active && action.activeIcon ? action.activeIcon : action.icon;
@@ -374,9 +375,9 @@ function DefaultAction({ action }: { action: PostCardAction }) {
     ? isLike
       ? theme.colors.like
       : isSave
-      ? theme.colors.primary
-      : theme.colors.text
-    : theme.colors.text;
+        ? colors.primary
+        : colors.text
+    : colors.text;
   return (
     <Pressable
       testID={`post-action-${action.id}`}
@@ -392,6 +393,7 @@ function DefaultAction({ action }: { action: PostCardAction }) {
         <Text
           style={[
             styles.count,
+            { color: colors.text },
             action.active && isLike ? { color: theme.colors.like } : undefined,
           ]}
         >
@@ -416,10 +418,12 @@ export const PostCard = memo(function PostCard({
   maxContentLength = 100,
   onPressContent,
   onPressImage,
+  onPressAuthor,
   imageLayout = 'carousel',
   showAvatarBadge = true,
   onAvatarBadgePress,
 }: PostCardProps) {
+  const { colors } = useThemeColors();
   const images = useMemo(() => {
     if (imageUris && imageUris.length > 0) {
       return imageUris.filter(Boolean);
@@ -437,9 +441,7 @@ export const PostCard = memo(function PostCard({
   );
 
   const shouldTruncate = Boolean(truncateContent && content && content.length > maxContentLength);
-  const displayContent = shouldTruncate
-    ? content.slice(0, maxContentLength).trimEnd()
-    : content;
+  const displayContent = shouldTruncate ? content.slice(0, maxContentLength).trimEnd() : content;
 
   const handleMediaPress = useCallback(
     (index: number) => {
@@ -453,12 +455,22 @@ export const PostCard = memo(function PostCard({
   );
 
   return (
-    <Surface style={styles.card}>
+    <Surface
+      style={[styles.card, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}
+    >
       <View style={styles.cardRow}>
         {/* Cột trái: Avatar tròn + Badge dấu cộng + */}
         <View style={styles.avatarColumn}>
           <View style={styles.avatarWrapper}>
-            <RemoteImage uri={author.avatarUri} circle style={styles.avatar} />
+            <Pressable
+              testID="post-author-avatar-pressable"
+              accessibilityRole="button"
+              accessibilityLabel={`Hồ sơ ${author.name}`}
+              onPress={onPressAuthor}
+              disabled={!onPressAuthor}
+            >
+              <RemoteImage uri={author.avatarUri} circle style={styles.avatar} />
+            </Pressable>
             {showAvatarBadge ? (
               <Pressable
                 testID="avatar-plus-badge"
@@ -466,9 +478,12 @@ export const PostCard = memo(function PostCard({
                 accessibilityLabel="Theo dõi tác giả"
                 onPress={onAvatarBadgePress}
                 hitSlop={4}
-                style={styles.avatarBadge}
+                style={[
+                  styles.avatarBadge,
+                  { backgroundColor: colors.text, borderColor: colors.surface },
+                ]}
               >
-                <Icon name="plus" size={9} color="#FFFFFF" />
+                <Icon name="plus" size={9} color={colors.surface} />
               </Pressable>
             ) : null}
           </View>
@@ -476,11 +491,20 @@ export const PostCard = memo(function PostCard({
 
         {/* Cột phải: Toàn bộ nội dung bài viết theo thiết kế */}
         <View style={styles.contentColumn}>
-          {/* 1. Header: Tên tác giả + Thời gian đăng + Nút tùy chọn (...) */}
+          {/* 1. Header: Tên tác giả + Thời gian đăng (bên phải tên) + Nút tùy chọn (...) */}
           <View style={styles.authorRow}>
             <View style={styles.authorMeta}>
-              <Text style={styles.name}>{author.name}</Text>
-              <Text style={styles.time}>{timeLabel}</Text>
+              <Pressable
+                testID="post-author-name-pressable"
+                accessibilityRole="button"
+                accessibilityLabel={`Hồ sơ ${author.name}`}
+                onPress={onPressAuthor}
+                disabled={!onPressAuthor}
+                hitSlop={4}
+              >
+                <Text style={[styles.name, { color: colors.text }]}>{author.name}</Text>
+              </Pressable>
+              <Text style={[styles.time, { color: colors.muted }]}>{timeLabel}</Text>
             </View>
             <View style={styles.headActions}>
               <Pressable
@@ -491,7 +515,7 @@ export const PostCard = memo(function PostCard({
                 hitSlop={8}
                 style={styles.moreButton}
               >
-                <Icon name="more" size={theme.iconSize.sm + 2} color={theme.colors.muted} />
+                <Icon name="more" size={theme.iconSize.sm + 2} color={colors.muted} />
               </Pressable>
               {onDeletePress ? (
                 <Pressable
@@ -502,7 +526,7 @@ export const PostCard = memo(function PostCard({
                   hitSlop={8}
                   style={styles.moreButton}
                 >
-                  <Icon name="close" size={theme.iconSize.sm + 2} color={theme.colors.muted} />
+                  <Icon name="close" size={theme.iconSize.sm + 2} color={colors.muted} />
                 </Pressable>
               ) : null}
             </View>
@@ -518,10 +542,13 @@ export const PostCard = memo(function PostCard({
               disabled={!onPressContent}
               style={styles.contentWrapper}
             >
-              <Text style={styles.content}>
+              <Text style={[styles.content, { color: colors.text }]}>
                 {displayContent}
                 {shouldTruncate ? (
-                  <Text testID="post-read-more" style={styles.readMoreText}>
+                  <Text
+                    testID="post-read-more"
+                    style={[styles.readMoreText, { color: colors.muted }]}
+                  >
                     ...đọc thêm
                   </Text>
                 ) : null}
@@ -655,7 +682,7 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
   },
   time: {
-    fontSize: 13,
+    fontSize: 12,
     color: theme.colors.muted,
   },
   moreButton: {

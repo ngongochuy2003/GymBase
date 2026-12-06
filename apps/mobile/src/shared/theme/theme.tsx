@@ -27,3 +27,15 @@ export function useTheme() {
   if (!theme) throw new Error('useTheme requires ThemeProvider');
   return theme;
 }
+
+/**
+ * Phiên bản an toàn cho các component có thể được render độc lập trong test (không bọc ThemeProvider).
+ * Luôn đồng bộ với chế độ sáng/tối của máy qua NativeWind.
+ */
+export function useThemeColors(): { colors: Colors; isDark: boolean } {
+  const theme = useContext(Context);
+  const { colorScheme } = useColorScheme();
+  if (theme) return { colors: theme.colors, isDark: theme.isDark };
+  const isDark = colorScheme === 'dark';
+  return { colors: isDark ? palette.dark : palette.light, isDark };
+}

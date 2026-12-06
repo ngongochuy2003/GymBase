@@ -120,6 +120,33 @@ function hanhDongThuNho(size?: { width: number; height: number }) {
   return size.width >= size.height ? [{ resize: { width: max } }] : [{ resize: { height: max } }];
 }
 
+const MIME_BY_EXT: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.heic': 'image/heic',
+  '.heif': 'image/heif',
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.pdf': 'application/pdf',
+};
+
+function inferMimeFromUriOrName(uriOrName: string, fallback: string): string {
+  const clean = (uriOrName.split('?')[0] ?? '').split('#')[0] ?? '';
+  const dot = clean.lastIndexOf('.');
+  if (dot >= 0) {
+    const ext = clean.slice(dot).toLowerCase();
+    if (MIME_BY_EXT[ext]) return MIME_BY_EXT[ext];
+  }
+  return fallback;
+}
+
+function replaceExt(fileName: string, newExt: string): string {
+  const dot = fileName.lastIndexOf('.');
+  return dot > 0 ? `${fileName.slice(0, dot)}${newExt}` : `${fileName}${newExt}`;
+}
+
 /**
  * 1. Nén và chuẩn hóa ảnh phía Mobile bằng expo-image-manipulator.
  * - Cạnh dài tối đa `CANH_DAI_ANH_TOI_DA_PX` (1600px), giữ nguyên tỷ lệ; ảnh nhỏ hơn thì không phóng to.
@@ -158,7 +185,7 @@ export async function compressImageOnDevice(
   return {
     uri,
     sizeBytes: 200 * 1024,
-    contentType: 'image/jpeg',
+    contentType: inferMimeFromUriOrName(uri, 'image/jpeg'),
   };
 }
 
@@ -219,12 +246,17 @@ async function prepareFile(
   let isVideo =
     !isDocument && (isVideoUrl(localUri) || Boolean(options?.contentType?.startsWith('video/')));
   let type =
-    options?.contentType || (isDocument ? 'application/pdf' : isVideo ? 'video/mp4' : 'image/jpeg');
+    options?.contentType ||
+    (isDocument
+      ? 'application/pdf'
+      : isVideo
+        ? inferMimeFromUriOrName(localUri, 'video/mp4')
+        : inferMimeFromUriOrName(localUri, 'image/jpeg'));
   let blob: Blob | undefined;
   let sizeBytes = options?.sizeBytes ?? 0;
 
-  // Web (blob: URL): đọc MIME và dung lượng trực tiếp từ Blob.
-  if (typeof fetch !== 'undefined' && localUri.startsWith('blob:')) {
+  // Web (blob: hoặc data: URL): đọc MIME và dung lượng trực tiếp từ Blob.
+  if (typeof fetch !== 'undefined' && (localUri.startsWith('blob:') || localUri.startsWith('data:'))) {
     try {
       const response = await fetch(localUri);
       blob = await response.blob();
@@ -239,9 +271,10 @@ async function prepareFile(
   }
 
   let uri = localUri;
+  const isInlineUri = localUri.startsWith('blob:') || localUri.startsWith('data:');
   let name =
     options?.fileName ||
-    localUri.split('/').pop() ||
+    (!isInlineUri ? localUri.split('/').pop() : undefined) ||
     (isDocument
       ? `tai-lieu_${Date.now()}.pdf`
       : isVideo
@@ -251,17 +284,44 @@ async function prepareFile(
   if (isDocument) {
     // Giữ nguyên tệp gốc.
   } else if (!isVideo) {
+    const origType = type;
+    const origSize = sizeBytes;
+    const origBlob = blob;
     try {
       // Nén ảnh giữ độ nét cao bằng expo-image-manipulator (cạnh dài 1600px, JPEG 0.9, bỏ EXIF).
       const compressed = await compressImageOnDevice(localUri);
       uri = compressed.uri;
       type = compressed.contentType;
-      name = compressed.uri.split('/').pop() || `upload_${Date.now()}.jpg`;
       sizeBytes = compressed.sizeBytes;
       blob = undefined;
+
+      // Trên Web, kết quả nén thường là data: hoặc blob: URL; cần đọc lại thành Blob để FormData gửi đúng dữ liệu nhị phân.
+      if (typeof fetch !== 'undefined' && (uri.startsWith('blob:') || uri.startsWith('data:'))) {
+        try {
+          const response = await fetch(uri);
+          blob = await response.blob();
+          if (blob.type) type = blob.type;
+          sizeBytes = blob.size;
+        } catch {
+          // Không đọc được Blob từ URI đã nén: giữ nguyên tệp gốc để không gửi object rỗng lên storage.
+          uri = localUri;
+          type = origType;
+          sizeBytes = origSize;
+          blob = origBlob;
+        }
+      }
+
+      if (uri.startsWith('blob:') || uri.startsWith('data:')) {
+        name = options?.fileName ? replaceExt(options.fileName, '.jpg') : `upload_${Date.now()}.jpg`;
+      } else {
+        name = uri.split('/').pop() || `upload_${Date.now()}.jpg`;
+      }
     } catch {
       // Không nén được (ảnh đặc biệt): gửi nguyên bản.
       uri = localUri;
+      type = origType;
+      sizeBytes = origSize;
+      blob = origBlob;
     }
   } else {
     // Video: chỉ định đúng MIME. Trên điện thoại có thư viện nén thì nén các video lớn (hoặc chưa biết dung lượng) xuống
@@ -302,6 +362,8 @@ async function postForm(target: UploadTarget, file: PreparedFile, options?: Uplo
   // Trường file phải đặt cuối cùng. Trên điện thoại FormData của React Native nhận { uri, type, name } để phần native tự đọc tệp.
   if (file.blob) {
     form.append(target.file_field, file.blob, file.name);
+  } else if (Platform.OS === 'web') {
+    throw new UploadError('Không đọc được dữ liệu tệp trên trình duyệt. Vui lòng chọn lại tệp.', 400, 'FILE_READ_FAILED');
   } else {
     // @ts-expect-error React Native cho phép phần tệp dạng { uri, type, name }.
     form.append(target.file_field, { uri: file.uri, type: file.type, name: file.name });

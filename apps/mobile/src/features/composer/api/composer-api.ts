@@ -81,7 +81,7 @@ export function createComposerRepository(
           }
           const isVideo = item.type === 'video' || isVideoUrl(uri);
           const uploaded = await uploadMultipartFile(uri, 'post', {
-            contentType: isVideo ? (item.mimeType || 'video/mp4') : undefined,
+            contentType: isVideo ? (item.mimeType || 'video/mp4') : item.mimeType,
             // Video giữ nguyên bản gốc nên dung lượng bộ chọn báo là dung lượng gửi đi; ảnh được nén lại rồi đo lại.
             sizeBytes: isVideo ? item.sizeBytes : undefined,
           });

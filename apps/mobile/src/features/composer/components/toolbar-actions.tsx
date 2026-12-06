@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/shared/icons';
+import { useThemeColors } from '@/shared/theme/theme';
 import { theme } from '@/shared/theme/tokens';
 
 export interface ToolbarAction {
@@ -17,11 +18,12 @@ export interface ToolbarActionsProps {
 
 /** Thanh công cụ ngang, các mục ngăn cách bằng vạch dọc. */
 export function ToolbarActions({ actions, renderItem }: ToolbarActionsProps) {
+  const { colors } = useThemeColors();
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, { borderTopColor: colors.border }]}>
       {actions.map((action, index) => (
         <View key={action.id} style={styles.cell}>
-          {index > 0 ? <View style={styles.divider} /> : null}
+          {index > 0 ? <View style={[styles.divider, { backgroundColor: colors.border }]} /> : null}
           {renderItem ? (
             renderItem(action)
           ) : (
@@ -31,8 +33,8 @@ export function ToolbarActions({ actions, renderItem }: ToolbarActionsProps) {
               onPress={action.onPress}
               style={styles.item}
             >
-              <Icon name={action.icon} size={theme.iconSize.md} />
-              <Text style={styles.label}>{action.label}</Text>
+              <Icon name={action.icon} size={theme.iconSize.md} color={colors.text} />
+              <Text style={[styles.label, { color: colors.text }]}>{action.label}</Text>
             </Pressable>
           )}
         </View>

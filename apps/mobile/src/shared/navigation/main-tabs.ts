@@ -9,7 +9,7 @@ export const MAIN_TABS: Record<string, TabItem> = {
   route: { id: 'route', label: 'Lộ trình', icon: 'route', href: '/route' },
   discover: { id: 'discover', label: 'Khám phá', icon: 'compass' },
   compose: { id: 'compose', label: 'Đăng bài', icon: 'plus', isCenter: true, href: '/compose' },
-  messages: { id: 'messages', label: 'Tin nhắn', icon: 'message' },
+  messages: { id: 'messages', label: 'Tin nhắn', icon: 'message', href: '/tin-nhan' },
   profile: { id: 'profile', label: 'Cá nhân', icon: 'user', href: '/profile' },
 };
 

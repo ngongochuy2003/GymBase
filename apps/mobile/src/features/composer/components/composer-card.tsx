@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Icon } from '@/shared/icons';
+import { useThemeColors } from '@/shared/theme/theme';
 import { theme } from '@/shared/theme/tokens';
 import { RemoteImage, Surface } from '@/shared/ui-kit';
 import type { MediaItem } from '../types';
@@ -35,21 +36,22 @@ export function ComposerCard({
   toolbarActions,
   renderMediaItem,
 }: ComposerCardProps) {
+  const { colors } = useThemeColors();
   return (
     <Surface>
       <View style={styles.head}>
         <RemoteImage uri={author.avatarUri} circle style={styles.avatar} />
         <View style={{ gap: 2 }}>
-          <Text style={styles.name}>{author.name}</Text>
+          <Text style={[styles.name, { color: colors.text }]}>{author.name}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Quyền xem: ${visibility.label}`}
             onPress={onVisibilityPress}
             style={styles.visibility}
           >
-            <Icon name={visibility.icon} size={theme.iconSize.sm} color={theme.colors.muted} />
-            <Text style={styles.visibilityText}>{visibility.label}</Text>
-            <Icon name="chevron-down" size={theme.iconSize.sm} color={theme.colors.muted} />
+            <Icon name={visibility.icon} size={theme.iconSize.sm} color={colors.muted} />
+            <Text style={[styles.visibilityText, { color: colors.muted }]}>{visibility.label}</Text>
+            <Icon name="chevron-down" size={theme.iconSize.sm} color={colors.muted} />
           </Pressable>
         </View>
       </View>
@@ -57,10 +59,10 @@ export function ComposerCard({
         accessibilityLabel="Nội dung bài viết"
         multiline
         placeholder={placeholder}
-        placeholderTextColor={theme.colors.muted}
+        placeholderTextColor={colors.muted}
         value={text}
         onChangeText={onTextChange}
-        style={styles.input}
+        style={[styles.input, { color: colors.text }]}
       />
       <MediaGrid
         items={media}

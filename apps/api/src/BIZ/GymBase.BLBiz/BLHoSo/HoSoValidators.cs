@@ -44,6 +44,22 @@ public sealed class HoSoLuuValidator : AppValidator<HoSoLuuDto>
             .When(x => x.gioi_tinh is not null)
             .OverridePropertyName(nameof(HoSoLuuDto.gioi_tinh));
 
+        RuleFor(x => x.ten_nguoi_dung!)
+            .Must(v => v.Trim().Length is >= 3 and <= 30 && v.Trim().All(c => char.IsLetterOrDigit(c) || c == '.' || c == '_'))
+            .WithMessage("Tên người dùng từ 3–30 ký tự, chỉ gồm chữ, số, dấu chấm và gạch dưới.")
+            .When(x => !string.IsNullOrWhiteSpace(x.ten_nguoi_dung))
+            .OverridePropertyName(nameof(HoSoLuuDto.ten_nguoi_dung));
+
+        RuleFor(x => x.hinh_thuc_huan_luyen!)
+            .Must(v => DocHinhThucHuanLuyen(v) is not null).WithMessage("Hình thức huấn luyện không hợp lệ.")
+            .When(x => x.hinh_thuc_huan_luyen is not null)
+            .OverridePropertyName(nameof(HoSoLuuDto.hinh_thuc_huan_luyen));
+
+        RuleFor(x => x.che_do_hien_thi!)
+            .Must(v => DocCheDoHienThi(v) is not null).WithMessage("Chế độ hiển thị không hợp lệ.")
+            .When(x => x.che_do_hien_thi is not null)
+            .OverridePropertyName(nameof(HoSoLuuDto.che_do_hien_thi));
+
         When(x => DocLoaiNguoiDung(x.loai_nguoi_dung) is not null, () =>
         {
             KhoiHocVien();
@@ -122,6 +138,16 @@ public sealed class HoSoLuuValidator : AppValidator<HoSoLuuDto>
     public static bool LaHocVien(HoSoLuuDto dto) => DocLoaiNguoiDung(dto.loai_nguoi_dung) is LoaiNguoiDung.hoc_vien or LoaiNguoiDung.ca_hai;
 
     public static bool LaPt(HoSoLuuDto dto) => DocLoaiNguoiDung(dto.loai_nguoi_dung) is LoaiNguoiDung.pt or LoaiNguoiDung.ca_hai;
+
+    public static HinhThucHuanLuyen? DocHinhThucHuanLuyen(string? giaTri) =>
+        Enum.TryParse<HinhThucHuanLuyen>(giaTri, ignoreCase: false, out var ketQua) && Enum.IsDefined(ketQua)
+            ? ketQua
+            : null;
+
+    public static CheDoHienThi? DocCheDoHienThi(string? giaTri) =>
+        Enum.TryParse<CheDoHienThi>(giaTri, ignoreCase: false, out var ketQua) && Enum.IsDefined(ketQua)
+            ? ketQua
+            : null;
 
     /// <summary>Cắt khoảng trắng, bỏ mục rỗng và mục trùng; giữ thứ tự.</summary>
     public static List<string> ChuanHoaChuyenMon(IEnumerable<string>? chuyenMon) =>
