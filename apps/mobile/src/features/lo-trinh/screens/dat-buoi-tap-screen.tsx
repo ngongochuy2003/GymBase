@@ -10,6 +10,7 @@ import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import { DauManCheckIn } from '../components/check-in-bua-an';
 import { ChonGio } from '../components/form/chon-gio';
+import { ThanhXong } from '../components/form/thanh-xong';
 import { KhungThe } from '../components/khung-the';
 import { datLichTap, layBanNhap, useBanNhapLoTrinh } from '../data/ban-nhap-lo-trinh-store';
 import { layMotAnh } from '../hooks/use-chon-mot-anh';
@@ -351,30 +352,17 @@ export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string })
                 <Text>Thêm bài tập</Text>
               </Button>
             </KhungThe>
-
-            <Button
-              variant="outline"
-              shape="pill"
-              accessibilityLabel="Xóa buổi tập"
-              onPress={xoaBuoi}
-            >
-              <Text className="text-destructive">Xóa buổi tập</Text>
-            </Button>
           </ScrollView>
 
-          <View
-            className="border-t border-border bg-background px-4 pt-3"
-            style={{ paddingBottom: 12 + insets.bottom }}
-          >
-            <Button
-              shape="pill"
-              accessibilityLabel="Xong"
-              onPress={() => router.back()}
-              className="min-h-[56px]"
-            >
-              <Text>Xong</Text>
-            </Button>
-          </View>
+          <ThanhXong
+            nhanXoa="Xóa buổi tập"
+            cauHoi="Xóa buổi tập này?"
+            hauQua={`Buổi “${buoi.ten.trim() || 'chưa đặt tên'}” và ${baiTap.length} bài tập trong đó sẽ bị xóa.${
+              soTuan === 1 && !suaId ? ' Các tuần đang theo Tuần 1 cũng mất buổi này.' : ''
+            }`}
+            onXoa={xoaBuoi}
+            onXong={() => router.back()}
+          />
         </>
       ) : (
         <View className="items-center p-8">

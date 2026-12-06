@@ -49,6 +49,12 @@ describe('thêm, xóa bữa ăn (N40)', () => {
     await fireEvent.changeText(screen.getByLabelText('Tên bữa'), 'Bữa xế');
     expect(layBanNhap().buaAn.find((b) => b.id === id)?.ten).toBe('Bữa xế');
     await fireEvent.press(screen.getByLabelText('Xóa bữa'));
+    // Chưa xác nhận thì bữa còn nguyên; "Hủy" đóng hộp hỏi.
+    await fireEvent.press(screen.getByLabelText('Hủy'));
+    expect(screen.queryByLabelText('Xác nhận xóa')).toBeNull();
+    expect(layBanNhap().buaAn.some((b) => b.id === id)).toBe(true);
+    await fireEvent.press(screen.getByLabelText('Xóa bữa'));
+    await fireEvent.press(screen.getByLabelText('Xác nhận xóa'));
     expect(layBanNhap().buaAn.some((b) => b.id === id)).toBe(false);
     expect(mockBack).toHaveBeenCalled();
   });

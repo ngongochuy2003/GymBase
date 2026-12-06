@@ -215,6 +215,9 @@ describe('DatBuoiTapScreen (PT-02b)', () => {
       </AppProviders>,
     );
     await fireEvent.press(screen.getByLabelText('Xóa buổi tập'));
+    expect(screen.getByText(/Các tuần đang theo Tuần 1 cũng mất buổi này/)).toBeTruthy();
+    expect(mockBack).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText('Xác nhận xóa'));
     expect(layBanNhap().lichTap.chung.map((b) => b.thu)).toEqual([1, 5]);
     expect(mockBack).toHaveBeenCalled();
   });

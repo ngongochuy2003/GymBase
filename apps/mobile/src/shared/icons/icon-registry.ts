@@ -46,6 +46,7 @@ registerIcon('zoom-in', Feather, 'zoom-in');
 registerIcon('zoom-out', Feather, 'zoom-out');
 registerIcon('more', Feather, 'more-horizontal');
 registerIcon('close', Ionicons, 'close');
+registerIcon('trash', Ionicons, 'trash-outline');
 registerIcon('check', Feather, 'check');
 registerIcon('chevron-down', Feather, 'chevron-down');
 
