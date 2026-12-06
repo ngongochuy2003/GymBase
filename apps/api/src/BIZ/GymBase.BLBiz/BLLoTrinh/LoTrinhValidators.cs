@@ -14,6 +14,8 @@ public sealed class LoTrinhTaoValidator : AppValidator<LoTrinhTaoDto>
     public const int SoTuanNhoNhat = 4;
     public const int SoTuanLonNhat = 24;
     private const int ThanhVienToiDa = 100;
+    private const int CanNangToiThieu = 20;
+    private const int CanNangToiDa = 300;
 
     public LoTrinhTaoValidator(TimeProvider timeProvider)
     {
@@ -26,6 +28,20 @@ public sealed class LoTrinhTaoValidator : AppValidator<LoTrinhTaoDto>
             .Must(ngay => ngay >= LichNhiemVuCalculator.BLNgayVietNam(timeProvider.GetUtcNow().UtcDateTime))
             .WithMessage("Ngày bắt đầu từ hôm nay trở đi.")
             .Must(ngay => ngay.Year < 3000).WithMessage("Ngày bắt đầu không hợp lệ.");
+
+        // TODO(CHISO): mới nhận cân nặng; thêm ty_le_mo khi có thiết kế.
+        RuleFor(x => x.chi_so_muc_tieu)
+            .Must(chiSo => chiSo is null || chiSo == nameof(ChiSoMucTieu.can_nang))
+            .WithMessage("Chỉ số mục tiêu chỉ nhận can_nang.");
+        RuleFor(x => x).Must(x => x.chi_so_muc_tieu is null
+                ? x.gia_tri_bat_dau is null && x.gia_tri_muc_tieu is null
+                : x.gia_tri_bat_dau is not null && x.gia_tri_muc_tieu is not null)
+            .OverridePropertyName(nameof(LoTrinhTaoDto.gia_tri_muc_tieu))
+            .WithMessage("Mục tiêu theo chỉ số cần đủ chỉ số, giá trị bắt đầu và giá trị mục tiêu.");
+        RuleFor(x => x.gia_tri_bat_dau).InclusiveBetween(CanNangToiThieu, CanNangToiDa)
+            .When(x => x.gia_tri_bat_dau is not null).WithMessage($"Cân nặng từ {CanNangToiThieu} đến {CanNangToiDa} kg.");
+        RuleFor(x => x.gia_tri_muc_tieu).InclusiveBetween(CanNangToiThieu, CanNangToiDa)
+            .When(x => x.gia_tri_muc_tieu is not null).WithMessage($"Cân nặng từ {CanNangToiThieu} đến {CanNangToiDa} kg.");
 
         RuleFor(x => x.hoc_vien_ids).NotEmpty().WithMessage("Chọn ít nhất một học viên.")
             .Must(ids => ids.Count <= ThanhVienToiDa).WithMessage($"Tối đa {ThanhVienToiDa} học viên.")

@@ -294,7 +294,9 @@ public sealed partial class LoTrinhTests : IAsyncLifetime
     {
         Bang<goi_dich_vu>().TryAdd(new goi_dich_vu { ma = "free", so_lo_trinh_pt_toi_da = 1, so_lo_trinh_tu_tao_toi_da = 1, so_tuan_tu_tao_toi_da = 4 });
         await Tao(_pt, Body(_hocVien));
-        await Tao(_hocVien, Body(_hocVien));
+        var tuTao = (await Tao(_hocVien, Body(_hocVien))).GetProperty("id").GetGuid();
+        // Lộ trình đã đóng vẫn tính vào hạn mức, nhưng không còn chặn tạo cái mới.
+        DoiTrangThaiLoTrinh(tuTao, TrangThaiLoTrinh.hoan_thanh);
         var dai = Body(_hocVien2);
         dai["so_tuan"] = 8;
 

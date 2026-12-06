@@ -25,7 +25,14 @@ public sealed partial class LoTrinhTests
         var id = (await Tao(nguoiTao, body)).GetProperty("id").GetGuid();
         foreach (var nguoi in hocVien.Where(h => h != nguoiTao))
         {
-            await TraLoi(nguoi, id, "tham-gia");
+            // Test cần nhiều lộ trình chạy cùng lúc cho một học viên, điều mà API cấm: ghi thẳng vào bảng.
+            if ((await TraLoi(nguoi, id, "tham-gia")).Code == "ROADMAP_ALREADY_ACTIVE")
+            {
+                var thanhVien = ThanhVienCua(id, nguoi);
+                thanhVien.trang_thai = TrangThaiThanhVien.tham_gia;
+                thanhVien.ngay_phan_hoi = thanhVien.ngay_bat_dau = DateTime.UtcNow;
+                Bang<lo_trinh_thanh_vien>().TryReplace(thanhVien);
+            }
         }
 
         return id;

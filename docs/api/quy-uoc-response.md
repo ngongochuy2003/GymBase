@@ -209,6 +209,7 @@ HTTP của mã chung tương ứng**.
 | 401 | `AUTH_INVALID_CREDENTIALS` | | Đăng nhập không thành công: sai email, sai mật khẩu, hoặc tài khoản bị khóa (dùng chung một mã để không lộ trạng thái tài khoản, xem [xac-thuc.md](xac-thuc.md)) | Đang dùng |
 | 422 | `ROADMAP_NOT_FRIEND` | `BizErrorCodes.RoadmapNotFriend` | Tạo lộ trình mà có người được mời chưa phải bạn bè đã chấp nhận kết bạn | Đang dùng |
 | 422 | `ROADMAP_QUOTA_EXCEEDED` | `BizErrorCodes.RoadmapQuotaExceeded` | Gói của tài khoản không cho tạo thêm lộ trình (số lộ trình hoặc số tuần) | Đang dùng |
+| 422 | `ROADMAP_ALREADY_ACTIVE` | `BizErrorCodes.RoadmapAlreadyActive` | Tự tạo lộ trình hoặc chấp nhận lời mời khi đang tham gia một lộ trình khác còn hoạt động | Đang dùng |
 | 422 | `ROADMAP_CLOSED` | `BizErrorCodes.RoadmapClosed` | Trả lời lời mời, gửi, sửa hoặc đánh giá check-in, ghi số đo của lộ trình đã đóng; đóng lại lộ trình đã đóng; nạp bản sửa và sửa kế hoạch của lộ trình đã đóng | Đang dùng |
 | 422 | `ROADMAP_FIELD_LOCKED` | `BizErrorCodes.RoadmapFieldLocked` | Sửa lộ trình (`PUT /mob/lo-trinh/{id}`) mà gửi `ngay_bat_dau`, `ngay_ket_thuc`, `so_tuan`, `loai_lo_trinh` hoặc `hoc_vien_ids`; hoặc đổi lịch vào ngày cuối của lộ trình (ngày mai đã ngoài lộ trình) | Đang dùng |
 | 422 | `CHECK_IN_OUT_OF_WINDOW` | `BizErrorCodes.CheckInOutOfWindow` | Gửi check-in lần đầu khi chưa tới hoặc đã qua khung; ghi cân nặng, ảnh cơ thể khi hôm nay không đến hạn | Đang dùng |

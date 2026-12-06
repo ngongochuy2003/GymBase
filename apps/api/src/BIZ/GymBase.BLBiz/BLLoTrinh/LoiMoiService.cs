@@ -18,7 +18,10 @@ public sealed class LoiMoiService(
 
     /// <summary>Nhiệm vụ của người tham gia tính từ lúc này.</summary>
     /// <exception cref="ForbiddenException">Người gọi không được mời vào lộ trình.</exception>
-    /// <exception cref="BusinessRuleException"><see cref="BizErrorCodes.RoadmapClosed"/>.</exception>
+    /// <exception cref="BusinessRuleException">
+    /// <see cref="BizErrorCodes.RoadmapClosed"/>, hoặc <see cref="BizErrorCodes.RoadmapAlreadyActive"/> khi chấp nhận mà đang
+    /// tham gia lộ trình khác.
+    /// </exception>
     /// <exception cref="ConcurrencyException">Lời mời đã được trả lời.</exception>
     public Task BLThamGiaAsync(Guid loTrinhId, CancellationToken cancellationToken) =>
         TraLoiAsync(loTrinhId, TrangThaiThanhVien.tham_gia, cancellationToken);
@@ -38,6 +41,11 @@ public sealed class LoiMoiService(
         if (loTrinh.trang_thai != TrangThaiLoTrinh.dang_hoat_dong)
         {
             throw new BusinessRuleException("Lộ trình đã đóng nên không trả lời được nữa.", BizErrorCodes.RoadmapClosed);
+        }
+
+        if (traLoi == TrangThaiThanhVien.tham_gia && thanhVien.trang_thai == TrangThaiThanhVien.cho_chap_nhan)
+        {
+            await LoTrinhService.KiemTraChuaThamGiaLoTrinhNaoAsync(loTrinhs, taiKhoanId, cancellationToken);
         }
 
         var now = timeProvider.GetUtcNow().UtcDateTime;

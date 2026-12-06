@@ -99,6 +99,43 @@ public sealed partial class LoTrinhTests
     }
 
     [Fact]
+    public async Task Dang_tham_gia_lo_trinh_khac_thi_khong_chap_nhan_them_duoc()
+    {
+        var dau = await TaoId(_pt, _hocVien);
+        var sau = await TaoId(_pt, _hocVien);
+        Assert.Equal((HttpStatusCode.NoContent, null), await TraLoi(_hocVien, dau, "tham-gia"));
+
+        Assert.Equal(
+            (HttpStatusCode.UnprocessableEntity, "ROADMAP_ALREADY_ACTIVE"), await TraLoi(_hocVien, sau, "tham-gia"));
+
+        Assert.Equal(TrangThaiThanhVien.cho_chap_nhan, ThanhVienCua(sau, _hocVien).trang_thai);
+        // Từ chối thì không bị chặn.
+        Assert.Equal((HttpStatusCode.NoContent, null), await TraLoi(_hocVien, sau, "tu-choi"));
+    }
+
+    [Fact]
+    public async Task Dang_tham_gia_lo_trinh_khac_thi_khong_tu_tao_them_duoc()
+    {
+        await TaoId(_hocVien, _hocVien);
+
+        Assert.Equal(
+            (HttpStatusCode.UnprocessableEntity, "ROADMAP_ALREADY_ACTIVE"),
+            await ThuTao(_hocVien, Body(_hocVien)));
+    }
+
+    [Fact]
+    public async Task Lo_trinh_cu_da_dong_thi_chap_nhan_va_tu_tao_duoc_lo_trinh_moi()
+    {
+        var cu = await TaoId(_pt, _hocVien);
+        await TraLoi(_hocVien, cu, "tham-gia");
+        DoiTrangThaiLoTrinh(cu, TrangThaiLoTrinh.hoan_thanh);
+
+        var moi = await TaoId(_pt, _hocVien);
+
+        Assert.Equal((HttpStatusCode.NoContent, null), await TraLoi(_hocVien, moi, "tham-gia"));
+    }
+
+    [Fact]
     public async Task Tu_choi_thi_loi_moi_mat_va_khong_xem_duoc_nua()
     {
         var id = await TaoId(_pt, _hocVien, _hocVien2);

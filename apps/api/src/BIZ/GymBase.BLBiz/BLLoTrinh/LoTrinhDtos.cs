@@ -24,6 +24,16 @@ public sealed class LoTrinhTaoDto : INoiDungLoTrinhDto
 
     public Guid? anh_bia_tep_tin_id { get; init; }
 
+    /// <summary>
+    /// Chỉ số của mục tiêu tăng hoặc giảm; hiện chỉ nhận <c>can_nang</c>. Có thì phải gửi cả
+    /// <see cref="gia_tri_bat_dau"/> và <see cref="gia_tri_muc_tieu"/> (kg); không có thì cả ba cùng vắng.
+    /// </summary>
+    public string? chi_so_muc_tieu { get; init; }
+
+    public decimal? gia_tri_bat_dau { get; init; }
+
+    public decimal? gia_tri_muc_tieu { get; init; }
+
     public List<Guid> hoc_vien_ids { get; init; } = [];
 
     /// <summary>Các bữa ăn lặp mỗi ngày.</summary>

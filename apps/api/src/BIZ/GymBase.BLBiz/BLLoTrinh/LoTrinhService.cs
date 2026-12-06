@@ -72,7 +72,11 @@ public sealed class LoTrinhService(
                 nameof(LoTrinhTaoDto.hoc_vien_ids), "Lộ trình cho chính mình thì không thêm người khác.");
         }
 
-        if (!tuTao)
+        if (tuTao)
+        {
+            await KiemTraChuaThamGiaLoTrinhNaoAsync(loTrinhs, taiKhoanId, cancellationToken);
+        }
+        else
         {
             await KiemTraNguoiDuocMoiAsync(taiKhoanId, dto.hoc_vien_ids, cancellationToken);
         }
@@ -107,6 +111,9 @@ public sealed class LoTrinhService(
             ngay_moi = now,
             ngay_phan_hoi = tuTao ? now : null,
             ngay_bat_dau = tuTao ? now : null,
+            chi_so_muc_tieu = dto.chi_so_muc_tieu is null ? null : ChiSoMucTieu.can_nang,
+            gia_tri_bat_dau = dto.gia_tri_bat_dau,
+            gia_tri_muc_tieu = dto.gia_tri_muc_tieu,
         }).ToList();
         foreach (var dong in new BaseAuditableEntity[] { loTrinh }.Concat(cacDong).Concat(thanhVien))
         {
@@ -403,6 +410,29 @@ public sealed class LoTrinhService(
         {
             // TODO(FILE): ảnh còn gắn vào nháp đã xóa thì job dọn không đụng tới; cần job dọn theo đối tượng không còn.
             logger.LogWarning(ex, "Không gỡ được ảnh thừa của nháp {NhapId}.", nhap.Id);
+        }
+    }
+
+    /// <summary>Mỗi học viên chỉ tham gia một lộ trình còn hoạt động tại một thời điểm.</summary>
+    /// <exception cref="BusinessRuleException"><see cref="BizErrorCodes.RoadmapAlreadyActive"/>.</exception>
+    internal static async Task KiemTraChuaThamGiaLoTrinhNaoAsync(
+        ILoTrinhRepository loTrinhs, Guid hocVienId, CancellationToken cancellationToken)
+    {
+        var dangThamGia = (await loTrinhs.DLFindThanhVienByHocVienAsync(hocVienId, cancellationToken))
+            .Where(t => t.trang_thai == TrangThaiThanhVien.tham_gia)
+            .Select(t => t.lo_trinh_id)
+            .ToList();
+        if (dangThamGia.Count == 0)
+        {
+            return;
+        }
+
+        var conChay = (await loTrinhs.DLFindByIdsAsync(dangThamGia, cancellationToken))
+            .Any(l => l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong);
+        if (conChay)
+        {
+            throw new BusinessRuleException(
+                "Bạn đang tham gia một lộ trình khác. Hãy kết thúc lộ trình đó trước.", BizErrorCodes.RoadmapAlreadyActive);
         }
     }
 

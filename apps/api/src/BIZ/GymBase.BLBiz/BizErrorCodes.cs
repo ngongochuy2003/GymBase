@@ -27,6 +27,9 @@ public static class BizErrorCodes
     /// <summary>422: lộ trình đã đóng nên không làm được thao tác này nữa.</summary>
     public const string RoadmapClosed = "ROADMAP_CLOSED";
 
+    /// <summary>422: học viên đã đang tham gia một lộ trình khác còn hoạt động nên không tạo hay chấp nhận thêm được.</summary>
+    public const string RoadmapAlreadyActive = "ROADMAP_ALREADY_ACTIVE";
+
     /// <summary>422: sửa lộ trình mà gửi ngày bắt đầu, số tuần, loại hoặc học viên.</summary>
     public const string RoadmapFieldLocked = "ROADMAP_FIELD_LOCKED";
 

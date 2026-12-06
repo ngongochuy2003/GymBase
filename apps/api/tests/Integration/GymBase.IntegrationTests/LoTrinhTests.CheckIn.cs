@@ -329,7 +329,7 @@ public sealed partial class LoTrinhTests
 
         var thongBao = Assert.Single(ThongBao(_pt), t => t.loai_thong_bao == LoaiThongBao.check_in);
 
-        Assert.Contains("Minh Quân", thongBao.noi_dung);
+        Assert.Contains("Minh Quân", thongBao.tieu_de);
         Assert.Contains("Bữa sáng", thongBao.noi_dung);
     }
 
