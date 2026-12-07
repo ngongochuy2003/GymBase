@@ -76,6 +76,17 @@ public sealed class BaiVietService
         return new PagingResult<BaiVietDto>(dtos, page.meta.page, page.meta.page_size, page.meta.total);
     }
 
+    /// <summary>Lấy danh sách bài viết đã đăng của một tài khoản (hiển thị trên hồ sơ cá nhân).</summary>
+    public async Task<IReadOnlyList<BaiVietDto>> BLGetByTacGiaAsync(
+        Guid tacGiaId,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var baoGomRiengTu = CurrentUser.UserId == tacGiaId;
+        var rows = await _baiVietRepository.DLGetByTacGiaAsync(tacGiaId, baoGomRiengTu, limit, cancellationToken);
+        return await EnrichPostsAsync(rows, cancellationToken);
+    }
+
     public override async Task<PagingResult<BaiVietDto>> BLGetPagingAsync(
         PagingRequest request,
         CancellationToken cancellationToken)
@@ -270,7 +281,12 @@ public sealed class BaiVietService
     protected override BaiVietDto BLToDto(bai_viet entity) => new(
         entity.Id,
         entity.tac_gia_id,
-        new TacGiaBaiVietDto(entity.tac_gia_id, entity.nguoi_tao ?? "Người dùng GymBase", null),
+        new TacGiaBaiVietDto(
+            entity.tac_gia_id,
+            !string.IsNullOrWhiteSpace(entity.nguoi_tao) && !Guid.TryParse(entity.nguoi_tao.Trim(), out _)
+                ? entity.nguoi_tao.Trim()
+                : "Người dùng GymBase",
+            null),
         entity.noi_dung,
         entity.loai_bai_viet.ToString(),
         entity.che_do_hien_thi.ToString(),
@@ -411,22 +427,36 @@ public sealed class BaiVietService
         IReadOnlyDictionary<Guid, ho_so_nguoi_dung> profiles,
         IReadOnlyDictionary<Guid, string> avatarUrls)
     {
-        var hasCustomName = !string.IsNullOrWhiteSpace(customCreatorName)
-                            && !SystemSeedUserNames.Contains(customCreatorName.Trim());
-
-        if (profiles.TryGetValue(accountId, out var profile))
+        // 1. Ưu tiên tên hiển thị từ hồ sơ người dùng nếu có và không phải dạng Guid
+        if (profiles.TryGetValue(accountId, out var profile)
+            && !string.IsNullOrWhiteSpace(profile.ten_hien_thi)
+            && !Guid.TryParse(profile.ten_hien_thi.Trim(), out _))
         {
             var avatarUrl = profile.anh_dai_dien_tep_tin_id is { } fileId
                             && avatarUrls.TryGetValue(fileId, out var url)
                 ? url
                 : null;
 
-            var displayName = hasCustomName ? customCreatorName!.Trim() : profile.ten_hien_thi;
-            return new TacGiaBaiVietDto(accountId, displayName, avatarUrl);
+            return new TacGiaBaiVietDto(accountId, profile.ten_hien_thi.Trim(), avatarUrl);
         }
 
-        var fallbackName = hasCustomName ? customCreatorName!.Trim() : "Người dùng GymBase";
-        return new TacGiaBaiVietDto(accountId, fallbackName, null);
+        // 2. Nếu có tên tùy chỉnh hợp lệ (ví dụ tên từ seed data không phải từ khóa seed hay Guid)
+        var hasValidCustomName = !string.IsNullOrWhiteSpace(customCreatorName)
+                                 && !SystemSeedUserNames.Contains(customCreatorName.Trim())
+                                 && !Guid.TryParse(customCreatorName.Trim(), out _);
+
+        if (hasValidCustomName)
+        {
+            var avatarUrl = profiles.TryGetValue(accountId, out var prof)
+                            && prof.anh_dai_dien_tep_tin_id is { } fileId
+                            && avatarUrls.TryGetValue(fileId, out var url)
+                ? url
+                : null;
+            return new TacGiaBaiVietDto(accountId, customCreatorName!.Trim(), avatarUrl);
+        }
+
+        // 3. Fallback mặc định
+        return new TacGiaBaiVietDto(accountId, "Người dùng GymBase", null);
     }
 
     /// <summary>Tệp do người dùng tải lên (lưu ở MinIO/S3, đọc qua URL ký) khác với dòng "external" giữ URL ngoài của nội dung mẫu.</summary>

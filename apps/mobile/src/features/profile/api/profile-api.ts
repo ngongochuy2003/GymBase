@@ -14,6 +14,14 @@ export type HoSoLuuInput = {
   khu_vuc_hoat_dong?: string;
   /** `file_id` ảnh đại diện đã tải lên; bỏ trống thì giữ ảnh đang có. */
   anh_dai_dien_tep_tin_id?: string;
+  ten_nguoi_dung?: string;
+  hinh_thuc_huan_luyen?: 'online' | 'offline' | 'ca_hai';
+  anh_bia_tep_tin_id?: string;
+  lien_ket?: string;
+  cong_khai_chi_so?: boolean;
+  che_do_hien_thi?: 'cong_khai' | 'ban_be' | 'rieng_tu';
+  cho_phep_ket_ban?: boolean;
+  cho_phep_theo_doi?: boolean;
   // Khối học viên.
   muc_tieu_tap_luyen?: string;
   trinh_do_tap?: string;
@@ -25,6 +33,17 @@ export type HoSoLuuInput = {
   gioi_thieu?: string;
   /** `file_id` của chứng chỉ PDF đã tải lên; bỏ trống thì hồ sơ không có chứng chỉ (chứng chỉ đang có bị gỡ). */
   chung_chi_tep_tin_id?: string;
+  /** Danh sách chứng chỉ & thành tích của PT lưu dạng JSON trong DB. */
+  chung_chi_thanh_tich?: ChungChiThanhTichItem[];
+};
+
+/** Một mục chứng chỉ hoặc thành tích trên hồ sơ PT. */
+export type ChungChiThanhTichItem = {
+  id: string;
+  ten: string;
+  noi_cap: string;
+  nam?: string | null;
+  tep_tin_id?: string | null;
 };
 
 /** Chứng chỉ PT (tệp PDF riêng tư) đang gắn vào hồ sơ. */
@@ -53,6 +72,66 @@ export type HoSo = {
     can_nang_kg: number | null;
   } | null;
   chung_chi: ChungChiPt | null;
+  ten_nguoi_dung?: string | null;
+  hinh_thuc_huan_luyen?: 'online' | 'offline' | 'ca_hai' | null;
+  anh_dai_dien_tep_tin_id?: string | null;
+  anh_bia_tep_tin_id?: string | null;
+  lien_ket?: string | null;
+  cong_khai_chi_so?: boolean;
+  che_do_hien_thi?: 'cong_khai' | 'ban_be' | 'rieng_tu';
+  cho_phep_ket_ban?: boolean;
+  cho_phep_theo_doi?: boolean;
+  chung_chi_thanh_tich?: ChungChiThanhTichItem[] | null;
+};
+
+export type TienDoHoSo = {
+  can_nang_hien_tai_kg: number | null;
+  chenh_lech_can_nang_kg: number | null;
+  so_lan_do: number;
+  so_tuan_theo_doi: number;
+};
+
+export type BaiVietHoSoItem = {
+  id: string;
+  noi_dung: string;
+  chu_de?: string | null;
+  so_luot_thich?: number;
+  so_binh_luan?: number;
+  ngay_tao: string;
+};
+
+/** Hồ sơ công khai khi xem trang cá nhân (chính chủ hoặc người khác). */
+export type HoSoCongKhai = {
+  tai_khoan_id: string;
+  la_chinh_chu: boolean;
+  loai_nguoi_dung: 'hoc_vien' | 'pt' | 'ca_hai';
+  view_hien_thi: 'pt' | 'hoc_vien';
+  ten_hien_thi: string;
+  ten_nguoi_dung: string | null;
+  gioi_thieu: string | null;
+  khu_vuc_hoat_dong: string | null;
+  ten_khu_vuc?: string | null;
+  anh_dai_dien_tep_tin_id: string | null;
+  anh_bia_tep_tin_id: string | null;
+  lien_ket: string | null;
+  chuyen_mon: string[] | null;
+  so_nam_kinh_nghiem: number | null;
+  hinh_thuc_huan_luyen: 'online' | 'offline' | 'ca_hai' | null;
+  trang_thai_xac_minh: string;
+  trinh_do_tap: string | null;
+  muc_tieu_tap_luyen: string | null;
+  cong_khai_chi_so: boolean;
+  chi_so_co_the: {
+    ngay_do: string;
+    chieu_cao_cm: number | null;
+    can_nang_kg: number | null;
+  } | null;
+  so_ban_be: number;
+  so_dang_theo_doi: number;
+  so_nguoi_theo_doi: number;
+  chung_chi_thanh_tich?: ChungChiThanhTichItem[] | null;
+  so_bai_viet?: number;
+  tien_do?: TienDoHoSo | null;
 };
 
 /** Endpoint `/api/v1/mob/ho-so`: một lần lưu ghi cả hồ sơ lẫn chỉ số cơ thể trong một transaction. */
@@ -60,6 +139,17 @@ export const profileApi = {
   /** Hồ sơ hiện tại; chưa thiết lập thì lỗi `PROFILE_NOT_FOUND` (404). */
   async get(): Promise<HoSo> {
     const { data } = await getMobClient().get<HoSo>('/ho-so');
+    return data;
+  },
+  async getCongKhai(taiKhoanId: string): Promise<HoSoCongKhai> {
+    const { data } = await getMobClient().get<HoSoCongKhai>(`/ho-so/${taiKhoanId}`);
+    return data;
+  },
+  async getBaiVietCuaTaiKhoan(taiKhoanId: string, limit = 20): Promise<BaiVietHoSoItem[]> {
+    const { data } = await getMobClient().get<BaiVietHoSoItem[]>(
+      `/baiviet/cua-tai-khoan/${taiKhoanId}`,
+      { params: { limit } },
+    );
     return data;
   },
   async save(input: HoSoLuuInput): Promise<HoSo> {

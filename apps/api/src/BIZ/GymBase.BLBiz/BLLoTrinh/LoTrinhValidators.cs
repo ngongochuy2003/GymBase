@@ -13,7 +13,7 @@ public sealed class LoTrinhTaoValidator : AppValidator<LoTrinhTaoDto>
 {
     public const int SoTuanNhoNhat = 4;
     public const int SoTuanLonNhat = 24;
-    private const int ThanhVienToiDa = 100;
+    internal const int ThanhVienToiDa = 100;
     private const int CanNangToiThieu = 20;
     private const int CanNangToiDa = 300;
 

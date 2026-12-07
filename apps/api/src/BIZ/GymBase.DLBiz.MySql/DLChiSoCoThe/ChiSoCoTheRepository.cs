@@ -103,4 +103,14 @@ public sealed class ChiSoCoTheRepository(AppDbContext db) : IChiSoCoTheRepositor
             db.Entry(chiSo).State = EntityState.Detached;
         }
     }
+
+    public async Task<IReadOnlyList<chi_so_co_the>> DLGetLichSuAsync(
+        Guid hocVienId, int limit, CancellationToken cancellationToken) =>
+        await db.Set<chi_so_co_the>()
+            .AsNoTracking()
+            .Where(c => c.hoc_vien_id == hocVienId)
+            .OrderByDescending(c => c.ngay_do)
+            .ThenByDescending(c => c.ngay_tao)
+            .Take(Math.Clamp(limit, 1, 100))
+            .ToListAsync(cancellationToken);
 }

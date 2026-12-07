@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { Alert, Platform } from 'react-native';
+import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { getMobClient } from '@/core/api/mobile-client';
 import { useSession } from '@/core/auth/session';
 import { resolveMediaUrl, UploadError } from '@/shared/file';
 import { useHeaderActions, useTabNavigation } from '@/shared/navigation';
@@ -26,6 +28,7 @@ const INITIAL_TOPICS = ['workout'];
 
 export function ComposerScreen() {
   const { user } = useSession();
+  const queryClient = useQueryClient();
   const router = useRouter();
   const onTabPress = useTabNavigation();
   const headerActions = useHeaderActions();
@@ -47,15 +50,45 @@ export function ComposerScreen() {
   const visibility =
     visibilityOptions.find((o) => o.id === state.visibilityId) ?? visibilityOptions[0];
 
-  const avatarUri = useMemo(() => {
-    if (
-      user?.email?.toLowerCase().includes('tuanminh30042005') ||
-      user?.id === '01a1d5ef-6706-74df-bfc8-0f150d22cad2'
-    ) {
-      return resolveMediaUrl('/api/v1/mob/files/f7c8dabf-aa78-45af-833c-6884551708e1/content');
+  const cachedAvatarUri = useMemo(() => {
+    if (!user) return undefined;
+    const feedQueries = queryClient.getQueriesData<
+      InfiniteData<{ posts: { authorId?: string; author: { name: string; avatarUri?: string } }[] }>
+    >({
+      queryKey: ['feed'],
+    });
+    for (const [, data] of feedQueries) {
+      for (const page of data?.pages ?? []) {
+        const match = page.posts.find(
+          (p) =>
+            p.author.avatarUri &&
+            ((p.authorId && p.authorId === user.id) || p.author.name === user.ho_ten),
+        );
+        if (match?.author.avatarUri) return match.author.avatarUri;
+      }
     }
     return undefined;
-  }, [user]);
+  }, [queryClient, user]);
+
+  const isMinhLeFallback = Boolean(
+    !cachedAvatarUri &&
+      (user?.email?.toLowerCase().includes('tuanminh30042005') ||
+        user?.id === '01a1d5ef-6706-74df-bfc8-0f150d22cad2'),
+  );
+
+  const { data: fetchedAvatarUrl } = useQuery({
+    queryKey: ['user-avatar-url', user?.id],
+    enabled: isMinhLeFallback,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data } = await getMobClient().get<{ url?: string }>(
+        '/files/f7c8dabf-aa78-45af-833c-6884551708e1/url',
+      );
+      return resolveMediaUrl(data?.url);
+    },
+  });
+
+  const avatarUri = cachedAvatarUri ?? fetchedAvatarUrl;
 
   const config = useMemo<ScreenConfig>(() => {
     const handlers: Record<string, () => void> = {

@@ -361,6 +361,13 @@ public sealed class TepTinService(
 
         foreach (var tep in caTep.Values)
         {
+            if (tep.trang_thai == TrangThaiTepTin.da_lien_ket
+                && tep.loai_doi_tuong == loai
+                && tep.doi_tuong_id == doiTuongId)
+            {
+                continue;
+            }
+
             var cuaNguon = tep.trang_thai == TrangThaiTepTin.da_lien_ket && nguon is not null
                 && tep.loai_doi_tuong == loaiNguon && tep.doi_tuong_id == nguon.Id;
             if (tep.trang_thai != TrangThaiTepTin.da_tai_len && !cuaNguon)

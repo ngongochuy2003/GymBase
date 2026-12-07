@@ -64,6 +64,13 @@ public sealed class LoTrinhController(
     public async Task<ActionResult<LoTrinhCuaToiDanhSachDto>> LayCuaToi(CancellationToken cancellationToken) =>
         Ok(await loTrinhService.BLLayLoTrinhCuaToiAsync(cancellationToken));
 
+    [HttpPost("{id:guid}/moi")]
+    public async Task<IActionResult> Moi(Guid id, [FromBody] MoiHocVienLoTrinhDto dto, CancellationToken cancellationToken)
+    {
+        await loTrinhService.BLMoiHocVienAsync(id, dto, cancellationToken);
+        return NoContent();
+    }
+
     [HttpPost("{id:guid}/tham-gia")]
     public async Task<IActionResult> ThamGia(Guid id, CancellationToken cancellationToken)
     {

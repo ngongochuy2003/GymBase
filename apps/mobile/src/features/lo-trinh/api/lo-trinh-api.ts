@@ -507,6 +507,10 @@ const SO_DONG_HOAT_DONG = 10;
 export type DongLoTrinhDto = { ket_qua: 'hoan_thanh' | 'that_bai'; ly_do: string };
 
 export const loTrinhApi = {
+  async moiHocVien(loTrinhId: string, hocVienId: string): Promise<void> {
+    await getMobClient().post(`/lo-trinh/${loTrinhId}/moi`, { hoc_vien_id: hocVienId });
+  },
+
   async nhap(): Promise<NhapDto> {
     const { data } = await getMobClient().get<NhapDto>('/lo-trinh/nhap');
     return data;

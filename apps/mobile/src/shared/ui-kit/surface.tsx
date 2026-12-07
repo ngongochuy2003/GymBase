@@ -1,10 +1,16 @@
 import type { PropsWithChildren } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useThemeColors } from '../theme/theme';
 import { theme } from '../theme/tokens';
 
 /** Card nền sáng, bo góc lớn dùng chung cho mọi khối nội dung. */
 export function Surface({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
-  return <View style={[styles.surface, style]}>{children}</View>;
+  const { colors } = useThemeColors();
+  return (
+    <View style={[styles.surface, { backgroundColor: colors.surface, borderColor: colors.border }, style]}>
+      {children}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({

@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../icons';
+import { useThemeColors } from '../theme/theme';
 import { theme } from '../theme/tokens';
 
 export interface TabItem {
@@ -30,11 +31,13 @@ export function BottomTabBar({ tabs, activeId, onChange, renderIcon }: BottomTab
   const bottomInset = insets.bottom;
   // iOS: vùng vạch Home đã đủ làm khoảng đệm; Android giữ thêm 8 phía trên thanh điều hướng.
   const paddingBottom = Platform.OS === 'ios' ? Math.max(bottomInset, 8) : 8 + bottomInset;
+  const { colors } = useThemeColors();
 
   return (
     <View
       style={[
         styles.bar,
+        { backgroundColor: colors.surface },
         // 56 = chiều cao 64 trừ khoảng đệm dưới mặc định 8.
         bottomInset > 0 && { paddingBottom, height: 56 + paddingBottom },
       ]}
@@ -43,10 +46,10 @@ export function BottomTabBar({ tabs, activeId, onChange, renderIcon }: BottomTab
       {tabs.map((tab) => {
         const active = tab.id === activeId;
         const color = tab.isCenter
-          ? theme.colors.onPrimary
+          ? colors.onPrimary
           : active
-            ? theme.colors.primary
-            : theme.colors.muted;
+            ? colors.primary
+            : colors.muted;
         const iconName = active && tab.activeIcon ? tab.activeIcon : tab.icon;
         return (
           <Pressable

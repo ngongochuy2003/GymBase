@@ -32,4 +32,9 @@ public interface IChiSoCoTheRepository
     Task DLInsertAsync(chi_so_co_the chiSo, CancellationToken cancellationToken);
 
     Task DLUpdateAsync(chi_so_co_the chiSo, CancellationToken cancellationToken);
+
+    /// <summary>Lịch sử đo chỉ số cơ thể của học viên (mới nhất trước, tối đa <paramref name="limit"/> bản ghi).</summary>
+    Task<IReadOnlyList<chi_so_co_the>> DLGetLichSuAsync(
+        Guid hocVienId, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<chi_so_co_the>>([]);
 }

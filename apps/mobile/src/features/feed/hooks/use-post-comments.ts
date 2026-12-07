@@ -20,20 +20,17 @@ export function usePostComments(
   });
 }
 
-export function useAddCommentMutation(
-  postId: string,
-  repository: FeedRepository = feedRepository,
-) {
+export function useAddCommentMutation(postId: string, repository: FeedRepository = feedRepository) {
   const queryClient = useQueryClient();
 
   return useMutation<BinhLuanDto, Error, BinhLuanCreateDto>({
     mutationFn: (dto) => repository.addComment(postId, dto),
     onSuccess: (newComment) => {
       // 1. Cập nhật cache bình luận ngay lập tức
-      queryClient.setQueryData<BinhLuanDto[]>(
-        [...COMMENTS_QUERY_KEY, postId],
-        (old = []) => [...old, newComment],
-      );
+      queryClient.setQueryData<BinhLuanDto[]>([...COMMENTS_QUERY_KEY, postId], (old = []) => [
+        ...old,
+        newComment,
+      ]);
       // 2. Invalidate để đồng bộ lại dữ liệu chuẩn từ server
       void queryClient.invalidateQueries({
         queryKey: [...COMMENTS_QUERY_KEY, postId],

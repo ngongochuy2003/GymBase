@@ -19,3 +19,4 @@ export { ChiTietCanNangScreen } from './screens/chi-tiet-can-nang-screen';
 export { AnhTheoMocScreen } from './screens/anh-theo-moc-screen';
 export { GhiCanNangScreen } from './screens/ghi-can-nang-screen';
 export { GhiAnhCoTheScreen } from './screens/ghi-anh-co-the-screen';
+export { useLoTrinhDeMoi, useMoiVaoLoTrinh } from './hooks/use-moi-vao-lo-trinh';

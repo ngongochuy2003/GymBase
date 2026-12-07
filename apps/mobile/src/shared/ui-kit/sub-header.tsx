@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { Icon } from '../icons';
+import { useThemeColors } from '../theme/theme';
 import { theme } from '../theme/tokens';
 
 export interface SubHeaderConfig {
@@ -21,6 +22,7 @@ export function SubHeader({
   titleSize,
   backIconSize,
 }: SubHeaderConfig) {
+  const { colors } = useThemeColors();
   const iconSize = backIconSize ?? theme.iconSize.lg - 2;
   const resolvedTitleSize = titleSize ?? theme.font.size.lg;
 
@@ -32,9 +34,12 @@ export function SubHeader({
         onPress={onBack}
         hitSlop={8}
       >
-        <Icon name="back" size={iconSize} />
+        <Icon name="back" size={iconSize} color={colors.text} />
       </Pressable>
-      <Text accessibilityRole="header" style={[styles.title, { fontSize: resolvedTitleSize }]}>
+      <Text
+        accessibilityRole="header"
+        style={[styles.title, { fontSize: resolvedTitleSize, color: colors.text }]}
+      >
         {title}
       </Text>
       {action ? (
@@ -44,9 +49,9 @@ export function SubHeader({
           accessibilityState={{ disabled: action.disabled }}
           disabled={action.disabled}
           onPress={action.onPress}
-          style={[styles.pill, action.disabled && { opacity: 0.5 }]}
+          style={[styles.pill, { backgroundColor: colors.primary }, action.disabled && { opacity: 0.5 }]}
         >
-          <Text style={styles.pillText}>{action.label}</Text>
+          <Text style={[styles.pillText, { color: colors.onPrimary }]}>{action.label}</Text>
         </Pressable>
       ) : null}
     </View>

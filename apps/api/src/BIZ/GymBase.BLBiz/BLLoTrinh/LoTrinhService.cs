@@ -175,6 +175,58 @@ public sealed class LoTrinhService(
     }
 
     /// <summary>
+    /// PT mời thêm một người bạn vào lộ trình mình đang phụ trách. Lộ trình đơn có thêm người thì thành lộ trình nhóm.
+    /// </summary>
+    /// <exception cref="ForbiddenException">Không phải lộ trình mình phụ trách, hoặc PT chưa xác minh.</exception>
+    /// <exception cref="BusinessRuleException">
+    /// <see cref="BizErrorCodes.RoadmapClosed"/>, <see cref="BizErrorCodes.RoadmapNotFriend"/>,
+    /// <see cref="BizErrorCodes.RoadmapMemberInvalidState"/> hoặc <see cref="BizErrorCodes.RoadmapQuotaExceeded"/>.
+    /// </exception>
+    public async Task BLMoiHocVienAsync(Guid loTrinhId, MoiHocVienLoTrinhDto dto, CancellationToken cancellationToken)
+    {
+        var taiKhoanId = TaiKhoanIdHienTai();
+        var loTrinh = await loTrinhs.DLGetByIdAsync(loTrinhId, cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy lộ trình.");
+        if (loTrinh.pt_id != taiKhoanId)
+        {
+            throw new ForbiddenException("Bạn không phụ trách lộ trình này.");
+        }
+
+        if (loTrinh.trang_thai != TrangThaiLoTrinh.dang_hoat_dong)
+        {
+            throw new BusinessRuleException("Lộ trình đã đóng nên không mời thêm được.", BizErrorCodes.RoadmapClosed);
+        }
+
+        await KiemTraNguoiDuocMoiAsync(taiKhoanId, [dto.hoc_vien_id], cancellationToken);
+
+        var hienCo = await loTrinhs.DLFindThanhVienAsync([loTrinhId], cancellationToken);
+        // Mỗi người một dòng thành viên: trả lời lời mời và xem lộ trình tìm theo học viên.
+        if (hienCo.Any(t => t.hoc_vien_id == dto.hoc_vien_id))
+        {
+            throw new BusinessRuleException(
+                "Người này đã được mời vào lộ trình.", BizErrorCodes.RoadmapMemberInvalidState);
+        }
+
+        if (hienCo.Count(ConTrongLoTrinh) >= LoTrinhTaoValidator.ThanhVienToiDa)
+        {
+            throw new BusinessRuleException("Lộ trình đã đủ học viên.", BizErrorCodes.RoadmapQuotaExceeded);
+        }
+
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var thanhVien = new lo_trinh_thanh_vien
+        {
+            lo_trinh_id = loTrinhId,
+            hoc_vien_id = dto.hoc_vien_id,
+            trang_thai = TrangThaiThanhVien.cho_chap_nhan,
+            ngay_moi = now,
+        };
+        thanhVien.MarkCreated(currentUser.UserName, now);
+        var thanhNhom = loTrinh.loai_lo_trinh == LoaiLoTrinh.don && hienCo.Any(ConTrongLoTrinh);
+        await loTrinhs.DLInsertThanhVienAsync(thanhVien, thanhNhom, cancellationToken);
+        await thongBao.BLBaoLoiMoiAsync(loTrinh, [thanhVien]);
+    }
+
+    /// <summary>
     /// Lộ trình mình tạo, kể cả lộ trình tự tạo, mới tạo trước. <paramref name="thang"/> dạng <c>yyyy-MM</c> lấy lộ trình có
     /// khoảng chạy giao với tháng đó; <c>search</c>, <c>sort</c>, <c>filter</c> của <paramref name="request"/> không dùng.
     /// </summary>

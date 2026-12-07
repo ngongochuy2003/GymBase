@@ -13,6 +13,11 @@ public interface ILoTrinhRepository
         IReadOnlyCollection<lo_trinh_thanh_vien> thanhVien,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Thêm một thành viên; <paramref name="thanhNhom"/> thì đổi lộ trình sang loại nhóm trong cùng transaction.
+    /// </summary>
+    Task DLInsertThanhVienAsync(lo_trinh_thanh_vien thanhVien, bool thanhNhom, CancellationToken cancellationToken);
+
     Task<lo_trinh?> DLGetByIdAsync(Guid id, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<lo_trinh>> DLFindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);

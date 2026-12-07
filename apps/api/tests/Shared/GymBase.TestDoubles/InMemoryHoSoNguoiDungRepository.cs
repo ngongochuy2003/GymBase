@@ -17,6 +17,13 @@ public sealed class InMemoryHoSoNguoiDungStore
 
     public ho_so_nguoi_dung? Find(Guid taiKhoanId) => _rows.GetValueOrDefault(taiKhoanId);
 
+    public IReadOnlyList<ho_so_nguoi_dung> All() => _rows.Values.ToList();
+
+    public ho_so_nguoi_dung? FindByTenNguoiDung(string tenNguoiDung) =>
+        _rows.Values.FirstOrDefault(h =>
+            h.ten_nguoi_dung is not null &&
+            h.ten_nguoi_dung.Equals(tenNguoiDung.Trim(), StringComparison.OrdinalIgnoreCase));
+
     private readonly ConcurrentDictionary<Guid, ho_so_pt> _pt = new();
     private readonly ConcurrentDictionary<Guid, chung_chi_pt> _chungChi = new();
 
@@ -100,6 +107,73 @@ public sealed class InMemoryHoSoNguoiDungRepository(
         Task.FromResult<IReadOnlyList<ho_so_nguoi_dung>>(
             taiKhoanIds.Select(hoSoStore.Find).OfType<ho_so_nguoi_dung>().Select(Copy).ToList());
 
+    public Task<ho_so_nguoi_dung?> DLFindByTenNguoiDungAsync(string tenNguoiDung, CancellationToken cancellationToken) =>
+        Task.FromResult(hoSoStore.FindByTenNguoiDung(tenNguoiDung) is { } hoSo ? Copy(hoSo) : null);
+
+    public Task<(IReadOnlyList<(ho_so_nguoi_dung HoSo, ho_so_pt Pt)> Items, int Total)> DLTimPtAsync(
+        IReadOnlyCollection<Guid>? khuVucIds,
+        string? kinhNghiem,
+        string? chuyenMon,
+        IReadOnlyCollection<Guid> loaiTruIds,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var loaiTru = loaiTruIds.ToHashSet();
+        var list = new List<(ho_so_nguoi_dung HoSo, ho_so_pt Pt)>();
+
+        foreach (var hoSo in hoSoStore.All())
+        {
+            if (hoSo.loai_nguoi_dung is not (Entities.Biz.Enums.LoaiNguoiDung.pt or Entities.Biz.Enums.LoaiNguoiDung.ca_hai))
+            {
+                continue;
+            }
+
+            if (hoSo.che_do_hien_thi != Entities.Biz.Enums.CheDoHienThi.cong_khai
+                || loaiTru.Contains(hoSo.tai_khoan_id))
+            {
+                continue;
+            }
+
+            var pt = hoSoStore.FindPt(hoSo.tai_khoan_id);
+            if (pt is null)
+            {
+                continue;
+            }
+
+            if (khuVucIds is { Count: > 0 } && (!hoSo.khu_vuc_hoat_dong_id.HasValue || !khuVucIds.Contains(hoSo.khu_vuc_hoat_dong_id.Value)))
+            {
+                continue;
+            }
+
+            var exp = pt.so_nam_kinh_nghiem ?? 0;
+            var matchExp = kinhNghiem switch
+            {
+                "duoi_1_nam" => exp < 1,
+                "1_3_nam" => exp is >= 1 and <= 3,
+                "tren_3_nam" => exp > 3,
+                _ => true,
+            };
+            if (!matchExp)
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(chuyenMon)
+                && (pt.chuyen_mon is null || !pt.chuyen_mon.Contains(chuyenMon.Trim(), StringComparer.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            list.Add((Copy(hoSo), Copy(pt)));
+        }
+
+        var safePage = Math.Max(1, page);
+        var safeSize = Math.Clamp(pageSize, 1, 50);
+        var paged = list.Skip((safePage - 1) * safeSize).Take(safeSize).ToList();
+        return Task.FromResult<(IReadOnlyList<(ho_so_nguoi_dung HoSo, ho_so_pt Pt)> Items, int Total)>((paged, list.Count));
+    }
+
     public Task<ho_so_pt?> DLFindPtByTaiKhoanIdAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
         Task.FromResult(hoSoStore.FindPt(taiKhoanId) is { } hoSoPt ? Copy(hoSoPt) : null);
 
@@ -108,7 +182,8 @@ public sealed class InMemoryHoSoNguoiDungRepository(
         ho_so_pt? hoSoPt,
         chung_chi_pt? chungChi,
         chi_so_co_the? chiSoMoi,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<chung_chi_pt>? chungChiMoiList = null)
     {
         hoSoStore.Set(Copy(hoSo));
         if (hoSoPt is not null)

@@ -18,6 +18,13 @@ public sealed class HoSoController(HoSoService hoSoService) : BaseApiController
     public async Task<ActionResult<HoSoDto>> Lay(CancellationToken cancellationToken) =>
         Ok(await hoSoService.BLXemHoSoAsync(cancellationToken));
 
+    /// <summary>Hồ sơ công khai của một tài khoản (hoặc tự xem nếu trùng ID đăng nhập).</summary>
+    [HttpGet("{taiKhoanId:guid}")]
+    public async Task<ActionResult<HoSoCongKhaiDto>> LayCongKhai(
+        Guid taiKhoanId,
+        CancellationToken cancellationToken) =>
+        Ok(await hoSoService.BLXemHoSoCongKhaiAsync(taiKhoanId, cancellationToken));
+
     /// <summary>Lưu hồ sơ và chỉ số cơ thể trong một transaction; trả hồ sơ vừa lưu.</summary>
     [HttpPut]
     public async Task<ActionResult<HoSoDto>> Luu([FromBody] HoSoLuuDto dto, CancellationToken cancellationToken) =>

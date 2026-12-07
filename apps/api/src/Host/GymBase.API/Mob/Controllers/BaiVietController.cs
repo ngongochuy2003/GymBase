@@ -22,6 +22,14 @@ public sealed class BaiVietController(BaiVietService baiVietService)
         CancellationToken cancellationToken) =>
         Ok(await baiVietService.BLGetFeedAsync(tab, request, cancellationToken));
 
+    /// <summary>Lấy danh sách bài viết đã đăng của một tài khoản (hồ sơ cá nhân).</summary>
+    [HttpGet("cua-tai-khoan/{taiKhoanId:guid}")]
+    public async Task<ActionResult<IReadOnlyList<BaiVietDto>>> GetByTacGia(
+        Guid taiKhoanId,
+        [FromQuery] int limit = 20,
+        CancellationToken cancellationToken = default) =>
+        Ok(await baiVietService.BLGetByTacGiaAsync(taiKhoanId, limit, cancellationToken));
+
     /// <summary>Bật/tắt lượt thích trên bài viết.</summary>
     [HttpPost("{id:guid}/thich")]
     public async Task<ActionResult<KetQuaThichBaiVietDto>> ToggleLike(Guid id, CancellationToken cancellationToken) =>

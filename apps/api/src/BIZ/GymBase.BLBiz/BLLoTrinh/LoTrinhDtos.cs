@@ -187,6 +187,9 @@ public sealed record NguoiDto(Guid tai_khoan_id, string ten_hien_thi, string? an
 /// </summary>
 public sealed record NhiemVuTheDto(string loai, string tieu_de, DateOnly ngay, string gio, bool qua_han);
 
+/// <summary>Mời thêm một học viên vào lộ trình đang hoạt động.</summary>
+public sealed record MoiHocVienLoTrinhDto(Guid hoc_vien_id);
+
 /// <summary>Thẻ lộ trình ở "Lộ trình tôi quản lý". <c>tien_do</c> từ 0 đến 100 theo thời gian.</summary>
 public sealed record LoTrinhQuanLyDto(
     Guid id,

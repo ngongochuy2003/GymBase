@@ -34,6 +34,27 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
         });
     }
 
+    public Task DLInsertThanhVienAsync(lo_trinh_thanh_vien thanhVien, bool thanhNhom, CancellationToken cancellationToken)
+    {
+        var strategy = db.Database.CreateExecutionStrategy();
+        return strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+            db.Add(thanhVien);
+            await db.SaveChangesAsync(cancellationToken);
+            if (thanhNhom)
+            {
+                await db.Set<lo_trinh>()
+                    .Where(l => l.Id == thanhVien.lo_trinh_id)
+                    .ExecuteUpdateAsync(u => u.SetProperty(l => l.loai_lo_trinh, LoaiLoTrinh.nhom), cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        });
+    }
+
     public Task<lo_trinh?> DLGetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         db.Set<lo_trinh>().FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
 

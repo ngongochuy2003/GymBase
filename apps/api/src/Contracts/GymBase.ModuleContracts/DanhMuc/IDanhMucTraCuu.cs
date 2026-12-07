@@ -14,4 +14,13 @@ public interface IDanhMucTraCuu
 
     /// <summary>Mã của mục theo ID, kể cả mục đã ngừng dùng (dữ liệu cũ vẫn phải đọc được); null nếu không có.</summary>
     Task<string?> BLTimMaTheoIdAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>ID của mục đang dùng và các mục con trực tiếp của nó.</summary>
+    Task<IReadOnlyList<Guid>> BLLayIdVaConDangDungAsync(
+        string maDinhDanh,
+        string ma,
+        CancellationToken cancellationToken);
+
+    /// <summary>Tên hiển thị đầy đủ (gồm tên cấp trên nếu có, ví dụ "Hà Nội · Ba Đình").</summary>
+    Task<string?> BLTimTenDayDuTheoIdAsync(Guid id, CancellationToken cancellationToken);
 }

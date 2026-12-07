@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { Icon } from '@/shared/icons';
+import { useThemeColors } from '@/shared/theme/theme';
 import { theme } from '@/shared/theme/tokens';
 import { Surface } from '@/shared/ui-kit';
 
@@ -29,11 +30,12 @@ export function VisibilitySelector({
   onChange,
   renderItem,
 }: VisibilitySelectorProps) {
+  const { colors } = useThemeColors();
   return (
     <Surface>
       <View style={{ gap: 2 }}>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.subtitle}>{subtitle}</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+        <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text>
       </View>
       <View style={{ gap: theme.spacing.xs }}>
         {options.map((option) => {
@@ -48,15 +50,15 @@ export function VisibilitySelector({
               accessibilityLabel={option.label}
               accessibilityState={{ selected }}
               onPress={select}
-              style={[styles.option, selected && { backgroundColor: theme.colors.highlight }]}
+              style={[styles.option, selected && { backgroundColor: colors.background }]}
             >
-              <Icon name={option.icon} size={theme.iconSize.lg} />
+              <Icon name={option.icon} size={theme.iconSize.lg} color={colors.text} />
               <View style={styles.text}>
-                <Text style={styles.label}>{option.label}</Text>
-                <Text style={styles.subtitle}>{option.description}</Text>
+                <Text style={[styles.label, { color: colors.text }]}>{option.label}</Text>
+                <Text style={[styles.subtitle, { color: colors.muted }]}>{option.description}</Text>
               </View>
-              <View style={[styles.radio, selected && { borderColor: theme.colors.primary }]}>
-                {selected ? <View style={styles.dot} /> : null}
+              <View style={[styles.radio, { borderColor: selected ? colors.primary : colors.border }]}>
+                {selected ? <View style={[styles.dot, { backgroundColor: colors.primary }]} /> : null}
               </View>
             </Pressable>
           );

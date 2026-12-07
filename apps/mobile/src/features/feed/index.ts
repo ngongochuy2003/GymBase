@@ -1,16 +1,10 @@
 export { FeedScreen } from './screens/feed-screen';
-export {
-  PostDetailScreen,
-  type PostDetailScreenProps,
-} from './screens/post-detail-screen';
+export { PostDetailScreen, type PostDetailScreenProps } from './screens/post-detail-screen';
 export {
   CommentBottomSheet,
   type CommentBottomSheetProps,
 } from './components/comment-bottom-sheet';
-export {
-  PostImageViewer,
-  type PostImageViewerProps,
-} from './components/post-image-viewer';
+export { PostImageViewer, type PostImageViewerProps } from './components/post-image-viewer';
 export {
   DEFAULT_POST_ASPECT_RATIO,
   MAX_POST_ASPECT_RATIO,
@@ -26,6 +20,7 @@ export {
   type PostMediaGridProps,
 } from './components/post-card';
 export { PostList, type PostListProps } from './components/post-list';
+export { PostOptionsSheet, type PostOptionsSheetProps } from './components/post-options-sheet';
 export { feedFilters, postActionTemplates } from './config/feed-config';
 export {
   createFeedRepository,
@@ -43,7 +38,9 @@ export {
 export {
   DEFAULT_FEED_PAGE_SIZE,
   FEED_QUERY_KEY,
+  useDeletePostMutation,
   useFeedPosts,
+  useReportPostMutation,
   useToggleLikeMutation,
 } from './hooks/use-feed-posts';
 export {
@@ -53,4 +50,4 @@ export {
 } from './hooks/use-post-comments';
 export { savedPostsStorage } from './storage/saved-posts-storage';
 export { useSavedPosts } from './hooks/use-saved-posts';
-export type { FeedPostData, PostActionTemplate } from './types';
+export type { FeedPostData, PostActionTemplate, ReportReasonId } from './types';

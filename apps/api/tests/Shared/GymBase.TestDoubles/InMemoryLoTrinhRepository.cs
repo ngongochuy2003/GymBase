@@ -57,6 +57,18 @@ public sealed class InMemoryLoTrinhRepository(
             .ThenBy(t => t.Id)
             .ToList());
 
+    public Task DLInsertThanhVienAsync(lo_trinh_thanh_vien thanhVien, bool thanhNhom, CancellationToken cancellationToken)
+    {
+        thanhViens.TryAdd(thanhVien);
+        if (thanhNhom && loTrinhs.Find(thanhVien.lo_trinh_id) is { } loTrinh)
+        {
+            loTrinh.loai_lo_trinh = LoaiLoTrinh.nhom;
+            loTrinhs.TryReplace(loTrinh);
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task<bool> DLUpdatePhanHoiAsync(lo_trinh_thanh_vien thanhVien, CancellationToken cancellationToken) =>
         Task.FromResult(thanhViens.Find(thanhVien.Id)?.trang_thai == TrangThaiThanhVien.cho_chap_nhan
             && thanhViens.TryReplace(thanhVien));
