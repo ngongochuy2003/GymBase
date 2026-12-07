@@ -356,7 +356,7 @@ namespace GymBase.Persistence.Migrations
 
                     b.ToTable("cai_dat_thong_bao", null, t =>
                         {
-                            t.HasCheckConstraint("CK_cai_dat_thong_bao_loai_thong_bao", "`loai_thong_bao` IN ('nhac_an', 'nhac_tap', 'tin_nhan', 'danh_gia', 'loi_moi_lo_trinh', 'check_in', 'nhac_can_nang', 'nhac_anh_co_the', 'cap_nhat_lo_trinh')");
+                            t.HasCheckConstraint("CK_cai_dat_thong_bao_loai_thong_bao", "`loai_thong_bao` IN ('nhac_an', 'nhac_tap', 'tin_nhan', 'danh_gia', 'loi_moi_lo_trinh', 'check_in', 'nhac_can_nang', 'nhac_anh_co_the', 'cap_nhat_lo_trinh', 'loi_moi_ket_ban', 'chap_nhan_ket_ban')");
                         });
                 });
 
@@ -1701,7 +1701,7 @@ namespace GymBase.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_thong_bao_kenh", "`kenh` IN ('push', 'local', 'chi_hop_thu')");
 
-                            t.HasCheckConstraint("CK_thong_bao_loai_thong_bao", "`loai_thong_bao` IN ('nhac_an', 'nhac_tap', 'tin_nhan', 'danh_gia', 'loi_moi_lo_trinh', 'check_in', 'nhac_can_nang', 'nhac_anh_co_the', 'cap_nhat_lo_trinh')");
+                            t.HasCheckConstraint("CK_thong_bao_loai_thong_bao", "`loai_thong_bao` IN ('nhac_an', 'nhac_tap', 'tin_nhan', 'danh_gia', 'loi_moi_lo_trinh', 'check_in', 'nhac_can_nang', 'nhac_anh_co_the', 'cap_nhat_lo_trinh', 'loi_moi_ket_ban', 'chap_nhan_ket_ban')");
 
                             t.HasCheckConstraint("CK_thong_bao_trang_thai_gui", "`trang_thai_gui` IN ('cho_gui', 'dang_gui', 'da_gui', 'loi', 'huy')");
                         });

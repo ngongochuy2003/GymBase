@@ -13,4 +13,6 @@ public enum LoaiThongBao
     nhac_can_nang,
     nhac_anh_co_the,
     cap_nhat_lo_trinh,
+    loi_moi_ket_ban,
+    chap_nhan_ket_ban,
 }

@@ -20,4 +20,34 @@ public static class BizErrorCodes
 
     /// <summary>400: vai trò sử dụng không hợp lệ, hoặc gửi thông tin PT khi không phải PT.</summary>
     public const string RoleInvalid = "ROLE_INVALID";
+
+    /// <summary>403: không thể tương tác do một trong hai tài khoản đã chặn bên kia.</summary>
+    public const string UserBlocked = "USER_BLOCKED";
+
+    /// <summary>422: người nhận đang tắt nhận lời mời kết bạn hoặc cho phép theo dõi.</summary>
+    public const string ConnectionNotAllowed = "CONNECTION_NOT_ALLOWED";
+
+    /// <summary>422: trạng thái lời mời kết bạn không hợp lệ cho thao tác này.</summary>
+    public const string InvalidFriendRequestState = "INVALID_FRIEND_REQUEST_STATE";
+
+    /// <summary>409: hai tài khoản đã là bạn bè hoặc đang có lời mời kết bạn chờ phản hồi.</summary>
+    public const string FriendRequestConflict = "FRIEND_REQUEST_CONFLICT";
+
+    /// <summary>422: chỉ được gửi một tin nhắn văn bản vào tin nhắn chờ trước khi được chấp nhận.</summary>
+    public const string MessageRequestLimitReached = "MESSAGE_REQUEST_LIMIT_REACHED";
+
+    /// <summary>422: không được gửi ảnh, video hoặc tệp đính kèm khi hội thoại chưa được chấp nhận.</summary>
+    public const string MessageMediaNotAllowed = "MESSAGE_MEDIA_NOT_ALLOWED";
+
+    /// <summary>422: hội thoại đang ở trạng thái chờ hoặc đã bị từ chối.</summary>
+    public const string MessageRequestInvalidState = "MESSAGE_REQUEST_INVALID_STATE";
+
+    /// <summary>409: tên người dùng (@username) đã được tài khoản khác sử dụng.</summary>
+    public const string UsernameExists = "USERNAME_EXISTS";
+
+    /// <summary>422: học viên không đủ điều kiện tham gia lộ trình (chưa kết bạn hoặc không có vai trò học viên).</summary>
+    public const string StudentNotEligible = "STUDENT_NOT_ELIGIBLE";
+
+    /// <summary>422: trạng thái thành viên lộ trình không hợp lệ cho thao tác này.</summary>
+    public const string RoadmapMemberInvalidState = "ROADMAP_MEMBER_INVALID_STATE";
 }

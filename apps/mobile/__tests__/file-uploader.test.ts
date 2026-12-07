@@ -35,9 +35,9 @@ const CONFIRMED = (over: Record<string, unknown> = {}) => ({
 });
 
 class FakeFormData {
-  parts: [string, unknown][] = [];
-  append(key: string, value: unknown) {
-    this.parts.push([key, value]);
+  parts: [string, unknown, string?][] = [];
+  append(key: string, value: unknown, fileName?: string) {
+    this.parts.push(fileName ? [key, value, fileName] : [key, value]);
   }
 }
 
@@ -415,6 +415,50 @@ describe('uploadMultipartFile (xin form, gửi lên storage, xác nhận)', () =
         uploadMultipartFile('file:///original.jpg', 'avatar', { signal: controller.signal }),
       ).rejects.toThrow('Upload cancelled by user');
       expect(apiPost).not.toHaveBeenCalled();
+    });
+
+    it('nén ảnh lỗi thì suy đoán đúng MIME theo đuôi tệp để không khai sai thành jpeg', async () => {
+      manipulate.mockRejectedValueOnce(new Error('Không hỗ trợ định dạng'));
+
+      await uploadMultipartFile('file:///avatar.png', 'avatar');
+
+      expect(apiPost.mock.calls[0]![1]).toMatchObject({
+        loai_mime: 'image/png',
+        ten_tep: 'avatar.png',
+      });
+      expect(storageCalls()[0]![1].parts.at(-1)![1]).toEqual({
+        uri: 'file:///avatar.png',
+        type: 'image/png',
+        name: 'avatar.png',
+      });
+    });
+
+    it('khi nén ảnh trả về data URI (Web), đọc lại thành Blob và dùng tên tệp hợp lệ', async () => {
+      const fakeBlob = new Blob(['jpeg-bytes'], { type: 'image/jpeg' });
+      const prevFetch = globalThis.fetch;
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        blob: async () => fakeBlob,
+      }) as unknown as typeof fetch;
+      manipulate.mockResolvedValueOnce({
+        uri: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+        width: 800,
+        height: 800,
+      });
+
+      try {
+        await uploadMultipartFile('blob:http://localhost:8081/1234', 'avatar', {
+          fileName: 'anh-dai-dien.png',
+        });
+
+        expect(apiPost.mock.calls[0]![1]).toMatchObject({
+          loai_mime: 'image/jpeg',
+          ten_tep: 'anh-dai-dien.jpg',
+          kich_thuoc_byte: fakeBlob.size,
+        });
+        expect(storageCalls()[0]![1].parts.at(-1)).toEqual(['file', fakeBlob, 'anh-dai-dien.jpg']);
+      } finally {
+        globalThis.fetch = prevFetch;
+      }
     });
   });
 });

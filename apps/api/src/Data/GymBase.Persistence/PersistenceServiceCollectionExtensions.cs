@@ -1,3 +1,4 @@
+using GymBase.Base.Crud;
 using GymBase.Base.Logging;
 using GymBase.Persistence.Logging;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +29,7 @@ public static class PersistenceServiceCollectionExtensions
         }
 
         services.AddDbContext<AppDbContext>(options => ConfigureMySql(options, connectionString));
+        services.AddScoped<IGiaoDich, EfGiaoDich>();
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>("mysql");
 
         services.AddSingleton(new SystemLogRetention(ReadRetentionDays(configuration)));

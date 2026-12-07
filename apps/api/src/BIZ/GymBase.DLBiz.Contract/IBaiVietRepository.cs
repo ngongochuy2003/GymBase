@@ -48,4 +48,13 @@ public interface IBaiVietRepository : IBaseRepository<bai_viet>
     Task<IReadOnlyDictionary<Guid, string>> DLGetAvatarUrlsByFileIdsAsync(
         IReadOnlyCollection<Guid> fileIds,
         CancellationToken cancellationToken);
+
+    /// <summary>Đếm số bài viết đã đăng (chưa xóa) của một tài khoản.</summary>
+    Task<int> DLCountByTacGiaAsync(Guid tacGiaId, bool baoGomRiengTu, CancellationToken cancellationToken) =>
+        Task.FromResult(0);
+
+    /// <summary>Lấy danh sách bài viết mới nhất đã đăng của một tài khoản.</summary>
+    Task<IReadOnlyList<bai_viet>> DLGetByTacGiaAsync(
+        Guid tacGiaId, bool baoGomRiengTu, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<bai_viet>>([]);
 }

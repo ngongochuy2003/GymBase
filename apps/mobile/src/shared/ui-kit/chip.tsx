@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { Icon } from '../icons';
+import { useThemeColors } from '../theme/theme';
 import { theme } from '../theme/tokens';
 
 export interface ChipProps {
@@ -21,7 +22,8 @@ export function Chip({
   tone = 'outlined',
   onPress,
 }: ChipProps) {
-  const fg = selected ? theme.colors.onPrimary : theme.colors.text;
+  const { colors } = useThemeColors();
+  const fg = selected ? colors.onPrimary : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -31,10 +33,10 @@ export function Chip({
       style={[
         styles.chip,
         selected
-          ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
+          ? { backgroundColor: colors.primary, borderColor: colors.primary }
           : tone === 'soft'
-            ? { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.surfaceMuted }
-            : { backgroundColor: theme.colors.card, borderColor: theme.colors.border },
+            ? { backgroundColor: colors.background, borderColor: colors.background }
+            : { backgroundColor: colors.surface, borderColor: colors.border },
       ]}
     >
       {icon ? <Icon name={icon} size={theme.iconSize.xs-1} color={fg} /> : null}

@@ -243,6 +243,13 @@ public sealed class TepTinService(
 
         foreach (var tep in caTep.Values)
         {
+            if (tep.trang_thai == TrangThaiTepTin.da_lien_ket
+                && tep.loai_doi_tuong == loai
+                && tep.doi_tuong_id == doiTuongId)
+            {
+                continue;
+            }
+
             if (tep.trang_thai != TrangThaiTepTin.da_tai_len)
             {
                 throw new ValidationFailedException(

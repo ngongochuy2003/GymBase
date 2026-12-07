@@ -28,6 +28,7 @@ import {
   useBanNhapLoTrinh,
 } from '../data/ban-nhap-lo-trinh-store';
 import { taoBanBeMau } from '../data/seed';
+import { useBanBeDuDieuKien } from '../hooks/use-lo-trinh-api';
 import type { NguoiLoTrinh } from '../types';
 
 const SO_KY_TU_GHI_CHU = 300;
@@ -65,7 +66,14 @@ export function TaoLoTrinhScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const banBe = useMemo(() => taoBanBeMau(), []);
+  const { data: banBeApi } = useBanBeDuDieuKien();
+  const banBe = useMemo<NguoiLoTrinh[]>(
+    () =>
+      banBeApi && banBeApi.length > 0
+        ? banBeApi.map((b) => ({ id: b.tai_khoan_id, ten: b.ten_hien_thi }))
+        : taoBanBeMau(),
+    [banBeApi],
+  );
 
   const [ten, setTen] = useState('Tăng 10 kg trong 3 tháng');
   const [mucTieu, setMucTieu] = useState<string | null>('tang_can');

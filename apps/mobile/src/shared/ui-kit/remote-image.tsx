@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { resolveMediaUrl } from '@/core/config/api-origin';
 import { layThongTinAnh, type ImageMeta } from '../file/image-cache';
+import { useThemeColors } from '../theme/theme';
 import { theme } from '../theme/tokens';
 
 export interface RemoteImageProps {
@@ -49,9 +50,19 @@ export function RemoteImage({
   onLoad,
   media,
 }: RemoteImageProps) {
-  const [failed, setFailed] = useState(false);
+  const { colors, isDark } = useThemeColors();
+  const placeholderBg = isDark ? colors.border : theme.colors.placeholder;
+  const [failedUri, setFailedUri] = useState<string | undefined>(undefined);
   const resolvedUri = resolveMediaUrl(uri);
   const radius = circle ? theme.radius.chip : theme.radius.image;
+  const failed = Boolean(resolvedUri && failedUri === resolvedUri);
+
+  const handleError = (error?: unknown) => {
+    if (__DEV__) {
+      console.warn('[RemoteImage] Không tải được ảnh:', resolvedUri, error);
+    }
+    setFailedUri(resolvedUri);
+  };
 
   if (!resolvedUri || failed) {
     return (
@@ -60,7 +71,7 @@ export function RemoteImage({
         accessibilityLabel={accessibilityLabel}
         style={[
           styles.fallback,
-          { borderRadius: radius },
+          { borderRadius: radius, backgroundColor: placeholderBg },
           style as object,
           circle && styles.circle,
         ]}
@@ -78,7 +89,7 @@ export function RemoteImage({
         placeholderContentFit={CONTENT_FIT[resizeMode]}
         contentFit={CONTENT_FIT[resizeMode]}
         transition={200}
-        onError={() => setFailed(true)}
+        onError={(event) => handleError(event.error)}
         // Người gọi đang nhận sự kiện kiểu React Native (`nativeEvent.source`), nên đổi lại cho khớp.
         onLoad={(event) =>
           onLoad?.({
@@ -87,7 +98,7 @@ export function RemoteImage({
         }
         style={[
           styles.image,
-          { borderRadius: radius },
+          { borderRadius: radius, backgroundColor: placeholderBg },
           style as object,
           circle && styles.circle,
         ]}
@@ -100,11 +111,11 @@ export function RemoteImage({
       accessibilityLabel={accessibilityLabel}
       source={{ uri: resolvedUri }}
       resizeMode={resizeMode}
-      onError={() => setFailed(true)}
+      onError={(event) => handleError(event.nativeEvent?.error)}
       onLoad={onLoad}
       style={[
         styles.image,
-        { borderRadius: radius },
+        { borderRadius: radius, backgroundColor: placeholderBg },
         style as object,
         circle && styles.circle,
       ]}

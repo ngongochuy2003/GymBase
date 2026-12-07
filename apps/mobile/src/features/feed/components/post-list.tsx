@@ -11,6 +11,7 @@ import {
   type ListRenderItemInfo,
 } from 'react-native';
 import { useCollapsibleHeaderContext } from '@/shared/screen-config';
+import { useThemeColors } from '@/shared/theme/theme';
 import { theme } from '@/shared/theme/tokens';
 import { FilterChips, type FilterChipsProps } from '@/shared/ui-kit';
 import type { FeedPostData, PostActionTemplate } from '../types';
@@ -32,17 +33,28 @@ export interface PostListProps {
   onRetry?(): void;
   onPostPress?(post: FeedPostData): void;
   onImagePress?(post: FeedPostData, imageIndex: number): void;
+  onMorePress?(post: FeedPostData): void;
+  onDeletePress?(post: FeedPostData): void;
+  onAuthorPress?(post: FeedPostData): void;
+}
+
+interface ActionOverrideEntry {
+  value: boolean;
+  baseInitial: boolean;
 }
 
 interface PostListItemProps {
   post: FeedPostData;
   actionTemplates: PostActionTemplate[];
-  overrides: Record<string, boolean>;
-  onToggleAction: (key: string, nextActive: boolean) => void;
+  overrides: Record<string, ActionOverrideEntry>;
+  onToggleAction: (key: string, nextActive: boolean, baseInitial: boolean) => void;
   onActionPress?(postId: string, actionId: string): void;
   renderAction?: PostCardProps['renderAction'];
   onPostPress?(post: FeedPostData): void;
   onImagePress?(post: FeedPostData, imageIndex: number): void;
+  onMorePress?(post: FeedPostData): void;
+  onDeletePress?(post: FeedPostData): void;
+  onAuthorPress?(post: FeedPostData): void;
 }
 
 const PostListItem = memo(function PostListItem({
@@ -54,16 +66,16 @@ const PostListItem = memo(function PostListItem({
   renderAction,
   onPostPress,
   onImagePress,
+  onMorePress,
+  onDeletePress,
+  onAuthorPress,
 }: PostListItemProps) {
   const actions: PostCardAction[] = actionTemplates.map((template) => {
     const key = `${post.id}:${template.id}`;
     const initial = post.initialActive?.[template.id] ?? false;
-    const activeOverride = overrides[key];
-    const active = template.toggle
-      ? activeOverride !== undefined
-        ? activeOverride
-        : initial
-      : false;
+    const override = overrides[key];
+    const hasValidOverride = override !== undefined && override.baseInitial === initial;
+    const active = template.toggle ? (hasValidOverride ? override.value : initial) : false;
     const base = post.counts?.[template.id];
     const count =
       template.showCount && base !== undefined
@@ -79,7 +91,7 @@ const PostListItem = memo(function PostListItem({
       count,
       onPress: () => {
         if (template.toggle) {
-          onToggleAction(key, !active);
+          onToggleAction(key, !active, initial);
         }
         onActionPress?.(post.id, template.id);
       },
@@ -101,6 +113,20 @@ const PostListItem = memo(function PostListItem({
     [onImagePress, onPostPress, post],
   );
 
+  const handleMore = useMemo(
+    () => (onMorePress ? () => onMorePress(post) : undefined),
+    [onMorePress, post],
+  );
+
+  const handleDelete = useMemo(
+    () => (onDeletePress ? () => onDeletePress(post) : undefined),
+    [onDeletePress, post],
+  );
+
+  const handleAuthorPress = useCallback(() => {
+    onAuthorPress?.(post);
+  }, [onAuthorPress, post]);
+
   return (
     <PostCard
       author={post.author}
@@ -112,6 +138,9 @@ const PostListItem = memo(function PostListItem({
       renderAction={renderAction}
       onPressContent={handlePressContent}
       onPressImage={handlePressImage}
+      onPressAuthor={handleAuthorPress}
+      onMorePress={handleMore}
+      onDeletePress={handleDelete}
     />
   );
 });
@@ -133,13 +162,20 @@ export function PostList({
   onRetry,
   onPostPress,
   onImagePress,
+  onMorePress,
+  onDeletePress,
+  onAuthorPress,
 }: PostListProps) {
-  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [overrides, setOverrides] = useState<Record<string, ActionOverrideEntry>>({});
   const { headerHeight, onScroll, isCollapsible } = useCollapsibleHeaderContext();
+  const { colors } = useThemeColors();
 
-  const handleToggleAction = useCallback((key: string, nextActive: boolean) => {
-    setOverrides((prev) => ({ ...prev, [key]: nextActive }));
-  }, []);
+  const handleToggleAction = useCallback(
+    (key: string, nextActive: boolean, baseInitial: boolean) => {
+      setOverrides((prev) => ({ ...prev, [key]: { value: nextActive, baseInitial } }));
+    },
+    [],
+  );
 
   const isFaded = Boolean(isLoading && posts.length > 0);
 
@@ -156,6 +192,9 @@ export function PostList({
             renderAction={renderAction}
             onPostPress={onPostPress}
             onImagePress={onImagePress}
+            onMorePress={onMorePress}
+            onDeletePress={onDeletePress}
+            onAuthorPress={onAuthorPress}
           />
         </View>
       );
@@ -165,7 +204,10 @@ export function PostList({
       handleToggleAction,
       isFaded,
       onActionPress,
+      onAuthorPress,
+      onDeletePress,
       onImagePress,
+      onMorePress,
       onPostPress,
       overrides,
       renderAction,
@@ -177,34 +219,36 @@ export function PostList({
   const ListHeader = useMemo(() => {
     if (!filterChipsProps) return undefined;
     return (
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <FilterChips {...filterChipsProps} />
       </View>
     );
-  }, [filterChipsProps]);
+  }, [colors.border, filterChipsProps]);
 
   const ListEmpty = useMemo(() => {
     if (isLoading) {
       return (
         <View testID="feed-body-loading" style={styles.bodyCenter}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text style={styles.loadingText}>Đang tải bài viết...</Text>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={[styles.loadingText, { color: colors.muted }]}>Đang tải bài viết...</Text>
         </View>
       );
     }
     if (isError) {
       return (
         <View testID="feed-body-error" style={styles.bodyCenter}>
-          <Text style={styles.errorTitle}>Không tải được bảng tin</Text>
-          <Text style={styles.errorSubtitle}>Vui lòng kiểm tra kết nối mạng và thử lại.</Text>
+          <Text style={[styles.errorTitle, { color: colors.text }]}>Không tải được bảng tin</Text>
+          <Text style={[styles.errorSubtitle, { color: colors.muted }]}>
+            Vui lòng kiểm tra kết nối mạng và thử lại.
+          </Text>
           {onRetry ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Thử lại"
-              style={styles.retryButton}
+              style={[styles.retryButton, { backgroundColor: colors.primary }]}
               onPress={onRetry}
             >
-              <Text style={styles.retryButtonText}>Thử lại</Text>
+              <Text style={[styles.retryButtonText, { color: colors.onPrimary }]}>Thử lại</Text>
             </Pressable>
           ) : null}
         </View>
@@ -212,33 +256,37 @@ export function PostList({
     }
     return (
       <View testID="feed-body-empty" style={styles.bodyCenter}>
-        <Text style={styles.emptyTitle}>Chưa có bài viết</Text>
-        <Text style={styles.emptySubtitle}>
+        <Text style={[styles.emptyTitle, { color: colors.text }]}>Chưa có bài viết</Text>
+        <Text style={[styles.emptySubtitle, { color: colors.muted }]}>
           Hãy là người đầu tiên chia sẻ tiến trình tập luyện trong chủ đề này.
         </Text>
       </View>
     );
-  }, [isError, isLoading, onRetry]);
+  }, [colors.muted, colors.onPrimary, colors.primary, colors.text, isError, isLoading, onRetry]);
 
   const ListFooter = useMemo(() => {
     if (isFetchingNextPage) {
       return (
         <View testID="feed-loading-more" style={styles.footerLoading}>
-          <ActivityIndicator size="small" color={theme.colors.primary} />
-          <Text style={styles.footerText}>Đang tải thêm bài viết...</Text>
+          <ActivityIndicator size="small" color={colors.primary} />
+          <Text style={[styles.footerText, { color: colors.muted }]}>
+            Đang tải thêm bài viết...
+          </Text>
         </View>
       );
     }
     if (hasNextPage === false && posts.length > 0) {
       return (
         <View testID="feed-end-of-list" style={styles.footerEnd}>
-          <View style={styles.divider} />
-          <Text style={styles.endText}>Bạn đã xem hết bài viết mới nhất</Text>
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          <Text style={[styles.endText, { color: colors.muted }]}>
+            Bạn đã xem hết bài viết mới nhất
+          </Text>
         </View>
       );
     }
     return <View style={styles.footerSpacer} />;
-  }, [hasNextPage, isFetchingNextPage, posts.length]);
+  }, [colors.border, colors.muted, colors.primary, hasNextPage, isFetchingNextPage, posts.length]);
 
   return (
     <View style={styles.wrapper}>
@@ -265,8 +313,8 @@ export function PostList({
             <RefreshControl
               refreshing={Boolean(refreshing)}
               onRefresh={onRefresh}
-              tintColor={theme.colors.primary}
-              colors={[theme.colors.primary]}
+              tintColor={colors.primary}
+              colors={[colors.primary]}
             />
           ) : undefined
         }
@@ -281,9 +329,14 @@ export function PostList({
           style={[styles.floatingLoading, { top: headerHeight + 56 }]}
           pointerEvents="none"
         >
-          <View style={styles.floatingBubble}>
-            <ActivityIndicator size="small" color={theme.colors.primary} />
-            <Text style={styles.floatingText}>Đang cập nhật...</Text>
+          <View
+            style={[
+              styles.floatingBubble,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={[styles.floatingText, { color: colors.text }]}>Đang cập nhật...</Text>
           </View>
         </View>
       ) : null}

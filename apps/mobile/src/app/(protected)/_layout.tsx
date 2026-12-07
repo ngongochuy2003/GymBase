@@ -57,6 +57,12 @@ export default function ProtectedLayout() {
         <Stack.Screen name="ghi-can-nang" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="ghi-anh-co-the" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="thong-bao" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="danh-sach-ket-noi" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="tin-nhan" />
+        <Stack.Screen name="chat" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="ho-so" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="chinh-sua-ho-so" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="tim-pt" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="profile" />
         <Stack.Screen name="compose" />
         <Stack.Screen name="post-detail" />

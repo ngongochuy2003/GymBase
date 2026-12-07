@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useThemeColors } from '@/shared/theme/theme';
 import { theme } from '@/shared/theme/tokens';
 import { Chip, Surface } from '@/shared/ui-kit';
 
@@ -29,6 +30,7 @@ export function TopicSelector({
   onChange,
   renderItem,
 }: TopicSelectorProps) {
+  const { colors } = useThemeColors();
   const toggle = (id: string) => {
     if (multiple) {
       onChange(
@@ -41,8 +43,8 @@ export function TopicSelector({
   return (
     <Surface>
       <View style={{ gap: 2 }}>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.subtitle}>{subtitle}</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+        <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text>
       </View>
       <View style={styles.row}>
         {topics.map((topic) => {

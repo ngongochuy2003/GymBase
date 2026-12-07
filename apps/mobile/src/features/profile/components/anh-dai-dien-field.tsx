@@ -32,7 +32,7 @@ export function AnhDaiDienField({ value, onChange, onUploadingChange }: Props) {
 
   const choose = async () => {
     setError(undefined);
-    let uri: string | undefined;
+    let asset: ImagePicker.ImagePickerAsset | undefined;
     try {
       const quyen = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!quyen.granted) {
@@ -45,15 +45,22 @@ export function AnhDaiDienField({ value, onChange, onUploadingChange }: Props) {
         aspect: [1, 1],
         quality: 0.9,
       });
-      uri = ketQua.canceled ? undefined : ketQua.assets[0]?.uri;
+      asset = ketQua.canceled ? undefined : ketQua.assets[0];
     } catch {
       setError('Không mở được thư viện ảnh. Vui lòng thử lại.');
       return;
     }
+    const uri = asset?.uri;
     if (!uri) return;
     setBusy(true);
     try {
-      const result = await uploadMultipartFile(uri, 'avatar');
+      const uploadOptions =
+        asset?.mimeType || asset?.fileName
+          ? { contentType: asset.mimeType ?? undefined, fileName: asset.fileName ?? undefined }
+          : undefined;
+      const result = uploadOptions
+        ? await uploadMultipartFile(uri, 'avatar', uploadOptions)
+        : await uploadMultipartFile(uri, 'avatar');
       onChange({ file_id: result.file_id, uri });
     } catch (err) {
       if (__DEV__) console.warn('[AnhDaiDienField] Tải ảnh lỗi:', err);

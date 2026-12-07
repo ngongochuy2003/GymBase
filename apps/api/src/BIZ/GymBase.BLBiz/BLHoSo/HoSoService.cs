@@ -3,8 +3,12 @@ using GymBase.Base.Auth;
 using GymBase.Base.Entities;
 using GymBase.Base.Exceptions;
 using GymBase.Base.Validation;
+using GymBase.DLBiz.Contract;
+using GymBase.DLBiz.Contract.DLChanTaiKhoan;
 using GymBase.DLBiz.Contract.DLChiSoCoThe;
 using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
+using GymBase.DLBiz.Contract.DLKetBan;
+using GymBase.DLBiz.Contract.DLTheoDoi;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using GymBase.ModuleContracts.DanhMuc;
@@ -19,13 +23,18 @@ namespace GymBase.BLBiz.BLHoSo;
 public sealed class HoSoService(
     IHoSoNguoiDungRepository hoSoRepository,
     IChiSoCoTheRepository chiSoRepository,
+    IKetBanRepository ketBanRepository,
+    ITheoDoiRepository theoDoiRepository,
+    IChanTaiKhoanRepository chanRepository,
     IDanhMucTraCuu danhMucTraCuu,
     ITaiKhoanHoTenProvider hoTenProvider,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IValidator<HoSoLuuDto> validator,
     IChungChiPtLienKet chungChiLienKet,
-    IAnhDaiDienLienKet anhDaiDienLienKet)
+    IAnhDaiDienLienKet anhDaiDienLienKet,
+    IFileLienKet? fileLienKet = null,
+    IBaiVietRepository? baiVietRepository = null)
 {
     private const string MucTieuTapLuyen = "muc_tieu_tap_luyen";
     private const string KhuVuc = "khu_vuc";
@@ -47,7 +56,102 @@ public sealed class HoSoService(
         var hoSoPt = await hoSoRepository.DLFindPtByTaiKhoanIdAsync(taiKhoanId, cancellationToken);
         var chiSo = await chiSoRepository.DLFindMoiNhatAsync(taiKhoanId, cancellationToken);
         var chungChi = await chungChiLienKet.BLLayChungChiAsync(taiKhoanId, cancellationToken);
-        return await ToDtoAsync(hoSo, hoSoPt, chiSo, chungChi, cancellationToken);
+        var chungChiList = hoSoPt is null
+            ? []
+            : await hoSoRepository.DLGetChungChiByHoSoIdAsync(taiKhoanId, cancellationToken);
+        return await ToDtoAsync(hoSo, hoSoPt, chiSo, chungChi, ToChungChiItems(chungChiList), cancellationToken);
+    }
+
+    /// <summary>
+    /// Xem hồ sơ công khai của một tài khoản (hoặc tự xem nếu <paramref name="taiKhoanId"/> là tài khoản đang đăng nhập).
+    /// Tài khoản có vai trò <c>ca_hai</c> hiển thị theo view của PT.
+    /// </summary>
+    public async Task<HoSoCongKhaiDto> BLXemHoSoCongKhaiAsync(Guid taiKhoanId, CancellationToken cancellationToken)
+    {
+        var viewerId = TaiKhoanIdHienTai();
+        var laChinhChu = viewerId == taiKhoanId;
+
+        if (!laChinhChu && await chanRepository.DLExistsHaiChieuAsync(viewerId, taiKhoanId, cancellationToken))
+        {
+            throw new ForbiddenException("Không thể xem hồ sơ này.", BizErrorCodes.UserBlocked);
+        }
+
+        var hoSo = await hoSoRepository.DLFindByTaiKhoanIdAsync(taiKhoanId, cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy hồ sơ người dùng.", BizErrorCodes.ProfileNotFound);
+
+        var laPt = hoSo.loai_nguoi_dung is LoaiNguoiDung.pt or LoaiNguoiDung.ca_hai;
+        var hoSoPt = laPt ? await hoSoRepository.DLFindPtByTaiKhoanIdAsync(taiKhoanId, cancellationToken) : null;
+
+        ChiSoCoTheDto? chiSoDto = null;
+        TienDoHoSoDto? tienDoDto = null;
+        if (laChinhChu || hoSo.cong_khai_chi_so)
+        {
+            var lichSuChiSo = await chiSoRepository.DLGetLichSuAsync(taiKhoanId, 50, cancellationToken);
+            var chiSo = lichSuChiSo.Count > 0
+                ? lichSuChiSo[0]
+                : await chiSoRepository.DLFindMoiNhatAsync(taiKhoanId, cancellationToken);
+            if (chiSo is not null)
+            {
+                chiSoDto = new ChiSoCoTheDto(chiSo.ngay_do, chiSo.chieu_cao_cm, chiSo.can_nang_kg);
+                var dauTien = lichSuChiSo.Count > 0 ? lichSuChiSo[^1] : chiSo;
+                decimal? chenhLech = chiSo.can_nang_kg.HasValue
+                    && dauTien.can_nang_kg.HasValue
+                    && lichSuChiSo.Count >= 2
+                        ? Math.Round(chiSo.can_nang_kg.Value - dauTien.can_nang_kg.Value, 2)
+                        : null;
+                var now = timeProvider.GetUtcNow().UtcDateTime;
+                var soTuan = Math.Max(1, (int)Math.Ceiling((now.Date - dauTien.ngay_do.Date).TotalDays / 7.0));
+                tienDoDto = new TienDoHoSoDto(
+                    chiSo.can_nang_kg,
+                    chenhLech,
+                    Math.Max(1, lichSuChiSo.Count),
+                    soTuan);
+            }
+        }
+
+        var soBaiViet = baiVietRepository is null
+            ? 0
+            : await baiVietRepository.DLCountByTacGiaAsync(taiKhoanId, laChinhChu, cancellationToken);
+
+        var banBeIds = await ketBanRepository.DLGetBanBeIdsAsync(taiKhoanId, cancellationToken);
+        var dangTheoDoiIds = await theoDoiRepository.DLGetDangTheoDoiIdsAsync(taiKhoanId, cancellationToken);
+        var nguoiTheoDoiIds = await theoDoiRepository.DLGetNguoiTheoDoiIdsAsync(taiKhoanId, cancellationToken);
+
+        var tenKhuVuc = hoSo.khu_vuc_hoat_dong_id.HasValue
+            ? await danhMucTraCuu.BLTimTenDayDuTheoIdAsync(hoSo.khu_vuc_hoat_dong_id.Value, cancellationToken)
+            : null;
+
+        var chungChiList = hoSoPt is null
+            ? []
+            : await hoSoRepository.DLGetChungChiByHoSoIdAsync(taiKhoanId, cancellationToken);
+
+        return new HoSoCongKhaiDto(
+            hoSo.tai_khoan_id,
+            laChinhChu,
+            hoSo.loai_nguoi_dung.ToString(),
+            laPt ? nameof(LoaiNguoiDung.pt) : nameof(LoaiNguoiDung.hoc_vien),
+            hoSo.ten_hien_thi,
+            hoSo.ten_nguoi_dung,
+            hoSo.gioi_thieu,
+            await DocMaAsync(hoSo.khu_vuc_hoat_dong_id, cancellationToken),
+            hoSo.anh_dai_dien_tep_tin_id,
+            hoSo.anh_bia_tep_tin_id,
+            hoSo.lien_ket,
+            hoSoPt?.chuyen_mon,
+            hoSoPt?.so_nam_kinh_nghiem,
+            hoSoPt?.hinh_thuc_huan_luyen?.ToString(),
+            (hoSoPt?.trang_thai_xac_minh ?? TrangThaiXacMinh.chua_xac_minh).ToString(),
+            await DocMaAsync(hoSo.trinh_do_tap_id, cancellationToken),
+            await DocMaAsync(hoSo.muc_tieu_tap_luyen_id, cancellationToken),
+            hoSo.cong_khai_chi_so,
+            chiSoDto,
+            banBeIds.Count,
+            dangTheoDoiIds.Count,
+            nguoiTheoDoiIds.Count,
+            tenKhuVuc,
+            ToChungChiItems(chungChiList),
+            soBaiViet,
+            tienDoDto);
     }
 
     /// <summary>
@@ -102,6 +206,62 @@ public sealed class HoSoService(
         hoSo.khu_vuc_hoat_dong_id = danhMuc.KhuVucId;
         hoSo.gioi_thieu = ChuanHoaChuoi(dto.gioi_thieu);
 
+        if (dto.ten_nguoi_dung is not null)
+        {
+            var usernameMoi = ChuanHoaChuoi(dto.ten_nguoi_dung)?.ToLowerInvariant();
+            if (usernameMoi is not null
+                && !string.Equals(hoSo.ten_nguoi_dung, usernameMoi, StringComparison.OrdinalIgnoreCase))
+            {
+                var trung = await hoSoRepository.DLFindByTenNguoiDungAsync(usernameMoi, cancellationToken);
+                if (trung is not null && trung.tai_khoan_id != taiKhoanId)
+                {
+                    throw new ConflictException("Tên người dùng này đã được sử dụng.", BizErrorCodes.UsernameExists);
+                }
+            }
+
+            hoSo.ten_nguoi_dung = usernameMoi;
+        }
+
+        if (dto.lien_ket is not null)
+        {
+            hoSo.lien_ket = ChuanHoaChuoi(dto.lien_ket);
+        }
+
+        if (dto.cong_khai_chi_so.HasValue)
+        {
+            hoSo.cong_khai_chi_so = dto.cong_khai_chi_so.Value;
+        }
+
+        if (HoSoLuuValidator.DocCheDoHienThi(dto.che_do_hien_thi) is { } cheDoHienThi)
+        {
+            hoSo.che_do_hien_thi = cheDoHienThi;
+        }
+
+        if (dto.cho_phep_ket_ban.HasValue)
+        {
+            hoSo.cho_phep_ket_ban = dto.cho_phep_ket_ban.Value;
+        }
+
+        if (dto.cho_phep_theo_doi.HasValue)
+        {
+            hoSo.cho_phep_theo_doi = dto.cho_phep_theo_doi.Value;
+        }
+
+        if (dto.anh_bia_tep_tin_id is { } anhBiaMoiId)
+        {
+            if (fileLienKet is not null)
+            {
+                await fileLienKet.BLGanAsync(
+                    taiKhoanId,
+                    [anhBiaMoiId],
+                    nameof(LoaiDoiTuongTepTin.ho_so_nguoi_dung),
+                    taiKhoanId,
+                    ["post"],
+                    cancellationToken);
+            }
+            hoSo.anh_bia_tep_tin_id = anhBiaMoiId;
+        }
+
         var moiNhat = await chiSoRepository.DLFindMoiNhatAsync(taiKhoanId, cancellationToken);
 
         // Chỉ ghi chỉ số cơ thể khi có số đo (PT không gửi khối học viên thì bỏ qua) và số đo khác bản ghi mới nhất.
@@ -151,6 +311,32 @@ public sealed class HoSoService(
         {
             hoSoPt.chuyen_mon = dto.chuyen_mon is null ? null : HoSoLuuValidator.ChuanHoaChuyenMon(dto.chuyen_mon);
             hoSoPt.so_nam_kinh_nghiem = dto.so_nam_kinh_nghiem;
+            if (HoSoLuuValidator.DocHinhThucHuanLuyen(dto.hinh_thuc_huan_luyen) is { } hinhThuc)
+            {
+                hoSoPt.hinh_thuc_huan_luyen = hinhThuc;
+            }
+        }
+
+        var chungChiMoiList = laPt && dto.chung_chi_thanh_tich is not null
+            ? TaoDanhSachChungChi(taiKhoanId, dto.chung_chi_thanh_tich, now)
+            : null;
+
+        if (fileLienKet is not null && chungChiMoiList is { Count: > 0 })
+        {
+            var tepIds = chungChiMoiList
+                .Select(c => c.tep_tin_id)
+                .Distinct()
+                .ToList();
+            if (tepIds.Count > 0)
+            {
+                await fileLienKet.BLGanAsync(
+                    taiKhoanId,
+                    tepIds,
+                    nameof(LoaiDoiTuongTepTin.ho_so_nguoi_dung),
+                    taiKhoanId,
+                    ["post"],
+                    cancellationToken);
+            }
         }
 
         if (dto.anh_dai_dien_tep_tin_id is { } anhMoiId)
@@ -159,7 +345,13 @@ public sealed class HoSoService(
             hoSo.anh_dai_dien_tep_tin_id = anhMoiId;
         }
 
-        await hoSoRepository.DLUpsertAsync(hoSo, hoSoPt, TaoDongChungChi(taiKhoanId, chungChi, now), chiSoMoi, cancellationToken);
+        await hoSoRepository.DLUpsertAsync(
+            hoSo,
+            hoSoPt,
+            TaoDongChungChi(taiKhoanId, chungChi, now),
+            chiSoMoi,
+            cancellationToken,
+            chungChiMoiList);
 
         // Xóa ảnh cũ sau khi hồ sơ đã trỏ sang ảnh mới, để lưu lỗi giữa chừng không làm mất ảnh đang hiện.
         if (dto.anh_dai_dien_tep_tin_id is { } anhGiuLaiId)
@@ -167,7 +359,13 @@ public sealed class HoSoService(
             await anhDaiDienLienKet.BLGoAnhCuAsync(taiKhoanId, anhGiuLaiId, cancellationToken);
         }
 
-        return await ToDtoAsync(hoSo, hoSoPt, chiSoMoi ?? moiNhat, chungChi, cancellationToken);
+        var chungChiHienTai = chungChiMoiList is not null
+            ? ToChungChiItems(chungChiMoiList)
+            : hoSoPt is null
+                ? []
+                : ToChungChiItems(await hoSoRepository.DLGetChungChiByHoSoIdAsync(taiKhoanId, cancellationToken));
+
+        return await ToDtoAsync(hoSo, hoSoPt, chiSoMoi ?? moiNhat, chungChi, chungChiHienTai, cancellationToken);
     }
 
     /// <summary>
@@ -261,12 +459,55 @@ public sealed class HoSoService(
     private static string? ChuanHoaChuoi(string? giaTri) =>
         string.IsNullOrWhiteSpace(giaTri) ? null : giaTri.Trim();
 
+    private List<chung_chi_pt> TaoDanhSachChungChi(
+        Guid taiKhoanId, IReadOnlyList<ChungChiThanhTichItem> items, DateTime now)
+    {
+        var list = new List<chung_chi_pt>();
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            if (item.tep_tin_id is not { } tepTinId || tepTinId == Guid.Empty)
+            {
+                continue;
+            }
+
+            var ten = string.IsNullOrWhiteSpace(item.ten) ? "Chứng chỉ" : item.ten.Trim();
+            if (ten.Length > TenChungChiToiDa) ten = ten[..TenChungChiToiDa];
+            var donViCap = ChuanHoaChuoi(item.noi_cap);
+            if (donViCap?.Length > TenChungChiToiDa) donViCap = donViCap[..TenChungChiToiDa];
+            short? namCap = short.TryParse(item.nam?.Trim(), out var nam) ? nam : null;
+
+            var dong = new chung_chi_pt
+            {
+                ho_so_id = taiKhoanId,
+                tep_tin_id = tepTinId,
+                ten = ten,
+                don_vi_cap = donViCap,
+                nam_cap = namCap,
+                thu_tu = i,
+            };
+            dong.MarkCreated(currentUser.UserName, now);
+            list.Add(dong);
+        }
+        return list;
+    }
+
+    private static IReadOnlyList<ChungChiThanhTichItem> ToChungChiItems(IReadOnlyList<chung_chi_pt> rows) =>
+        rows.Select(c => new ChungChiThanhTichItem(
+                c.Id.ToString(),
+                c.ten,
+                c.don_vi_cap ?? string.Empty,
+                c.nam_cap?.ToString(),
+                c.tep_tin_id))
+            .ToList();
+
     /// <summary>API vẫn nhận và trả mã danh mục, còn database lưu ID.</summary>
     private async Task<HoSoDto> ToDtoAsync(
         ho_so_nguoi_dung hoSo,
         ho_so_pt? hoSoPt,
         chi_so_co_the? chiSo,
         ChungChiPtDto? chungChi,
+        IReadOnlyList<ChungChiThanhTichItem> chungChiThanhTich,
         CancellationToken cancellationToken) =>
         new(
             hoSo.loai_nguoi_dung.ToString(),
@@ -281,5 +522,15 @@ public sealed class HoSoService(
             hoSo.gioi_thieu,
             (hoSoPt?.trang_thai_xac_minh ?? TrangThaiXacMinh.chua_xac_minh).ToString(),
             chiSo is null ? null : new ChiSoCoTheDto(chiSo.ngay_do, chiSo.chieu_cao_cm, chiSo.can_nang_kg),
-            chungChi);
+            chungChi,
+            hoSo.ten_nguoi_dung,
+            hoSoPt?.hinh_thuc_huan_luyen?.ToString(),
+            hoSo.anh_dai_dien_tep_tin_id,
+            hoSo.anh_bia_tep_tin_id,
+            hoSo.lien_ket,
+            hoSo.cong_khai_chi_so,
+            hoSo.che_do_hien_thi.ToString(),
+            hoSo.cho_phep_ket_ban,
+            hoSo.cho_phep_theo_doi,
+            chungChiThanhTich);
 }

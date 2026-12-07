@@ -14,4 +14,30 @@ public sealed class DanhMucTraCuu(IDanhMucRepository danhMucRepository) : IDanhM
 
     public async Task<string?> BLTimMaTheoIdAsync(Guid id, CancellationToken cancellationToken) =>
         (await danhMucRepository.DLGetByIdAsync(id, cancellationToken))?.ma;
+
+    public Task<IReadOnlyList<Guid>> BLLayIdVaConDangDungAsync(
+        string maDinhDanh,
+        string ma,
+        CancellationToken cancellationToken) =>
+        danhMucRepository.DLGetIdVaConDangDungAsync(maDinhDanh, ma, cancellationToken);
+
+    public async Task<string?> BLTimTenDayDuTheoIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var muc = await danhMucRepository.DLGetByIdAsync(id, cancellationToken);
+        if (muc is null)
+        {
+            return null;
+        }
+
+        if (muc.danh_muc_cap_tren_id is { } chaId)
+        {
+            var cha = await danhMucRepository.DLGetByIdAsync(chaId, cancellationToken);
+            if (cha is not null)
+            {
+                return $"{cha.ten} · {muc.ten}";
+            }
+        }
+
+        return muc.ten;
+    }
 }

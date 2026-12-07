@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon } from '../icons';
+import { useThemeColors } from '../theme/theme';
 import { theme } from '../theme/tokens';
 import { RemoteImage } from './remote-image';
 
@@ -32,10 +33,11 @@ export function AppHeader({
   renderAction,
   style,
 }: AppHeaderProps) {
+  const { colors } = useThemeColors();
   return (
     <View style={[styles.header, style]}>
       <View style={styles.brand}>
-        <Text style={styles.brandText}>GymBase</Text>
+        <Text style={[styles.brandText, { color: colors.primary }]}>GymBase</Text>
       </View>
       <View style={styles.actions}>
         {rightActions.map((action) =>
@@ -49,8 +51,10 @@ export function AppHeader({
               onPress={() => onActionPress?.(action.id)}
               hitSlop={8}
             >
-              <Icon name={action.icon} size={24} />
-              {action.badge ? <View testID={`badge-${action.id}`} style={styles.badge} /> : null}
+              <Icon name={action.icon} size={24} color={colors.text} />
+              {action.badge ? (
+                <View testID={`badge-${action.id}`} style={[styles.badge, { borderColor: colors.background }]} />
+              ) : null}
             </Pressable>
           ),
         )}

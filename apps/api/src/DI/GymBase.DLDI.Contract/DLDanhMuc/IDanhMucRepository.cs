@@ -22,4 +22,10 @@ public interface IDanhMucRepository : IBaseRepository<danh_muc>
 
     /// <summary>ID của mục đang dùng mang cặp (loại, mã); null nếu không có.</summary>
     Task<Guid?> DLFindIdByMaAsync(string maDinhDanh, string ma, CancellationToken cancellationToken);
+
+    /// <summary>Danh sách ID của mục đang dùng kèm các mục con trực tiếp của nó.</summary>
+    Task<IReadOnlyList<Guid>> DLGetIdVaConDangDungAsync(
+        string maDinhDanh,
+        string ma,
+        CancellationToken cancellationToken);
 }

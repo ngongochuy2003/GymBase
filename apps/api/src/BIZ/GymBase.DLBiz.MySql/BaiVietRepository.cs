@@ -264,6 +264,36 @@ public sealed class BaiVietRepository(AppDbContext db) : BaseRepository<bai_viet
             ? []
             : await Db.Set<bai_viet>().AsNoTracking().Where(b => ids.Contains(b.Id)).ToListAsync(cancellationToken);
 
+    public Task<int> DLCountByTacGiaAsync(Guid tacGiaId, bool baoGomRiengTu, CancellationToken cancellationToken)
+    {
+        var query = Db.Set<bai_viet>()
+            .AsNoTracking()
+            .Where(b => b.tac_gia_id == tacGiaId  && b.trang_thai == TrangThaiBaiViet.da_dang);
+        if (!baoGomRiengTu)
+        {
+            query = query.Where(b => b.che_do_hien_thi != CheDoHienThi.rieng_tu);
+        }
+
+        return query.CountAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<bai_viet>> DLGetByTacGiaAsync(
+        Guid tacGiaId, bool baoGomRiengTu, int limit, CancellationToken cancellationToken)
+    {
+        var query = Db.Set<bai_viet>()
+            .AsNoTracking()
+            .Where(b => b.tac_gia_id == tacGiaId && b.trang_thai == TrangThaiBaiViet.da_dang);
+        if (!baoGomRiengTu)
+        {
+            query = query.Where(b => b.che_do_hien_thi != CheDoHienThi.rieng_tu);
+        }
+
+        return await query
+            .OrderByDescending(b => b.ngay_tao)
+            .Take(Math.Clamp(limit, 1, 50))
+            .ToListAsync(cancellationToken);
+    }
+
     /// <summary>URL ngoài của dòng "external"; dòng khác (tệp ở MinIO/S3) trả null.</summary>
     private static string? ExternalUrl(tep_tin file)
     {

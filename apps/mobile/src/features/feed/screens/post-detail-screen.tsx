@@ -1,15 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  PanResponder,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, PanResponder, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useThemeColors } from '@/shared/theme/theme';
 import { theme } from '@/shared/theme/tokens';
 import { SubHeader } from '@/shared/ui-kit';
 import { feedRepository, type FeedPageResult } from '../api/feed-api';
@@ -41,6 +35,7 @@ export function PostDetailScreen({
   onBack: propOnBack,
 }: PostDetailScreenProps = {}) {
   const router = useRouter();
+  const { colors } = useThemeColors();
   const searchParams = useLocalSearchParams<{ postId?: string; postJson?: string }>();
   const queryClient = useQueryClient();
 
@@ -117,10 +112,7 @@ export function PostDetailScreen({
       PanResponder.create({
         onMoveShouldSetPanResponder: (_evt, gestureState) => {
           // Vuốt sang phải dx > 20 và góc vuốt ngang chiếm ưu thế
-          return (
-            gestureState.dx > 20 &&
-            gestureState.dx > Math.abs(gestureState.dy) * 1.3
-          );
+          return gestureState.dx > 20 && gestureState.dx > Math.abs(gestureState.dy) * 1.3;
         },
         onPanResponderRelease: (_evt, gestureState) => {
           if (gestureState.dx > 60 || gestureState.vx > 0.3) {
@@ -147,6 +139,16 @@ export function PostDetailScreen({
     setIsViewerVisible(true);
   }, []);
 
+  const handleOpenAuthorProfile = useCallback(() => {
+    if (!post) return;
+    const authorId = post.authorId ?? post.author.id;
+    if (!authorId) return;
+    router.push({
+      pathname: '/(protected)/ho-so',
+      params: { taiKhoanId: authorId },
+    });
+  }, [post, router]);
+
   const handleToggleLike = useCallback(() => {
     if (!post) return;
     const initialLike = post.initialActive?.like ?? false;
@@ -167,8 +169,8 @@ export function PostDetailScreen({
           ? isLikedOverride
           : initial
         : isSaveAction
-        ? isSaved(post.id)
-        : initial;
+          ? isSaved(post.id)
+          : initial;
 
       const base = post.counts?.[template.id];
       const count =
@@ -197,7 +199,10 @@ export function PostDetailScreen({
   }, [handleToggleLike, isLikedOverride, isSaved, post, toggleSave]);
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'left', 'right', 'bottom']}>
+    <SafeAreaView
+      style={[styles.root, { backgroundColor: colors.background }]}
+      edges={['top', 'left', 'right', 'bottom']}
+    >
       <View
         testID="post-detail-screen-container"
         style={styles.container}
@@ -207,7 +212,10 @@ export function PostDetailScreen({
         <SubHeader
           title="Bài viết"
           onBack={handleBack}
-          style={styles.subHeader}
+          style={[
+            styles.subHeader,
+            { borderBottomColor: colors.border, backgroundColor: colors.surface },
+          ]}
         />
 
         {post ? (
@@ -226,16 +234,19 @@ export function PostDetailScreen({
               truncateContent={false} // Hiển thị toàn bộ nội dung, không cắt 100 ký tự
               imageLayout="stack" // Xếp dọc lần lượt từng ảnh từ trên xuống trong chi tiết bài viết
               onPressImage={handleImagePress}
+              onPressAuthor={handleOpenAuthorProfile}
             />
           </ScrollView>
         ) : isLoading ? (
           <View testID="post-detail-loading" style={styles.centered}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
-            <Text style={styles.loadingText}>Đang tải bài viết...</Text>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={[styles.loadingText, { color: colors.muted }]}>Đang tải bài viết...</Text>
           </View>
         ) : (
           <View testID="post-detail-not-found" style={styles.centered}>
-            <Text style={styles.notFoundText}>Không tìm thấy bài viết này.</Text>
+            <Text style={[styles.notFoundText, { color: colors.muted }]}>
+              Không tìm thấy bài viết này.
+            </Text>
           </View>
         )}
 
