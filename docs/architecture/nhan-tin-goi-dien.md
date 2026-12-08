@@ -1,0 +1,573 @@
+# Nhắn tin và gọi điện trong GymBase
+
+> **Ngày viết:** 08/12/2026 · **Cập nhật:** 08/12/2026 · **Trạng thái:** thiết kế đã chốt (chưa viết code; phần 3 còn chờ xác nhận)
+
+Tài liệu trả lời hai câu hỏi: **người dùng làm được gì** (phần 1) và **hệ thống chạy ra sao** (phần 2).
+Đọc phần 1 không cần biết lập trình.
+
+---
+
+# 1. Người dùng làm được gì
+
+## 1.1. Làm cho ai
+
+Chủ yếu để **PT kèm học viên từ xa**. Người dùng khác vẫn nhắn tin riêng với nhau được như bình thường.
+
+## 1.2. Đợt này có và chưa có
+
+**Có:**
+- Nhắn tin riêng giữa hai người, và nhắn trong nhóm
+- Gửi chữ và ảnh, biết ai đã xem, thu hồi tin
+- Gọi thoại và gọi video, cho hai người hoặc cả nhóm
+- Điện thoại vẫn đổ chuông khi đã tắt app
+
+**Chưa có:** sửa tin, gửi ghi âm, gửi thẻ lộ trình, "đang nhập...", trạng thái đang online, ghi âm hoặc ghi hình cuộc gọi,
+nhóm tự tạo, bản cho iPhone.
+
+Làm phần **hai người trước, nhóm sau**.
+
+## 1.3. Nhắn tin riêng
+
+**Hai người đã là bạn:** nhắn và gọi thoải mái.
+
+**Chưa là bạn:** tin đầu tiên vào mục **"Tin nhắn chờ"** của người nhận.
+- Người gửi chỉ được gửi **một tin chữ**, chưa gửi được ảnh, chưa gọi được.
+- Người nhận **chấp nhận** thì hai bên nói chuyện bình thường.
+- Người nhận **từ chối** thì người gửi không nhắn thêm được, trừ khi sau này hai bên kết bạn.
+
+**Chặn:** một người chặn người kia thì cả hai không nhắn, không gọi cho nhau được. Tin cũ vẫn còn.
+
+Đã chấp nhận trò chuyện rồi thì hủy kết bạn vẫn nhắn được. Muốn cắt hẳn thì chặn.
+
+## 1.4. Nhóm
+
+Nhóm đi theo **lộ trình nhóm** (một PT kèm chung nhiều học viên). Không ai phải tạo nhóm hay thêm người bằng tay.
+
+| Khi | Thì |
+| --- | --- |
+| Có lộ trình nhóm | Có một nhóm chat cho PT và các học viên |
+| Học viên nhận lời tham gia | Được vào nhóm, **chỉ thấy tin từ lúc vào** |
+| Học viên chưa trả lời lời mời | Chưa ở trong nhóm |
+| Học viên bị chấm dứt khỏi lộ trình, hoặc chặn PT | Không xem, không nhắn, không gọi trong nhóm nữa |
+| Lộ trình kết thúc | Nhóm chỉ còn để đọc lại |
+
+- Nhóm tối đa **50 người**.
+- Hai học viên chặn nhau **vẫn ở chung nhóm** và thấy tin của nhau. Chặn chỉ cắt liên lạc riêng.
+
+## 1.5. Tin nhắn
+
+- Người gửi thấy tin đang ở bước nào: **đang gửi → đã gửi → đã xem**. Nếu lỗi thì bấm gửi lại.
+- Trong nhóm thấy được những ai đã xem.
+- Mạng yếu cũng **không mất tin, không bị gửi đúp**. Mở lại app là thấy đủ và đúng thứ tự.
+- **Thu hồi:** chỉ thu hồi được tin của mình. Mọi người thấy dòng "Tin nhắn đã được thu hồi".
+
+## 1.6. Thông báo
+
+- Thông báo trên điện thoại hiện **tên người gửi và nội dung tin**.
+- Tin nhắn không nằm trong mục Thông báo của app. Số tin chưa đọc hiện ở tab **Tin nhắn**.
+- Tắt chuông được cho từng nhóm.
+
+## 1.7. Gọi hai người
+
+Gọi được khi hai người đã trò chuyện bình thường (không phải tin chờ) và không ai chặn ai.
+
+| Chuyện xảy ra | Kết quả |
+| --- | --- |
+| Người nhận bấm nghe | Bắt đầu nói chuyện |
+| Người nhận bấm từ chối | Cuộc gọi dừng |
+| Đổ chuông 30 giây không ai nghe | "Cuộc gọi nhỡ" |
+| Người gọi tắt trước khi được nghe | Cuộc gọi bị hủy |
+| Người nhận đang có cuộc gọi khác | Báo "Máy bận" |
+| Đang nói mà mất mạng quá 30 giây | Cuộc gọi tự kết thúc |
+
+- Người nhận đăng nhập nhiều máy thì **tất cả cùng đổ chuông**; một máy nghe thì các máy kia im.
+- Mỗi cuộc gọi để lại một dòng trong khung chat, ví dụ "Cuộc gọi video 5 phút".
+- Không ghi âm, ghi hình. Chỉ lưu ai gọi, lúc nào, bao lâu.
+
+## 1.8. Gọi nhóm
+
+- **Ai trong nhóm cũng gọi được.**
+- Mỗi nhóm chỉ có **một cuộc gọi một lúc**. Người bấm gọi sau sẽ vào luôn cuộc đang diễn ra.
+- Mọi người đổ chuông, trừ ai đã tắt chuông nhóm.
+- Lỡ cuộc gọi vẫn bấm **"Tham gia"** được khi nó còn diễn ra.
+- Gọi video tối đa **8 người**.
+
+---
+
+# 2. Thiết kế kỹ thuật
+
+Tên bảng, cột, route, sự kiện dưới đây là thiết kế đề xuất, được phép chỉnh khi viết code. Số liệu ghi **giả định** chưa đo.
+
+## 2.1. Yêu cầu phi chức năng
+
+| Mã | Yêu cầu | Mục tiêu |
+| --- | --- | --- |
+| NF1 | Người online đồng thời | 800 (thường 500) |
+| NF2 | Cuộc gọi đồng thời | 50, video tối đa 720p |
+| NF3 | Độ bền tin nhắn | Đã trả "đã gửi" thì không mất (trừ mất đĩa, khi đó khôi phục từ backup và binlog) |
+| NF4 | Độ trễ tin khi hai bên đang mở app | p95 dưới 1 giây (đề xuất) |
+| NF5 | Độ trễ đổ chuông | p95 dưới 5 giây (đề xuất) |
+| NF6 | Hạ tầng | Một VPS, Docker Compose, một instance API |
+| NF7 | Chi phí | Không dịch vụ gọi trả phí |
+
+## 2.2. Bài toán tải
+
+### Giả định
+
+| Mã | Giả định |
+| --- | --- |
+| A1 | 800 người online cao điểm, trung bình 1,2 thiết bị mỗi người |
+| A2 | 30% người online đang chat, mỗi người 4 tin/phút |
+| A3 | 80% tin là 1-1, 20% là nhóm; nhóm trung bình 15 người |
+| A4 | 4.000 người dùng mỗi ngày, mỗi người gửi 20 tin/ngày; 5% tin có ảnh khoảng 300 KB |
+| A5 | Một dòng tin kèm index khoảng 1 KB |
+
+### Kết nối và tin nhắn
+
+| Đại lượng | Cách tính | Kết quả |
+| --- | --- | --- |
+| Kết nối SignalR | 800 × 1,2 | ~1.000 |
+| Ping giữ kết nối (15 giây) | 1.000 / 15 | ~67 gói/giây mỗi chiều |
+| Tin gửi cao điểm | 800 × 30% × 4 / 60 | **16 tin/giây** |
+| Mức thiết kế | khoảng 3 lần dự phòng | **50 tin/giây** |
+| Người nhận trung bình mỗi tin | 0,8 × 1 + 0,2 × 14 | 3,6 |
+| Sự kiện SignalR | 16 × (3,6 + 1 người gửi) × 1,2 | ~90/giây (mức thiết kế ~280) |
+| Dòng ghi DB | mỗi tin: bộ đếm, tin, mốc đọc, 3,6 dòng push ≈ 6,6 | ~105/giây (mức thiết kế ~330) |
+| Push cần gửi | 16 × 3,6 | **~58/giây** (mức thiết kế ~180) |
+
+Bộ nhớ cho 1.000 kết nối: chưa có số công bố đáng tin; tạm dự trù 100 KB mỗi kết nối, khoảng 100 MB, **phải đo**.
+
+Trường hợp xấu nhất lý thuyết (mọi tin đều vào nhóm 50 người) là 50 × 49 ≈ 2.450 push/giây. Không thiết kế cho mức này, nhưng cần giới hạn tốc độ gửi theo tài khoản.
+
+### Dung lượng một năm
+
+| Dữ liệu | Cách tính | Một năm |
+| --- | --- | --- |
+| Tin nhắn (MySQL) | 80.000 tin/ngày × 1 KB | ~29 GB |
+| Ảnh (S3) | 4.000 ảnh/ngày × 300 KB | ~440 GB |
+| Dòng hàng đợi push | ~290.000/ngày | **phải dọn**; giữ 7 ngày là ~2 triệu dòng |
+
+### Băng thông cuộc gọi
+
+SFU nhận một luồng từ mỗi người rồi chuyển cho từng người còn lại. Bitrate giả định (đặt trong cấu hình app): thoại 50 kbps kể cả phần bao, video 540p 1 Mbps, 720p 1,7 Mbps, ô nhỏ 180p 0,15 Mbps.
+
+| Loại cuộc gọi | Chiều ra của server |
+| --- | --- |
+| Thoại 1-1 | 2 × 0,05 = 0,1 Mbps |
+| Video 1-1 720p | 2 × 1,7 = 3,4 Mbps |
+| Video 1-1 540p | 2 × 1 = 2 Mbps |
+| Video nhóm 8, một hình lớn và 6 ô nhỏ | 8 × (1,7 + 6 × 0,15) ≈ 21 Mbps |
+| Video nhóm 8, tất cả 540p | 8 × 7 × 1 = 56 Mbps |
+
+| Kịch bản 50 cuộc | Chiều ra |
+| --- | --- |
+| Toàn thoại | 5 Mbps |
+| Hỗn hợp: 35 thoại, 12 video 720p, 3 nhóm video | 3,5 + 41 + 63 ≈ **108 Mbps** |
+| Toàn video 1-1 720p | **170 Mbps** (chiều vào tương đương) |
+
+Lưu lượng tháng, giả định mỗi ngày tương đương 2 giờ ở kịch bản hỗn hợp: 108 / 8 × 7.200 giây ≈ 97 GB/ngày ≈ **2,9 TB/tháng**.
+
+**Kết luận chọn VPS:** đường truyền duy trì được từ 300 Mbps, hạn mức lưu lượng từ 4 TB/tháng; khởi điểm đề xuất 4 vCPU, 8 GB RAM, SSD. Mức CPU của LiveKit phải đo bằng `lk load-test` trên đúng VPS. Mặc định video 540p, 720p khi mạng tốt.
+
+### Điểm nghẽn trong code hiện tại
+
+| Thứ tự | Điểm nghẽn | Số liệu | Cách xử lý |
+| --- | --- | --- | --- |
+| 1 | Worker push gửi **tuần tự** từng dòng, từng thiết bị (`ThongBaoDayService`, lô 50) | Giả định mỗi lần gọi FCM 100–200 ms thì được 5–10/giây, **cần ~58** | Gửi song song 20–50 luồng (~100–500/giây); tách lượt xử lý chat khỏi nhắc lịch để chat dồn không làm trễ nhắc |
+| 2 | Danh sách hội thoại truy vấn khoảng 5 lần **cho mỗi** hội thoại | 20 hội thoại ≈ 100 truy vấn một lần mở | Gom thành vài truy vấn, phân trang |
+| 3 | API khởi động lại, mọi máy kết nối lại cùng lúc | 800 máy × 100 truy vấn = 80.000 truy vấn | Kết nối lại lùi ngẫu nhiên 0–30 giây (~27 máy/giây), và sửa điểm 2 |
+| 4 | Chỉ có rate limit cho đăng nhập | Một tài khoản có thể spam nhóm 50 người | Giới hạn gửi tin và bắt đầu gọi theo tài khoản (đề xuất 30 tin/phút, 5 cuộc gọi/phút) |
+
+Số 16 tin/giây rất nhỏ với MySQL và SignalR. **Thứ quyết định chi phí và giới hạn là push và băng thông video.**
+
+## 2.3. Kiến trúc tổng thể
+
+```mermaid
+flowchart TB
+    APP["App Android (Expo)"]
+    FCM[FCM]
+    S3[(S3)]
+    subgraph VPS["VPS - Docker Compose"]
+        NG["nginx :443"]
+        subgraph API["GymBase.API (modular monolith)"]
+            REST[REST controllers]
+            HUB[SignalR hub]
+            BLN[BLNhanTin]
+            BLC[BLCuocGoi]
+            BLL[BLLoTrinh]
+            W1[Worker push]
+            W2[Worker cuộc gọi: hết hạn, đối chiếu]
+        end
+        DB[(MySQL 8.4)]
+        LK["LiveKit (SFU + TURN)"]
+    end
+    APP -- HTTPS --> NG --> REST
+    APP -- WSS /hubs/realtime --> NG --> HUB
+    APP -- WSS signaling --> NG --> LK
+    APP -- "UDP media / TURN" --> LK
+    APP -- presigned --> S3
+    REST --> BLN & BLC & BLL
+    BLL --> BLN
+    BLC --> BLN
+    BLN & BLC --> DB
+    BLN & BLC --> HUB
+    BLC -- Room API --> LK
+    LK -- webhook --> REST
+    W1 & W2 --> DB
+    W1 --> FCM
+    BLC -- chuông, gửi ngay --> FCM
+    FCM --> APP
+```
+
+Ba nguyên tắc: **MySQL là nguồn sự thật**; **mọi thay đổi đi qua REST**; **SignalR, FCM, webhook đều được phép rớt** vì luôn có cách đối chiếu lại.
+
+## 2.4. Chọn gì và vì sao
+
+### Hình dạng backend
+
+| Phương án | Đánh giá |
+| --- | --- |
+| **Thêm module vào monolith (chọn)** | Dùng lại auth, transaction, test, triển khai. 16 tin/giây không cần tách |
+| Service chat riêng | Tách được tải, nhưng phải đồng bộ quyền (bạn bè, chặn, lộ trình) qua mạng và thêm vận hành |
+
+Xem lại khi: một instance không đủ CPU, hoặc cần deploy chat độc lập.
+
+### Đẩy sự kiện xuống app
+
+| Phương án | Được | Mất |
+| --- | --- | --- |
+| **SignalR (chọn)** | Có sẵn trong ASP.NET Core; gửi theo tài khoản; tự hạ xuống SSE/long polling; dùng chung JWT | Giao thức riêng, app cần `@microsoft/signalr`; nhiều instance cần backplane và sticky session |
+| WebSocket thuần | Nhẹ, chuẩn mở | Tự viết heartbeat, reconnect, đóng gói tin, định tuyến |
+| SSE | Đơn giản, đúng nhu cầu một chiều | React Native không có sẵn; tự làm định tuyến |
+| Polling | Dễ nhất | 800 máy hỏi mỗi 3 giây ≈ 270 request/giây phần lớn vô ích, trễ tới 3 giây, tốn pin |
+| MQTT (EMQX) | Hợp mạng di động, quy mô lớn | Thêm một broker và một lớp phân quyền topic |
+| Firebase/Firestore | Gần như không phải vận hành | Dữ liệu chat rời MySQL, quyền viết hai nơi, tính phí theo lượt đọc, khóa vào Google |
+
+### Đường ghi
+
+| Phương án | Đánh giá |
+| --- | --- |
+| **REST (chọn)** | Giữ validator, mã lỗi, chống trùng, test đang có; retry rõ ràng theo HTTP |
+| Gọi method trên hub | Bớt overhead mỗi tin, nhưng thành đường ghi thứ hai phải lặp lại xác thực, lỗi, rate limit |
+
+### Thứ tự và tải bù
+
+| Phương án | Đánh giá |
+| --- | --- |
+| **Bộ đếm theo hội thoại (chọn)** | Liên tục, so sánh được, phát hiện thiếu; thu hồi lấy số mới nên đồng bộ được. Giá: khóa dòng hội thoại khi ghi |
+| `ngay_gui` (đang dùng để phân trang) | Trùng mốc hoặc commit lệch thứ tự làm sót tin |
+| UUIDv7 của tin | Theo thời gian sinh chứ không theo thứ tự commit; không phát hiện được lỗ |
+| Số tăng toàn cục | Thành điểm tranh chấp chung, và số nhỏ có thể commit sau số lớn |
+
+Khóa theo từng hội thoại nên chỉ người trong cùng nhóm chờ nhau; nhóm 50 người vài tin/giây không đáng kể.
+
+### Lưu tin nhắn
+
+| Phương án | Đánh giá |
+| --- | --- |
+| **MySQL sẵn có (chọn)** | ~29 GB/năm, ghi ~105 dòng/giây: thừa sức. Có transaction cùng nghiệp vụ |
+| MongoDB, Cassandra, ScyllaDB | Lợi ở quy mô hàng nghìn ghi/giây trở lên; thêm hệ phải backup, mất transaction chung |
+
+Xem lại khi bảng tin vượt hàng trăm triệu dòng (partition hoặc lưu trữ nguội).
+
+### Hàng đợi push
+
+| Phương án | Đánh giá |
+| --- | --- |
+| **Outbox trong MySQL, dùng lại worker (chọn)** | Ghi cùng transaction với tin, không mất khi sập; đã có retry và phân loại lỗi FCM. Phải sửa để gửi song song |
+| RabbitMQ, Kafka | Thông lượng cao hơn nhiều, nhưng vẫn cần outbox để không lệch với DB, thêm một hệ vận hành |
+| Gửi ngay trong request | Chậm request, sập là mất (ADR-2 đã loại) |
+
+Redis chưa dùng: một instance giữ được kết nối trong bộ nhớ, trạng thái cuộc gọi nằm ở DB.
+
+### Mô hình truyền thoại, video
+
+| Mô hình | Upload mỗi máy, nhóm 8 | Server | Kết luận |
+| --- | --- | --- | --- |
+| Mesh P2P | 7 luồng, ~7 Mbps ở 540p | Chỉ TURN | Loại: 4G không kham, máy nóng |
+| MCU (trộn hình) | 1 luồng, tải về 1 | Giải mã và mã hóa lại, rất tốn CPU | Loại trên một VPS |
+| **SFU (chọn)** | 1 luồng (kèm simulcast) | Chỉ chuyển tiếp, tốn băng thông | Hợp 1-1 lẫn nhóm |
+
+P2P cho riêng 1-1 sẽ tiết kiệm băng thông, nhưng thành hai đường code và hai bộ lỗi phải kiểm thử.
+
+### Phần mềm SFU
+
+| Phương án | Đánh giá |
+| --- | --- |
+| **LiveKit (chọn)** | Một binary, TURN tích hợp, có SDK React Native và Expo plugin, webhook, simulcast |
+| mediasoup | Linh hoạt, nhưng là thư viện Node: phải tự viết server signaling, thêm một ngôn ngữ vận hành |
+| Janus | Chín muồi, nhưng cấu hình plugin phức tạp, ít SDK di động |
+| Jitsi | Trọn bộ họp, nặng nhiều thành phần, khó nhúng UI riêng |
+| Agora, Twilio, Stream | Nhanh nhất, nhưng trả phí theo phút (trái NF7) |
+
+SDK .NET cho token và webhook là gói cộng đồng (`Livekit.Server.Sdk.Dotnet`); cần xem chủ sở hữu trước khi dùng.
+
+## 2.5. Ranh giới module
+
+| Module | Giữ | Interface mới (trong `GymBase.ModuleContracts`) |
+| --- | --- | --- |
+| `BLNhanTin` | Hội thoại, tin, thành viên, tải bù | `IRealtimePublisher` (host hiện thực bằng SignalR) |
+| `BLCuocGoi` (mới) | Máy trạng thái, quyền gọi, token | `IPhongGoi` (LiveKit), `IChuongGoi` (module ThongBao hiện thực qua `IPushSender`) |
+| `BLLoTrinh` | Báo thành viên đổi trạng thái, lộ trình đóng | gọi `BLNhanTin` trong cùng transaction |
+
+Phụ thuộc một chiều: `BLLoTrinh → BLNhanTin ← BLCuocGoi`.
+
+## 2.6. Mô hình dữ liệu
+
+```mermaid
+erDiagram
+    cuoc_tro_chuyen ||--o{ thanh_vien_cuoc_tro_chuyen : gom
+    cuoc_tro_chuyen ||--o{ tin_nhan : chua
+    cuoc_tro_chuyen ||--o{ cuoc_goi : co
+    cuoc_goi ||--o{ cuoc_goi_thanh_vien : gom
+    cuoc_goi |o--o| tin_nhan : "dòng trong chat"
+```
+
+| Bảng | Cột thêm hoặc bảng mới |
+| --- | --- |
+| `cuoc_tro_chuyen` | `lo_trinh_id` NULL unique; `thu_tu_cuoi` bigint |
+| `tin_nhan` | `thu_tu` (vị trí, không đổi); `thu_tu_thay_doi` (số của lần đổi cuối); `cuoc_goi_id`; loại thêm `cuoc_goi` |
+| `thanh_vien_cuoc_tro_chuyen` | `thu_tu_vao`; `tat_thong_bao`; dùng `ngay_roi`, `ngay_doc_den` |
+| `cuoc_goi` | `Id`, `cuoc_tro_chuyen_id`, `nguoi_goi_id`, `ma_client`, `loai` (thoai, video), `trang_thai` (do_chuong, dang_goi, ket_thuc), `ket_qua` (hoan_thanh, nho, tu_choi, huy, ban, loi), `ngay_tao`, `ngay_bat_dau`, `ngay_ket_thuc` |
+| `cuoc_goi_thanh_vien` | `cuoc_goi_id`, `tai_khoan_id`, `trang_thai` (dang_do_chuong, da_vao, tu_choi, da_roi, nho), `thiet_bi_id`, `ngay_vao`, `ngay_roi`, `mat_ket_noi_luc` |
+
+| Index, ràng buộc | Mục đích |
+| --- | --- |
+| unique `tin_nhan(cuoc_tro_chuyen_id, thu_tu)` | Phân trang, không trùng số |
+| `tin_nhan(cuoc_tro_chuyen_id, thu_tu_thay_doi)` | Tải bù |
+| unique `tin_nhan(nguoi_gui_id, ma_tin_nhan_client)` (đã có) | Chống gửi trùng |
+| cột sinh = `cuoc_tro_chuyen_id` khi chưa kết thúc, unique | Một cuộc gọi sống mỗi hội thoại |
+| cột sinh = `tai_khoan_id` khi `da_vao`, unique | Một người chỉ ở một cuộc gọi (báo bận không bị đua) |
+
+Migration dữ liệu cũ: đánh `thu_tu` theo `(ngay_gui, Id)`, đặt `thu_tu_cuoi`, `thu_tu_vao = 0`.
+
+## 2.7. Giao thức realtime
+
+- Endpoint `/hubs/realtime`, JWT hiện có. WebSocket không gửi được header nên token đi qua query `access_token`; **nginx và API không được log query này**.
+- Access token sống 15 phút: bật `CloseOnAuthenticationExpiration`, app lấy token mới trong `accessTokenFactory` rồi kết nối lại.
+- Server gửi theo `tai_khoan_id` (mọi thiết bị). Không cho client tự xin vào group, nên không có đường nghe lén hội thoại.
+- Heartbeat 15 giây, timeout 30 giây. Reconnect lùi dần có ngẫu nhiên.
+- App chuyển nền thì đóng kết nối, dựa vào FCM; quay lại thì kết nối và tải bù.
+
+| Sự kiện | Dữ liệu | App xử lý |
+| --- | --- | --- |
+| `TinNhanMoi` | tin, `thu_tu` | Nếu số = số đang có + 1 thì chèn; nhảy số thì tải bù |
+| `TinNhanThayDoi` | `id`, `thu_tu_thay_doi` | Thay nội dung bằng "đã thu hồi" |
+| `DaDoc` | hội thoại, tài khoản, mốc | Cập nhật "đã xem" |
+| `HoiThoaiThayDoi` | hội thoại, loại thay đổi | Tải lại hội thoại |
+| `CuocGoiDen` | `cuoc_goi_id`, người gọi, loại, hạn | Hiện màn gọi đến |
+| `CuocGoiThayDoi` | `cuoc_goi_id`, trạng thái | Tắt chuông, đóng màn |
+
+Sự kiện có thể trùng hoặc đảo thứ tự: app khử trùng theo `id` và chỉ áp thay đổi có số lớn hơn.
+
+## 2.8. Luồng nhắn tin
+
+### Gửi
+
+```mermaid
+sequenceDiagram
+    participant A as App gửi
+    participant S as API
+    participant D as MySQL
+    participant H as Hub
+    participant W as Worker push
+    A->>S: POST tin-nhan/gui (ma_tin_nhan_client)
+    S->>D: đã có mã này? có thì trả tin cũ
+    S->>S: kiểm thành viên, chặn, tin chờ, nhóm còn mở, file là của người gửi
+    S->>D: BEGIN, SELECT hội thoại FOR UPDATE
+    S->>D: thu_tu_cuoi + 1, INSERT tin, gắn tep_tin, INSERT dòng push
+    S->>D: COMMIT
+    S-->>A: 200 (tin, thu_tu)
+    S->>H: phát TinNhanMoi
+    W->>D: giành dòng push, gửi FCM
+```
+
+- Hai request cùng mã đến đồng thời: unique index chặn, bắt lỗi trùng và trả tin đã có.
+- Phát SignalR sau COMMIT; lỗi phát chỉ ghi log. Sập giữa COMMIT và phát thì máy nhận lấy được khi tải bù hoặc qua push.
+- Thứ tự gửi ở app: gửi lần lượt trong từng hội thoại để tin không đảo chỗ.
+
+### Tải bù
+
+`GET tin-nhan/hoi-thoai/{id}/thay-doi?sau=N&gioi_han=100` trả các tin có `thu_tu_thay_doi > N` và `thu_tu > thu_tu_vao`, kèm `con_nua`.
+App gọi khi mở hội thoại, kết nối lại, quay lại foreground, thấy nhảy số. Danh sách hội thoại trả `thu_tu_cuoi` để app biết hội thoại nào cần tải.
+
+### Thu hồi, đã xem, thành viên nhóm
+
+- Thu hồi: đặt `ngay_xoa`, lấy số mới cho `thu_tu_thay_doi`, API không trả nội dung và file nữa, hủy dòng push chưa gửi.
+- Đã xem: app gửi khi người dùng thật sự thấy tin, gộp tối đa một lần mỗi 2 giây; server chỉ cho mốc tiến lên.
+- Nhóm: vào thì ghi `thu_tu_vao = thu_tu_cuoi`; bị chấm dứt thì đặt `ngay_roi` và mọi truy vấn, sự kiện, push bỏ người đó; lộ trình đóng thì từ chối ghi.
+
+## 2.9. API
+
+| Route (dưới `/api/v1/mob`) | Việc | Hiện trạng |
+| --- | --- | --- |
+| `GET tin-nhan/hoi-thoai` | Danh sách, thêm phân trang và nhóm | sửa |
+| `GET tin-nhan/hoi-thoai/{id}/tin-nhan?truoc_thu_tu=` | Lịch sử | sửa (đang dùng `truoc_ngay`) |
+| `GET tin-nhan/hoi-thoai/{id}/thay-doi` | Tải bù | mới |
+| `POST tin-nhan/gui` | Gửi | sửa (gắn file) |
+| `POST tin-nhan/{id}/thu-hoi` | Thu hồi | mới |
+| `POST tin-nhan/hoi-thoai/{id}/da-doc` | Đã xem | sửa |
+| `POST tin-nhan/hoi-thoai/{id}/tat-thong-bao`, `bat-thong-bao` | Chuông | mới |
+| `POST cuoc-goi` | Bắt đầu (hoặc vào cuộc nhóm đang có) | mới |
+| `POST cuoc-goi/{id}/nghe`, `tu-choi`, `tham-gia`, `ket-thuc` | Điều khiển | mới |
+| `GET cuoc-goi/{id}` | Trạng thái, dùng khi mở từ push | mới |
+| `POST /webhooks/livekit` | Webhook, xác thực chữ ký, không đi qua JWT người dùng | mới |
+
+## 2.10. Cuộc gọi
+
+### Máy trạng thái
+
+```mermaid
+stateDiagram-v2
+    [*] --> do_chuong
+    do_chuong --> dang_goi: có người nghe
+    do_chuong --> ket_thuc: từ chối, hủy, hết 30 giây
+    dang_goi --> ket_thuc: tắt, mất kết nối quá 30 giây, phòng trống
+    ket_thuc --> [*]
+```
+
+Mỗi chuyển trạng thái là một câu cập nhật có điều kiện, ví dụ `UPDATE ... SET trang_thai='dang_goi' WHERE Id=? AND trang_thai='do_chuong'`.
+0 dòng nghĩa là đã bị người khác xử lý: hai máy cùng bấm nghe, hoặc người gọi hủy đúng lúc người nhận nghe, đều chỉ một bên thắng.
+
+### Luồng
+
+```mermaid
+sequenceDiagram
+    participant A as Người gọi
+    participant S as API
+    participant B as Người nhận
+    participant L as LiveKit
+    A->>S: POST cuoc-goi
+    S->>S: quyền, bận, tạo cuoc_goi (do_chuong)
+    S->>L: tạo phòng (max_participants, empty_timeout)
+    S-->>A: token
+    A->>L: connect
+    S->>B: CuocGoiDen + FCM data ưu tiên cao
+    B->>S: POST nghe
+    S->>S: do_chuong → dang_goi
+    S-->>B: token
+    B->>L: connect
+    S->>B: thiết bị khác: tắt chuông
+    L->>S: webhook participant_joined / left
+    A->>S: POST ket-thuc
+    S->>L: xóa phòng
+    S->>S: ket_qua, thời lượng, tin_nhan loại cuoc_goi
+```
+
+### Token và phòng
+
+- Phòng = `cuoc_goi.Id`; identity = `tai_khoan_id` (một tài khoản vào bằng máy thứ hai thì máy cũ bị đẩy ra).
+- Token chỉ có quyền `roomJoin` đúng phòng đó, hạn ngắn (đề xuất 5 phút, chỉ cần lúc vào). Khóa bí mật LiveKit không bao giờ xuống app.
+- Bị chặn hoặc loại khỏi nhóm: API gọi `RemoveParticipant`.
+
+### Thời gian chờ và đối chiếu
+
+| Tình huống | Xử lý |
+| --- | --- |
+| 30 giây không ai nghe | Worker (chu kỳ 5 giây) chuyển `ket_thuc`, `nho` |
+| Webhook `participant_left` ngoài ý muốn | Ghi `mat_ket_noi_luc`; SDK tự nối lại; quá 30 giây thì kết thúc |
+| Webhook rớt | Mỗi 30 giây, worker so cuộc gọi đang sống với danh sách phòng của LiveKit và đóng phần lệch |
+| Webhook đến trùng, đảo thứ tự | Xử lý idempotent theo trạng thái hiện tại |
+
+Đổi Wi-Fi sang 4G: SDK LiveKit thực hiện ICE restart, người dùng chỉ thấy khựng vài giây.
+
+### Chất lượng
+
+Opus cho thoại; video bật simulcast để SFU gửi lớp thấp cho máy mạng yếu hoặc ô nhỏ; bật adaptive stream và dynacast để không gửi lớp không ai xem.
+
+## 2.11. Push và đổ chuông
+
+| | Tin nhắn | Cuộc gọi |
+| --- | --- | --- |
+| Đường đi | outbox, worker | gửi ngay trong luồng tạo cuộc gọi |
+| Loại FCM | notification + data | data, ưu tiên cao |
+| TTL | vài ngày | ~30 giây |
+| Gộp | theo hội thoại | theo `cuoc_goi_id` |
+| Nội dung | tên người gửi, nội dung (cắt ~200 ký tự) | `cuoc_goi_id`, tên người gọi, loại |
+
+- Dùng FCM trực tiếp như ADR-2. Hội thoại tắt chuông thì không tạo dòng push; app đang mở đúng hội thoại thì không hiện.
+- App nhận chuông phải gọi `GET cuoc-goi/{id}` trước khi cho nghe, tránh nghe cuộc đã hủy.
+- Android: màn gọi đến cần module native, `USE_FULL_SCREEN_INTENT` (14+), `POST_NOTIFICATIONS`, foreground service loại phoneCall/microphone/camera.
+- FCM hạ ưu tiên nếu tin ưu tiên cao không dẫn tới thông báo nhìn thấy được, nên mỗi tin gọi phải hiện gì đó.
+- Thư viện màn gọi đến chưa chọn: `expo-callkit-telecom` (dựa trên Core-Telecom) hay `react-native-callkeep` (ConnectionService, tình trạng bảo trì còn tranh cãi).
+
+## 2.12. Sự cố
+
+| Sự cố | Hệ quả | Cơ chế |
+| --- | --- | --- |
+| App mất mạng khi gửi | Tin ở trạng thái chờ | Gửi lại cùng mã |
+| SignalR rớt | Trễ | Reconnect, tải bù |
+| API khởi động lại | Mất kết nối vài giây | Dữ liệu ở DB; media LiveKit vẫn chạy; lùi ngẫu nhiên khi nối lại |
+| MySQL chết | Không gửi, không gọi mới | Trả lỗi, app giữ tin; backup và binlog |
+| LiveKit chết | Đứt cuộc gọi | Worker đóng cuộc gọi `loi`; chat không ảnh hưởng |
+| FCM lỗi | Push trễ | Retry theo phân loại lỗi; chuông quá hạn bỏ |
+| VPS chết | Dừng toàn bộ | Chấp nhận (NF6) |
+
+## 2.13. Bảo mật
+
+| Rủi ro | Chặn bằng |
+| --- | --- |
+| Đọc hội thoại người khác | Mọi route và sự kiện kiểm thành viên ở server |
+| Chen vào cuộc gọi | Token một phòng, hạn ngắn |
+| Giả webhook | Xác thực chữ ký của LiveKit |
+| Spam tin, spam chuông | Rate limit, tin chờ giới hạn một tin, chặn, tắt chuông |
+| Lộ token trong log | Ẩn query `access_token` |
+| Còn kết nối sau đăng xuất | Hủy kết nối khi thu hồi phiên, gỡ push token |
+| TURN bị lợi dụng | TURN tích hợp chỉ cấp cho người đã có token phòng |
+
+Không mã hóa đầu cuối: làm E2EE cho chat kéo theo quản lý khóa, đồng bộ nhiều máy và mất khả năng xử lý báo cáo vi phạm phía server.
+
+## 2.14. Triển khai
+
+- Thêm service `livekit` vào `deploy/production/compose.yml`, dùng host network cho dải UDP; khóa trong `.env`.
+- nginx: `location /hubs/` thêm `Upgrade`, `Connection`, `proxy_read_timeout` dài (hiện 60 giây, chưa có header WebSocket); thêm tên miền con cho signaling LiveKit.
+- Cổng (kiểm lại với bản cài): 7881/TCP, 3478/UDP, 50000–60000/UDP.
+- **TURN trên 443:** UDP 443 dùng được vì nginx chỉ giữ TCP 443. TURN/TLS trên TCP 443 thì đụng nginx; phải dùng IP thứ hai hoặc chia theo SNI. Không làm thì mạng chỉ cho TCP 443 không gọi được.
+- Deploy lại API không làm đứt media; đừng khởi động lại LiveKit giờ cao điểm.
+
+## 2.15. Theo dõi và kiểm thử
+
+**Số đo:** kết nối đang mở; tin/giây; độ trễ gửi p95; tuổi dòng push cũ nhất (**cảnh báo sớm nhất khi worker không kịp**); push lỗi; cuộc gọi đang sống, tỉ lệ nối thành công, tỉ lệ `loi`; băng thông và CPU của VPS.
+
+| Kiểm thử | Nội dung |
+| --- | --- |
+| Unit, integration | Cấp số đồng thời, gửi trùng, máy trạng thái, quyền nhóm |
+| Tải chat | 1.000 kết nối, 50 tin/giây trong 30 phút; khởi động lại API giữa chừng, đối chiếu không mất tin |
+| Tải gọi | `lk load-test` theo kịch bản hỗn hợp ở 2.2, chạy từ máy khác |
+| Máy thật | 4G và Wi-Fi, đổi mạng giữa cuộc, app đã tắt, Xiaomi hoặc Oppo |
+
+## 2.16. Thứ tự làm và rủi ro
+
+| Bước | Việc | Xong khi |
+| --- | --- | --- |
+| 1 | Làm thử: LiveKit trên VPS, chuông khi tắt app | Hai máy thật gọi được; đo băng thông một cuộc |
+| 2 | Chat 1-1 realtime, sửa 3 điểm nghẽn đầu và rate limit | Đạt bài tải chat |
+| 3 | Gọi 1-1 | Đủ tình huống mục 1.7 |
+| 4 | Chat nhóm | Thành viên đổi theo lộ trình |
+| 5 | Gọi nhóm | 8 người video, đạt bài tải gọi |
+
+Rủi ro: chuông không ổn định theo hãng máy; thư viện màn gọi; TURN; băng thông và lưu lượng VPS vượt gói.
+
+---
+
+# 3. Còn chờ xác nhận
+
+| Câu hỏi | Đề xuất |
+| --- | --- |
+| Tin nhắn chờ từ người lạ có hiện nội dung trên thông báo không? | Không |
+| Gọi thoại nhóm tối đa mấy người? | 20 |
+| Lộ trình nhóm đông hơn 49 học viên thì sao? | Không cho tạo quá 49 |
+| Thu hồi tin có giới hạn thời gian không? | Không |
+| Đang gọi dở mà nhóm khác gọi thì có đổ chuông không? | Không, chỉ hiện thông báo |
+| Lưu lịch sử tin nhắn, cuộc gọi bao lâu? | Lưu mãi |
+| Nhóm đã chỉ-đọc thì có gọi được không? | Không |
+| Hai người bấm gọi nhau cùng lúc? | Thành một cuộc gọi |
+| Đang gọi thì bị chặn hoặc bị đưa ra khỏi nhóm? | Bị ngắt khỏi cuộc gọi |
+| Gọi nhóm mà không ai vào? | Chuông dừng sau 30 giây, cuộc gọi tự kết thúc |
+
+---
+
+*Lý do các lựa chọn kỹ thuật, dành cho người lập trình:*
+[ADR-4](../adr/0004-realtime-signalr-dong-bo-theo-so-thu-tu.md) (nhắn tin tức thì),
+[ADR-5](../adr/0005-goi-thoai-video-livekit-tu-van-hanh.md) (cuộc gọi),
+[ADR-6](../adr/0006-push-tin-nhan-hien-noi-dung.md) (thông báo tin nhắn).

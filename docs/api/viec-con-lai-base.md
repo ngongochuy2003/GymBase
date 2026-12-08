@@ -86,7 +86,7 @@ EF Core chỉ nằm trong `GymBase.Persistence` và các project `DL*.MySql`; BL
 | Tích hợp ngoài | Mail, file, đồng bộ | Interface ở `ModuleContracts` hoặc BL; tách project riêng khi có lý do về ranh giới |
 | Truy vấn báo cáo nặng | Dapper chạy song song EF Core | Khi LINQ không đủ: `FromSql` (có tham số) hoặc Dapper dùng chung connection của `DbContext`, chỉ trong `DL*.MySql` của nhóm sở hữu dữ liệu |
 
-**Chưa cần cho GymBase lúc này:** API Gateway (Ocelot/YARP; chỉ có một host), WebSocket, Vault, middleware chặn IP, license phần cứng.
+**Chưa cần cho GymBase lúc này:** API Gateway (Ocelot/YARP; chỉ có một host), Vault, middleware chặn IP, license phần cứng. (Realtime cho nhắn tin dùng SignalR, xem [ADR-4](../adr/0004-realtime-signalr-dong-bo-theo-so-thu-tu.md).)
 
 ---
 
