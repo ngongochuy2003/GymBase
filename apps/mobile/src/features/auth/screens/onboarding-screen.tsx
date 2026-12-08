@@ -1,4 +1,5 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSession } from '@/core/auth/session';
@@ -22,7 +23,7 @@ export function OnboardingScreen() {
       <AuthHeader />
       <View className="items-center gap-4 pt-6">
         <SuccessBadge />
-        <Text className="text-center text-[28px] font-bold leading-9 text-foreground">
+        <Text className="text-center text-[24px] font-bold leading-8 text-foreground">
           Đăng nhập thành công!
         </Text>
         <AppText muted className="text-center">

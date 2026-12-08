@@ -420,7 +420,7 @@ public sealed class KetNoiService(
             return [];
         }
 
-        var hoSos = await hoSoRepository.DLGetByTaiKhoanIdsAsync(targetIds, cancellationToken);
+        var hoSos = await hoSoRepository.DLFindByTaiKhoanIdsAsync(targetIds, cancellationToken);
         var hoSoById = hoSos.ToDictionary(h => h.tai_khoan_id);
 
         var daChanIds = (await chanRepository.DLGetDaChanIdsAsync(viewerId, cancellationToken)).ToHashSet();

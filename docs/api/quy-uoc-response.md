@@ -207,6 +207,15 @@ HTTP của mã chung tương ứng**.
 | 401 | `AUTH_GOOGLE_EMAIL_UNVERIFIED` | `AuthErrorCodes.GoogleEmailUnverified` | Tài khoản Google mới không có email đã xác minh nên không tạo được tài khoản | Đang dùng |
 | 403 | `PROFILE_REQUIRED` | `BizErrorCodes.ProfileRequired` | Endpoint dùng policy `RequireProfile` mà tài khoản chưa thiết lập hồ sơ (nhóm người dùng); app dẫn tới bước thiết lập hồ sơ. Do `ProfileRequiredResultHandler` ở host trả | Đang dùng |
 | 401 | `AUTH_INVALID_CREDENTIALS` | | Đăng nhập không thành công: sai email, sai mật khẩu, hoặc tài khoản bị khóa (dùng chung một mã để không lộ trạng thái tài khoản, xem [xac-thuc.md](xac-thuc.md)) | Đang dùng |
+| 422 | `ROADMAP_NOT_FRIEND` | `BizErrorCodes.RoadmapNotFriend` | Tạo lộ trình mà có người được mời chưa phải bạn bè đã chấp nhận kết bạn | Đang dùng |
+| 422 | `ROADMAP_QUOTA_EXCEEDED` | `BizErrorCodes.RoadmapQuotaExceeded` | Gói của tài khoản không cho tạo thêm lộ trình (số lộ trình hoặc số tuần) | Đang dùng |
+| 422 | `ROADMAP_ALREADY_ACTIVE` | `BizErrorCodes.RoadmapAlreadyActive` | Tự tạo lộ trình hoặc chấp nhận lời mời khi đang tham gia một lộ trình khác còn hoạt động | Đang dùng |
+| 422 | `ROADMAP_CLOSED` | `BizErrorCodes.RoadmapClosed` | Trả lời lời mời, gửi, sửa hoặc đánh giá check-in, ghi số đo của lộ trình đã đóng; đóng lại lộ trình đã đóng; nạp bản sửa và sửa kế hoạch của lộ trình đã đóng | Đang dùng |
+| 422 | `ROADMAP_FIELD_LOCKED` | `BizErrorCodes.RoadmapFieldLocked` | Sửa lộ trình (`PUT /mob/lo-trinh/{id}`) mà gửi `ngay_bat_dau`, `ngay_ket_thuc`, `so_tuan`, `loai_lo_trinh` hoặc `hoc_vien_ids`; hoặc đổi lịch vào ngày cuối của lộ trình (ngày mai đã ngoài lộ trình) | Đang dùng |
+| 422 | `CHECK_IN_OUT_OF_WINDOW` | `BizErrorCodes.CheckInOutOfWindow` | Gửi check-in lần đầu khi chưa tới hoặc đã qua khung; ghi cân nặng, ảnh cơ thể khi hôm nay không đến hạn | Đang dùng |
+| 422 | `CHECK_IN_APPROVED` | `BizErrorCodes.CheckInApproved` | Sửa check-in đã duyệt của lộ trình có PT | Đang dùng |
+| 422 | `CHECK_IN_CHANGED` | `BizErrorCodes.CheckInChanged` | Đánh giá bản check-in học viên vừa sửa (lệch số phiên bản); app tải bản mới rồi PT đánh giá lại. Duyệt nhiều bản (`POST /mob/check-in/duyet-nhieu`) không trả lỗi mà đặt mã vào `bo_qua[].ly_do` (cả `CHECK_IN_REVIEWED`, `ROADMAP_CLOSED`) | Đang dùng |
+| 422 | `CHECK_IN_REVIEWED` | `BizErrorCodes.CheckInReviewed` | Đánh giá check-in đã được đánh giá | Đang dùng |
 | 403 | `PT_NOT_VERIFIED` | `BizErrorCodes.PtNotVerified` | PT chưa được xác minh (hoặc tài khoản bị khóa) mà quản lý học viên | Đang dùng |
 | 404 | `PROFILE_NOT_FOUND` | `BizErrorCodes.ProfileNotFound` | Tài khoản chưa thiết lập hồ sơ mà đọc hồ sơ (`GET /mob/ho-so`) | Đang dùng |
 | 400 | `CATEGORY_INVALID` | `BizErrorCodes.CategoryInvalid` | Mã danh mục (mục tiêu, khu vực, chuyên môn) không tồn tại hoặc đã ẩn. `errors` có trường tương ứng | Đang dùng |

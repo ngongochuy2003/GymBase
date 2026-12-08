@@ -5,9 +5,9 @@ import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import type { LoaiNhiemVu, LoTrinhQuanLy } from '../types';
-import { soNgayConLai } from '../utils/ngay';
+import { docNgayIso, homNayVietNam, soNgayConLai } from '../utils/ngay';
 import { AnhDaiDien } from './anh-nguoi';
-import { NhanTrangThai, NutMenu, ThanhTienDo } from './thanh-phan-nho';
+import { NhanTrangThai, NhanTuTao, NutMenu, ThanhTienDo } from './thanh-phan-nho';
 
 /** Số ngày còn lại tối đa để gắn nhãn "Còn n ngày". */
 // TODO(ROUTE): ngưỡng "sắp hết" chưa được sếp chốt (adr.md, M20); tạm 7 ngày.
@@ -42,7 +42,8 @@ function NhomAvatar({ nguoi }: { nguoi: LoTrinhQuanLy['nguoiThamGia'] }) {
 export function TheLoTrinhQuanLy({ loTrinh, homNay }: { loTrinh: LoTrinhQuanLy; homNay: Date }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const conLai = soNgayConLai(loTrinh.ngayKetThuc, homNay);
+  // Hôm nay theo giờ Việt Nam như server, dù máy đặt múi giờ khác (adr.md, N66).
+  const conLai = soNgayConLai(loTrinh.ngayKetThuc, docNgayIso(homNayVietNam(homNay)));
   const dangChay = loTrinh.trangThai === 'dang_hoat_dong';
   const sapHet = dangChay && conLai >= 0 && conLai <= NGUONG_SAP_HET_NGAY;
   const nhom = loTrinh.loai === 'nhom';
@@ -59,14 +60,17 @@ export function TheLoTrinhQuanLy({ loTrinh, homNay }: { loTrinh: LoTrinhQuanLy; 
           <AnhDaiDien uri={nguoiDau?.anh} ten={tenNguoi} className="h-14 w-14" />
         )}
         <View className="flex-1 gap-0.5">
-          <Text className="text-lg font-bold leading-6 text-foreground">{tenNguoi}</Text>
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text className="text-lg font-bold leading-6 text-foreground">{tenNguoi}</Text>
+            {loTrinh.tuTao ? <NhanTuTao /> : null}
+          </View>
           <Text className="text-sm text-muted-foreground" numberOfLines={2}>
             {loTrinh.ten}
           </Text>
           {loTrinh.soCheckInChoDuyet > 0 ? (
-            <View className="mt-1.5 flex-row items-center gap-1 self-start rounded-full bg-warning/20 px-2.5 py-1">
-              <Icon name="calendar-check" size={14} color={colors.warning} />
-              <Text className="text-xs font-bold text-warning">
+            <View className="mt-1.5 flex-row items-center gap-1 self-start rounded-full bg-warning/15 px-2.5 py-1">
+              <Icon name="calendar-check" size={14} color={colors.warningStrong} />
+              <Text className="text-xs font-bold text-warning-strong">
                 {loTrinh.soCheckInChoDuyet} check-in chờ duyệt
               </Text>
             </View>
@@ -84,8 +88,8 @@ export function TheLoTrinhQuanLy({ loTrinh, homNay }: { loTrinh: LoTrinhQuanLy; 
           <View className="flex-row items-center gap-2">
             <Text className="text-sm text-foreground">Tiến độ lộ trình</Text>
             {sapHet ? (
-              <View className="rounded-full bg-warning/20 px-2 py-0.5">
-                <Text className="text-xs font-medium text-warning">
+              <View className="rounded-full bg-warning/15 px-2 py-0.5">
+                <Text className="text-xs font-medium text-warning-strong">
                   {conLai === 0 ? 'Hết hạn hôm nay' : `Còn ${conLai} ngày`}
                 </Text>
               </View>

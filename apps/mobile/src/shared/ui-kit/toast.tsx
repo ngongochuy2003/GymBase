@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { theme } from '../theme/tokens';
 
 /** Toast đơn giản: `show(message)` hiện thông báo ngắn rồi tự ẩn. Đặt `toast` vào cuối màn hình. */

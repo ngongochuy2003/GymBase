@@ -11,12 +11,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
-  Text,
-  TextInput,
   View,
   type TextInputProps,
 } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
+import { Text, TextInput } from '@/components/ui/font-text';
 import { cssInterop } from 'nativewind';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cn } from '@/lib/utils';

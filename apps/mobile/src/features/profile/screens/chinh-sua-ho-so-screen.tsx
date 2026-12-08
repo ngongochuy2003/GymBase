@@ -3,18 +3,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  Modal,
-  Pressable,
-  ScrollView,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, Image, Modal, Pressable, Switch, View } from 'react-native';
+import { Text, TextInput } from '@/components/ui/font-text';
+import { ScrollView } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toApiError } from '@/core/api/api-error';
 import { SelectField, type SelectOption } from '@/shared/components/select-field';

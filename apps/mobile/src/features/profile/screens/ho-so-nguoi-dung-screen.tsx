@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { type Href, useRouter } from 'expo-router';
-import { Alert, Image, Modal, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Alert, Image, Modal, Pressable, Share, View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
+import { ScrollView } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSession } from '@/core/auth/session';
 import { useKetNoiActions, useTrangThaiKetNoi } from '@/features/ket-noi';
-import { useLoTrinhApiActions, useLoTrinhQuanLyApi } from '@/features/lo-trinh';
+import { useLoTrinhDeMoi, useMoiVaoLoTrinh } from '@/features/lo-trinh';
 import { MainTabBar } from '@/shared/components/main-tab-bar';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/ui';
 import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
@@ -125,8 +127,8 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
       trangThai?.trang_thai_ket_ban === 'ban_be' &&
       (hoSo.loai_nguoi_dung === 'hoc_vien' || hoSo.loai_nguoi_dung === 'ca_hai'),
   );
-  const { data: loTrinhQuanLys } = useLoTrinhQuanLyApi(coTheThemVaoLoTrinh);
-  const loTrinhActions = useLoTrinhApiActions();
+  const { data: loTrinhQuanLys } = useLoTrinhDeMoi(coTheThemVaoLoTrinh);
+  const moiVaoLoTrinh = useMoiVaoLoTrinh();
 
   const chuyenMonMap = useMemo(() => {
     const map = new Map<string, string>(Object.entries(TEN_CHUYEN_MON_MAC_DINH));
@@ -1032,7 +1034,7 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
           <Pressable className="max-h-[70%] rounded-t-3xl bg-background px-5 pb-8 pt-5">
             <Text className="text-lg font-bold text-foreground">Chọn lộ trình để mời</Text>
             <Text className="mt-1 pb-3 text-xs text-muted-foreground">
-              Học viên sẽ nhận lời mời kèm phạm vi chia sẻ dữ liệu trước khi tham gia.
+              Học viên sẽ nhận lời mời và cần chấp nhận trước khi tham gia.
             </Text>
             <ScrollView contentContainerClassName="gap-2">
               {(loTrinhQuanLys ?? [])
@@ -1040,13 +1042,10 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
                 .map((lt) => (
                   <Pressable
                     key={lt.id}
-                    disabled={loTrinhActions.moiHocVien.isPending}
+                    disabled={moiVaoLoTrinh.isPending}
                     onPress={() => {
-                      loTrinhActions.moiHocVien.mutate(
-                        {
-                          loTrinhId: lt.id,
-                          input: { hoc_vien_id: hoSo.tai_khoan_id },
-                        },
+                      moiVaoLoTrinh.mutate(
+                        { loTrinhId: lt.id, hocVienId: hoSo.tai_khoan_id },
                         {
                           onSuccess: () => {
                             setMoChonLoTrinh(false);

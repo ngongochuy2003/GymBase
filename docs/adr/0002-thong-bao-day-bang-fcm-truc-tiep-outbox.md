@@ -53,7 +53,7 @@ Các quyết định:
 15. **Chỉ đặt local trong một cửa sổ ngắn, tính theo số lượng chứ không chỉ theo ngày.** iOS giới hạn khoảng 64 lịch đang chờ
     và mỗi sự kiện tốn hai lịch (nhắc ăn nhiều bữa mỗi ngày dễ chạm giới hạn). Đặt các nhắc gần nhất, tối đa khoảng 50, trong
     khoảng 7 đến 14 ngày tới, nạp lại mỗi lần mở app. Cửa sổ ngắn cũng giới hạn thời gian lịch cũ còn bắn sai khi push
-    "lịch đã đổi" bị rớt. Nội dung nhắc trung tính ("Sắp đến giờ tập, mở app để xem chi tiết"), không ghi cứng giờ hay bài tập.
+    "lịch đã đổi" bị rớt. Nội dung nhắc trung tính ("Còn 15 phút nữa đến giờ tập, mở app để xem buổi tập và check-in"), không ghi cứng giờ hay bài tập.
 16. **`nhac_tap` và `nhac_an` là loại không được phép rớt.** Chúng chạy local (quyết định 12), nên "không rớt" nghĩa là lịch
     local phải đúng và còn hiệu lực, và khi không đảm bảo được thì phải có phương án dự phòng (xem điểm còn mở). Push "lịch
     đã đổi" từ PT cũng dùng ưu tiên cao vì nó giữ lịch local khỏi lệch. Người dùng tự tắt một loại là ý của họ, không tính là rớt.

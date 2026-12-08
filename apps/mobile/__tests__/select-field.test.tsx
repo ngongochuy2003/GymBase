@@ -25,6 +25,9 @@ async function renderField(props: Partial<React.ComponentProps<typeof SelectFiel
   return onChange;
 }
 
+// Bài kiểm lớp màu của dấu * đọc `className`, mà `Text` của app đã đổi thành style: dùng thẳng bản của react-native.
+jest.mock('@/components/ui/font-text', () => jest.requireActual('react-native'));
+
 test('shows the placeholder, then the chosen item name instead of its code', async () => {
   await renderField();
   expect(screen.getByText('Chọn giới tính')).toBeTruthy();

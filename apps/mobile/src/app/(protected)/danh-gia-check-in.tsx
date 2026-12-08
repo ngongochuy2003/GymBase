@@ -2,9 +2,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { DanhGiaCheckInScreen } from '@/features/lo-trinh';
 
 export default function DanhGiaCheckInRoute() {
-  const { loTrinhId, checkInId } = useLocalSearchParams<{
-    loTrinhId?: string;
+  const { checkInId, tuDuyetNhanh } = useLocalSearchParams<{
     checkInId?: string;
+    tuDuyetNhanh?: string;
   }>();
-  return <DanhGiaCheckInScreen loTrinhId={loTrinhId} checkInId={checkInId} />;
+  return <DanhGiaCheckInScreen checkInId={checkInId} tuDuyetNhanh={tuDuyetNhanh === '1'} />;
 }

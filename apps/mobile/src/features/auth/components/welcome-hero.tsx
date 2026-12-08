@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'rea
 import {
   AccessibilityInfo,
   Image,
-  ScrollView,
   StyleSheet,
   View,
   type ImageSourcePropType,
@@ -10,6 +9,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -64,7 +64,7 @@ const TITLE_SHADOW = {
 const TITLE_STYLE = {
   paddingHorizontal: 28,
   fontSize: 26,
-  fontWeight: '600',
+  fontFamily: 'BeVietnamPro_600SemiBold',
   lineHeight: 34,
   color: '#FFFFFF',
 } as const;

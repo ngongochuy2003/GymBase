@@ -11,10 +11,98 @@ public sealed class ChiSoCoTheRepository(AppDbContext db) : IChiSoCoTheRepositor
     public Task<chi_so_co_the?> DLFindMoiNhatAsync(Guid hocVienId, CancellationToken cancellationToken) =>
         db.Set<chi_so_co_the>()
             .AsNoTracking()
-            .Where(c => c.hoc_vien_id == hocVienId)
+            .Where(c => c.hoc_vien_id == hocVienId && c.lo_trinh_thanh_vien_id == null)
             .OrderByDescending(c => c.ngay_do)
             .ThenByDescending(c => c.ngay_tao)
             .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<chi_so_co_the>> DLFindByThanhVienAsync(
+        IReadOnlyCollection<Guid> thanhVienIds, DateTime tu, DateTime truoc, CancellationToken cancellationToken) =>
+        await db.Set<chi_so_co_the>()
+            .AsNoTracking()
+            .Where(c => c.lo_trinh_thanh_vien_id != null && thanhVienIds.Contains(c.lo_trinh_thanh_vien_id.Value))
+            .Where(c => c.ngay_do >= tu && c.ngay_do < truoc)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<chi_so_co_the>> DLFindByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        await db.Set<chi_so_co_the>().AsNoTracking().Where(c => ids.Contains(c.Id)).ToListAsync(cancellationToken);
+
+    public Task<chi_so_co_the?> DLFindHoSoTuLoTrinhAsync(
+        Guid hocVienId, DateTime ngay, string dauHieu, CancellationToken cancellationToken) =>
+        db.Set<chi_so_co_the>()
+            .AsNoTracking()
+            .Where(c => c.hoc_vien_id == hocVienId && c.lo_trinh_thanh_vien_id == null && c.ngay_do == ngay
+                && c.ghi_chu == dauHieu)
+            .OrderByDescending(c => c.ngay_tao)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task DLSaveCanNangLoTrinhAsync(
+        chi_so_co_the chiSo, bool chiSoLaMoi, chi_so_co_the? hoSo, bool hoSoLaMoi, CancellationToken cancellationToken)
+    {
+        // EnableRetryOnFailure: transaction phải nằm trong execution strategy (xem HoSoNguoiDungRepository).
+        var strategy = db.Database.CreateExecutionStrategy();
+        return strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            try
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+                if (chiSoLaMoi)
+                {
+                    db.Add(chiSo);
+                }
+                else
+                {
+                    db.Update(chiSo);
+                }
+
+                if (hoSo is not null)
+                {
+                    if (hoSoLaMoi)
+                    {
+                        db.Add(hoSo);
+                    }
+                    else
+                    {
+                        db.Update(hoSo);
+                    }
+                }
+
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            finally
+            {
+                db.ChangeTracker.Clear();
+            }
+        });
+    }
+
+    public Task DLInsertAsync(chi_so_co_the chiSo, CancellationToken cancellationToken)
+    {
+        db.Add(chiSo);
+        return LuuAsync(chiSo, cancellationToken);
+    }
+
+    public Task DLUpdateAsync(chi_so_co_the chiSo, CancellationToken cancellationToken)
+    {
+        db.Update(chiSo);
+        return LuuAsync(chiSo, cancellationToken);
+    }
+
+    // Tách khỏi change tracker để một request ghi cùng dòng hai lần vẫn được.
+    private async Task LuuAsync(chi_so_co_the chiSo, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            db.Entry(chiSo).State = EntityState.Detached;
+        }
+    }
 
     public async Task<IReadOnlyList<chi_so_co_the>> DLGetLichSuAsync(
         Guid hocVienId, int limit, CancellationToken cancellationToken) =>

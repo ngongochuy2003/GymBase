@@ -9,17 +9,22 @@ import type { TrangThaiDuyet } from '../types';
 export type KieuKetQua = 'thanh_cong' | 'canh_bao' | 'loi';
 
 const KIEU: Record<KieuKetQua, { nen: string; nenIcon: string; chu: string; icon: string }> = {
-  thanh_cong: { nen: 'bg-success/15', nenIcon: 'bg-primary', chu: 'text-success', icon: 'check' },
+  thanh_cong: {
+    nen: 'bg-success/15',
+    nenIcon: 'bg-primary',
+    chu: 'text-success-strong',
+    icon: 'check',
+  },
   canh_bao: {
     nen: 'bg-warning/15',
     nenIcon: 'bg-warning',
-    chu: 'text-warning',
+    chu: 'text-warning-strong',
     icon: 'circle-half',
   },
   loi: {
     nen: 'bg-destructive/15',
     nenIcon: 'bg-destructive',
-    chu: 'text-destructive',
+    chu: 'text-destructive-strong',
     icon: 'close',
   },
 };
@@ -62,7 +67,7 @@ export function KetQuaCheckIn({
           </Text>
         ) : null}
         {trangThaiDuyet === 'can_bo_sung' ? (
-          <Text className="text-sm font-medium text-warning">PT yêu cầu bổ sung</Text>
+          <Text className="text-sm font-medium text-warning-strong">PT yêu cầu bổ sung</Text>
         ) : null}
       </View>
     </View>

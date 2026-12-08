@@ -22,7 +22,6 @@ public static class ThongBaoPolicy
         _ => TimeSpan.FromDays(1),
     };
 
-    // TODO(THONGBAO): app mới đặt lịch trên máy cho nhắc ăn, nhắc tập; nhắc cân và chụp ảnh cần thêm khi làm API lộ trình.
     /// <summary>Thông báo nhắc giờ do app đặt lịch trên máy nên server không push; loại khác push.</summary>
     public static KenhThongBao KenhMacDinh(LoaiThongBao loai) =>
         loai is LoaiThongBao.nhac_an or LoaiThongBao.nhac_tap or LoaiThongBao.nhac_can_nang or LoaiThongBao.nhac_anh_co_the

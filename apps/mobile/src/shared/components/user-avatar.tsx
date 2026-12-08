@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Image, Text, View } from 'react-native';
+import { Image, View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { getMobClient } from '@/core/api/mobile-client';
 import { resolveMediaUrl } from '@/core/config/api-origin';
 

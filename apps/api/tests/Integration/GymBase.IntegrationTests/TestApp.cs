@@ -93,6 +93,9 @@ namespace GymBase.IntegrationTests
             builder.Services.AddSingleton<FakeGoogleIdTokenVerifier>();
             builder.Services.AddSingleton<IGoogleIdTokenVerifier>(services => services.GetRequiredService<FakeGoogleIdTokenVerifier>());
             builder.Services.AddBizBusiness();
+            builder.Services.AddSingleton<GiaLapSuCo>();
+            builder.Services.AddSingleton<DongHoThu>();
+            builder.Services.AddSingleton<TimeProvider>(services => services.GetRequiredService<DongHoThu>());
             builder.Services.AddSingleton<InMemoryHoSoNguoiDungStore>();
             builder.Services.AddSingleton<InMemoryChiSoCoTheStore>();
             builder.Services.AddSingleton<InMemoryTheoDoiStore>();
@@ -104,7 +107,6 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<IKetBanRepository, InMemoryKetBanRepository>();
             builder.Services.AddScoped<ITheoDoiRepository, InMemoryTheoDoiRepository>();
             builder.Services.AddScoped<IChanTaiKhoanRepository, InMemoryChanTaiKhoanRepository>();
-            builder.Services.AddScoped<ILoTrinhRepository, InMemoryLoTrinhRepository>();
             builder.Services.AddScoped<ILoTrinhThanhVienRepository, InMemoryLoTrinhThanhVienRepository>();
             builder.Services.AddScoped<ICuocTroChuyenRepository, InMemoryCuocTroChuyenRepository>();
             builder.Services.AddScoped<ITinNhanRepository, InMemoryTinNhanRepository>();
@@ -113,7 +115,16 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<ThongBaoService>();
             builder.Services.AddScoped<IThongBaoTao>(sp => sp.GetRequiredService<ThongBaoService>());
             
+            builder.Services.AddScoped<IKetBanRepository, InMemoryKetBanRepository>();
+            builder.Services.AddScoped<DLBiz.Contract.DLNhatKyHoatDong.INhatKyHoatDongRepository, InMemoryNhatKyHoatDongRepository>();
+            builder.Services.AddScoped<DLBiz.Contract.DLLoTrinh.ILoTrinhRepository, InMemoryLoTrinhRepository>();
+            builder.Services.AddScoped<DLBiz.Contract.DLLoTrinh.ILoTrinhNhapRepository, InMemoryLoTrinhNhapRepository>();
+            builder.Services.AddScoped<DLBiz.Contract.DLGoiDichVu.IGoiDichVuRepository, InMemoryGoiDichVuRepository>();
+
             builder.Services.AddDIBusiness();
+            builder.Services.AddScoped<GymBase.DLThongBao.Contract.IThongBaoRepository, InMemoryThongBaoRepository>();
+            builder.Services.AddScoped<GymBase.DLThongBao.Contract.ICaiDatThongBaoRepository, InMemoryCaiDatThongBaoRepository>();
+            builder.Services.AddScoped<GymBase.ModuleContracts.ThongBao.IThongBaoTao, GymBase.BLThongBao.BLThongBao.ThongBaoService>();
             builder.Services.AddScoped<IDanhMucRepository, InMemoryDanhMucRepository>();
 
             var app = builder.Build();
@@ -137,8 +148,9 @@ namespace GymBase.IntegrationTests
             var session = new phien_dang_nhap
             {
                 tai_khoan_id = userId,
-                ngay_het_han = DateTime.UtcNow.AddDays(1),
-                ngay_het_han_toi_da = DateTime.UtcNow.AddDays(1),
+                // Xa hơn mốc giờ cố định mà test đặt cho đồng hồ.
+                ngay_het_han = DateTime.UtcNow.AddDays(60),
+                ngay_het_han_toi_da = DateTime.UtcNow.AddDays(60),
             };
             app.Services.GetRequiredService<InMemoryStore<phien_dang_nhap>>().TryAdd(session);
             return session.Id;

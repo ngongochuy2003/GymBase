@@ -1,11 +1,5 @@
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { Icon } from '../icons';
 import { useThemeColors } from '../theme/theme';
 import { theme } from '../theme/tokens';
@@ -30,7 +24,7 @@ export function SubHeader({
 }: SubHeaderConfig) {
   const { colors } = useThemeColors();
   const iconSize = backIconSize ?? theme.iconSize.lg - 2;
-  const resolvedTitleSize = titleSize ?? theme.font.size.xl - 2;
+  const resolvedTitleSize = titleSize ?? theme.font.size.lg;
 
   return (
     <View style={[styles.subHeader, style]}>
@@ -70,7 +64,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: theme.spacing.lg,
     paddingHorizontal: theme.spacing.lg - 2,
-    paddingTop: theme.spacing.md + 4, 
+    paddingTop: theme.spacing.md + 4,
     paddingBottom: theme.spacing.sm - 3,
   },
   title: {

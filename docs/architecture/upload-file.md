@@ -1,6 +1,6 @@
 # Upload file: thiết kế chi tiết
 
-> **Ngày viết:** 24/11/2026 · **Trạng thái:** đã triển khai (upload hai bước, bài viết gắn `file_ids`, URL đọc ký sẵn, job dọn file, xử lý ảnh nền); chưa làm: ảnh xem trước của video, kiểm duyệt Rekognition, policy xem cho check-in và ảnh cơ thể, nối upload cho màn hình lộ trình, rate limit riêng cho file, lifecycle `tmp/` và SSE ở bucket, xin lại URL xem khi hết hạn · **Đối chiếu code:** fd9ffa9 · **Cập nhật:** 24/11/2026 (mobile kiểm dung lượng, thu ảnh theo cạnh dài 1600px, nén video, blurhash và cache theo `file_id` cho ảnh bài viết, xóa cache khi đăng xuất; rà soát lại toàn bộ với code)
+> **Ngày viết:** 24/11/2026 · **Trạng thái:** đã triển khai (upload hai bước, bài viết gắn `file_ids`, URL đọc ký sẵn, job dọn file, xử lý ảnh nền); chưa làm: ảnh xem trước của video, kiểm duyệt Rekognition, rate limit riêng cho file, lifecycle `tmp/` và SSE ở bucket, xin lại URL xem khi hết hạn · **Đối chiếu code:** 30fb1e8 · **Cập nhật:** 01/12/2026 (ảnh cơ thể và ảnh cân nặng: policy xem và nối upload ở mobile; ảnh check-in bữa ăn, buổi tập: policy xem và nối upload ở mobile); 30/11/2026 (thêm mục đích upload `lo_trinh`; chuyển và gỡ file của nháp lộ trình); 24/11/2026 (mobile kiểm dung lượng, thu ảnh theo cạnh dài 1600px, nén video, blurhash và cache theo `file_id` cho ảnh bài viết, xóa cache khi đăng xuất; rà soát lại toàn bộ với code)
 
 Quyết định và lý do: [ADR-0003](../adr/0003-upload-file-presigned-minio-s3.md). Tài liệu này mô tả cách làm. Bảng `tep_tin`
 và vòng đời file: [database/diagrams/02-tep-tin.md](../../database/diagrams/02-tep-tin.md).
@@ -179,10 +179,12 @@ Confirm gọi lại với file đã `da_tai_len` thì trả kết quả hiện t
 Quyền xem do **đối tượng đích** quyết định, không suy từ loại file. Ba nhóm (bảng ở mục 4):
 
 - **Công khai** (mạng xã hội: `avatar`, `post`, ...): mọi tài khoản đã đăng nhập đều xem được; URL hạn khoảng 15 phút.
-- **Chỉ chủ và PT** (`check_in`, `chung_chi_pt` theo vai trò riêng): chủ file và PT đang kèm học viên đó; URL hạn tối đa 5 phút (`GetPrivateExpiryMinutes`, mặc định 5).
-- **Chủ chọn** (`progress`, ảnh cơ thể): mỗi ảnh có phạm vi `chi_minh_toi` hoặc `chia_se_pt`, do chủ chọn và đổi được. `chi_minh_toi` thì chỉ chủ; `chia_se_pt` thì thêm PT đang kèm. Phạm vi lưu trên bản ghi ảnh cơ thể (đối tượng đích), không lưu trên `tep_tin`.
+- **Chỉ chủ và PT** (`check_in`: người gửi và người quản lý lộ trình của check-in; `chung_chi_pt` theo vai trò riêng); URL hạn tối đa 5 phút (`GetPrivateExpiryMinutes`, mặc định 5).
+- **Chủ chọn** (`progress`, ảnh cơ thể): mỗi ảnh có phạm vi `rieng_tu` hoặc `cho_pt`, do chủ chọn và đổi được. `rieng_tu` thì chỉ chủ; `cho_pt` thì thêm người quản lý lộ trình của lần ghi. Phạm vi lưu trên bản ghi ảnh cơ thể (đối tượng đích), không lưu trên `tep_tin`.
 
-"PT đang kèm" tính tại thời điểm cấp URL: hết quan hệ kèm thì không cấp nữa (URL đã cấp còn sống tối đa vài phút).
+Quyền tính tại thời điểm cấp URL (URL đã cấp còn sống tối đa vài phút). Người quản lý lộ trình là người tạo ([phan-quyen.md](../api/phan-quyen.md)):
+vẫn xem được ảnh check-in, và ảnh cơ thể đang để `cho_pt`, sau khi lộ trình đóng và sau khi học viên thôi tham gia; không xem
+được ảnh ngoài lộ trình của mình. Muốn ẩn ảnh cơ thể thì chủ ảnh đổi sang `rieng_tu`.
 
 Hợp đồng kiểm quyền (đặt trong `ModuleContracts/TepTin`, mỗi loại đối tượng đích tự cài):
 
@@ -199,7 +201,7 @@ public sealed record TepTinTruyCap(Guid Id, Guid NguoiTaiLenId, Guid? DoiTuongId
 ```
 
 `TepTinService` gom file theo `loai_doi_tuong`, gọi policy tương ứng một lần cho mỗi nhóm, rồi ký URL cho các file được phép. Đối tượng chưa có policy
-(check-in, ảnh cơ thể: `TODO(FILE)`) thì file công khai xem được, file riêng tư chỉ chủ xem được.
+thì file công khai xem được, file riêng tư chỉ chủ xem được.
 
 - Chủ file xem được file của mình khi đã `da_tai_len`, kể cả chưa liên kết. Người khác không xem được file chưa liên kết. File `cho_tai_len` hoặc `loi` không cấp URL cho ai, kể cả chủ.
 - Chỉ file `da_tai_len` và `da_lien_ket` được cấp URL (`bi_go` chưa có trong `TrangThaiTepTin`; `da_xoa` không cấp).
@@ -214,6 +216,10 @@ Không có endpoint riêng. API tạo đối tượng nhận `file_id`; BL của
 `muc_dich` khớp, chưa gắn nơi khác; rồi đặt `loai_doi_tuong`, `doi_tuong_id`, `da_lien_ket`. Gắn trong cùng transaction với
 việc tạo đối tượng.
 
+Nháp lộ trình cần thêm hai thao tác: `BLGanLaiAsync` nhận cả file đang gắn vào một đối tượng nguồn (lưu lại nháp, chuyển ảnh
+từ nháp sang lộ trình), `BLGoAsync` trả file không còn dùng về `da_tai_len` và tính lại tuổi để job dọn không xóa ngay. Ảnh
+của nháp (`lo_trinh_nhap`) chưa có policy nên chỉ chủ xem được.
+
 ### 3.5 Xóa file chưa gắn: `DELETE /{id}`
 
 Chủ file xóa file chưa gắn vào đâu (ví dụ người dùng bỏ ảnh đã chọn, hoặc đăng bài lỗi): xóa cả key tạm lẫn key chính rồi xóa dòng, trả 204. File
@@ -225,8 +231,9 @@ Chủ file xóa file chưa gắn vào đâu (ví dụ người dùng bỏ ảnh 
 | --- | --- | --- | --- | --- |
 | `avatar` | ảnh | jpeg, png, webp, heic, heif | 10MB | công khai |
 | `post` (mạng xã hội) | ảnh, video | ảnh như trên; mp4, quicktime | 10MB ảnh, 100MB video | công khai |
-| `progress` (ảnh cơ thể) | ảnh | ảnh | 10MB | chủ chọn: `chi_minh_toi` hoặc `chia_se_pt` |
-| `check_in` (bữa ăn, buổi tập) | ảnh, video | ảnh; mp4, quicktime | 10MB / 100MB | chủ và PT đang kèm |
+| `progress` (ảnh cơ thể) | ảnh | ảnh | 10MB | chủ chọn: `rieng_tu` hoặc `cho_pt` |
+| `check_in` (bữa ăn, buổi tập) | ảnh, video | ảnh; mp4, quicktime | 10MB / 100MB | người gửi và người quản lý lộ trình của check-in |
+| `lo_trinh` (ảnh món, ảnh bài tập) | ảnh | ảnh | 10MB | người quản lý và thành viên của lộ trình |
 | `chung_chi_pt` | PDF | application/pdf | 10MB | chủ hồ sơ và vai trò được phép (xem [ho-so.md](../api/ho-so.md)) |
 | `gym_photo` | ảnh | ảnh | 10MB | chưa rõ, xác nhận khi làm |
 
@@ -318,12 +325,13 @@ check-in và ảnh cơ thể dùng cách này khi có API trả `hinh_anh_meta` 
    ngay lúc chọn và hiện câu báo lỗi `FILE_TOO_LARGE`.
 8. Bài viết trả `hinh_anh_meta` (`file_id`, `blurhash`); mobile dùng blurhash làm placeholder, cache ảnh theo `file_id` và xóa cache khi đăng xuất (cho ảnh bài viết).
 
+9. Ảnh cơ thể và ảnh cân nặng: `ChiSoFileTruyCapPolicy` (đối tượng `chi_so_co_the`, chế độ `rieng_tu` hoặc `cho_pt`), mobile
+   tải lên với mục đích `progress`.
+
 Còn lại:
 
-9. Ảnh xem trước của video (ffmpeg).
-10. Kiểm duyệt Rekognition (đợt sau), kèm `TODO(FILE)` ở chỗ chừa.
-11. `IFileTruyCapPolicy` cho `check_in` và `progress` (ảnh cơ thể: `chi_minh_toi` hoặc `chia_se_pt`) cùng nối upload cho các màn hình lộ trình khi có API check-in
-   (hiện kho check-in của mobile còn lưu URI cục bộ, `TODO(ROUTE)`).
+10. Ảnh xem trước của video (ffmpeg).
+11. Kiểm duyệt Rekognition (đợt sau), kèm `TODO(FILE)` ở chỗ chừa.
 12. Mobile: dùng blurhash và `cacheKey` theo `file_id` cho ảnh check-in và ảnh cơ thể khi có API trả `hinh_anh_meta` tương ứng; kiểm dung lượng lúc chọn ở các màn hình lộ trình khi nối upload.
 13. Rate limit riêng cho `upload-url`, `confirm` và `url` (hiện chỉ đăng nhập có rate limit).
 14. Lifecycle rule xóa `tmp/` sau 1 ngày và mã hóa phía server (SSE) ở bucket production.
@@ -347,8 +355,8 @@ Xem mục "Còn mở" của ADR-0003. Thêm: xác nhận quyền xem của `gym_
 - Đơn vị: `FilePolicy` (mục đích, MIME, dung lượng), chuyển trạng thái, liên kết sai chủ sở hữu hoặc sai mục đích.
 - Tích hợp với MinIO thật: xin form, POST, confirm đạt; POST sai `Content-Type`, sai key, quá dung lượng tối đa, file rỗng, hết hạn đều bị từ chối; confirm khi
   chưa POST; file đổi nhãn MIME nhưng magic bytes sai; confirm gọi hai lần.
-- Quyền đọc: người ngoài không lấy được URL file riêng tư; URL hết hạn thì 403 từ storage; ảnh cơ thể `chi_minh_toi` thì PT không xem,
-  đổi sang `chia_se_pt` thì xem được, hết quan hệ kèm thì không xem nữa; kiểm theo lô cho danh sách nhiều file.
+- Quyền đọc: người ngoài không lấy được URL file riêng tư; URL hết hạn thì 403 từ storage; ảnh cơ thể `rieng_tu` thì PT không xem,
+  đổi sang `cho_pt` thì xem được, đổi lại `rieng_tu` thì không xem nữa; kiểm theo lô cho danh sách nhiều file.
 - Đè file: POST lại vào key tạm sau khi confirm không đổi nội dung file chính.
 - Hạn mức: vượt số dòng chờ, dung lượng ngày, rate limit đều bị từ chối.
 - Worker: xử lý ảnh, nhiều worker không giành trùng một dòng, dòng kẹt `dang_xu_ly` được giành lại.

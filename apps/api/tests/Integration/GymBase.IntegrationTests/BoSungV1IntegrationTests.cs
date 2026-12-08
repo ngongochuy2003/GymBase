@@ -97,8 +97,8 @@ public sealed class BoSungV1IntegrationTests : IAsyncLifetime
         var guiJson = await guiRes.Content.ReadFromJsonAsync<JsonElement>();
         var loiMoiId = guiJson.GetProperty("loi_moi_id").GetGuid();
 
-        var duDieuKienTruoc = await ptClient.GetFromJsonAsync<JsonElement>("/api/v1/mob/lo-trinh/ban-be-du-dieu-kien");
-        Assert.Equal(0, duDieuKienTruoc.GetArrayLength());
+        var duDieuKienTruoc = await ptClient.GetFromJsonAsync<JsonElement>("/api/v1/mob/ban-be");
+        Assert.Equal(0, duDieuKienTruoc.GetProperty("data").GetArrayLength());
 
         // QA04: Chấp nhận -> Bạn bè & tự động theo dõi 2 chiều
         var chapNhanRes = await hvClient.PostAsync($"/api/v1/mob/ket-noi/loi-moi/{loiMoiId}/chap-nhan", null);
@@ -115,9 +115,9 @@ public sealed class BoSungV1IntegrationTests : IAsyncLifetime
         Assert.Equal("ban_be", boTheoDoiJson.GetProperty("trang_thai_ket_ban").GetString());
         Assert.False(boTheoDoiJson.GetProperty("dang_theo_doi").GetBoolean());
 
-        // QA07: Bạn bè đủ vai trò -> có trong danh sách & tạo + mời lộ trình thành công
-        var duDieuKienSau = await ptClient.GetFromJsonAsync<JsonElement>("/api/v1/mob/lo-trinh/ban-be-du-dieu-kien");
-        Assert.Equal(1, duDieuKienSau.GetArrayLength());
+        // QA07: Bạn bè đủ vai trò -> có trong danh sách để mời vào lộ trình
+        var duDieuKienSau = await ptClient.GetFromJsonAsync<JsonElement>("/api/v1/mob/ban-be");
+        Assert.Equal(1, duDieuKienSau.GetProperty("data").GetArrayLength());
     }
 
     [Fact]

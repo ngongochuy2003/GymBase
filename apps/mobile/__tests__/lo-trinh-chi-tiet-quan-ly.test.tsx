@@ -1,11 +1,20 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { ApiError } from '@/core/api/api-error';
+import { getMobClient } from '@/core/api/mobile-client';
 import { TheLoTrinhQuanLy } from '@/features/lo-trinh/components/the-lo-trinh-quan-ly';
-import { datLaiDongLoTrinh } from '@/features/lo-trinh/data/dong-lo-trinh-store';
+import { datThongBaoSuaKeHoach } from '@/features/lo-trinh/data/danh-gia-check-in-store';
 import { taoDuLieuMau } from '@/features/lo-trinh/data/seed';
 import { ChiTietLoTrinhHocVienScreen } from '@/features/lo-trinh/screens/chi-tiet-lo-trinh-hoc-vien-screen';
 import type { NhiemVuNhom, ThanhVienLoTrinh } from '@/features/lo-trinh/types';
-import { moTaTienDoNhiemVu, trangThaiNhiemVuNhom } from '@/features/lo-trinh/utils/nhiem-vu-nhom';
+import { HopThoaiDongLoTrinh } from '@/features/lo-trinh/components/quan-ly/hop-thoai-dong-lo-trinh';
+import {
+  moTaTienDoNhiemVu,
+  soNguoiDuocBaoKhiDong,
+  trangThaiNhiemVuNhom,
+} from '@/features/lo-trinh/utils/nhiem-vu-nhom';
+import { homNayVietNam } from '@/features/lo-trinh/utils/ngay';
 import { AppProviders } from '@/providers/app-providers';
+import { gaLapChiTietLoTrinh } from '../test-helpers/gia-lap-chi-tiet-lo-trinh';
 
 // Animation chạy trên luồng UI của native; trong test dùng bản giả để giá trị đổi ngay (xem reanimated-mock.js).
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -17,10 +26,13 @@ jest.mock('expo-router', () => ({
 
 beforeEach(() => {
   jest.useFakeTimers();
-  datLaiDongLoTrinh();
   mockPush.mockClear();
+  gaLapChiTietLoTrinh();
 });
-afterEach(() => jest.useRealTimers());
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
 
 const TV = (id: string, thamGia: ThanhVienLoTrinh['thamGia'] = 'tham_gia'): ThanhVienLoTrinh => ({
   id,
@@ -37,6 +49,18 @@ const NV = (daCheckIn: string[]): NhiemVuNhom => ({
   daCheckIn,
 });
 
+/**
+ * Chờ HTTP giả và animation. Vài lượt vì query nhiệm vụ chỉ chạy sau khi màn vẽ xong đầu màn (và phiên khách của test xóa
+ * cache một lần); không chạy hết timer được vì nhiệm vụ tải lại theo phút.
+ */
+async function choTai() {
+  for (let i = 0; i < 3; i++) {
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+  }
+}
+
 describe('trạng thái nhiệm vụ chung của nhóm', () => {
   test('xong khi mọi thành viên đang tham gia đã check-in, chưa thì theo mốc giờ', () => {
     const nhom = [TV('a'), TV('b')];
@@ -46,7 +70,7 @@ describe('trạng thái nhiệm vụ chung của nhóm', () => {
   });
 
   test('người chưa chấp nhận lời mời hoặc đã rời không chặn việc hoàn thành', () => {
-    const nhom = [TV('a'), TV('b', 'cho_chap_nhan'), TV('c', 'da_roi'), TV('d', 'tu_choi')];
+    const nhom = [TV('a'), TV('b', 'cho_chap_nhan'), TV('c', 'cham_dut'), TV('d', 'tu_choi')];
     expect(trangThaiNhiemVuNhom(NV(['a']), nhom)).toBe('da_hoan_thanh');
   });
 
@@ -69,55 +93,64 @@ async function moManHinh(id: string) {
       <ChiTietLoTrinhHocVienScreen id={id} />
     </AppProviders>,
   );
-  await act(async () => {
-    jest.runAllTimers();
-  });
+  await choTai();
 }
 
 describe('PT-03 lộ trình đơn', () => {
+  test('vừa lưu bản sửa thì hiện toast kế hoạch áp dụng từ ngày mai rồi tự ẩn', async () => {
+    await moManHinh('ql-1');
+    await act(() => datThongBaoSuaKeHoach('ql-1'));
+
+    expect(screen.getByText('Đã lưu kế hoạch. Thay đổi áp dụng từ ngày mai.')).toBeTruthy();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+    expect(screen.queryByText('Đã lưu kế hoạch. Thay đổi áp dụng từ ngày mai.')).toBeNull();
+  });
+
+  test('"Chỉnh sửa kế hoạch" mở PT-06 của đúng lộ trình', async () => {
+    await moManHinh('ql-1');
+    await fireEvent.press(screen.getByLabelText('Chỉnh sửa kế hoạch'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/sua-lo-trinh', params: { id: 'ql-1' } });
+  });
+
   test('hiện học viên, PT, tuần, công việc hôm nay với nhãn trạng thái, check-in chờ duyệt', async () => {
     await moManHinh('ql-1');
     expect(screen.getByText('Chi tiết lộ trình học viên')).toBeTruthy();
     expect(screen.getByText('Tăng 10 kg trong 3 tháng')).toBeTruthy();
     expect(screen.getByText('Nguyễn Văn Minh')).toBeTruthy();
     expect(screen.getByText('PT phụ trách')).toBeTruthy();
-    expect(screen.getByText(/^Tuần \d+ \/ 12$/)).toBeTruthy();
+    expect(screen.getByText(/^Tuần \d+\/12$/)).toBeTruthy();
+    // Lượt tham gia là vòng màu quanh avatar (đọc được qua nhãn truy cập), không còn nhãn chữ làm thêm dòng.
+    expect(screen.getByLabelText(/^Nguyễn Văn Minh, (đang tham gia|chờ chấp nhận)$/)).toBeTruthy();
+    expect(screen.queryByText('Đang tham gia')).toBeNull();
+    expect(screen.getAllByRole('tab')).toHaveLength(3);
     // Lộ trình đơn không có danh sách thành viên để mở.
     expect(screen.queryByLabelText(/^Thành viên/)).toBeNull();
 
-    expect(screen.getByText('Công việc hôm nay')).toBeTruthy();
+    expect(screen.getByText('Lịch trình hôm nay')).toBeTruthy();
     expect(screen.getByText('Đã hoàn thành')).toBeTruthy();
     expect(screen.getByText('Chờ check-in')).toBeTruthy();
     expect(screen.getByText('Sắp tới 17:30')).toBeTruthy();
-    expect(screen.getByText('Ngày mai')).toBeTruthy();
 
-    expect(screen.getByText('Check-in chờ duyệt (2)')).toBeTruthy();
+    expect(screen.getByText('Check-in (2)')).toBeTruthy();
     expect(screen.getByLabelText('Xem Bữa trưa của Nguyễn Văn Minh')).toBeTruthy();
     expect(screen.getByText('Hoạt động gần đây')).toBeTruthy();
-    expect(screen.getByText('Check-in gần đây')).toBeTruthy();
   });
 
-  test('bốn tab chuyển nội dung; "Xem tiến độ" nhảy tới tab Tiến độ', async () => {
+  test('ba tab chuyển nội dung', async () => {
     await moManHinh('ql-1');
     await fireEvent.press(screen.getByRole('tab', { name: 'Kế hoạch' }));
     expect(screen.getByText('Kế hoạch dinh dưỡng')).toBeTruthy();
     expect(screen.getByText('3 bữa mỗi ngày')).toBeTruthy();
-    expect(screen.getByText('Thứ 2 • Upper A')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Thứ 2 • Upper A'));
     expect(screen.getByText('• Đẩy ngực với tạ đòn — 4 set × 8–10 rep')).toBeTruthy();
-    expect(screen.queryByText('Công việc hôm nay')).toBeNull();
+    expect(screen.queryByText('Lịch trình hôm nay')).toBeNull();
 
-    await fireEvent.press(screen.getByRole('tab', { name: 'Check-in' }));
-    expect(screen.getByText('4 bản')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('radio', { name: 'Lọc Cần bổ sung' }));
-    expect(screen.getByText('1 bản')).toBeTruthy();
-    expect(screen.getByText('Cần bổ sung')).toBeTruthy();
-
-    await fireEvent.press(screen.getByLabelText('Xem tiến độ'));
-    await act(async () => {
-      jest.runAllTimers();
-    });
+    await fireEvent.press(screen.getByRole('tab', { name: 'Tiến độ' }));
+    await choTai();
     expect(screen.getByRole('tab', { name: 'Tiến độ', selected: true })).toBeTruthy();
-    expect(screen.getByText('Ảnh cơ thể theo mốc')).toBeTruthy();
+    expect(screen.queryByText('Kế hoạch dinh dưỡng')).toBeNull();
   });
 });
 
@@ -139,7 +172,7 @@ describe('PT-03 lộ trình nhóm', () => {
 
   test('check-in chờ duyệt ghi tên học viên; mở danh sách thành viên thấy trạng thái tham gia', async () => {
     await moManHinh('ql-3');
-    expect(screen.getByText('Check-in chờ duyệt (5)')).toBeTruthy();
+    expect(screen.getByText('Check-in (5)')).toBeTruthy();
     // 5 check-in chia cho 4 người nên Lê Hoàng Nam có hai bản.
     expect(screen.getAllByLabelText('Xem Bữa trưa của Lê Hoàng Nam')).toHaveLength(2);
     expect(screen.getByLabelText('Xem Buổi tập Upper A của Phạm Thu Hà')).toBeTruthy();
@@ -148,48 +181,121 @@ describe('PT-03 lộ trình nhóm', () => {
     await fireEvent.press(screen.getByLabelText('Thành viên, nhóm 5 người'));
     expect(screen.getByText('Ngô Tuấn Kiệt')).toBeTruthy();
     expect(screen.getByText('Chờ chấp nhận')).toBeTruthy();
-    expect(screen.getAllByText('Đã tham gia')).toHaveLength(4);
+    expect(screen.getAllByText('Đang tham gia')).toHaveLength(4);
+  });
+});
+
+/**
+ * Đóng lộ trình giả: POST thành công thì các lần đọc sau của lộ trình đó trả trạng thái đã đóng và không còn việc hôm
+ * nay. `maLoTrinh` khác id mẫu để thử lộ trình thật (không có dữ liệu mẫu).
+ */
+function gaLapDong({ maLoTrinh = 'ql-1' } = {}) {
+  const get = gaLapChiTietLoTrinh();
+  const goc = get.getMockImplementation()!;
+  let daDong: { ket_qua: string; ly_do: string } | undefined;
+  get.mockImplementation(async (url, cauHinh) => {
+    const res = (await goc(url.replace(maLoTrinh, 'ql-1'), cauHinh)) as { data: object };
+    if (url === `/lo-trinh/${maLoTrinh}`) {
+      return {
+        data: {
+          ...res.data,
+          id: maLoTrinh,
+          ...(daDong && { trang_thai: daDong.ket_qua, ly_do_dong: daDong.ly_do }),
+        },
+      };
+    }
+    if (daDong && url.endsWith('/nhiem-vu')) {
+      return { data: { cac_ngay: [{ ngay: homNayVietNam(), nhiem_vu: [] }] } };
+    }
+    return res;
+  });
+  return jest.spyOn(getMobClient(), 'post').mockImplementation(async (_url, body) => {
+    daDong = body as { ket_qua: string; ly_do: string };
+    return { data: undefined };
+  });
+}
+
+async function moHopDong() {
+  await fireEvent.press(screen.getByLabelText('Tùy chọn lộ trình'));
+  await fireEvent.press(screen.getByLabelText('Đóng lộ trình'));
+}
+
+describe('hộp xác nhận đóng nói đúng người được báo', () => {
+  const hop = (soDuocBao: number) =>
+    render(
+      <AppProviders>
+        <HopThoaiDongLoTrinh
+          hien
+          tenLoTrinh="Tăng cơ"
+          soDuocBao={soDuocBao}
+          dangGui={false}
+          onHuy={jest.fn()}
+          onXacNhan={jest.fn()}
+        />
+      </AppProviders>,
+    );
+
+  test('đếm người đang tham gia và người có lời mời chờ, trừ người đóng', () => {
+    const nhom = [TV('a'), TV('b', 'cho_chap_nhan'), TV('c', 'cham_dut'), TV('d', 'tu_choi')];
+    expect(soNguoiDuocBaoKhiDong(nhom, 'pt')).toBe(2);
+    expect(soNguoiDuocBaoKhiDong([TV('c', 'cham_dut')], 'pt')).toBe(0);
   });
 
-  test('tab Tiến độ chọn từng thành viên và chỉ hiện ảnh học viên cho PT xem (N33)', async () => {
-    await moManHinh('ql-3');
-    await fireEvent.press(screen.getByRole('tab', { name: 'Tiến độ' }));
-    await act(async () => {
-      jest.runAllTimers();
-    });
-    expect(
-      screen.getByRole('radio', { name: 'Tiến độ của Lê Hoàng Nam', checked: true }),
-    ).toBeTruthy();
-    // Người chưa chấp nhận lời mời không có tiến độ để chọn.
-    expect(screen.queryByRole('radio', { name: 'Tiến độ của Ngô Tuấn Kiệt' })).toBeNull();
-    await fireEvent.press(screen.getByRole('radio', { name: 'Tiến độ của Phạm Thu Hà' }));
-    expect(
-      screen.getByRole('radio', { name: 'Tiến độ của Phạm Thu Hà', checked: true }),
-    ).toBeTruthy();
-    expect(screen.getByText(/ảnh để chế độ Chỉ mình tôi nên không hiện ở đây/)).toBeTruthy();
+  test('lộ trình tự tạo: người đóng cũng là thành viên duy nhất nên không ai được báo', () => {
+    expect(soNguoiDuocBaoKhiDong([TV('toi')], 'toi')).toBe(0);
+  });
+
+  test('lộ trình tự tạo mà vẫn có người khác tham gia hoặc được mời thì họ được báo', () => {
+    const lo = [TV('toi'), TV('khac'), TV('moi', 'cho_chap_nhan')];
+    expect(soNguoiDuocBaoKhiDong(lo, 'toi')).toBe(2);
+  });
+
+  test('một người được báo thì nói học viên sẽ nhận thông báo', async () => {
+    await hop(1);
+    expect(screen.getByText(/; học viên sẽ nhận thông báo/)).toBeTruthy();
+  });
+
+  test('nhiều người được báo thì nói cả n học viên', async () => {
+    await hop(3);
+    expect(screen.getByText(/cả 3 học viên sẽ nhận thông báo/)).toBeTruthy();
+  });
+
+  test('không ai được báo thì không nói có thông báo', async () => {
+    await hop(0);
+    expect(screen.getByText(/Sau khi đóng, lộ trình chỉ để xem/)).toBeTruthy();
+    expect(screen.queryByText(/nhận thông báo/)).toBeNull();
   });
 });
 
 describe('đóng lộ trình (N28)', () => {
-  test('bắt buộc nhập lý do; đóng xong thì lộ trình chỉ xem', async () => {
+  test('bắt buộc nhập lý do; đóng qua API xong thì lộ trình chỉ xem', async () => {
+    const post = gaLapDong();
     await moManHinh('ql-1');
     expect(screen.getByLabelText('Chỉnh sửa kế hoạch').props.accessibilityState.disabled).toBe(
       false,
     );
 
-    await fireEvent.press(screen.getByLabelText('Tùy chọn lộ trình'));
-    await fireEvent.press(screen.getByLabelText('Đóng lộ trình'));
+    await moHopDong();
     expect(screen.getByText('Đóng lộ trình?')).toBeTruthy();
 
-    // Thiếu lý do thì không đóng.
+    // Thiếu lý do thì không gọi API.
     await fireEvent.press(screen.getByLabelText('Xác nhận đóng lộ trình'));
-    expect(screen.getByText('Nhập lý do đóng lộ trình')).toBeTruthy();
-    expect(screen.queryByText('Lộ trình đã đóng: thất bại')).toBeNull();
+    expect(screen.getByText('Vui lòng nhập lý do đóng lộ trình.')).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByRole('radio', { name: 'Thất bại' }));
-    await fireEvent.changeText(screen.getByLabelText('Lý do đóng lộ trình'), 'Học viên nghỉ tập');
+    await fireEvent.changeText(
+      screen.getByLabelText('Lý do đóng lộ trình'),
+      '  Học viên nghỉ tập ',
+    );
     await fireEvent.press(screen.getByLabelText('Xác nhận đóng lộ trình'));
+    await choTai();
 
+    expect(post).toHaveBeenCalledWith('/lo-trinh/ql-1/dong', {
+      ket_qua: 'that_bai',
+      ly_do: 'Học viên nghỉ tập',
+    });
+    expect(screen.queryByText('Đóng lộ trình?')).toBeNull();
     expect(screen.getByText('Lộ trình đã đóng: thất bại')).toBeTruthy();
     expect(screen.getByText(/Lý do: Học viên nghỉ tập/)).toBeTruthy();
     expect(screen.getByText('Thất bại')).toBeTruthy();
@@ -200,6 +306,44 @@ describe('đóng lộ trình (N28)', () => {
     expect(screen.queryByLabelText('Tùy chọn lộ trình')).toBeNull();
   });
 
+  test('server từ chối thì giữ hộp thoại, lý do đã nhập và hiện lỗi; hủy rồi mở lại thì hết lỗi', async () => {
+    const post = gaLapDong();
+    post.mockRejectedValue(new ApiError('Chỉ người quản lý lộ trình đóng được.', 403));
+    await moManHinh('ql-1');
+
+    await moHopDong();
+    await fireEvent.changeText(screen.getByLabelText('Lý do đóng lộ trình'), 'Đã đạt mục tiêu');
+    await fireEvent.press(screen.getByLabelText('Xác nhận đóng lộ trình'));
+    await choTai();
+
+    expect(screen.getByText('Chỉ người quản lý lộ trình đóng được.')).toBeTruthy();
+    expect(screen.getByLabelText('Lý do đóng lộ trình').props.value).toBe('Đã đạt mục tiêu');
+    expect(post).toHaveBeenCalledWith('/lo-trinh/ql-1/dong', {
+      ket_qua: 'hoan_thanh',
+      ly_do: 'Đã đạt mục tiêu',
+    });
+
+    await fireEvent.press(screen.getByLabelText('Hủy'));
+    await moHopDong();
+    expect(screen.queryByText('Chỉ người quản lý lộ trình đóng được.')).toBeNull();
+  });
+
+  test('lộ trình không có dữ liệu mẫu cũng đóng được', async () => {
+    const post = gaLapDong({ maLoTrinh: 'lo-trinh-that' });
+    await moManHinh('lo-trinh-that');
+
+    await moHopDong();
+    await fireEvent.changeText(screen.getByLabelText('Lý do đóng lộ trình'), 'Đã đạt mục tiêu');
+    await fireEvent.press(screen.getByLabelText('Xác nhận đóng lộ trình'));
+    await choTai();
+
+    expect(post).toHaveBeenCalledWith('/lo-trinh/lo-trinh-that/dong', {
+      ket_qua: 'hoan_thanh',
+      ly_do: 'Đã đạt mục tiêu',
+    });
+    expect(screen.getByText('Lộ trình đã hoàn thành')).toBeTruthy();
+  });
+
   test('lộ trình đã đóng sẵn: báo chỉ xem, không có menu đóng', async () => {
     await moManHinh('ql-5');
     expect(screen.getByText('Lộ trình đã đóng: thất bại')).toBeTruthy();
@@ -207,7 +351,7 @@ describe('đóng lộ trình (N28)', () => {
     expect(screen.queryByLabelText('Tùy chọn lộ trình')).toBeNull();
 
     await act(async () => {
-      jest.runAllTimers();
+      jest.advanceTimersByTime(3000);
     });
   });
 

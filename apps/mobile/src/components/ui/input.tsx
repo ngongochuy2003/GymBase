@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 import type { ComponentRef } from 'react';
-import { TextInput } from 'react-native';
+import { TextInput } from '@/components/ui/font-text';
 
 /** Ô nhập một dòng cao 52px, viền `input`, bo 12. Ô nhiều dòng truyền thêm `multiline` và class chiều cao. */
 function Input({

@@ -35,15 +35,15 @@ export function NhanNhiemVuNhom({
 }) {
   switch (trangThai) {
     case 'da_hoan_thanh':
-      return <VienNhan nhan="Đã hoàn thành" nen="bg-success/15" chu="text-success" />;
+      return <VienNhan nhan="Đã hoàn thành" nen="bg-success/15" chu="text-success-strong" />;
     case 'cho_check_in':
-      return <VienNhan nhan="Chờ check-in" nen="bg-warning/15" chu="text-warning" />;
+      return <VienNhan nhan="Chờ check-in" nen="bg-warning/15" chu="text-warning-strong" />;
     case 'sap_toi':
       return <VienNhan nhan={`Sắp tới ${gio}`} nen="bg-secondary" chu="text-foreground" />;
     case 'ngay_mai':
       return <VienNhan nhan="Ngày mai" nen="bg-secondary" chu="text-muted-foreground" />;
     case 'qua_han':
-      return <VienNhan nhan="Quá hạn" nen="bg-destructive/15" chu="text-destructive" />;
+      return <VienNhan nhan="Quá hạn" nen="bg-destructive/15" chu="text-destructive-strong" />;
   }
 }
 
@@ -51,11 +51,11 @@ export function NhanNhiemVuNhom({
 export function NhanDuyet({ trangThai }: { trangThai: TrangThaiDuyet }) {
   switch (trangThai) {
     case 'cho_duyet':
-      return <VienNhan nhan="Chờ duyệt" nen="bg-warning/15" chu="text-warning" />;
+      return <VienNhan nhan="Chờ duyệt" nen="bg-warning/15" chu="text-warning-strong" />;
     case 'da_duyet':
-      return <VienNhan nhan="Đã duyệt" nen="bg-success/15" chu="text-success" />;
+      return <VienNhan nhan="Đã duyệt" nen="bg-success/15" chu="text-success-strong" />;
     case 'can_bo_sung':
-      return <VienNhan nhan="Cần bổ sung" nen="bg-info/15" chu="text-info" />;
+      return <VienNhan nhan="Cần bổ sung" nen="bg-info/15" chu="text-info-strong" />;
   }
 }
 
@@ -63,13 +63,17 @@ export function NhanDuyet({ trangThai }: { trangThai: TrangThaiDuyet }) {
 export function NhanThamGia({ trangThai }: { trangThai: TrangThaiThamGia }) {
   switch (trangThai) {
     case 'tham_gia':
-      return <VienNhan nhan="Đã tham gia" nen="bg-success/15" chu="text-success" />;
+      return <VienNhan nhan="Đang tham gia" nen="bg-success/15" chu="text-success-strong" />;
     case 'cho_chap_nhan':
-      return <VienNhan nhan="Chờ chấp nhận" nen="bg-warning/15" chu="text-warning" />;
+      return <VienNhan nhan="Chờ chấp nhận" nen="bg-warning/15" chu="text-warning-strong" />;
     case 'tu_choi':
       return <VienNhan nhan="Đã từ chối" nen="bg-destructive/15" chu="text-destructive" />;
-    case 'da_roi':
-      return <VienNhan nhan="Đã rời" nen="bg-secondary" chu="text-muted-foreground" />;
+    case 'da_huy':
+      return <VienNhan nhan="Đã hủy" nen="bg-secondary" chu="text-muted-foreground" />;
+    case 'da_ket_thuc':
+      return <VienNhan nhan="Đã kết thúc" nen="bg-secondary" chu="text-muted-foreground" />;
+    case 'cham_dut':
+      return <VienNhan nhan="Chấm dứt" nen="bg-secondary" chu="text-muted-foreground" />;
   }
 }
 
@@ -116,7 +120,7 @@ export function DongCheckIn({
   onXem,
   onMo,
 }: {
-  checkIn: CheckInQuanLy;
+  checkIn: Pick<CheckInQuanLy, 'id' | 'loai' | 'tieuDe' | 'thoiDiem' | 'hocVien' | 'trangThai'>;
   hienTenHocVien: boolean;
   onXem?(): void;
   onMo?(): void;

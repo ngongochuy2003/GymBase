@@ -7,7 +7,8 @@ import {
 } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { useEffect } from 'react';
 import { SessionProvider, useSession } from '@/core/auth/session';
 import { ApiError } from '@/core/api/api-error';

@@ -1,4 +1,5 @@
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { useKetNoiActions } from '../hooks/use-ket-noi';
 import type { TrangThaiKetBan } from '../types';
 

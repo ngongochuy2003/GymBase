@@ -29,28 +29,25 @@ export function KhoiForm({
   );
 }
 
-/** Một hàng nhãn bên trái, ô nhập bên phải; `loi` hiện dưới ô nhập. */
+/** Một mục của form: nhãn ở dòng trên, ô nhập ở dòng dưới; `loi` hiện dưới ô nhập. */
 export function HangForm({
   nhan,
   batBuoc = false,
   loi,
-  canTren = false,
   children,
-}: PropsWithChildren<{ nhan: string; batBuoc?: boolean; loi?: string; canTren?: boolean }>) {
+}: PropsWithChildren<{ nhan: string; batBuoc?: boolean; loi?: string }>) {
   return (
-    <View className={cn('flex-row gap-3', canTren ? 'items-start' : 'items-center')}>
-      <Text className={cn('w-[88px] text-base text-foreground', canTren && 'pt-2.5')}>
+    <View className="gap-1.5">
+      <Text className="text-base text-foreground">
         {nhan}
         {batBuoc ? <Text className="text-destructive"> *</Text> : null}
       </Text>
-      <View className="flex-1 gap-1">
-        {children}
-        {loi ? (
-          <Text accessibilityRole="alert" className="text-xs text-destructive">
-            {loi}
-          </Text>
-        ) : null}
-      </View>
+      {children}
+      {loi ? (
+        <Text accessibilityRole="alert" className="text-xs text-destructive">
+          {loi}
+        </Text>
+      ) : null}
     </View>
   );
 }

@@ -11,22 +11,26 @@ export interface NguoiLoTrinh {
   id: string;
   ten: string;
   anh?: string;
+  /** Tên công khai dạng `@ten`. */
+  tenNguoiDung?: string;
 }
 
 export interface NhiemVuHomNay {
+  /** PT yêu cầu bổ sung check-in của nhiệm vụ này (N13). */
+  canBoSung?: boolean;
   id: string;
   loai: LoaiNhiemVu;
   tieuDe: string;
   moTa: string;
   trangThai: TrangThaiNhiemVu;
+  /** Check-in đã gửi của nhiệm vụ này, để mở HV-05. */
+  checkInId?: string;
+  /** Qua khung mà chưa gửi: mở form ở chế độ chỉ xem, không gửi được (N69). */
+  boLo?: boolean;
   /** Chỉ có ở nhiệm vụ bữa ăn. */
   buaAn?: BuaAnNhiemVu;
   /** Chỉ có ở nhiệm vụ buổi tập. */
   buoiTap?: BuoiTapNhiemVu;
-  /** Cân nặng đã ghi, chỉ có ở nhiệm vụ cân nặng. */
-  canNangGhi?: GhiCanNang;
-  /** Ảnh cơ thể đã ghi, chỉ có ở nhiệm vụ ảnh cơ thể. */
-  anhCoTheGhi?: GhiAnhCoThe;
 }
 
 interface LoTrinhCoBan {
@@ -58,8 +62,8 @@ export interface LoTrinhCuaToi extends LoTrinhCoBan {
 export interface LoTrinhQuanLy extends LoTrinhCoBan {
   nguoiThamGia: NguoiLoTrinh[];
   soCheckInChoDuyet: number;
-  /** Số buổi tập của học viên rơi vào hôm nay (cộng lại thành ô "lịch tập hôm nay"). */
-  soBuoiTapHomNay: number;
+  /** Người tạo tự lập cho mình, không có PT. */
+  tuTao?: boolean;
   /** Nhiệm vụ tiếp theo của học viên, `quaHan` để hiện cảnh báo. */
   nhiemVuTiepTheo?: { loai: LoaiNhiemVu; chiTiet: string; quaHan: boolean };
   /** Thất bại hoặc hoàn thành sớm: lý do PT nhập khi đóng lộ trình trước hạn. */
@@ -130,12 +134,27 @@ export interface DanhGiaTuPt {
   thoiDiem: string;
 }
 
-/** Số liệu tiến độ của một lộ trình (tab Tổng quan, HV-07). */
+/** Ảnh cơ thể đã lưu trên server; `id` là lần ghi, dùng để đổi chế độ xem. */
+export interface AnhDaGhi extends AnhCoTheMoc {
+  id: string;
+}
+
+/** Số liệu tiến độ của một thành viên trong lộ trình (HV-02, HV-07, tab Tiến độ của PT-03). */
 export interface TienDoLoTrinh {
+  ten: string;
+  ngayKetThuc: string;
+  /** Mã trong danh mục `muc_tieu_tap_luyen`. */
+  maMucTieu?: string;
+  /** Chỉ có khi thành viên đủ cân nặng đầu và đích. */
+  mucTieu?: { tu: number; den: number; donVi: string };
   canNang: DiemCanNang[];
   buoiTap: { xong: number; tong: number };
   buaAn: { xong: number; tong: number };
-  anhMoc: AnhCoTheMoc[];
+  /** Phần trăm; vắng khi chưa có nhiệm vụ đến hạn. */
+  tuanThu?: number;
+  anhMoc: AnhDaGhi[];
+  /** Số ảnh người xem không được xem. */
+  soAnhAn: number;
   danhGia?: DanhGiaTuPt;
 }
 
@@ -150,8 +169,8 @@ export interface KeHoachBuaAn {
   ten: string;
   /** `HH:mm`. */
   gio: string;
-  moTa: string;
-  kcal: number;
+  moTa?: string;
+  kcal?: number;
   anh?: string;
 }
 
@@ -195,8 +214,8 @@ export interface KeHoachBuoiTap {
   ten: string;
   /** `HH:mm`. */
   gio: string;
-  nhomCo: string;
-  thoiLuongPhut: number;
+  nhomCo?: string;
+  thoiLuongPhut?: number;
   anh?: string;
   baiTap: BaiTap[];
 }
@@ -221,42 +240,15 @@ export interface BuoiTapNhiemVu {
   checkIn?: CheckInBuoiTap;
 }
 
-/** Cân nặng học viên ghi cho một nhiệm vụ. Ghi trực tiếp, không qua PT duyệt (N16). */
-export interface GhiCanNang {
-  kg: number;
-  /** Ảnh kèm theo (ví dụ mặt cân), tùy chọn. */
-  anh?: string;
-  /** `HH:mm` lúc ghi. */
-  gioGhi: string;
-}
-
 /** Ai xem được ảnh cơ thể (N33): chỉ học viên, hoặc cả PT trong tiến độ. */
 export type QuyenXemAnh = 'rieng_tu' | 'cho_pt';
-
-/** Ảnh cơ thể học viên ghi cho một nhiệm vụ. Ghi trực tiếp, không qua PT duyệt (N16). */
-export interface GhiAnhCoThe {
-  anh: string;
-  /** Ghi chú của học viên về ảnh, có thể để trống. */
-  ghiChu: string;
-  quyenXem: QuyenXemAnh;
-  /** `HH:mm` lúc ghi. */
-  gioGhi: string;
-}
 
 /** Loại nhiệm vụ có check-in (cân nặng, ảnh cơ thể chỉ ghi nhận, N16). */
 export type LoaiCheckIn = 'bua_an' | 'buoi_tap';
 
-/** Một dòng lịch sử check-in (N42): nhiệm vụ của một ngày, kể cả bỏ lỡ. */
-export interface MucLichSu {
-  /** `yyyy-MM-dd`. */
-  ngay: string;
-  /** Tuần thứ mấy của lộ trình. */
-  tuan: number;
-  nhiemVu: NhiemVuHomNay;
-}
-
 /** Trạng thái lượt tham gia của một học viên trong lộ trình (K9, N23). */
-export type TrangThaiThamGia = 'cho_chap_nhan' | 'tham_gia' | 'tu_choi' | 'da_roi';
+export type TrangThaiThamGia =
+  'cho_chap_nhan' | 'tham_gia' | 'tu_choi' | 'da_huy' | 'da_ket_thuc' | 'cham_dut';
 
 export interface ThanhVienLoTrinh extends NguoiLoTrinh {
   thamGia: TrangThaiThamGia;
@@ -278,6 +270,8 @@ export interface NhiemVuNhom {
   gio: string;
   moc: MocNhiemVuNhom;
   daCheckIn: string[];
+  /** Id những người có nhiệm vụ này (người vào sau khi khung đóng thì không); vắng là mọi người đang tham gia. */
+  apDung?: string[];
 }
 
 /** Một check-in bữa ăn hoặc buổi tập ở góc nhìn PT (cân nặng và ảnh cơ thể không qua duyệt, N16). */
@@ -299,6 +293,16 @@ export interface CheckInQuanLy {
   nhanXet?: DanhGiaTuPt;
 }
 
+/** Check-in đang chờ duyệt đọc từ API, kèm nội dung đủ để duyệt ngay trên thẻ (PT-05). */
+export interface CheckInHangCho extends CheckInQuanLy {
+  loTrinhId: string;
+  tenLoTrinh: string;
+  ketQua: 'da_an' | 'bo_bua' | 'da_tap' | 'tap_mot_phan' | 'nghi_tap';
+  ghiChu?: string;
+  /** URL ảnh học viên gửi, theo thứ tự. */
+  anh: readonly string[];
+}
+
 export interface HoatDongGanDay {
   id: string;
   nguoi: NguoiLoTrinh;
@@ -316,24 +320,29 @@ export interface KeHoachLoTrinh {
 /** Chi tiết một lộ trình ở góc nhìn PT (PT-03): lộ trình đơn hay nhóm đều dùng chung cấu trúc này (adr.md, M17). */
 export interface ChiTietQuanLy {
   loTrinh: LoTrinhQuanLy;
-  pt: NguoiLoTrinh;
+  /** Không có ở lộ trình tự tạo. */
+  pt?: NguoiLoTrinh;
   tuanHienTai: number;
-  mucTieu: { tu: number; den: number; donVi: string };
   thanhVien: ThanhVienLoTrinh[];
   nhiemVuHomNay: NhiemVuNhom[];
   checkIn: CheckInQuanLy[];
   hoatDong: HoatDongGanDay[];
   keHoach: KeHoachLoTrinh;
+  /** Chưa tải được công việc hôm nay. */
+  chuaCoCongViec?: boolean;
 }
 
-/** Lời mời tham gia lộ trình PT gửi cho học viên, chờ chấp nhận hoặc từ chối (N23). */
-export interface LoiMoiLoTrinh {
-  /** Lộ trình sẽ vào "Lộ trình của tôi" nếu học viên tham gia; `id` của nó cũng là id lời mời. */
-  loTrinh: LoTrinhCuaToi;
-  loiNhan?: string;
-  keHoach: KeHoachLoTrinh;
-  /** Số lần cân mỗi tuần. */
-  canMoiTuan: number;
-  /** Chu kỳ chụp ảnh cơ thể, tính bằng tuần. */
-  chuKyAnhTuan: number;
-}
+/** Phần của thẻ và đầu màn ở góc nhìn học viên mà API đã có; `pt` vắng là lộ trình tự tạo. */
+export type TheCuaToi = Pick<
+  LoTrinhCuaToi,
+  | 'id'
+  | 'ten'
+  | 'loai'
+  | 'trangThai'
+  | 'ngayBatDau'
+  | 'ngayKetThuc'
+  | 'tongTuan'
+  | 'tienDo'
+  | 'tuanHienTai'
+  | 'anhBia'
+> & { pt?: NguoiLoTrinh; tuTao?: boolean; lyDoDong?: string };

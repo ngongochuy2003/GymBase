@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Modal, Pressable, View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
+import { ScrollView } from '@/components/ui/scroll';
 import { useTheme } from '@/shared/theme/theme';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;

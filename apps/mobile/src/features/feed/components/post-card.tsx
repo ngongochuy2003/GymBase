@@ -2,13 +2,13 @@ import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 
 import {
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
   type ImageLoadEvent,
 } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
+import { Text } from '@/components/ui/font-text';
 import { Icon } from '@/shared/icons';
 import { isVideoUrl } from '@/shared/file';
 import { useThemeColors } from '@/shared/theme/theme';

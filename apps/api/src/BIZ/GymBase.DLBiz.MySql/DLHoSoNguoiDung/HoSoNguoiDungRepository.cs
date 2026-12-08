@@ -13,6 +13,10 @@ public sealed class HoSoNguoiDungRepository(AppDbContext db) : IHoSoNguoiDungRep
             .AsNoTracking()
             .FirstOrDefaultAsync(h => h.tai_khoan_id == taiKhoanId, cancellationToken);
 
+    public async Task<IReadOnlyList<ho_so_nguoi_dung>> DLFindByTaiKhoanIdsAsync(
+        IReadOnlyCollection<Guid> taiKhoanIds, CancellationToken cancellationToken) =>
+        await db.Set<ho_so_nguoi_dung>().Where(h => taiKhoanIds.Contains(h.tai_khoan_id)).ToListAsync(cancellationToken);
+
     public Task<ho_so_nguoi_dung?> DLFindByTenNguoiDungAsync(string tenNguoiDung, CancellationToken cancellationToken)
     {
         var chuanHoa = tenNguoiDung.Trim().ToLowerInvariant();
@@ -21,21 +25,6 @@ public sealed class HoSoNguoiDungRepository(AppDbContext db) : IHoSoNguoiDungRep
             .FirstOrDefaultAsync(
                 h => h.ten_nguoi_dung != null && h.ten_nguoi_dung.ToLower() == chuanHoa,
                 cancellationToken);
-    }
-
-    public async Task<IReadOnlyList<ho_so_nguoi_dung>> DLGetByTaiKhoanIdsAsync(
-        IReadOnlyCollection<Guid> taiKhoanIds,
-        CancellationToken cancellationToken)
-    {
-        if (taiKhoanIds.Count == 0)
-        {
-            return [];
-        }
-
-        return await db.Set<ho_so_nguoi_dung>()
-            .AsNoTracking()
-            .Where(h => taiKhoanIds.Contains(h.tai_khoan_id))
-            .ToListAsync(cancellationToken);
     }
 
     public async Task<(IReadOnlyList<(ho_so_nguoi_dung HoSo, ho_so_pt Pt)> Items, int Total)> DLTimPtAsync(

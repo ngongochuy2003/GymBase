@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useRouter } from 'expo-router';
-import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/components/ui/font-text';
+import { FlatList } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSession } from '@/core/auth/session';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/ui';

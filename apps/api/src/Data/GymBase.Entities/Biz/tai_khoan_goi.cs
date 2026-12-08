@@ -2,7 +2,6 @@ using GymBase.Base.Entities;
 
 namespace GymBase.Entities.Biz;
 
-// TODO(GOI): chưa có service đọc gói và kiểm hạn mức; làm cùng API tạo lộ trình.
 /// <summary>Một lần tài khoản được dùng một gói.</summary>
 public sealed class tai_khoan_goi : BaseAuditableEntity
 {

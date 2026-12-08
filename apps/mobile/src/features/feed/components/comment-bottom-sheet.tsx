@@ -5,12 +5,11 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
+import { Text, TextInput } from '@/components/ui/font-text';
 import { useOptionalSession } from '@/core/auth/session';
 import { Icon } from '@/shared/icons';
 import { theme } from '@/shared/theme/tokens';

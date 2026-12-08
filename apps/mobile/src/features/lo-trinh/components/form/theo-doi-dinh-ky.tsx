@@ -81,7 +81,7 @@ export function TheoDoiDinhKy({
     <KhoiForm
       icon="progress"
       tieuDe="Theo dõi định kỳ"
-      moTa="Theo dõi tiến trình để đánh giá và điều chỉnh kịp thời."
+      moTa="Chọn bao lâu ghi cân nặng và chụp ảnh."
     >
       <View>
         <Dong

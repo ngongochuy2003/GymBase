@@ -1,4 +1,5 @@
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/text';
@@ -7,8 +8,10 @@ import { Rise } from '@/shared/motion';
 import { BieuDoCanNang } from '../components/bieu-do-can-nang';
 import { DauManCheckIn } from '../components/check-in-bua-an';
 import { KhungThe } from '../components/khung-the';
-import { useChiTietLoTrinh } from '../hooks/use-lo-trinh';
+import { TrangThaiTai } from '../components/trang-thai-tai';
+import { useTienDo } from '../hooks/use-tien-do';
 import type { DiemCanNang } from '../types';
+import { laKhongXemDuoc } from '../utils/loi-xem';
 import { soThapPhan } from '../utils/tien-do';
 
 /** Mức thay đổi có dấu, ví dụ `+0,5` hoặc `−1,0`; bằng 0 thì chỉ là `0,0`. */
@@ -17,10 +20,10 @@ function chuThayDoi(delta: number): string {
   return `${delta > 0 ? '+' : '−'}${soThapPhan(Math.abs(delta))}`;
 }
 
-/** Màu chữ của mức thay đổi: đi về phía mục tiêu là xanh, đi ngược là cam, không đổi là chữ nhạt. */
+/** Màu chữ của mức thay đổi: đi về phía mục tiêu là xanh, đi ngược là cam; không đổi hoặc chưa có mục tiêu là chữ nhạt. */
 function mauThayDoi(delta: number, huong: number): string {
-  if (delta === 0) return 'text-muted-foreground';
-  return delta * huong > 0 ? 'text-success' : 'text-warning';
+  if (delta === 0 || huong === 0) return 'text-muted-foreground';
+  return delta * huong > 0 ? 'text-success-strong' : 'text-warning-strong';
 }
 
 /** Một ô số liệu trong thẻ: nhãn nhạt phía trên, giá trị đậm phía dưới. `ngan` vẽ vạch dọc ngăn với ô bên trái. */
@@ -50,31 +53,41 @@ function OSoLieu({
  * đủ, thống kê, rồi lịch sử từng lần cân (mới nhất ở trên) kèm mức tăng giảm so với lần trước. Mở từ "Chi tiết" cạnh
  * biểu đồ ở màn Chi tiết lộ trình.
  */
-// TODO(ROUTE): HV-07 chưa có bản thiết kế (luong-man-hinh.md, HV-07); màn này tự thiết kế theo khuôn các màn tiến độ.
-//   Lần cân chỉ có tuần và lần trong tuần, chưa có ngày thật; lần cân vừa ghi ở HV-08 cũng chưa vào danh sách này.
-export function ChiTietCanNangScreen({ id }: { id?: string }) {
+// TODO(ROUTE): lần cân mới ghi tuần và lần trong tuần, chưa hiện ngày.
+export function ChiTietCanNangScreen({ id, hocVienId }: { id?: string; hocVienId?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const chiTiet = useChiTietLoTrinh(id);
-  const diem: readonly DiemCanNang[] = chiTiet?.tienDo.canNang ?? [];
+  const { du, dangTai, loi, thuLai } = useTienDo(id, hocVienId);
+  const tienDo = laKhongXemDuoc(loi) ? undefined : du;
+  const diem: readonly DiemCanNang[] = tienDo?.canNang ?? [];
   const dau = diem[0];
   const cuoi = diem.at(-1);
 
   const content = (() => {
-    if (!chiTiet || !dau || !cuoi) {
+    if (!tienDo) {
+      return (
+        <TrangThaiTai
+          dangTai={dangTai}
+          loi={loi}
+          thuLai={thuLai}
+          chuKhongCo="Không tìm thấy lộ trình."
+        />
+      );
+    }
+    if (!dau || !cuoi) {
       return (
         <View className="items-center p-8">
-          <Text variant="muted">
-            {chiTiet ? 'Chưa có lần cân nào.' : 'Không tìm thấy lộ trình.'}
-          </Text>
+          <Text variant="muted">Chưa có lần cân nào.</Text>
         </View>
       );
     }
-    const { tu, den, donVi } = chiTiet.loTrinh.mucTieu;
+    const mucTieu = tienDo.mucTieu;
+    const donVi = 'kg';
+    // Chưa đặt mục tiêu thì so với lần cân đầu và không biết chiều nào là đúng.
+    const tu = mucTieu?.tu ?? dau.kg;
     // Chiều đi đúng: +1 khi mục tiêu cao hơn lúc bắt đầu (tăng cân), -1 khi thấp hơn (giảm cân).
-    const huong = den >= tu ? 1 : -1;
+    const huong = !mucTieu ? 0 : mucTieu.den >= tu ? 1 : -1;
     const tong = Math.round((cuoi.kg - tu) * 10) / 10;
-    const conLai = Math.round(Math.abs(den - cuoi.kg) * 10) / 10;
     const soTuan = cuoi.tuan - dau.tuan;
     const tbTuan = soTuan > 0 ? Math.round(((cuoi.kg - dau.kg) / soTuan) * 10) / 10 : 0;
     const kg = diem.map((d) => d.kg);
@@ -100,11 +113,17 @@ export function ChiTietCanNangScreen({ id }: { id?: string }) {
                 {chuThayDoi(tong)} {donVi} so với lúc bắt đầu
               </Text>
             </View>
-            <View className="flex-row border-t border-border pt-3">
-              <OSoLieu nhan="Bắt đầu" giaTri={`${soThapPhan(tu)} ${donVi}`} />
-              <OSoLieu ngan nhan="Mục tiêu" giaTri={`${soThapPhan(den)} ${donVi}`} />
-              <OSoLieu ngan nhan="Còn lại" giaTri={`${soThapPhan(conLai)} ${donVi}`} />
-            </View>
+            {mucTieu ? (
+              <View className="flex-row border-t border-border pt-3">
+                <OSoLieu nhan="Bắt đầu" giaTri={`${soThapPhan(tu)} ${donVi}`} />
+                <OSoLieu ngan nhan="Mục tiêu" giaTri={`${soThapPhan(mucTieu.den)} ${donVi}`} />
+                <OSoLieu
+                  ngan
+                  nhan="Còn lại"
+                  giaTri={`${soThapPhan(Math.round(Math.max(0, (mucTieu.den - cuoi.kg) * huong) * 10) / 10)} ${donVi}`}
+                />
+              </View>
+            ) : null}
           </View>
         </Rise>
 
@@ -178,7 +197,7 @@ export function ChiTietCanNangScreen({ id }: { id?: string }) {
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <DauManCheckIn
         tieuDe="Theo dõi cân nặng"
-        phuDe={chiTiet ? `Lộ trình: ${chiTiet.loTrinh.ten}` : 'Không tìm thấy lộ trình'}
+        phuDe={tienDo ? `Lộ trình: ${tienDo.ten}` : ''}
         onQuayLai={() => router.back()}
       />
       {content}

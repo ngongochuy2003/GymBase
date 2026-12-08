@@ -38,7 +38,7 @@ export function DaGhi({ gioGhi, noiDung }: { gioGhi: string; noiDung: string }) 
         <Icon name="check" size={22} color={colors.onPrimary} />
       </View>
       <View className="flex-1">
-        <Text className="font-bold text-success">Đã ghi lúc {gioGhi}</Text>
+        <Text className="font-bold text-success-strong">Đã ghi lúc {gioGhi}</Text>
         <Text variant="muted" className="text-sm">
           {noiDung}
         </Text>

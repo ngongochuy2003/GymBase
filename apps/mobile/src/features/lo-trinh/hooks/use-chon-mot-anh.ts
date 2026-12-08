@@ -51,5 +51,10 @@ export function useChonMotAnh(daCo: string | undefined, tenAnh: string) {
     chup: () => void chon('camera'),
     thuVien: () => void chon('thu_vien'),
     xoa: () => setAnh(undefined),
+    /** Thay ảnh bằng ảnh đã có sẵn, ví dụ khi nhập từ lộ trình khác. */
+    dat: (moi: string | undefined) => {
+      setLoi(undefined);
+      setAnh(moi);
+    },
   };
 }

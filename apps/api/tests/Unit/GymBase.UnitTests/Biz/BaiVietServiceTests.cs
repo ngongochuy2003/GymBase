@@ -13,6 +13,9 @@ namespace GymBase.UnitTests.Biz;
 /// <summary>Ghi lại các lần gắn tệp để test kiểm; có thể ép lỗi như khi tệp không hợp lệ.</summary>
 internal sealed class FakeFileLienKet : IFileLienKet
 {
+    public Task<IReadOnlyList<Guid>> BLLayTepAsync(DoiTuongTep doiTuong, string mucDich, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
+
     public List<(Guid NguoiDungId, IReadOnlyCollection<Guid> FileIds, string LoaiDoiTuong, Guid DoiTuongId, IReadOnlyCollection<string> MucDich)> Calls { get; } = [];
 
     public Exception? Throw { get; set; }
@@ -25,6 +28,22 @@ internal sealed class FakeFileLienKet : IFileLienKet
         Calls.Add((nguoiDungId, fileIds, loaiDoiTuong, doiTuongId, mucDichChoPhep));
         return Task.CompletedTask;
     }
+
+    public Task BLGanLaiAsync(
+        Guid nguoiDungId, IReadOnlyCollection<Guid> fileIds, string loaiDoiTuong, Guid doiTuongId,
+        IReadOnlyCollection<string> mucDichChoPhep, DoiTuongTep nguon, CancellationToken ct = default) =>
+        BLGanAsync(nguoiDungId, fileIds, loaiDoiTuong, doiTuongId, mucDichChoPhep, ct);
+
+    public Task BLGoAsync(
+        DoiTuongTep doiTuong, string mucDich, IReadOnlyCollection<Guid> giuLaiIds, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
+    public Task<IReadOnlyDictionary<Guid, Guid>> BLSaoChepAsync(
+        Guid nguoiDungId, DoiTuongTep nguon, IReadOnlyCollection<Guid> fileIds, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, Guid>>(new Dictionary<Guid, Guid>());
+
+    public Task BLGoTepAsync(DoiTuongTep doiTuong, IReadOnlyCollection<Guid> fileIds, CancellationToken ct = default) =>
+        Task.CompletedTask;
 }
 
 internal sealed class FakeFileUrlProvider : IFileUrlProvider

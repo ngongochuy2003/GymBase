@@ -1,12 +1,12 @@
 import { layNotificationAdapter, type NotificationAdapter } from './notification-adapter';
 
 /**
- * Nhắc ăn và nhắc tập theo giờ cố định, đặt lịch ngay trên máy (ADR-2, quyết định 12 đến 16): chạy không cần mạng, không
+ * Nhắc ăn, nhắc tập (hai mốc) và nhắc cân nặng, ảnh cơ thể (một mốc đúng giờ) theo giờ cố định, đặt lịch ngay trên máy (ADR-2, quyết định 12 đến 16): chạy không cần mạng, không
  * phụ thuộc FCM hay APNs. Lịch trên máy là bản sao có hạn dùng của kế hoạch; `dongBoNhacGioAsync` tính lại toàn bộ rồi thêm,
  * sửa, hủy cho khớp, nên chạy bao nhiêu lần cũng không nhân đôi.
  */
 
-export type LoaiNhac = 'nhac_an' | 'nhac_tap';
+export type LoaiNhac = 'nhac_an' | 'nhac_tap' | 'nhac_can_nang' | 'nhac_anh_co_the';
 export type MocNhac = 'truoc15' | 'dung_luc';
 
 /** Một sự kiện có giờ giấc cần nhắc, theo giờ của máy. */
@@ -18,6 +18,9 @@ export interface SuKienNhac {
   ngay: string;
   /** `HH:mm`. */
   gio: string;
+  /** Lộ trình và nhiệm vụ của lịch, để bấm vào nhắc mở đúng màn check-in. */
+  loTrinhId?: string;
+  nhiemVuId?: string;
 }
 
 export interface NhacCanDat {
@@ -27,6 +30,8 @@ export interface NhacCanDat {
   luc: Date;
   tieuDe: string;
   noiDung: string;
+  loTrinhId?: string;
+  nhiemVuId?: string;
 }
 
 /** Quyết định 13: hai mốc cố định, người dùng không chỉnh. */
@@ -35,12 +40,23 @@ export const PHUT_NHAC_TRUOC = 15;
 export const SO_NHAC_TOI_DA = 50;
 export const SO_NGAY_TOI_DA = 14;
 
-const TIEN_TO = ['nhac_an:', 'nhac_tap:'];
-const NOI_DUNG = 'Mở GymBase để xem chi tiết.';
-const TIEU_DE: Record<LoaiNhac, Record<MocNhac, string>> = {
-  nhac_tap: { truoc15: 'Sắp đến giờ tập', dung_luc: 'Đến giờ tập' },
-  nhac_an: { truoc15: 'Sắp đến giờ ăn', dung_luc: 'Đến giờ ăn' },
+const TIEN_TO = ['nhac_an:', 'nhac_tap:', 'nhac_can_nang:', 'nhac_anh_co_the:'];
+// Nội dung trung tính (không tên bài tập, món ăn, giờ) vì thông báo hiện cả trên màn hình khóa.
+const NOI_DUNG: Record<LoaiNhac, string> = {
+  nhac_tap: 'Mở GymBase để xem buổi tập và check-in.',
+  nhac_an: 'Mở GymBase để xem bữa ăn và check-in.',
+  nhac_can_nang: 'Mở GymBase để ghi cân nặng.',
+  nhac_anh_co_the: 'Mở GymBase để chụp ảnh cơ thể.',
 };
+const TIEU_DE: Record<LoaiNhac, Record<MocNhac, string>> = {
+  nhac_tap: { truoc15: 'Còn 15 phút nữa đến giờ tập', dung_luc: 'Đến giờ tập' },
+  nhac_an: { truoc15: 'Còn 15 phút nữa đến giờ ăn', dung_luc: 'Đến giờ ăn' },
+  // Cân nặng và ảnh cơ thể mở cả ngày, không có khung giờ gấp: chỉ nhắc đúng giờ dự kiến, không có mốc trước 15 phút.
+  nhac_can_nang: { truoc15: 'Sắp đến lúc cân', dung_luc: 'Đến lúc ghi cân nặng' },
+  nhac_anh_co_the: { truoc15: 'Sắp đến lúc chụp ảnh', dung_luc: 'Đến lúc chụp ảnh cơ thể' },
+};
+
+const CHI_NHAC_DUNG_LUC: readonly LoaiNhac[] = ['nhac_can_nang', 'nhac_anh_co_the'];
 
 const laNhacCuaMinh = (identifier: string) => TIEN_TO.some((t) => identifier.startsWith(t));
 
@@ -49,7 +65,13 @@ function docThoiDiem(ngay: string, gio: string): Date | null {
   const n = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ngay);
   const g = /^(\d{2}):(\d{2})$/.exec(gio);
   if (!n || !g) return null;
-  const [nam, thang, ngayTrongThang, gioSo, phut] = [n[1], n[2], n[3], g[1], g[2]].map(Number) as [number, number, number, number, number];
+  const [nam, thang, ngayTrongThang, gioSo, phut] = [n[1], n[2], n[3], g[1], g[2]].map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
   const ketQua = new Date(nam, thang - 1, ngayTrongThang, gioSo, phut, 0, 0);
   const dung =
     ketQua.getFullYear() === nam &&
@@ -75,10 +97,10 @@ export function tinhLichNhac(
   for (const sk of suKien) {
     const batDau = docThoiDiem(sk.ngay, sk.gio);
     if (!batDau) continue;
-    const moc: [MocNhac, Date][] = [
-      ['truoc15', new Date(batDau.getTime() - PHUT_NHAC_TRUOC * 60 * 1000)],
-      ['dung_luc', batDau],
-    ];
+    const moc: [MocNhac, Date][] = [['dung_luc', batDau]];
+    if (!CHI_NHAC_DUNG_LUC.includes(sk.loai)) {
+      moc.unshift(['truoc15', new Date(batDau.getTime() - PHUT_NHAC_TRUOC * 60 * 1000)]);
+    }
     for (const [ten, luc] of moc) {
       if (luc.getTime() <= now.getTime() || luc.getTime() > gioiHan) continue;
       const identifier = `${sk.loai}:${sk.maSuKien}:${sk.ngay}:${ten}`;
@@ -88,7 +110,9 @@ export function tinhLichNhac(
         moc: ten,
         luc,
         tieuDe: TIEU_DE[sk.loai][ten],
-        noiDung: NOI_DUNG,
+        noiDung: NOI_DUNG[sk.loai],
+        loTrinhId: sk.loTrinhId,
+        nhiemVuId: sk.nhiemVuId,
       });
     }
   }
@@ -113,14 +137,19 @@ export interface KetQuaDongBoNhac {
  */
 export async function dongBoNhacGioAsync(
   suKien: readonly SuKienNhac[],
-  { adapter = layNotificationAdapter(), now = new Date() }: { adapter?: NotificationAdapter | null; now?: Date } = {},
+  {
+    adapter = layNotificationAdapter(),
+    now = new Date(),
+  }: { adapter?: NotificationAdapter | null; now?: Date } = {},
 ): Promise<KetQuaDongBoNhac> {
   const ketQua: KetQuaDongBoNhac = { them: 0, doi: 0, huy: 0, giuNguyen: 0, loi: 0 };
   if (!adapter) return ketQua;
 
   const canCo = tinhLichNhac(suKien, now);
   const canCoTheoId = new Map(canCo.map((n) => [n.identifier, n]));
-  const daLap = (await adapter.getAllScheduledNotificationsAsync()).filter((r) => laNhacCuaMinh(r.identifier));
+  const daLap = (await adapter.getAllScheduledNotificationsAsync()).filter((r) =>
+    laNhacCuaMinh(r.identifier),
+  );
   const daLapTheoId = new Map(daLap.map((r) => [r.identifier, r]));
 
   for (const r of daLap) {
@@ -135,7 +164,12 @@ export async function dongBoNhacGioAsync(
 
   for (const nhac of canCo) {
     const hienCo = daLapTheoId.get(nhac.identifier);
-    if (hienCo && hienCo.content.data?.luc === nhac.luc.getTime()) {
+    // Nhắc đặt từ bản cũ chưa mang mã nhiệm vụ thì đặt lại để bấm vào mở đúng màn.
+    if (
+      hienCo &&
+      hienCo.content.data?.luc === nhac.luc.getTime() &&
+      hienCo.content.data?.nhiem_vu_id === nhac.nhiemVuId
+    ) {
       ketQua.giuNguyen++;
       continue;
     }
@@ -145,7 +179,12 @@ export async function dongBoNhacGioAsync(
         content: {
           title: nhac.tieuDe,
           body: nhac.noiDung,
-          data: { loai_thong_bao: nhac.loai, luc: nhac.luc.getTime() },
+          data: {
+            loai_thong_bao: nhac.loai,
+            luc: nhac.luc.getTime(),
+            lo_trinh_id: nhac.loTrinhId,
+            nhiem_vu_id: nhac.nhiemVuId,
+          },
         },
         trigger: { type: 'date', date: nhac.luc, channelId: nhac.loai },
       });
@@ -166,13 +205,20 @@ export async function dongBoNhacGioAsync(
 // TODO(THONGBAO): bỏ cùng nút thử ở màn thông báo khi đã thử xong nhắc giờ trên máy thật.
 export async function datNhacThuAsync(
   giay: number,
-  { adapter = layNotificationAdapter(), now = new Date() }: { adapter?: NotificationAdapter | null; now?: Date } = {},
+  {
+    adapter = layNotificationAdapter(),
+    now = new Date(),
+  }: { adapter?: NotificationAdapter | null; now?: Date } = {},
 ): Promise<string | null> {
   if (!adapter) return null;
   const identifier = `nhac_thu:${now.getTime()}`;
   await adapter.scheduleNotificationAsync({
     identifier,
-    content: { title: TIEU_DE.nhac_tap.dung_luc, body: NOI_DUNG, data: { loai_thong_bao: 'nhac_tap' } },
+    content: {
+      title: TIEU_DE.nhac_tap.dung_luc,
+      body: NOI_DUNG.nhac_tap,
+      data: { loai_thong_bao: 'nhac_tap' },
+    },
     trigger: { type: 'date', date: new Date(now.getTime() + giay * 1000), channelId: 'nhac_tap' },
   });
   return identifier;
@@ -197,10 +243,15 @@ export async function chanDoanNhacGioAsync(
   adapter: NotificationAdapter | null = layNotificationAdapter(),
 ): Promise<ChanDoanNhac | null> {
   if (!adapter) return null;
-  const [quyen, daLap] = await Promise.all([adapter.getPermissionsAsync(), adapter.getAllScheduledNotificationsAsync()]);
+  const [quyen, daLap] = await Promise.all([
+    adapter.getPermissionsAsync(),
+    adapter.getAllScheduledNotificationsAsync(),
+  ]);
   let baoThucChinhXac: boolean | null = null;
   try {
-    baoThucChinhXac = adapter.getExactAlarmPermissionsAsync ? (await adapter.getExactAlarmPermissionsAsync()).granted : null;
+    baoThucChinhXac = adapter.getExactAlarmPermissionsAsync
+      ? (await adapter.getExactAlarmPermissionsAsync()).granted
+      : null;
   } catch {
     baoThucChinhXac = null;
   }
@@ -228,7 +279,9 @@ export async function xinBaoThucChinhXacAsync(
 }
 
 /** Hủy mọi nhắc của mình, dùng khi đăng xuất để máy dùng chung không nhắc theo lịch của người trước. */
-export async function huyTatCaNhacGioAsync(adapter: NotificationAdapter | null = layNotificationAdapter()): Promise<void> {
+export async function huyTatCaNhacGioAsync(
+  adapter: NotificationAdapter | null = layNotificationAdapter(),
+): Promise<void> {
   if (!adapter) return;
   for (const r of await adapter.getAllScheduledNotificationsAsync()) {
     if (laNhacCuaMinh(r.identifier)) await adapter.cancelScheduledNotificationAsync(r.identifier);

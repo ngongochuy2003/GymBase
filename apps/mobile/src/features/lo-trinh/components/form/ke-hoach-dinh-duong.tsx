@@ -28,11 +28,7 @@ export function KeHoachDinhDuong({ buaAn, onDoi, onMoChiTiet, onThem }: KeHoachD
     onDoi(buaAn.map((b) => (b.id === id ? { ...b, ...phan } : b)));
 
   return (
-    <KhoiForm
-      icon="meal"
-      tieuDe="Kế hoạch dinh dưỡng"
-      moTa="Thiết lập các bữa ăn cần check-in trong ngày."
-    >
+    <KhoiForm icon="meal" tieuDe="Kế hoạch dinh dưỡng" moTa="Bật các bữa cần check-in và đặt giờ.">
       <View>
         {xepTheoGio(buaAn).map((b, i) => (
           <View
@@ -48,7 +44,7 @@ export function KeHoachDinhDuong({ buaAn, onDoi, onMoChiTiet, onThem }: KeHoachD
                   ~{b.kcal} kcal{b.moTa ? ` • ${b.moTa}` : ''}
                 </Text>
               ) : (
-                <Text className="text-xs text-warning">Chưa đặt món</Text>
+                <Text className="text-xs text-warning-strong">Chưa đặt món</Text>
               )}
             </View>
             <ChonGio gio={b.gio} tieuDe={`Giờ ${tenBua(b)}`} onDoi={(gio) => sua(b.id, { gio })} />

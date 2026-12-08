@@ -1,7 +1,7 @@
 # Phân quyền
 
-> **Trạng thái:** đã làm: policy theo hồ sơ, kiểm tra PT đã xác minh, endpoint `GET /auth/quyen-han`. Quyền trên dữ liệu của
-> từng học viên chưa có: quan hệ PT và học viên đi qua `lo_trinh_thanh_vien`, làm cùng API lộ trình. Đăng nhập và token:
+> **Trạng thái:** đã làm: policy theo hồ sơ, kiểm tra PT đã xác minh, kiểm người quản lý lộ trình, endpoint
+> `GET /auth/quyen-han`, quyền đọc check-in và ảnh check-in, quyền đánh giá check-in, quyền xem ảnh cơ thể, quyền đọc tiến độ và lịch sử check-in, quyền đóng và sửa lộ trình. Đăng nhập và token:
 > [xac-thuc.md](xac-thuc.md).
 
 ## 1. Ba lớp, mỗi lớp trả lời một câu hỏi
@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 1. Vai trò hệ thống | Có phải quản trị không? | `vai_tro` (`Admin` hoặc `User`) trong token | `[Authorize(Policy = AppPolicies.RequireAdmin)]` |
 | 2. Năng lực theo hồ sơ | Được dùng chức năng này không? | `ho_so_nguoi_dung`, `ho_so_pt.trang_thai_xac_minh` và `tai_khoan.dang_hoat_dong`, **đọc DB mỗi request** | `[Authorize(Policy = AppPolicies.RequirePtProfile)]`... |
-| 3. Quyền trên bản ghi | Có quyền với đúng bản ghi này không? | `lo_trinh_thanh_vien` (chưa làm) | Gọi `TruyCapService` trong hàm BL |
+| 3. Quyền trên bản ghi | Có quyền với đúng bản ghi này không? | `lo_trinh.nguoi_tao_id`; `lo_trinh_thanh_vien` | Gọi `TruyCapService` trong hàm BL |
 
 Không lớp nào thay được lớp khác. Policy chỉ cho biết "là PT đã xác minh", không cho biết PT đó có phải PT của học viên này.
 Ẩn nút trên app không phải bảo mật: backend luôn kiểm tra lại.
@@ -47,11 +47,33 @@ policy hồ sơ tốn một đến hai truy vấn nhẹ theo khóa chính.
 
 ## 4. Quyền trên bản ghi (lớp 3)
 
-`TruyCapService` (`GymBase.BLBiz`) hiện chỉ có `BLKiemTraPtDaXacMinhAsync(ptId)`, ném `ForbiddenException` (403) mã
-`PT_NOT_VERIFIED`. Mọi hàm nhận id người gọi từ nơi đáng tin (token, bản ghi trong DB), **không bao giờ lấy từ body**.
+`TruyCapService` (`GymBase.BLBiz`) có `BLKiemTraPtDaXacMinhAsync(ptId)`, ném `ForbiddenException` (403) mã `PT_NOT_VERIFIED`,
+và `BLLaNguoiQuanLy` / `BLKiemTraNguoiQuanLy(loTrinh, taiKhoanId, loiNhan)`: người quản lý lộ trình là người tạo, người khác nhận 403 với câu `loiNhan` (bỏ trống là "Chỉ người quản lý lộ trình xem được."). Riêng đầu màn và kế hoạch của một lộ trình thì thành viên
+đang được mời, đang tham gia hoặc đã kết thúc cũng xem được (chỉ thấy dòng thành viên của mình); trả lời lời mời chỉ
+người được mời (`LoiMoiService`). Đóng sớm (`DongLoTrinhService`) và nạp, ghi bản sửa kế hoạch (`SuaLoTrinhService`) chỉ người quản lý, khi lộ trình đang hoạt động. Nhiệm vụ theo ngày (`NhiemVuService`) chỉ cho người quản lý và thành viên đang tham gia; chỉ người quản
+lý thấy ai trong nhóm đã làm. Mọi hàm nhận id người gọi từ nơi đáng tin (token, bản ghi trong DB), **không bao giờ lấy từ body**.
 
-`TODO(PT)`: kiểm quyền đọc và ghi dữ liệu học viên theo `lo_trinh_thanh_vien`. Cần chốt trước các giá trị của
-`pham_vi_chia_se` và quyền đọc lại sau khi lộ trình kết thúc.
+Dữ liệu của một học viên trong lộ trình (`BLDuocDocDuLieu`): chính học viên, hoặc người quản lý của lộ trình chứa dữ liệu,
+kể cả sau khi đóng (adr.md, N75). Check-in và ảnh check-in (`CheckInFileTruyCapPolicy`) dùng hàm này. Gửi check-in chỉ cho
+thành viên đang tham gia lộ trình còn chạy; sửa chỉ cho người đã gửi. Đánh giá (`DanhGiaCheckInService`) chỉ cho PT phụ
+trách (`lo_trinh.pt_id`) khi lộ trình còn chạy, nên lộ trình tự tạo không ai đánh giá; hàng chờ duyệt chỉ gồm lộ trình đó,
+lọc theo lộ trình người khác quản lý thì 403. Duyệt nhiều bản một lần kiểm quyền
+trên mọi bản trước khi ghi: có một bản không phải của PT đó thì cả lần bị từ chối. Không kiểm lại PT còn xác minh lúc đánh
+giá vì chưa có chức năng gỡ xác minh. V1 chưa dùng
+`pham_vi_chia_se`.
+
+Tiến độ và lịch sử check-in (`TienDoService`, `BLKiemTraDocThanhVien`): chính học viên đó hoặc người quản lý lộ trình, kể cả
+sau khi đóng; học viên phải đang tham gia, đã kết thúc hoặc bị chấm dứt (người chưa chấp nhận không có dữ liệu). Học viên cùng
+nhóm không xem được của nhau. Số kg đi kèm tiến độ; ảnh cơ thể lọc bằng `BLDuocXemAnhCoThe`, ảnh không được xem chỉ đếm. Lịch sử
+không chọn học viên thì người quản lý thấy cả nhóm, người khác chỉ thấy của mình. Một lần ghi dính hai tệp (hai lần sửa đồng
+thời) thì người khác chủ ảnh không được liệt kê ảnh của lần đó.
+
+Hoạt động gần đây (`HoatDongLoTrinhService`): chỉ người quản lý lộ trình, người khác nhận 403. Chỉ chứa tên người và tên nhiệm vụ, không có ảnh, ghi chú, nhận xét hay số đo.
+
+Ảnh cơ thể và ảnh cân nặng (`ChiSoFileTruyCapPolicy`, `BLDuocXemAnhCoThe`): chủ ảnh luôn xem được; người quản lý lộ trình
+chỉ xem ảnh để `cho_pt`, kể cả sau khi đóng (adr.md, N74, N75) và sau khi học viên thôi tham gia. Khi người dùng bật `cong_khai_chi_so`, cân nặng ghi trong lộ trình cũng hiện theo hồ sơ vì đó là cân nặng hiện tại của họ (adr.md, N74); không bật thì không lộ. Ảnh cân nặng có chế độ xem như ảnh cơ thể (mặc định `rieng_tu`, chọn `cho_pt`, đổi được về sau). Ghi số đo chỉ cho thành viên
+đang tham gia lộ trình còn chạy (`BLKiemTraDangThamGia`, dùng chung với check-in); đổi chế độ xem chỉ cho chủ ảnh, người khác
+nhận 404.
 
 ## 5. Thêm một endpoint có quyền
 

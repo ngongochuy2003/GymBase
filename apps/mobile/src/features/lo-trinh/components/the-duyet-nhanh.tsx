@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { TextField } from '@/shared/components/ui';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
-import type { CheckInChoDuyet } from '../hooks/use-lo-trinh';
+import type { CheckInHangCho } from '../types';
 import { AnhDaiDien } from './anh-nguoi';
 import { KET_QUA_BUOI_TAP } from './check-in-buoi-tap';
 import { VienNhan } from './quan-ly/thanh-phan';
@@ -14,26 +14,30 @@ import { VienNhan } from './quan-ly/thanh-phan';
 const TOI_DA_KY_TU_NHAN_XET = 300;
 
 const KIEU_VIEN = {
-  thanh_cong: { nen: 'bg-success/15', chu: 'text-success' },
-  canh_bao: { nen: 'bg-warning/15', chu: 'text-warning' },
-  loi: { nen: 'bg-destructive/15', chu: 'text-destructive' },
+  thanh_cong: { nen: 'bg-success/15', chu: 'text-success-strong' },
+  canh_bao: { nen: 'bg-warning/15', chu: 'text-warning-strong' },
+  loi: { nen: 'bg-destructive/15', chu: 'text-destructive-strong' },
 };
 
 /** Một check-in trong màn Duyệt nhanh: người gửi, kết quả, ảnh lớn, ghi chú và hai nút duyệt (N43). */
 export function TheDuyetNhanh({
   muc,
   daChon,
+  dangGui,
   onChon,
   onDuyet,
   onBoSung,
   onXemAnh,
   onXemChiTiet,
 }: {
-  muc: CheckInChoDuyet;
+  muc: CheckInHangCho;
   daChon: boolean;
+  /** Đang ghi đánh giá thì khóa hai nút để không gửi hai lần. */
+  dangGui: boolean;
   onChon(): void;
   onDuyet(): void;
-  onBoSung(nhanXet: string): void;
+  /** `phienBan` là bản PT đang xem lúc mở ô nhận xét. */
+  onBoSung(nhanXet: string, phienBan: number): void;
   onXemAnh(uri: string): void;
   onXemChiTiet(): void;
 }) {
@@ -41,19 +45,16 @@ export function TheDuyetNhanh({
   const [moNhanXet, setMoNhanXet] = useState(false);
   const [nhanXet, setNhanXet] = useState('');
   const [thieu, setThieu] = useState(false);
-  const { checkIn, tenLoTrinh } = muc;
-  const bua = checkIn.bua?.checkIn;
-  const buoi = checkIn.buoiTap?.checkIn;
-  const anh = bua ? bua.anh : buoi?.anh ? [buoi.anh] : [];
-  const ghiChu = bua?.ghiChu ?? buoi?.ghiChu;
-  const ten = `${checkIn.tieuDe} của ${checkIn.hocVien.ten}`;
-  const ketQua = bua
-    ? bua.trangThaiBua === 'da_an'
+  // Phiên bản lúc mở ô nhận xét: học viên sửa trong lúc PT đang gõ thì server chặn (N13).
+  const [phienBanMo, setPhienBanMo] = useState<number>();
+  const { tenLoTrinh, ketQua: maKetQua, anh, ghiChu } = muc;
+  const ten = `${muc.tieuDe} của ${muc.hocVien.ten}`;
+  const ketQua =
+    maKetQua === 'da_an'
       ? { nhan: 'Đã ăn', kieu: 'thanh_cong' as const }
-      : { nhan: 'Bỏ bữa', kieu: 'loi' as const }
-    : buoi
-      ? KET_QUA_BUOI_TAP[buoi.trangThaiBuoi]
-      : undefined;
+      : maKetQua === 'bo_bua'
+        ? { nhan: 'Bỏ bữa', kieu: 'loi' as const }
+        : KET_QUA_BUOI_TAP[maKetQua];
 
   return (
     <View
@@ -76,16 +77,16 @@ export function TheDuyetNhanh({
         >
           {daChon ? <Icon name="check" size={16} color={colors.onPrimary} /> : null}
         </Pressable>
-        <AnhDaiDien uri={checkIn.hocVien.anh} ten={checkIn.hocVien.ten} className="size-10" />
+        <AnhDaiDien uri={muc.hocVien.anh} ten={muc.hocVien.ten} className="size-10" />
         <View className="min-w-0 flex-1">
           <Text className="font-bold" numberOfLines={1}>
-            {checkIn.hocVien.ten}
+            {muc.hocVien.ten}
           </Text>
           <Text variant="muted" className="text-xs" numberOfLines={1}>
             {tenLoTrinh}
           </Text>
         </View>
-        {ketQua ? <VienNhan nhan={ketQua.nhan} {...KIEU_VIEN[ketQua.kieu]} /> : null}
+        <VienNhan nhan={ketQua.nhan} {...KIEU_VIEN[ketQua.kieu]} />
       </View>
 
       <Pressable
@@ -94,13 +95,9 @@ export function TheDuyetNhanh({
         onPress={onXemChiTiet}
         className="flex-row items-center gap-2"
       >
-        <Icon
-          name={checkIn.loai === 'bua_an' ? 'meal' : 'dumbbell'}
-          size={18}
-          color={colors.text}
-        />
+        <Icon name={muc.loai === 'bua_an' ? 'meal' : 'dumbbell'} size={18} color={colors.text} />
         <Text className="flex-1 text-sm font-medium">
-          {checkIn.tieuDe} • {checkIn.thoiDiem}
+          {muc.tieuDe} • {muc.thoiDiem}
         </Text>
         <Icon name="chevron-right" size={18} color={colors.muted} />
       </Pressable>
@@ -149,7 +146,7 @@ export function TheDuyetNhanh({
           />
           {thieu ? (
             <Text accessibilityRole="alert" variant="destructive" className="text-sm">
-              Nhập nội dung cần học viên bổ sung
+              Vui lòng nhập nội dung cần học viên bổ sung.
             </Text>
           ) : null}
         </View>
@@ -161,13 +158,17 @@ export function TheDuyetNhanh({
           shape="pill"
           size="sm"
           accessibilityLabel={moNhanXet ? `Gửi yêu cầu bổ sung ${ten}` : `Cần bổ sung ${ten}`}
+          disabled={dangGui}
           onPress={() => {
             if (!moNhanXet) {
               setMoNhanXet(true);
+              setPhienBanMo(muc.phienBan);
             } else if (!nhanXet.trim()) {
               setThieu(true);
             } else {
-              onBoSung(nhanXet.trim());
+              onBoSung(nhanXet.trim(), phienBanMo ?? muc.phienBan);
+              // Gửi không được thì lần bấm sau lấy bản đang hiện.
+              setPhienBanMo(undefined);
             }
           }}
           className="flex-1"
@@ -178,6 +179,7 @@ export function TheDuyetNhanh({
           shape="pill"
           size="sm"
           accessibilityLabel={`Duyệt ${ten}`}
+          disabled={dangGui}
           onPress={onDuyet}
           className="flex-1"
         >

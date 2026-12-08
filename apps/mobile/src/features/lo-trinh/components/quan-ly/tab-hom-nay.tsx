@@ -3,10 +3,13 @@ import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
-import type { ChiTietQuanLy, CheckInQuanLy, LoaiNhiemVu } from '../../types';
+import { thanhDongCheckIn } from '../../api/lo-trinh-api';
+import { useLichSu } from '../../hooks/use-tien-do';
+import type { ChiTietQuanLy, LoaiNhiemVu } from '../../types';
 import { moTaTienDoNhiemVu, trangThaiNhiemVuNhom } from '../../utils/nhiem-vu-nhom';
 import { AnhDaiDien } from '../anh-nguoi';
 import { KhungThe } from '../khung-the';
+import { DuoiHangCho, type HangChoDuyet } from './duoi-hang-cho';
 import { AvatarChong, DongCheckIn, NhanNhiemVuNhom } from './thanh-phan';
 
 const ICON_NHIEM_VU: Record<LoaiNhiemVu, string> = {
@@ -16,36 +19,45 @@ const ICON_NHIEM_VU: Record<LoaiNhiemVu, string> = {
   anh_co_the: 'camera',
 };
 
+const SO_CHECK_IN_GAN_DAY = 3;
+
 /**
- * Tab Hôm nay của chi tiết lộ trình PT (PT-03). Công việc hôm nay là của cả lộ trình (nhóm cũng một danh sách): nhãn trạng thái
+ * Tab Hôm nay của chi tiết lộ trình PT (PT-03). Lịch trình hôm nay là của cả lộ trình (nhóm cũng một danh sách): nhãn trạng thái
  * là của cả nhóm, thành viên nào đã check-in thì có ảnh đại diện nhỏ ở dòng đó. Dưới là check-in chờ duyệt (từng người một vì
- * PT duyệt riêng từng bản), hoạt động gần đây và các check-in đã xử lý.
+ * PT duyệt riêng từng bản), hoạt động gần đây và các bản đã đánh giá của những ngày gần nhất.
  */
 export function TabHomNay({
   chiTiet,
   onXemCheckIn,
   onDuyetNhanh,
+  hangCho,
 }: {
   chiTiet: ChiTietQuanLy;
-  onXemCheckIn(checkIn: CheckInQuanLy): void;
+  hangCho: HangChoDuyet;
+  onXemCheckIn(checkIn: { id: string }): void;
   /** Mở PT-05 cho lộ trình này (N43); lộ trình đã đóng thì không truyền. */
   onDuyetNhanh?(): void;
 }) {
   const { colors } = useTheme();
   const { thanhVien, nhiemVuHomNay, checkIn, hoatDong } = chiTiet;
+  const daDanhGia = useLichSu(chiTiet.loTrinh.id, { trang_thai: 'da_danh_gia' });
+  const ganDay = daDanhGia.dong
+    .filter((d) => d.check_in_id)
+    .slice(0, SO_CHECK_IN_GAN_DAY)
+    .map(thanhDongCheckIn);
   const laNhom = chiTiet.loTrinh.loai === 'nhom';
-  const choDuyet = checkIn.filter((c) => c.trangThai === 'cho_duyet');
-  const daXuLy = checkIn.filter((c) => c.trangThai !== 'cho_duyet');
 
   return (
     <View className="gap-4">
       <View className="gap-1">
         <Text accessibilityRole="header" className="px-1 text-xl font-bold">
-          Công việc hôm nay
+          Lịch trình hôm nay
         </Text>
         {nhiemVuHomNay.length === 0 ? (
           <Text variant="muted" className="px-1 text-sm">
-            Lộ trình không còn nhiệm vụ hôm nay.
+            {chiTiet.chuaCoCongViec
+              ? 'Chưa xem được lịch trình hôm nay.'
+              : 'Lộ trình không còn nhiệm vụ hôm nay.'}
           </Text>
         ) : (
           <View>
@@ -69,7 +81,7 @@ export function TabHomNay({
                     )}
                   >
                     <Icon
-                      name={xong ? 'check' : ICON_NHIEM_VU[nv.loai]}
+                      name={ICON_NHIEM_VU[nv.loai]}
                       size={22}
                       color={xong ? colors.onPrimary : colors.text}
                     />
@@ -95,14 +107,14 @@ export function TabHomNay({
         )}
       </View>
 
-      {choDuyet.length > 0 ? (
+      {checkIn.length > 0 ? (
         <KhungThe
           icon="calendar-check"
-          tieuDe={`Check-in chờ duyệt (${choDuyet.length})`}
+          tieuDe={`Check-in (${chiTiet.loTrinh.soCheckInChoDuyet})`}
           lienKet={onDuyetNhanh ? { nhan: 'Duyệt nhanh', onPress: onDuyetNhanh } : undefined}
         >
           <View>
-            {choDuyet.map((c, i) => (
+            {checkIn.map((c, i) => (
               <View key={c.id} className={cn(i > 0 && 'border-t border-border')}>
                 <DongCheckIn checkIn={c} hienTenHocVien={laNhom} onXem={() => onXemCheckIn(c)} />
               </View>
@@ -110,6 +122,7 @@ export function TabHomNay({
           </View>
         </KhungThe>
       ) : null}
+      <DuoiHangCho hangCho={hangCho} />
 
       {hoatDong.length > 0 ? (
         <KhungThe icon="clock" tieuDe="Hoạt động gần đây">
@@ -131,12 +144,12 @@ export function TabHomNay({
         </KhungThe>
       ) : null}
 
-      {daXuLy.length > 0 ? (
+      {ganDay.length > 0 ? (
         <KhungThe icon="check-circle" tieuDe="Check-in gần đây">
           <View>
-            {daXuLy.map((c, i) => (
+            {ganDay.map((c, i) => (
               <View key={c.id} className={cn(i > 0 && 'border-t border-border')}>
-                <DongCheckIn checkIn={c} hienTenHocVien={laNhom} />
+                <DongCheckIn checkIn={c} hienTenHocVien={laNhom} onMo={() => onXemCheckIn(c)} />
               </View>
             ))}
           </View>

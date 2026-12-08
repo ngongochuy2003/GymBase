@@ -50,11 +50,49 @@ public sealed class InMemoryHoSoNguoiDungStore
 /// <summary>"Bảng" chỉ số cơ thể trong bộ nhớ: bảng chỉ thêm, giữ nguyên thứ tự chèn.</summary>
 public sealed class InMemoryChiSoCoTheStore
 {
-    private readonly ConcurrentQueue<chi_so_co_the> _rows = new();
+    private readonly List<chi_so_co_the> _rows = [];
 
-    public void Add(chi_so_co_the chiSo) => _rows.Enqueue(chiSo);
+    public void Add(chi_so_co_the chiSo)
+    {
+        lock (_rows)
+        {
+            _rows.Add(Copy(chiSo));
+        }
+    }
 
-    public IReadOnlyList<chi_so_co_the> All() => _rows.ToList();
+    /// <summary>Thay dòng cùng <c>Id</c>, giữ nguyên vị trí.</summary>
+    public void Replace(chi_so_co_the chiSo)
+    {
+        lock (_rows)
+        {
+            _rows[_rows.FindIndex(c => c.Id == chiSo.Id)] = Copy(chiSo);
+        }
+    }
+
+    public IReadOnlyList<chi_so_co_the> All()
+    {
+        lock (_rows)
+        {
+            return _rows.Select(Copy).ToList();
+        }
+    }
+
+    // Bản sao để BL sửa object mà chưa gọi lưu thì dữ liệu không đổi, giống đọc từ DB thật.
+    private static chi_so_co_the Copy(chi_so_co_the c) => new()
+    {
+        Id = c.Id,
+        hoc_vien_id = c.hoc_vien_id,
+        lo_trinh_thanh_vien_id = c.lo_trinh_thanh_vien_id,
+        lich_nhiem_vu_id = c.lich_nhiem_vu_id,
+        che_do_xem_anh = c.che_do_xem_anh,
+        ngay_do = c.ngay_do,
+        can_nang_kg = c.can_nang_kg,
+        chieu_cao_cm = c.chieu_cao_cm,
+        ty_le_mo_pct = c.ty_le_mo_pct,
+        ghi_chu = c.ghi_chu,
+        nguoi_nhap_id = c.nguoi_nhap_id,
+        ngay_tao = c.ngay_tao,
+    };
 }
 
 /// <summary>Repository hồ sơ giả cho test; lưu hồ sơ và chỉ số như một lần ghi của DL thật.</summary>
@@ -64,20 +102,13 @@ public sealed class InMemoryHoSoNguoiDungRepository(
     public Task<ho_so_nguoi_dung?> DLFindByTaiKhoanIdAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
         Task.FromResult(hoSoStore.Find(taiKhoanId) is { } hoSo ? Copy(hoSo) : null);
 
+    public Task<IReadOnlyList<ho_so_nguoi_dung>> DLFindByTaiKhoanIdsAsync(
+        IReadOnlyCollection<Guid> taiKhoanIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ho_so_nguoi_dung>>(
+            taiKhoanIds.Select(hoSoStore.Find).OfType<ho_so_nguoi_dung>().Select(Copy).ToList());
+
     public Task<ho_so_nguoi_dung?> DLFindByTenNguoiDungAsync(string tenNguoiDung, CancellationToken cancellationToken) =>
         Task.FromResult(hoSoStore.FindByTenNguoiDung(tenNguoiDung) is { } hoSo ? Copy(hoSo) : null);
-
-    public Task<IReadOnlyList<ho_so_nguoi_dung>> DLGetByTaiKhoanIdsAsync(
-        IReadOnlyCollection<Guid> taiKhoanIds,
-        CancellationToken cancellationToken)
-    {
-        IReadOnlyList<ho_so_nguoi_dung> result = taiKhoanIds
-            .Select(id => hoSoStore.Find(id))
-            .Where(h => h is not null)
-            .Select(h => Copy(h!))
-            .ToList();
-        return Task.FromResult(result);
-    }
 
     public Task<(IReadOnlyList<(ho_so_nguoi_dung HoSo, ho_so_pt Pt)> Items, int Total)> DLTimPtAsync(
         IReadOnlyCollection<Guid>? khuVucIds,
@@ -213,12 +244,78 @@ public sealed class InMemoryHoSoNguoiDungRepository(
 }
 
 /// <summary>Repository chỉ số cơ thể giả cho test.</summary>
-public sealed class InMemoryChiSoCoTheRepository(InMemoryChiSoCoTheStore store) : IChiSoCoTheRepository
+public sealed class InMemoryChiSoCoTheRepository(InMemoryChiSoCoTheStore store, GiaLapSuCo? suCo = null) : IChiSoCoTheRepository
 {
     public Task<chi_so_co_the?> DLFindMoiNhatAsync(Guid hocVienId, CancellationToken cancellationToken) =>
         Task.FromResult(store.All()
-            .Where(c => c.hoc_vien_id == hocVienId)
+            .Where(c => c.hoc_vien_id == hocVienId && c.lo_trinh_thanh_vien_id == null)
             .OrderByDescending(c => c.ngay_do)
             .ThenByDescending(c => c.ngay_tao)
             .FirstOrDefault());
+
+    public Task<IReadOnlyList<chi_so_co_the>> DLFindByThanhVienAsync(
+        IReadOnlyCollection<Guid> thanhVienIds, DateTime tu, DateTime truoc, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<chi_so_co_the>>(store.All()
+            .Where(c => c.lo_trinh_thanh_vien_id is { } id && thanhVienIds.Contains(id))
+            .Where(c => c.ngay_do >= tu && c.ngay_do < truoc)
+            .ToList());
+
+    public Task<IReadOnlyList<chi_so_co_the>> DLFindByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<chi_so_co_the>>(store.All().Where(c => ids.Contains(c.Id)).ToList());
+
+    public Task<chi_so_co_the?> DLFindHoSoTuLoTrinhAsync(
+        Guid hocVienId, DateTime ngay, string dauHieu, CancellationToken cancellationToken) =>
+        Task.FromResult(store.All().FirstOrDefault(c => c.hoc_vien_id == hocVienId && c.lo_trinh_thanh_vien_id == null
+            && c.ngay_do == ngay && c.ghi_chu == dauHieu));
+
+    public Task DLSaveCanNangLoTrinhAsync(
+        chi_so_co_the chiSo, bool chiSoLaMoi, chi_so_co_the? hoSo, bool hoSoLaMoi, CancellationToken cancellationToken)
+    {
+        // Như transaction thật: lỗi thì chưa ghi gì.
+        if (suCo?.LoiKhiGhiHoSoTuLoTrinh == true || (chiSoLaMoi && suCo?.LoiKhiTaoChiSo == true))
+        {
+            throw new InvalidOperationException("Database lỗi (giả lập).");
+        }
+
+        if (chiSoLaMoi)
+        {
+            store.Add(chiSo);
+        }
+        else
+        {
+            store.Replace(chiSo);
+        }
+
+        if (hoSo is not null)
+        {
+            if (hoSoLaMoi)
+            {
+                store.Add(hoSo);
+            }
+            else
+            {
+                store.Replace(hoSo);
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task DLInsertAsync(chi_so_co_the chiSo, CancellationToken cancellationToken)
+    {
+        if (suCo?.LoiKhiTaoChiSo == true)
+        {
+            throw new InvalidOperationException("Database lỗi (giả lập).");
+        }
+
+        store.Add(chiSo);
+        return Task.CompletedTask;
+    }
+
+    public Task DLUpdateAsync(chi_so_co_the chiSo, CancellationToken cancellationToken)
+    {
+        store.Replace(chiSo);
+        return Task.CompletedTask;
+    }
 }

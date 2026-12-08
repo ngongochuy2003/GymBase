@@ -1,22 +1,31 @@
-import { Pressable, ScrollView, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/text';
 import { Icon } from '@/shared/icons';
-import { Rise } from '@/shared/motion';
 import { useTheme } from '@/shared/theme/theme';
-import {
-  KhoiAnhMoc,
-  KhoiCanNang,
-  KhoiChiSo,
-  KhoiDanhGiaPt,
-  KhoiMucTieu,
-} from '../components/chi-tiet-tien-do';
-import { useChiTietLoTrinh } from '../hooks/use-lo-trinh';
+import { KhoiHomNay } from '../components/khoi-hom-nay';
+import { NoiDungTienDo } from '../components/noi-dung-tien-do';
+import { TheLoTrinhCuaToi } from '../components/the-lo-trinh-cua-toi';
+import { ThanhTab } from '../components/thanh-tab';
+import { NoiDungLoTrinh } from '../components/thong-tin-lo-trinh';
+import { TrangThaiTai } from '../components/trang-thai-tai';
+import { useLoiMoi } from '../hooks/use-lo-trinh-cua-toi';
+import { useNhiemVuHomNayApi } from '../hooks/use-nhiem-vu';
+import { useTienDo } from '../hooks/use-tien-do';
+import { laKhongXemDuoc } from '../utils/loi-xem';
+import { docNgayIso } from '../utils/ngay';
+import { thanhNhiemVuHomNay } from '../utils/nhiem-vu';
+
+type Tab = 'hom_nay' | 'tien_do' | 'ke_hoach';
 
 /**
- * Chi tiết lộ trình của học viên: tiến độ mục tiêu, biểu đồ cân nặng, chỉ số tuân thủ, ảnh cơ thể theo mốc và đánh giá
- * của PT. Mở từ thẻ ở HV-01.
+ * Chi tiết lộ trình của học viên. Đầu màn là thẻ lộ trình (ảnh bìa, tên, PT, thời gian, tuần, %); ba tab, mỗi tab trả lời một
+ * câu hỏi: "Hôm nay" (làm gì hôm nay: nhiệm vụ, check-in; chỉ lộ trình đang thực hiện), "Tiến độ" (mục tiêu, biểu đồ cân
+ * nặng, chỉ số tuân thủ, ảnh cơ thể theo mốc, đánh giá của PT) và "Kế hoạch" (lời nhắn, kế hoạch ăn, lịch tập, theo dõi
+ * định kỳ). Mở từ thẻ ở HV-01.
  */
 // TODO(ROUTE): thiết kế HV-02 có thêm ảnh bìa, bốn lối tắt và bốn tab (Hôm nay, Kế hoạch, Tiến độ, Ảnh); màn này mới
 //   làm phần tổng quan tiến độ theo ảnh mẫu (HV-07, tab Tổng quan).
@@ -24,7 +33,22 @@ export function ChiTietLoTrinhScreen({ id }: { id?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const chiTiet = useChiTietLoTrinh(id);
+  const { du, dangTai, loi, thuLai } = useTienDo(id);
+  // Thông tin chung và kế hoạch; chưa tải được thì ẩn thẻ đầu và tab Kế hoạch, phần tiến độ vẫn dùng được.
+  const { duLieu: thongTin } = useLoiMoi(id);
+  const [tabChon, setTabChon] = useState<Tab | null>(null);
+  const dangChay = thongTin?.loTrinh.trangThai === 'dang_hoat_dong';
+  // Chưa chọn thì vào "Hôm nay" nếu lộ trình đang thực hiện, không thì "Tiến độ"; chưa có thông tin chung thì chỉ có tiến độ.
+  const tab: Tab = !thongTin ? 'tien_do' : (tabChon ?? (dangChay ? 'hom_nay' : 'tien_do'));
+  const cacTab: readonly { gia: Tab; nhan: string }[] = [
+    ...(dangChay ? [{ gia: 'hom_nay' as const, nhan: 'Hôm nay' }] : []),
+    { gia: 'tien_do', nhan: 'Tiến độ' },
+    { gia: 'ke_hoach', nhan: 'Kế hoạch' },
+  ];
+  const viec = useNhiemVuHomNayApi(dangChay ? id : undefined).homNay;
+  const nhiemVuHomNay = viec?.nhiem_vu?.map(thanhNhiemVuHomNay) ?? [];
+  const [tuan, setTuan] = useState(1);
+  const tienDo = laKhongXemDuoc(loi) ? undefined : du;
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -37,69 +61,50 @@ export function ChiTietLoTrinhScreen({ id }: { id?: string }) {
         >
           <Icon name="back" size={28} color={colors.text} />
         </Pressable>
-        <Text accessibilityRole="header" className="flex-1 text-2xl font-bold">
+        <Text accessibilityRole="header" className="flex-1 text-xl font-bold">
           Chi tiết lộ trình
         </Text>
       </View>
 
-      {chiTiet ? (
+      {tienDo ? (
         <ScrollView
           className="flex-1"
           contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
           contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
         >
-          {/* Các khối trồi lên lần lượt (cách nhau 90ms); số đếm và biểu đồ chạy bên trong từng khối. */}
-          <Rise>
-            <KhoiMucTieu
-              loTrinh={chiTiet.loTrinh}
-              // Điểm đo cuối cùng là cân nặng hiện tại; chưa có điểm nào thì coi như chưa đổi so với lúc bắt đầu.
-              canNangHienTai={chiTiet.tienDo.canNang.at(-1)?.kg ?? chiTiet.loTrinh.mucTieu.tu}
-              homNay={chiTiet.homNay}
-            />
-          </Rise>
-          {chiTiet.tienDo.canNang.length === 0 ? (
-            <Text variant="muted" className="text-center text-sm">
-              Chưa có số liệu tiến độ.
-            </Text>
-          ) : (
-            <>
-              <Rise delay={90}>
-                <KhoiCanNang
-                  diem={chiTiet.tienDo.canNang}
-                  donVi={chiTiet.loTrinh.mucTieu.donVi}
-                  onMoChiTiet={() =>
-                    router.push({ pathname: '/chi-tiet-can-nang', params: { id } })
-                  }
-                />
-              </Rise>
-              <Rise delay={180}>
-                <KhoiChiSo
-                  buoiTap={chiTiet.tienDo.buoiTap}
-                  buaAn={chiTiet.tienDo.buaAn}
-                  tuanThu={chiTiet.loTrinh.tuanThu}
-                  onMoLichSu={(loai) =>
-                    router.push({ pathname: '/lich-su-check-in', params: { id, loai } })
-                  }
-                />
-              </Rise>
-              <Rise delay={270}>
-                <KhoiAnhMoc
-                  anh={chiTiet.tienDo.anhMoc}
-                  onXemTatCa={() => router.push({ pathname: '/anh-theo-moc', params: { id } })}
-                />
-              </Rise>
-              {chiTiet.tienDo.danhGia ? (
-                <Rise delay={360}>
-                  <KhoiDanhGiaPt danhGia={chiTiet.tienDo.danhGia} />
-                </Rise>
-              ) : null}
-            </>
-          )}
+          {thongTin ? <TheLoTrinhCuaToi loTrinh={thongTin.loTrinh} chiXem /> : null}
+
+          {thongTin ? <ThanhTab<Tab> cac={cacTab} chon={tab} onChon={setTabChon} /> : null}
+
+          {thongTin && tab === 'hom_nay' ? (
+            viec && nhiemVuHomNay.length > 0 ? (
+              <KhoiHomNay
+                loTrinhId={thongTin.loTrinh.id}
+                nhiemVu={nhiemVuHomNay}
+                homNay={docNgayIso(viec.ngay)}
+              />
+            ) : (
+              <Text variant="muted" className="text-center text-sm">
+                Hôm nay chưa có nhiệm vụ.
+              </Text>
+            )
+          ) : null}
+
+          {thongTin && tab === 'ke_hoach' ? (
+            <NoiDungLoTrinh duLieu={thongTin} gopMucTieu thuGon tuan={tuan} onDoiTuan={setTuan} />
+          ) : null}
+
+          {tab === 'tien_do' || !thongTin ? (
+            <NoiDungTienDo du={tienDo} loTrinhId={id} anTen={Boolean(thongTin)} />
+          ) : null}
         </ScrollView>
       ) : (
-        <View className="items-center p-8">
-          <Text variant="muted">Không tìm thấy lộ trình.</Text>
-        </View>
+        <TrangThaiTai
+          dangTai={dangTai}
+          loi={loi}
+          thuLai={thuLai}
+          chuKhongCo="Không tìm thấy lộ trình."
+        />
       )}
     </View>
   );

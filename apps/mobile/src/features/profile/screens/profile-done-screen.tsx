@@ -1,4 +1,5 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSession } from '@/core/auth/session';
@@ -61,7 +62,7 @@ export function ProfileDoneScreen() {
         <Rise delay={220}>
           <Text
             accessibilityRole="header"
-            className="text-center text-[28px] font-bold leading-9 text-foreground"
+            className="text-center text-[24px] font-bold leading-8 text-foreground"
           >
             {tieuDe}
           </Text>

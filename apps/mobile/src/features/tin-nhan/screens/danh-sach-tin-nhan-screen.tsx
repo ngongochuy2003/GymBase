@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useRouter } from 'expo-router';
-import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/components/ui/font-text';
+import { FlatList, ScrollView } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MainTabBar } from '@/shared/components/main-tab-bar';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/ui';

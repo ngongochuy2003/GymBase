@@ -26,7 +26,7 @@ export function DauManCheckIn({
         <Icon name="back" size={28} color={colors.text} />
       </Pressable>
       <View className="flex-1">
-        <Text accessibilityRole="header" className="text-2xl font-bold leading-8">
+        <Text accessibilityRole="header" className="text-xl font-bold leading-7">
           {tieuDe}
         </Text>
         <Text variant="muted" className="text-sm" numberOfLines={1}>
@@ -84,10 +84,12 @@ export function TheBuaAn({ keHoach }: { keHoach: KeHoachBuaAn }) {
             </Pressable>
           </View>
           <View className="gap-0.5">
-            <Text className="text-base leading-6">{keHoach.moTa}</Text>
-            <Text variant="muted" className="text-sm font-medium">
-              ~ {keHoach.kcal} kcal
-            </Text>
+            {keHoach.moTa ? <Text className="text-base leading-6">{keHoach.moTa}</Text> : null}
+            {keHoach.kcal != null ? (
+              <Text variant="muted" className="text-sm font-medium">
+                ~ {keHoach.kcal} kcal
+              </Text>
+            ) : null}
           </View>
         </View>
       </View>

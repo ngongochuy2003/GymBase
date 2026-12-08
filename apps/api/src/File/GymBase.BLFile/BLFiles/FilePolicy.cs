@@ -31,6 +31,8 @@ public static class FilePolicy
         ["gym_photo"] = new("gym_photo", ChiAnh, CheDoTruyCap.rieng_tu),
         ["progress"] = new("progress", ChiAnh, CheDoTruyCap.rieng_tu),
         ["check_in"] = new("check_in", AnhVaVideo, CheDoTruyCap.rieng_tu),
+        // Ảnh món ăn và ảnh bài tập trong kế hoạch của lộ trình.
+        ["lo_trinh"] = new("lo_trinh", ChiAnh, CheDoTruyCap.rieng_tu),
         [IChungChiPtLienKet.MucDich] = new(IChungChiPtLienKet.MucDich, ChiTaiLieu, CheDoTruyCap.rieng_tu),
     };
 

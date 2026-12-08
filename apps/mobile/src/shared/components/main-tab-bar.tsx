@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/shared/icons';
 import { MAIN_TABS, useTabNavigation } from '@/shared/navigation';
@@ -16,7 +17,10 @@ export function MainTabBar({ activeId }: { activeId: string }) {
     <View
       accessibilityRole="tablist"
       className="flex-row items-center justify-around border-t border-border bg-card px-4 pt-2"
-      style={{ paddingBottom: 8 + insets.bottom }}
+      // iOS: vùng vạch Home đã đủ làm khoảng đệm; Android giữ thêm 8 phía trên thanh điều hướng.
+      style={{
+        paddingBottom: Platform.OS === 'ios' ? Math.max(insets.bottom, 8) : 8 + insets.bottom,
+      }}
     >
       {THU_TU_TAB.map((id) => {
         const tab = MAIN_TABS[id];

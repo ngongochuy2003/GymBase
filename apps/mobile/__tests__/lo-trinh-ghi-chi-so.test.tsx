@@ -1,15 +1,13 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import {
-  datLaiKhoCheckIn,
-  layAnhCoThe,
-  layCanNang,
-  luuAnhCoThe,
-  luuCanNang,
-} from '@/features/lo-trinh/data/check-in-store';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { ApiError } from '@/core/api/api-error';
+import { getMobClient } from '@/core/api/mobile-client';
+import type { NhiemVuChiSoDto } from '@/features/lo-trinh/api/lo-trinh-api';
+import { datLaiKhoCheckIn } from '@/features/lo-trinh/data/check-in-store';
 import { GhiAnhCoTheScreen } from '@/features/lo-trinh/screens/ghi-anh-co-the-screen';
 import { GhiCanNangScreen } from '@/features/lo-trinh/screens/ghi-can-nang-screen';
+import { homNayVietNam } from '@/features/lo-trinh/utils/ngay';
 import { chinhCanNang, docCanNang } from '@/features/lo-trinh/utils/tien-do';
-import { AppProviders } from '@/providers/app-providers';
+import { choTai, veMan } from '../test-helpers/gia-lap-check-in';
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
@@ -24,17 +22,61 @@ jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: (...args: unknown[]) => mockLaunchLibrary(...args),
 }));
 
-const LO_TRINH = 'ct-1';
-/** Nhiệm vụ cân nặng Tuần 5 đến giờ ghi. */
-const CAN_NANG = 'nv-4';
-/** Nhiệm vụ ảnh cơ thể Tuần 5 đến giờ ghi. */
-const ANH_CO_THE = 'nv-5';
+const mockUpload = jest.fn(async (uri: string, _mucDich: string) => ({ file_id: `file-${uri}` }));
+jest.mock('@/shared/file/file-uploader', () => ({
+  uploadMultipartFile: (uri: string, mucDich: string) => mockUpload(uri, mucDich),
+}));
 
-function veMan(man: React.ReactElement) {
-  return render(<AppProviders>{man}</AppProviders>);
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.clearAllMocks();
+  datLaiKhoCheckIn();
+});
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
+
+type LanGhi = NonNullable<NhiemVuChiSoDto['hom_nay']>;
+
+function lanGhi(phan: Partial<LanGhi> = {}): LanGhi {
+  return {
+    id: 'cs',
+    // 06:50 hôm nay theo giờ Việt Nam.
+    ghi_luc: new Date(`${homNayVietNam()}T06:50:00+07:00`).toISOString(),
+    tuan: 5,
+    can_nang_kg: null,
+    ghi_chu: null,
+    anh: null,
+    che_do_xem_anh: 'rieng_tu',
+    ...phan,
+  };
 }
 
-beforeEach(() => datLaiKhoCheckIn());
+/** HTTP giả: một nhiệm vụ `nv` của lộ trình `lt`. */
+function gaLapChiSo(phan: Partial<NhiemVuChiSoDto> = {}) {
+  const du: NhiemVuChiSoDto = {
+    lich_nhiem_vu_id: 'nv',
+    loai: 'can_nang',
+    tieu_de: 'Cân nặng',
+    ten_lo_trinh: 'Tăng cơ 8 tuần',
+    tuan: 5,
+    hom_nay: null,
+    lan_truoc: null,
+    can_nang_muc_tieu: null,
+    ...phan,
+  };
+  jest.spyOn(getMobClient(), 'get').mockImplementation(async (url) => {
+    if (url === '/lo-trinh/lt/chi-so/nv') return { data: du };
+    throw new ApiError('Không tìm thấy dữ liệu.', 404);
+  });
+  return jest.spyOn(getMobClient(), 'put').mockImplementation(async () => ({ data: { id: 'cs' } }));
+}
+
+async function bam(nhan: string) {
+  await fireEvent.press(screen.getByLabelText(nhan));
+  await choTai();
+}
 
 describe('tiện ích cân nặng', () => {
   test('docCanNang chấp nhận dấu phẩy hoặc chấm và chặn giá trị vô lý', () => {
@@ -56,34 +98,38 @@ describe('tiện ích cân nặng', () => {
   });
 });
 
-describe('GhiCanNangScreen (HV-08)', () => {
-  const veForm = () => veMan(<GhiCanNangScreen loTrinhId={LO_TRINH} nhiemVuId={CAN_NANG} />);
+describe('GhiCanNangScreen (HV-08a)', () => {
+  const veForm = () => veMan(<GhiCanNangScreen loTrinhId="lt" nhiemVuId="nv" />);
   const oNhap = () => screen.getByLabelText('Cân nặng (kg)');
 
-  test('mở với lần cân trước, so sánh và khoảng còn lại tới mục tiêu', async () => {
+  test('điền sẵn lần cân trước, so sánh và nói còn bao nhiêu tới mục tiêu', async () => {
+    gaLapChiSo({
+      lan_truoc: lanGhi({ tuan: 4, can_nang_kg: 66.5 }),
+      can_nang_muc_tieu: { bat_dau: 60, muc_tieu: 70 },
+    });
     await veForm();
-    expect(screen.getByText('Ghi cân nặng')).toBeTruthy();
-    expect(screen.getByText('Lộ trình: Tăng 10 kg trong 3 tháng')).toBeTruthy();
+
     expect(screen.getByText('Cân nặng – Tuần 5')).toBeTruthy();
+    expect(screen.getByText('Lộ trình: Tăng cơ 8 tuần')).toBeTruthy();
     expect(oNhap().props.value).toBe('66,5');
-    expect(screen.getByText('Không đổi so với lần cân trước (66,5 kg, Tuần 8)')).toBeTruthy();
+    expect(screen.getByText('Không đổi so với lần cân trước (66,5 kg, Tuần 4)')).toBeTruthy();
     expect(screen.getByText('Còn 3,5 kg tới mục tiêu 70 kg')).toBeTruthy();
-    expect(screen.getByLabelText('Lưu cân nặng')).toBeTruthy();
-    expect(screen.getByText('PT xem trong tiến độ')).toBeTruthy();
   });
 
   test('bấm + và − đổi 0,1 kg và cập nhật so sánh', async () => {
+    gaLapChiSo({ lan_truoc: lanGhi({ tuan: 4, can_nang_kg: 66.5 }) });
     await veForm();
-    await fireEvent.press(screen.getByLabelText('Tăng 0,1 kg'));
+    await bam('Tăng 0,1 kg');
     expect(oNhap().props.value).toBe('66,6');
     expect(screen.getByText(/^Tăng 0,1 kg so với lần cân trước/)).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Giảm 0,1 kg'));
-    await fireEvent.press(screen.getByLabelText('Giảm 0,1 kg'));
+    await bam('Giảm 0,1 kg');
+    await bam('Giảm 0,1 kg');
     expect(oNhap().props.value).toBe('66,4');
     expect(screen.getByText(/^Giảm 0,1 kg so với lần cân trước/)).toBeTruthy();
   });
 
   test('gõ vượt mục tiêu thì báo đã đạt, ký tự lạ bị bỏ qua', async () => {
+    gaLapChiSo({ can_nang_muc_tieu: { bat_dau: 60, muc_tieu: 70 } });
     await veForm();
     await fireEvent.changeText(oNhap(), '71');
     expect(screen.getByText('Bạn đã đạt mục tiêu 70 kg')).toBeTruthy();
@@ -91,137 +137,177 @@ describe('GhiCanNangScreen (HV-08)', () => {
     expect(oNhap().props.value).toBe('71');
   });
 
-  test('số ngoài khoảng thì báo lỗi và không lưu', async () => {
+  test('xóa ảnh đã ghi rồi cập nhật thì gửi không kèm ảnh', async () => {
+    const put = gaLapChiSo({
+      hom_nay: lanGhi({
+        can_nang_kg: 66.8,
+        anh: { tep_tin_id: 'tep-cu', url: 'https://x/cu.jpg' },
+      }),
+    });
     await veForm();
-    await fireEvent.changeText(oNhap(), '5');
-    await fireEvent.press(screen.getByLabelText('Lưu cân nặng'));
-    expect(screen.getByText('Nhập cân nặng từ 20 đến 300 kg')).toBeTruthy();
-    expect(layCanNang(CAN_NANG)).toBeUndefined();
-    expect(mockBack).not.toHaveBeenCalled();
-  });
-
-  test('lưu thì ghi cân nặng và quay lại, không qua duyệt', async () => {
-    await veForm();
-    await fireEvent.changeText(oNhap(), '66,8');
-    await fireEvent.press(screen.getByLabelText('Lưu cân nặng'));
-    expect(layCanNang(CAN_NANG)).toMatchObject({ kg: 66.8 });
-    expect(mockBack).toHaveBeenCalledTimes(1);
-  });
-
-  test('ảnh cân nặng tùy chọn: thêm ảnh rồi lưu cùng cân nặng', async () => {
-    mockLaunchLibrary.mockResolvedValue({ canceled: false, assets: [{ uri: 'mat-can.jpg' }] });
-    await veForm();
-    expect(screen.getByText(/^Ảnh cân nặng/)).toBeTruthy();
+    await bam('Xóa ảnh');
     expect(screen.getByText('Đã thêm 0/1 ảnh')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Chọn từ thư viện'));
-    expect(await screen.findByLabelText('Ảnh cân nặng đã thêm')).toBeTruthy();
-    expect(screen.getByText('Đã thêm 1/1 ảnh')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Lưu cân nặng'));
-    expect(layCanNang(CAN_NANG)).toMatchObject({ kg: 66.5, anh: 'mat-can.jpg' });
+    await bam('Cập nhật cân nặng');
+
+    expect(put).toHaveBeenCalledWith('/lo-trinh/lt/chi-so/nv', { can_nang_kg: 66.8 });
   });
 
-  test('lưu không kèm ảnh vẫn được vì ảnh là tùy chọn', async () => {
+  test('lưu kèm ảnh thì tải ảnh tiến độ rồi gửi số đo và quay lại', async () => {
+    const put = gaLapChiSo();
+    mockLaunchLibrary.mockResolvedValue({ canceled: false, assets: [{ uri: 'can.jpg' }] });
     await veForm();
-    await fireEvent.press(screen.getByLabelText('Lưu cân nặng'));
-    expect(layCanNang(CAN_NANG)).toMatchObject({ kg: 66.5 });
-    expect(layCanNang(CAN_NANG)?.anh).toBeUndefined();
-  });
+    expect(screen.getByText('Đây là lần cân đầu tiên của lộ trình.')).toBeTruthy();
 
-  test('mở lại thì hiện ảnh đã ghi và xóa được', async () => {
-    luuCanNang(CAN_NANG, { kg: 66.8, anh: 'cu.jpg', gioGhi: '06:50' }, '');
-    await veForm();
-    expect(screen.getByLabelText('Ảnh cân nặng đã thêm')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Xóa ảnh'));
-    expect(screen.getByText('Đã thêm 0/1 ảnh')).toBeTruthy();
-  });
+    await fireEvent.changeText(oNhap(), '63,4');
+    await bam('Chọn từ thư viện');
+    await bam('Lưu cân nặng');
 
-  test('đã ghi rồi thì mở lại với số đã ghi để cập nhật', async () => {
-    luuCanNang(CAN_NANG, { kg: 66.8, gioGhi: '06:50' }, '');
-    await veForm();
-    expect(screen.getByText('Đã ghi lúc 06:50')).toBeTruthy();
-    expect(oNhap().props.value).toBe('66,8');
-    expect(screen.getByLabelText('Cập nhật cân nặng')).toBeTruthy();
-  });
-
-  test('không phải nhiệm vụ cân nặng thì báo không tìm thấy', async () => {
-    await veMan(<GhiCanNangScreen loTrinhId={LO_TRINH} nhiemVuId="nv-1" />);
-    expect(screen.getByText('Không tìm thấy nhiệm vụ cân nặng.')).toBeTruthy();
-  });
-});
-
-describe('GhiAnhCoTheScreen (HV-08)', () => {
-  const veForm = () => veMan(<GhiAnhCoTheScreen loTrinhId={LO_TRINH} nhiemVuId={ANH_CO_THE} />);
-
-  test('hiện ảnh mốc trước, hai ô thêm ảnh và mặc định chỉ mình tôi xem', async () => {
-    await veForm();
-    expect(screen.getByText('Ghi ảnh cơ thể')).toBeTruthy();
-    expect(screen.getByText('Ảnh cơ thể – Tuần 5')).toBeTruthy();
-    // Ảnh mốc trước và ảnh mới nằm cạnh nhau.
-    expect(screen.getByText('Tuần 1')).toBeTruthy();
-    // Nhãn tuần của ảnh mới chỉ hiện khi đã có ảnh.
-    expect(screen.queryByText('Tuần 5')).toBeNull();
-    expect(screen.getByLabelText('Ảnh cơ thể tuần 1')).toBeTruthy();
-    expect(screen.getByText('Đã thêm 0/1 ảnh')).toBeTruthy();
-    expect(screen.getByLabelText('Chụp ảnh')).toBeTruthy();
-    expect(screen.getByLabelText('Chọn từ thư viện')).toBeTruthy();
-    expect(
-      screen.getByRole('radio', { name: 'Chỉ mình tôi' }).props.accessibilityState.checked,
-    ).toBe(true);
-    expect(screen.getByRole('radio', { name: 'Cho PT xem' }).props.accessibilityState.checked).toBe(
-      false,
-    );
-  });
-
-  test('lưu khi chưa có ảnh thì báo lỗi', async () => {
-    await veForm();
-    await fireEvent.press(screen.getByLabelText('Lưu ảnh cơ thể'));
-    expect(screen.getByText('Chọn một ảnh cơ thể')).toBeTruthy();
-    expect(layAnhCoThe(ANH_CO_THE)).toBeUndefined();
-    expect(mockBack).not.toHaveBeenCalled();
-  });
-
-  test('chọn ảnh, cho PT xem rồi lưu', async () => {
-    mockLaunchLibrary.mockResolvedValue({ canceled: false, assets: [{ uri: 'co-the.jpg' }] });
-    await veForm();
-    await fireEvent.press(screen.getByLabelText('Chọn từ thư viện'));
-    expect(await screen.findByLabelText('Ảnh cơ thể đã thêm')).toBeTruthy();
-    expect(screen.getByText('Đã thêm 1/1 ảnh')).toBeTruthy();
-    // Ảnh mới thay chỗ hai ô thêm ảnh, nằm cạnh ảnh mốc trước với nhãn tuần của mình.
-    expect(screen.getByText('Tuần 5')).toBeTruthy();
-    expect(screen.queryByLabelText('Chụp ảnh')).toBeNull();
-    expect(screen.queryByLabelText('Chọn từ thư viện')).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText('Ghi chú ảnh cơ thể'), 'Sau khi ngủ dậy.');
-    expect(screen.getByText('16/300')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('radio', { name: 'Cho PT xem' }));
-    await fireEvent.press(screen.getByLabelText('Lưu ảnh cơ thể'));
-    expect(layAnhCoThe(ANH_CO_THE)).toMatchObject({
-      anh: 'co-the.jpg',
-      ghiChu: 'Sau khi ngủ dậy.',
-      quyenXem: 'cho_pt',
+    expect(mockUpload).toHaveBeenCalledWith('can.jpg', 'progress');
+    expect(put).toHaveBeenCalledWith('/lo-trinh/lt/chi-so/nv', {
+      can_nang_kg: 63.4,
+      anh_tep_tin_id: 'file-can.jpg',
+      che_do_xem_anh: 'rieng_tu',
     });
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
-  test('đã ghi rồi thì mở lại với ảnh và chế độ xem đã lưu', async () => {
-    luuAnhCoThe(
-      ANH_CO_THE,
-      { anh: 'da-luu.jpg', ghiChu: 'Ảnh cũ.', quyenXem: 'cho_pt', gioGhi: '07:10' },
-      '',
-    );
+  test('chỉ hỏi ai xem được khi có ảnh; mặc định chỉ mình tôi, chọn cho PT xem thì gửi kèm', async () => {
+    const put = gaLapChiSo();
+    mockLaunchLibrary.mockResolvedValue({ canceled: false, assets: [{ uri: 'can.jpg' }] });
     await veForm();
-    expect(screen.getByText('Đã ghi lúc 07:10')).toBeTruthy();
-    expect(screen.getByLabelText('Ảnh cơ thể đã thêm')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Cho PT xem' }).props.accessibilityState.checked).toBe(
-      true,
-    );
-    expect(screen.getByLabelText('Cập nhật ảnh cơ thể')).toBeTruthy();
-    expect(screen.getByLabelText('Ghi chú ảnh cơ thể').props.value).toBe('Ảnh cũ.');
-    await fireEvent.press(screen.getByLabelText('Xóa ảnh'));
-    expect(screen.getByText('Đã thêm 0/1 ảnh')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Cho PT xem' })).toBeNull();
+
+    await bam('Chọn từ thư viện');
+    const dangChon = (ten: string) =>
+      screen.getByRole('radio', { name: ten }).props.accessibilityState.checked;
+    expect(dangChon('Chỉ mình tôi')).toBe(true);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Cho PT xem' }));
+    await bam('Lưu cân nặng');
+
+    expect(put).toHaveBeenCalledWith('/lo-trinh/lt/chi-so/nv', {
+      can_nang_kg: 60,
+      anh_tep_tin_id: 'file-can.jpg',
+      che_do_xem_anh: 'cho_pt',
+    });
   });
 
-  test('không phải nhiệm vụ ảnh cơ thể thì báo không tìm thấy', async () => {
-    await veMan(<GhiAnhCoTheScreen loTrinhId={LO_TRINH} nhiemVuId="nv-4" />);
-    expect(screen.getByText('Không tìm thấy nhiệm vụ ảnh cơ thể.')).toBeTruthy();
+  test('đã ghi hôm nay thì mở lại với số đã ghi và giữ ảnh cũ', async () => {
+    const put = gaLapChiSo({
+      hom_nay: lanGhi({
+        can_nang_kg: 66.8,
+        anh: { tep_tin_id: 'tep-cu', url: 'https://x/cu.jpg' },
+      }),
+    });
+    await veForm();
+    expect(screen.getByText('Đã ghi lúc 06:50')).toBeTruthy();
+    expect(oNhap().props.value).toBe('66,8');
+    expect(screen.getByLabelText('Ảnh cân nặng đã thêm')).toBeTruthy();
+
+    await bam('Cập nhật cân nặng');
+
+    expect(mockUpload).not.toHaveBeenCalled();
+    expect(put).toHaveBeenCalledWith('/lo-trinh/lt/chi-so/nv', {
+      can_nang_kg: 66.8,
+      anh_tep_tin_id: 'tep-cu',
+      che_do_xem_anh: 'rieng_tu',
+    });
+  });
+
+  test('báo cân nặng cũng cập nhật hồ sơ và hiện theo chế độ công khai chỉ số', async () => {
+    gaLapChiSo();
+    await veForm();
+    expect(screen.getByText(/cập nhật cân nặng ở hồ sơ.*công khai chỉ số/)).toBeTruthy();
+  });
+
+  test('số ngoài khoảng thì báo lỗi, không gửi', async () => {
+    const put = gaLapChiSo();
+    await veForm();
+    await fireEvent.changeText(oNhap(), '301');
+    await bam('Lưu cân nặng');
+
+    expect(screen.getByText('Vui lòng nhập cân nặng từ 20 đến 300 kg.')).toBeTruthy();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  test('server từ chối thì hiện lỗi và ở lại màn', async () => {
+    const put = gaLapChiSo();
+    put.mockRejectedValue(new ApiError('Hôm nay không phải ngày đến hạn.', 422));
+    await veForm();
+    await bam('Lưu cân nặng');
+
+    expect(screen.getByText('Hôm nay không phải ngày đến hạn.')).toBeTruthy();
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  test('không có nhiệm vụ thì báo không tìm thấy', async () => {
+    gaLapChiSo({ loai: 'anh_co_the' });
+    await veForm();
+    expect(screen.getByText('Không tìm thấy nhiệm vụ cân nặng.')).toBeTruthy();
+  });
+});
+
+describe('GhiAnhCoTheScreen (HV-08b)', () => {
+  const veForm = () => veMan(<GhiAnhCoTheScreen loTrinhId="lt" nhiemVuId="nv" />);
+  const gaLap = (phan: Partial<NhiemVuChiSoDto> = {}) =>
+    gaLapChiSo({ loai: 'anh_co_the', tieu_de: 'Ảnh cơ thể', ...phan });
+  const dangChon = (ten: string) =>
+    screen.getByRole('radio', { name: ten }).props.accessibilityState.checked;
+
+  test('hiện ảnh mốc trước và mặc định chỉ mình tôi xem', async () => {
+    gaLap({
+      lan_truoc: lanGhi({ tuan: 3, anh: { tep_tin_id: 'tep-moc', url: 'https://x/moc.jpg' } }),
+    });
+    await veForm();
+
+    expect(screen.getByText('Ảnh cơ thể – Tuần 5')).toBeTruthy();
+    expect(screen.getByLabelText('Ảnh cơ thể tuần 3')).toBeTruthy();
+    expect(dangChon('Chỉ mình tôi')).toBe(true);
+    expect(dangChon('Cho PT xem')).toBe(false);
+  });
+
+  test('chưa có ảnh thì báo lỗi; chọn ảnh, cho PT xem rồi lưu', async () => {
+    const put = gaLap();
+    mockLaunchLibrary.mockResolvedValue({ canceled: false, assets: [{ uri: 'co-the.jpg' }] });
+    await veForm();
+    await bam('Lưu ảnh cơ thể');
+    expect(screen.getByText('Vui lòng chọn một ảnh cơ thể.')).toBeTruthy();
+    expect(put).not.toHaveBeenCalled();
+
+    await bam('Chọn từ thư viện');
+    await fireEvent.changeText(screen.getByLabelText('Ghi chú ảnh cơ thể'), 'Sau khi ngủ dậy.');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Cho PT xem' }));
+    await bam('Lưu ảnh cơ thể');
+
+    expect(put).toHaveBeenCalledWith('/lo-trinh/lt/chi-so/nv', {
+      anh_tep_tin_id: 'file-co-the.jpg',
+      ghi_chu: 'Sau khi ngủ dậy.',
+      che_do_xem_anh: 'cho_pt',
+    });
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  test('đã ghi hôm nay thì mở lại để đổi chế độ xem của ảnh đã lưu', async () => {
+    const put = gaLap({
+      hom_nay: lanGhi({
+        che_do_xem_anh: 'cho_pt',
+        ghi_chu: 'Ảnh cũ.',
+        anh: { tep_tin_id: 'tep-cu', url: 'https://x/cu.jpg' },
+      }),
+    });
+    await veForm();
+    expect(screen.getByText('Đã ghi lúc 06:50')).toBeTruthy();
+    expect(dangChon('Cho PT xem')).toBe(true);
+    expect(screen.getByLabelText('Ảnh cơ thể đã thêm')).toBeTruthy();
+    expect(screen.getByLabelText('Ghi chú ảnh cơ thể').props.value).toBe('Ảnh cũ.');
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Chỉ mình tôi' }));
+    await bam('Cập nhật ảnh cơ thể');
+
+    expect(mockUpload).not.toHaveBeenCalled();
+    expect(put).toHaveBeenCalledWith('/lo-trinh/lt/chi-so/nv', {
+      anh_tep_tin_id: 'tep-cu',
+      ghi_chu: 'Ảnh cũ.',
+      che_do_xem_anh: 'rieng_tu',
+    });
   });
 });

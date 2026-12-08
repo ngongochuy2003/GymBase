@@ -18,45 +18,6 @@ public sealed class NoOpGiaoDich : IGiaoDich
         hanhDong(cancellationToken);
 }
 
-public sealed class InMemoryKetBanRepository(InMemoryStore<ket_ban> store)
-    : InMemoryBaseRepository<ket_ban>(store), IKetBanRepository
-{
-    public Task<ket_ban?> DLFindHieuLucAsync(Guid taiKhoanA, Guid taiKhoanB, CancellationToken cancellationToken) =>
-        Task.FromResult(Store.All().FirstOrDefault(k =>
-            (k.trang_thai == TrangThaiKetBan.cho_phan_hoi || k.trang_thai == TrangThaiKetBan.da_chap_nhan)
-            && ((k.nguoi_gui_id == taiKhoanA && k.nguoi_nhan_id == taiKhoanB)
-                || (k.nguoi_gui_id == taiKhoanB && k.nguoi_nhan_id == taiKhoanA))));
-
-    public Task<IReadOnlyList<Guid>> DLGetBanBeIdsAsync(Guid taiKhoanId, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<Guid> ids = Store.All()
-            .Where(k => k.trang_thai == TrangThaiKetBan.da_chap_nhan
-                && (k.nguoi_gui_id == taiKhoanId || k.nguoi_nhan_id == taiKhoanId))
-            .Select(k => k.nguoi_gui_id == taiKhoanId ? k.nguoi_nhan_id : k.nguoi_gui_id)
-            .Distinct()
-            .ToList();
-        return Task.FromResult(ids);
-    }
-
-    public Task<IReadOnlyList<ket_ban>> DLGetLoiMoiNhanAsync(Guid taiKhoanId, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<ket_ban> list = Store.All()
-            .Where(k => k.trang_thai == TrangThaiKetBan.cho_phan_hoi && k.nguoi_nhan_id == taiKhoanId)
-            .OrderByDescending(k => k.ngay_gui)
-            .ToList();
-        return Task.FromResult(list);
-    }
-
-    public Task<IReadOnlyList<ket_ban>> DLGetLoiMoiDaGuiAsync(Guid taiKhoanId, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<ket_ban> list = Store.All()
-            .Where(k => k.trang_thai == TrangThaiKetBan.cho_phan_hoi && k.nguoi_gui_id == taiKhoanId)
-            .OrderByDescending(k => k.ngay_gui)
-            .ToList();
-        return Task.FromResult(list);
-    }
-}
-
 public sealed class InMemoryTheoDoiStore
 {
     private readonly ConcurrentDictionary<(Guid, Guid), DateTime> _rows = new();

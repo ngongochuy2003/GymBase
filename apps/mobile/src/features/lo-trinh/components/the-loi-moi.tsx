@@ -2,14 +2,13 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import type { LoiMoiLoTrinh } from '../types';
+import type { TheCuaToi } from '../types';
 import { ngayNganGon } from '../utils/ngay';
 import { AnhVuong } from './anh-nguoi';
 
 /** Thẻ lời mời tham gia lộ trình, nằm trên các lộ trình đang thực hiện ở HV-01 (N23). */
-export function TheLoiMoi({ loiMoi }: { loiMoi: LoiMoiLoTrinh }) {
+export function TheLoiMoi({ loTrinh }: { loTrinh: TheCuaToi }) {
   const router = useRouter();
-  const { loTrinh } = loiMoi;
   return (
     <View className="gap-3 rounded-3xl border border-primary bg-card p-4">
       <View className="self-start rounded-full bg-success/15 px-3 py-1">
@@ -26,7 +25,7 @@ export function TheLoiMoi({ loiMoi }: { loiMoi: LoiMoiLoTrinh }) {
             {loTrinh.ten}
           </Text>
           <Text variant="muted" className="text-sm" numberOfLines={1}>
-            PT {loTrinh.pt.ten} mời bạn
+            PT {loTrinh.pt?.ten} mời bạn
           </Text>
           <Text variant="muted" className="text-sm" numberOfLines={1}>
             {ngayNganGon(loTrinh.ngayBatDau)} – {ngayNganGon(loTrinh.ngayKetThuc)} (

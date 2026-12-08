@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { cn } from '@/lib/utils';
 import { FieldLabel } from './field-label';
 import type { SelectOption } from './select-field';

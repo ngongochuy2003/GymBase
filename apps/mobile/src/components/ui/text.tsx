@@ -2,7 +2,8 @@ import { cn } from '@/lib/utils';
 import { Slot } from '@rn-primitives/slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
-import { Platform, Text as RNText, type Role } from 'react-native';
+import { Platform, type Role } from 'react-native';
+import { Text as RNText } from '@/components/ui/font-text';
 
 const textVariants = cva(
   cn(
@@ -16,7 +17,7 @@ const textVariants = cva(
       variant: {
         default: '',
         h1: cn(
-          'text-[28px] font-bold leading-9 tracking-[-0.8px]',
+          'text-[24px] font-bold leading-8 tracking-[-0.8px]',
           Platform.select({ web: 'scroll-m-20 text-balance' }),
         ),
         h2: cn(

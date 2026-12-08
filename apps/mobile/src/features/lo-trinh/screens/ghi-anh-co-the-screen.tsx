@@ -1,32 +1,30 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { cn } from '@/lib/utils';
 import { TextField } from '@/shared/components/ui';
-import { Icon } from '@/shared/icons';
-import { useTheme } from '@/shared/theme/theme';
 import { DauManCheckIn, GiaiThichPt } from '../components/check-in-bua-an';
+import { ChonQuyenXemAnh } from '../components/chon-quyen-xem-anh';
 import { DaGhi, TheNhiemVuGhi } from '../components/ghi-chi-so';
 import { KhungThe } from '../components/khung-the';
 import { SoSanhAnh } from '../components/so-sanh-anh';
-import { luuAnhCoThe } from '../data/check-in-store';
+import { TrangThaiTai } from '../components/trang-thai-tai';
+import type { NhiemVuChiSoDto } from '../api/lo-trinh-api';
 import { useChonMotAnh } from '../hooks/use-chon-mot-anh';
-import { useNhiemVuAnhCoThe } from '../hooks/use-lo-trinh';
+import { useGhiChiSo, useNhiemVuChiSo } from '../hooks/use-chi-so';
 import type { QuyenXemAnh } from '../types';
-import { gioHienTai } from '../utils/ngay';
-import { QUYEN_XEM } from '../utils/quyen-xem';
+import { gioVietNam } from '../utils/ngay';
 
 /** Độ dài tối đa của ghi chú (cùng giới hạn N6 với các ghi chú khác). */
 const TOI_DA_KY_TU_GHI_CHU = 300;
 
 /**
- * Ghi ảnh cơ thể (HV-08): ảnh mốc trước đặt cạnh ảnh mới để chụp cùng góc; chụp hoặc chọn một ảnh, chọn ai xem được (N33),
- * rồi lưu. Ghi trực tiếp, không gửi PT duyệt (N16). Đã ghi rồi thì mở lại với ảnh đã lưu để thay.
+ * Ghi ảnh cơ thể (HV-08b): ảnh mốc trước đặt cạnh ảnh mới để chụp cùng góc; chụp hoặc chọn một ảnh, chọn ai xem được (N33),
+ * rồi lưu. Ghi trực tiếp, không gửi PT duyệt (N16). Đã ghi rồi thì mở lại với ảnh đã lưu để thay hoặc đổi chế độ xem.
  */
-// TODO(ROUTE): HV-08 chưa có bản thiết kế (luong-man-hinh.md, HV-08); màn này dựng theo khuôn các màn check-in.
 export function GhiAnhCoTheScreen({
   loTrinhId,
   nhiemVuId,
@@ -36,29 +34,44 @@ export function GhiAnhCoTheScreen({
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
-  const du = useNhiemVuAnhCoThe(loTrinhId, nhiemVuId);
-  const { anh, loi: loiAnh, chup, thuVien, xoa } = useChonMotAnh(du?.ghi?.anh, 'ảnh cơ thể');
-  const [quyenXem, setQuyenXem] = useState<QuyenXemAnh>(du?.ghi?.quyenXem ?? 'rieng_tu');
-  const [ghiChu, setGhiChu] = useState(du?.ghi?.ghiChu ?? '');
+  const { du, ...tai } = useNhiemVuChiSo(loTrinhId, nhiemVuId, 'anh_co_the');
+
+  if (du) return <FormAnhCoThe loTrinhId={loTrinhId!} du={du} />;
+  return (
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+      <DauManCheckIn tieuDe="Ghi ảnh cơ thể" phuDe="" onQuayLai={() => router.back()} />
+      <TrangThaiTai {...tai} chuKhongCo="Không tìm thấy nhiệm vụ ảnh cơ thể." />
+    </View>
+  );
+}
+
+function FormAnhCoThe({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto }) {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const luuChiSo = useGhiChiSo(loTrinhId, du);
+  const homNay = du.hom_nay;
+  const anhMocTruoc = du.lan_truoc?.anh
+    ? {
+        tuan: du.lan_truoc.tuan,
+        uri: du.lan_truoc.anh.url,
+        quyenXem: du.lan_truoc.che_do_xem_anh,
+      }
+    : undefined;
+  const { anh, loi: loiAnh, chup, thuVien, xoa } = useChonMotAnh(homNay?.anh?.url, 'ảnh cơ thể');
+  const [quyenXem, setQuyenXem] = useState<QuyenXemAnh>(homNay?.che_do_xem_anh ?? 'rieng_tu');
+  const [ghiChu, setGhiChu] = useState(homNay?.ghi_chu ?? '');
   const [thieuAnh, setThieuAnh] = useState(false);
 
   const luu = () => {
-    if (!du) return;
     if (!anh) {
       setThieuAnh(true);
       return;
     }
-    // TODO(ROUTE): upload ảnh (shared/file) vào chi_so_co_the kèm cờ hiển thị (K7, N33) rồi invalidate tiến độ; chưa có API.
-    luuAnhCoThe(
-      du.nhiemVu.id,
-      { anh, ghiChu: ghiChu.trim(), quyenXem, gioGhi: gioHienTai() },
-      'Đã lưu ảnh cơ thể',
+    luuChiSo.mutate(
+      { anh, ghi_chu: ghiChu.trim(), che_do_xem_anh: quyenXem, thongBao: 'Đã lưu ảnh cơ thể' },
+      { onSuccess: () => router.back() },
     );
-    router.back();
   };
-
-  const lua = QUYEN_XEM.find((q) => q.gia === quyenXem);
 
   return (
     <KeyboardAvoidingView
@@ -66,140 +79,97 @@ export function GhiAnhCoTheScreen({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={{ paddingTop: insets.top }}
     >
-      {du ? (
-        <>
-          <DauManCheckIn
-            tieuDe="Ghi ảnh cơ thể"
-            phuDe={`Lộ trình: ${du.loTrinh.ten}`}
-            onQuayLai={() => router.back()}
+      <DauManCheckIn
+        tieuDe="Ghi ảnh cơ thể"
+        phuDe={`Lộ trình: ${du.ten_lo_trinh}`}
+        onQuayLai={() => router.back()}
+      />
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
+        contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
+      >
+        <TheNhiemVuGhi
+          icon="camera"
+          tieuDe={`${du.tieu_de} – Tuần ${du.tuan}`}
+          moTa="So sánh tiến độ"
+        />
+
+        {homNay ? (
+          <DaGhi
+            gioGhi={gioVietNam(homNay.ghi_luc)}
+            noiDung="Bạn có thể thay ảnh hoặc đổi chế độ xem bên dưới."
           />
-          <ScrollView
-            className="flex-1"
-            contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
-            contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
-          >
-            <TheNhiemVuGhi icon="camera" tieuDe={du.nhiemVu.tieuDe} moTa={du.nhiemVu.moTa} />
+        ) : null}
 
-            {du.ghi ? (
-              <DaGhi
-                gioGhi={du.ghi.gioGhi}
-                noiDung="Bạn có thể thay ảnh hoặc đổi chế độ xem bên dưới."
-              />
-            ) : null}
+        <KhungThe icon="camera" tieuDe="Ảnh cơ thể" chuPhu={`Đã thêm ${anh ? 1 : 0}/1 ảnh`}>
+          <SoSanhAnh
+            anhMocTruoc={anhMocTruoc}
+            tuanMoi={du.tuan}
+            anh={anh}
+            nhanAnh="Ảnh cơ thể đã thêm"
+            onChup={chup}
+            onThuVien={thuVien}
+            onXoa={xoa}
+          />
+          <Text variant="muted" className="text-sm leading-5">
+            Chụp cùng góc, cùng ánh sáng và cùng khoảng cách với ảnh mốc trước để so sánh tiến độ dễ
+            hơn.
+          </Text>
+          {loiAnh ? (
+            <Text accessibilityRole="alert" variant="destructive" className="text-sm">
+              {loiAnh}
+            </Text>
+          ) : null}
+          {thieuAnh && !anh ? (
+            <Text accessibilityRole="alert" variant="destructive" className="text-sm">
+              Vui lòng chọn một ảnh cơ thể.
+            </Text>
+          ) : null}
+        </KhungThe>
 
-            <KhungThe icon="camera" tieuDe="Ảnh cơ thể" chuPhu={`Đã thêm ${anh ? 1 : 0}/1 ảnh`}>
-              <SoSanhAnh
-                anhMocTruoc={du.anhMocTruoc}
-                tuanMoi={du.loTrinh.tuanHienTai}
-                anh={anh}
-                nhanAnh="Ảnh cơ thể đã thêm"
-                onChup={chup}
-                onThuVien={thuVien}
-                onXoa={xoa}
-              />
-              <Text variant="muted" className="text-sm leading-5">
-                Chụp cùng góc, cùng ánh sáng và cùng khoảng cách với ảnh mốc trước để so sánh tiến
-                độ dễ hơn.
-              </Text>
-              {loiAnh ? (
-                <Text accessibilityRole="alert" variant="destructive" className="text-sm">
-                  {loiAnh}
-                </Text>
-              ) : null}
-              {thieuAnh && !anh ? (
-                <Text accessibilityRole="alert" variant="destructive" className="text-sm">
-                  Chọn một ảnh cơ thể
-                </Text>
-              ) : null}
-            </KhungThe>
-
-            <KhungThe icon="edit" tieuDe="Ghi chú" tieuDePhu="(không bắt buộc)">
-              <View>
-                <TextField
-                  hideLabel
-                  multiline
-                  label="Ghi chú ảnh cơ thể"
-                  placeholder="Ví dụ: Chụp buổi sáng, sau khi ngủ dậy."
-                  value={ghiChu}
-                  onChangeText={setGhiChu}
-                  maxLength={TOI_DA_KY_TU_GHI_CHU}
-                  textAlignVertical="top"
-                  containerClassName="min-h-[110px] pb-8"
-                />
-                <Text variant="muted" className="absolute bottom-2 right-3 text-xs">
-                  {ghiChu.length}/{TOI_DA_KY_TU_GHI_CHU}
-                </Text>
-              </View>
-            </KhungThe>
-
-            <KhungThe icon="lock" tieuDe="Ai xem được ảnh">
-              <View accessibilityRole="radiogroup" className="flex-row gap-2">
-                {QUYEN_XEM.map((q) => {
-                  const dangChon = quyenXem === q.gia;
-                  return (
-                    <Pressable
-                      key={q.gia}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: dangChon }}
-                      accessibilityLabel={q.nhan}
-                      onPress={() => setQuyenXem(q.gia)}
-                      className={cn(
-                        'flex-1 flex-row items-center justify-center gap-1.5 rounded-full border px-2 py-3',
-                        dangChon ? 'border-transparent bg-primary' : 'border-border bg-card',
-                      )}
-                    >
-                      <Icon
-                        name={q.icon}
-                        size={18}
-                        color={dangChon ? colors.onPrimary : colors.muted}
-                      />
-                      <Text
-                        className={cn(
-                          'text-sm font-medium',
-                          dangChon ? 'text-primary-foreground' : 'text-muted-foreground',
-                        )}
-                        numberOfLines={1}
-                      >
-                        {q.nhan}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              {lua ? (
-                <Text variant="muted" className="text-sm leading-5">
-                  {lua.moTa}
-                </Text>
-              ) : null}
-            </KhungThe>
-
-            <Button
-              shape="pill"
-              accessibilityLabel={du.ghi ? 'Cập nhật ảnh cơ thể' : 'Lưu ảnh cơ thể'}
-              onPress={luu}
-              className="min-h-[56px]"
-            >
-              <Text>{du.ghi ? 'Cập nhật ảnh cơ thể' : 'Lưu ảnh cơ thể'}</Text>
-            </Button>
-
-            <GiaiThichPt
-              tieuDe="PT xem trong tiến độ"
-              noiDung="Ảnh được ghi thẳng vào tiến độ của bạn, không cần PT duyệt. Chế độ xem do bạn chọn ở trên."
+        <KhungThe icon="edit" tieuDe="Ghi chú" tieuDePhu="(không bắt buộc)">
+          <View>
+            <TextField
+              hideLabel
+              multiline
+              label="Ghi chú ảnh cơ thể"
+              placeholder="Ví dụ: Chụp buổi sáng, sau khi ngủ dậy."
+              value={ghiChu}
+              onChangeText={setGhiChu}
+              maxLength={TOI_DA_KY_TU_GHI_CHU}
+              textAlignVertical="top"
+              containerClassName="min-h-[110px] pb-8"
             />
-          </ScrollView>
-        </>
-      ) : (
-        <>
-          <DauManCheckIn
-            tieuDe="Ghi ảnh cơ thể"
-            phuDe="Không tìm thấy nhiệm vụ"
-            onQuayLai={() => router.back()}
-          />
-          <View className="items-center p-8">
-            <Text variant="muted">Không tìm thấy nhiệm vụ ảnh cơ thể.</Text>
+            <Text variant="muted" className="absolute bottom-2 right-3 text-xs">
+              {ghiChu.length}/{TOI_DA_KY_TU_GHI_CHU}
+            </Text>
           </View>
-        </>
-      )}
+        </KhungThe>
+
+        <ChonQuyenXemAnh gia={quyenXem} onDoi={setQuyenXem} />
+
+        {luuChiSo.error ? (
+          <Text accessibilityRole="alert" className="text-center text-sm text-destructive">
+            {luuChiSo.error.message}
+          </Text>
+        ) : null}
+
+        <Button
+          disabled={luuChiSo.isPending}
+          shape="pill"
+          accessibilityLabel={homNay ? 'Cập nhật ảnh cơ thể' : 'Lưu ảnh cơ thể'}
+          onPress={luu}
+          className="min-h-[56px]"
+        >
+          <Text>{homNay ? 'Cập nhật ảnh cơ thể' : 'Lưu ảnh cơ thể'}</Text>
+        </Button>
+
+        <GiaiThichPt
+          tieuDe="PT xem trong tiến độ"
+          noiDung="Ảnh được ghi thẳng vào tiến độ của bạn, không cần PT duyệt. Chế độ xem do bạn chọn ở trên."
+        />
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }

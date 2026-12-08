@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, PanResponder, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, PanResponder, StyleSheet, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
+import { Text } from '@/components/ui/font-text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';

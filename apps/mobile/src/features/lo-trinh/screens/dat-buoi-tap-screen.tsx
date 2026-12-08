@@ -1,4 +1,5 @@
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
@@ -9,6 +10,7 @@ import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import { DauManCheckIn } from '../components/check-in-bua-an';
 import { ChonGio } from '../components/form/chon-gio';
+import { ThanhXong } from '../components/form/thanh-xong';
 import { KhungThe } from '../components/khung-the';
 import { datLichTap, layBanNhap, useBanNhapLoTrinh } from '../data/ban-nhap-lo-trinh-store';
 import { layMotAnh } from '../hooks/use-chon-mot-anh';
@@ -180,7 +182,11 @@ function DongBaiTap({
           autoCorrect={false}
           keyboardType="url"
           maxLength={500}
-          error={bai.link && !laLinkHopLe(bai.link) ? 'Link phải bắt đầu bằng https://' : undefined}
+          error={
+            bai.link && !laLinkHopLe(bai.link)
+              ? 'Link chưa đúng. Vui lòng dán link bắt đầu bằng https://.'
+              : undefined
+          }
           containerClassName="h-11 px-3"
         />
       </View>
@@ -193,13 +199,12 @@ function DongBaiTap({
  * số lần, ảnh minh họa, thứ tự) của buổi rơi vào `thu` trong tuần `tuan`. Sửa tuần 1 thì các tuần chưa sửa riêng đổi theo;
  * sửa tuần khác thì tách riêng tuần đó (N29). Sửa tới đâu ghi vào bản nháp của form tới đó nên không cần nút lưu.
  */
-// TODO(ROUTE): PT-02b chưa có bản thiết kế (luong-man-hinh.md, PT-02b); màn này tự thiết kế theo khuôn các màn check-in.
-//   Hướng dẫn mới là link (N41), chưa tải tệp video; ảnh minh họa chưa upload (shared/file), chỉ giữ đường dẫn cục bộ.
+// TODO(ROUTE): hướng dẫn mới là link (N41), chưa tải tệp video; ảnh minh họa chưa upload (shared/file), chỉ giữ đường dẫn cục bộ.
 export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { lichTap } = useBanNhapLoTrinh();
+  const { lichTap, suaId } = useBanNhapLoTrinh();
   const soTuan = Number(tuan) || 1;
   const soThu = Number(thu);
   const buoi = buoiTapCuaTuan(lichTap, soTuan).find((b) => b.thu === soThu);
@@ -258,7 +263,7 @@ export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string })
             contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
             contentContainerStyle={{ paddingBottom: 24 }}
           >
-            {soTuan > 1 ? (
+            {soTuan > 1 && !suaId ? (
               <View className="flex-row items-center gap-2 rounded-xl bg-secondary px-3 py-2">
                 <Icon name="calendar" size={18} color={colors.muted} />
                 <Text className="flex-1 text-sm text-muted-foreground">
@@ -346,30 +351,17 @@ export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string })
                 <Text>Thêm bài tập</Text>
               </Button>
             </KhungThe>
-
-            <Button
-              variant="outline"
-              shape="pill"
-              accessibilityLabel="Xóa buổi tập"
-              onPress={xoaBuoi}
-            >
-              <Text className="text-destructive">Xóa buổi tập</Text>
-            </Button>
           </ScrollView>
 
-          <View
-            className="border-t border-border bg-background px-4 pt-3"
-            style={{ paddingBottom: 12 + insets.bottom }}
-          >
-            <Button
-              shape="pill"
-              accessibilityLabel="Xong"
-              onPress={() => router.back()}
-              className="min-h-[56px]"
-            >
-              <Text>Xong</Text>
-            </Button>
-          </View>
+          <ThanhXong
+            nhanXoa="Xóa buổi tập"
+            cauHoi="Xóa buổi tập này?"
+            hauQua={`Buổi “${buoi.ten.trim() || 'chưa đặt tên'}” và ${baiTap.length} bài tập trong đó sẽ bị xóa.${
+              soTuan === 1 && !suaId ? ' Các tuần đang theo Tuần 1 cũng mất buổi này.' : ''
+            }`}
+            onXoa={xoaBuoi}
+            onXong={() => router.back()}
+          />
         </>
       ) : (
         <View className="items-center p-8">

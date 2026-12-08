@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { Icon } from '@/shared/icons';
 import { theme } from '@/shared/theme/tokens';
 import type { FeedPostData, ReportReasonId } from '../types';

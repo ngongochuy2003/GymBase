@@ -1,5 +1,7 @@
 import { memo, useEffect, useMemo, useState } from 'react';
-import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
+import { Text } from '@/components/ui/font-text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isVideoUrl } from '@/shared/file';
 import { Icon } from '@/shared/icons';

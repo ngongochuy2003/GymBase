@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { ApiError } from '@/core/api/api-error';
@@ -91,7 +92,7 @@ export function RegisterScreen() {
       <AuthHeader
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/welcome'))}
       />
-      <View className="items-center gap-2 my-4">
+      <View className="my-4 items-center gap-2">
         <AppText title>Đăng ký tài khoản</AppText>
         <AppText muted className="text-center">
           Tạo tài khoản GymBase để kết nối PT, theo dõi lộ trình tập luyện và dinh dưỡng của bạn.

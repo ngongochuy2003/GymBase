@@ -1,15 +1,15 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
-  Text,
   View,
   type ListRenderItemInfo,
 } from 'react-native';
+import { FlatList } from '@/components/ui/scroll';
+import { Text } from '@/components/ui/font-text';
 import { useCollapsibleHeaderContext } from '@/shared/screen-config';
 import { useThemeColors } from '@/shared/theme/theme';
 import { theme } from '@/shared/theme/tokens';

@@ -44,9 +44,9 @@ export function layMuiGioCuaMay(): string | null {
  */
 export async function dongBoThietBiAsync(
   deps: ThietBiDeps = {},
-): Promise<{ daDangKy: boolean; coToken: boolean }> {
+): Promise<{ daDangKy: boolean; coToken: boolean; token: string | null }> {
   const os = deps.os ?? Platform.OS;
-  if (os !== 'android' && os !== 'ios') return { daDangKy: false, coToken: false };
+  if (os !== 'android' && os !== 'ios') return { daDangKy: false, coToken: false, token: null };
 
   const adapter = deps.adapter === undefined ? layNotificationAdapter() : deps.adapter;
   let token: string | null = null;
@@ -68,7 +68,7 @@ export async function dongBoThietBiAsync(
     push_token: token,
     mui_gio: (deps.layMuiGio ?? layMuiGioCuaMay)(),
   });
-  return { daDangKy: true, coToken: token !== null };
+  return { daDangKy: true, coToken: token !== null, token };
 }
 
 /** Gỡ token của thiết bị này trước khi đăng xuất, để người dùng kế tiếp trên máy không nhận thông báo của người trước. */

@@ -1,12 +1,6 @@
 import React, { useState } from 'react';
-import {
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isVideoUrl } from '@/shared/file';
 import { Icon } from '@/shared/icons';
@@ -58,11 +52,7 @@ export function MediaGrid({ items, max = 10, onAdd, onRemove, renderItem }: Medi
                 style={styles.fill}
               />
             ) : (
-              <RemoteImage
-                uri={item.uri}
-                accessibilityLabel="Ảnh đã chọn"
-                style={styles.fill}
-              />
+              <RemoteImage uri={item.uri} accessibilityLabel="Ảnh đã chọn" style={styles.fill} />
             )}
 
             {/* Lớp phủ tương tác cho Video: Bấm vào để xem trước video */}

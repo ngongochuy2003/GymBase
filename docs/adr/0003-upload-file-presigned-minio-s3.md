@@ -22,7 +22,7 @@ Các quyết định:
    `Content-Type` và khoảng dung lượng vào policy. Lúc confirm `HEAD` object để đối chiếu và đọc vài byte đầu kiểm magic
    bytes. Giới hạn: ảnh 10MB, PDF 10MB, video 100MB.
 4. **Mọi file đọc bằng presigned GET, quyền theo đối tượng đích.** Một đường đọc duy nhất: `GET /files/{id}/url` (và dạng
-   gộp nhiều file cho danh sách). Ba nhóm quyền: công khai (mạng xã hội); chủ và PT đang kèm (check-in bữa ăn, buổi tập);
+   gộp nhiều file cho danh sách). Ba nhóm quyền: công khai (mạng xã hội); chủ và người quản lý lộ trình của lần ghi (check-in bữa ăn, buổi tập; quyền này không mất khi lộ trình đóng hay học viên thôi tham gia);
    chủ chọn `chi_minh_toi` hoặc `chia_se_pt` cho từng ảnh cơ thể. Mỗi loại đối tượng đích cài `IFileTruyCapPolicy`, kiểm
    **theo lô** để danh sách không kiểm từng file. URL hết hạn 2 đến 5 phút (riêng tư), 15 phút (công khai); không ghi URL
    vào log. Chưa dùng CDN; việc tạo URL nằm sau `IFileUrlProvider` để thêm CDN cho file công khai sau mà không sửa nơi gọi.
@@ -57,7 +57,8 @@ Các quyết định:
 - Thêm hai worker nền trong API: xử lý ảnh (`TepTinXuLyWorker`) và dọn file mồ côi (`TepTinDonDepWorker`).
 - Mỗi ảnh chỉ có một bản (cạnh dài 1600px do app nén), nên danh sách ảnh tải bản lớn hơn mức cần; chấp nhận để đơn giản, thêm bản thu nhỏ sau nếu số liệu cho thấy tốn data.
 - File xuất hiện trong storage trước khi API biết (`cho_tai_len`), nên bắt buộc có job dọn.
-- URL presigned không thu hồi được trước khi hết hạn: hạn phải ngắn (2 đến 5 phút riêng tư, 15 phút công khai); gỡ file hay hết quan hệ PT có hiệu lực sau tối đa chừng đó.
+- URL presigned không thu hồi được trước khi hết hạn: hạn phải ngắn (2 đến 5 phút riêng tư, 15 phút công khai); gỡ file có hiệu lực sau tối đa chừng đó. Đổi chế độ xem ảnh cơ thể từ `cho_pt` về `rieng_tu` cũng vậy: URL đã cấp còn mở được đến khi hết hạn.
+- Người quản lý lộ trình vẫn xem được ảnh check-in và ảnh `cho_pt` của học viên sau khi lộ trình đóng, sau khi học viên thôi tham gia hoặc bị chấm dứt, vì quyền gắn với lộ trình mà ảnh thuộc về chứ không gắn với việc học viên còn tham gia. PT cần xem lại quá trình để đánh giá kết quả và học viên đã đồng ý khi tham gia; học viên muốn ẩn một ảnh thì đổi nó sang `rieng_tu`, có hiệu lực từ lần xin URL kế tiếp.
 - App gửi form `multipart/form-data` (không phải PUT thuần): trường policy trước, trường `file` đặt cuối cùng.
 - Mỗi đối tượng gắn file phải cài `IFileTruyCapPolicy`; thêm loại đối tượng mới là thêm một policy.
 - Confirm tốn thêm một lần copy phía server (tối đa 100MB).

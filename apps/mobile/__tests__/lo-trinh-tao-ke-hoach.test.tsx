@@ -1,5 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { datLaiBanNhap, layBanNhap } from '@/features/lo-trinh/data/ban-nhap-lo-trinh-store';
+import {
+  datBuaAn,
+  datLaiBanNhap,
+  datLichTap,
+  layBanNhap,
+} from '@/features/lo-trinh/data/ban-nhap-lo-trinh-store';
+import { taoKeHoachMau } from '@/features/lo-trinh/data/seed';
 import { DatBuaAnScreen } from '@/features/lo-trinh/screens/dat-bua-an-screen';
 import { DatBuoiTapScreen } from '@/features/lo-trinh/screens/dat-buoi-tap-screen';
 import { TaoLoTrinhScreen } from '@/features/lo-trinh/screens/tao-lo-trinh-screen';
@@ -9,6 +15,7 @@ import {
   suaBuoiTapCuaTuan,
   xoaBuoiTapCuaTuan,
 } from '@/features/lo-trinh/utils/lich-tap';
+import { getMobClient } from '@/core/api/mobile-client';
 import { AppProviders } from '@/providers/app-providers';
 
 const mockPush = jest.fn();
@@ -25,6 +32,14 @@ jest.mock('expo-image-picker', () => ({
 
 beforeEach(() => {
   datLaiBanNhap();
+  // Form thật bắt đầu trống; các test dưới sửa trên một kế hoạch đã điền sẵn.
+  datBuaAn(taoKeHoachMau().buaAn);
+  datLichTap(taoKeHoachMau().lichTap);
+  // Chưa có nháp trên server.
+  jest.spyOn(getMobClient(), 'get').mockImplementation(async (url) => {
+    if (url === '/lo-trinh/nhap') return { data: { du_lieu: null, anh: [] } };
+    throw new Error(`Không giả lập ${url}`);
+  });
   mockPush.mockClear();
   mockBack.mockClear();
 });
@@ -64,6 +79,7 @@ describe('PT-02 Tạo lộ trình nối sang chi tiết bữa ăn và buổi t�
         <TaoLoTrinhScreen />
       </AppProviders>,
     );
+    await screen.findByLabelText('Tên lộ trình');
     expect(screen.getByText('~550 kcal • Yến mạch với sữa, 3 trứng luộc, 1 chuối')).toBeTruthy();
     expect(screen.getByText('3 bài • 60 phút • Ngực, vai, tay sau')).toBeTruthy();
 
@@ -86,6 +102,7 @@ describe('PT-02 Tạo lộ trình nối sang chi tiết bữa ăn và buổi t�
         <TaoLoTrinhScreen />
       </AppProviders>,
     );
+    await screen.findByLabelText('Tên lộ trình');
     // Bật Thứ 3 (chưa có buổi) để có một buổi trống.
     await fireEvent.press(screen.getByLabelText('Thứ 3'));
     expect(screen.getByText('Chưa đặt bài tập')).toBeTruthy();
@@ -198,6 +215,9 @@ describe('DatBuoiTapScreen (PT-02b)', () => {
       </AppProviders>,
     );
     await fireEvent.press(screen.getByLabelText('Xóa buổi tập'));
+    expect(screen.getByText(/Các tuần đang theo Tuần 1 cũng mất buổi này/)).toBeTruthy();
+    expect(mockBack).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText('Xác nhận xóa'));
     expect(layBanNhap().lichTap.chung.map((b) => b.thu)).toEqual([1, 5]);
     expect(mockBack).toHaveBeenCalled();
   });

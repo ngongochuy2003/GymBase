@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch, type FieldErrors, type FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -250,7 +251,7 @@ export function ProfileDetailScreen() {
       <View className="gap-3 py-4">
         <Text
           accessibilityRole="header"
-          className="text-center text-[28px] font-bold leading-9 text-foreground"
+          className="text-center text-[24px] font-bold leading-8 text-foreground"
         >
           Thiết lập hồ sơ
         </Text>

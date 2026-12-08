@@ -1,4 +1,5 @@
-import { Linking, Text } from 'react-native';
+import { Linking } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { env } from '@/core/config/env';
 
 /** Dòng nhỏ cuối màn chào mừng; hai cụm có link mở Điều khoản sử dụng và Chính sách bảo mật. */

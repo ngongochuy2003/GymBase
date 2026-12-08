@@ -1,4 +1,4 @@
-import { Text } from 'react-native';
+import { Text } from '@/components/ui/font-text';
 import { cn } from '@/lib/utils';
 
 const REQUIRED_SUFFIX = ' *';

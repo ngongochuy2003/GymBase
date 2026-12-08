@@ -1,17 +1,14 @@
 import type {
-  AnhCoTheMoc,
   BuaAnNhiemVu,
   BuoiTapNhiemVu,
   ChiTietQuanLy,
   CheckInQuanLy,
   KeHoachLoTrinh,
-  LoiMoiLoTrinh,
   LoTrinhCuaToi,
   LoTrinhQuanLy,
   NguoiLoTrinh,
   NhiemVuNhom,
   ThanhVienLoTrinh,
-  TienDoLoTrinh,
   TrangThaiDuyet,
 } from '../types';
 import { layNgayLech, tuanHienTaiCua } from '../utils/ngay';
@@ -32,8 +29,8 @@ const ptTranDucAnh = nguoi('pt-1', 'Trần Đức Anh', 33);
 
 /**
  * Dữ liệu mẫu cho màn Lộ trình; ngày tính theo `homNay` để màn luôn có dữ liệu ở tháng hiện tại.
+ * Chỉ còn dùng trong test (các màn đã đọc qua API).
  */
-// TODO(ROUTE): thay bằng API lộ trình (danh sách của tôi, danh sách tôi quản lý) khi backend có bảng lộ trình; bỏ file seed này.
 export function taoDuLieuMau(homNay: Date): {
   cuaToi: LoTrinhCuaToi[];
   quanLy: LoTrinhQuanLy[];
@@ -248,7 +245,6 @@ export function taoDuLieuMau(homNay: Date): {
       anhBia: bia('hv-minh'),
       nguoiThamGia: [nguoi('hv-1', 'Nguyễn Văn Minh', 12)],
       soCheckInChoDuyet: 2,
-      soBuoiTapHomNay: 1,
       nhiemVuTiepTheo: {
         loai: 'buoi_tap',
         chiTiet: 'Buổi tập Upper A (hôm nay, 17:30)',
@@ -267,7 +263,6 @@ export function taoDuLieuMau(homNay: Date): {
       anhBia: bia('hv-lan'),
       nguoiThamGia: [nguoi('hv-2', 'Trần Thị Lan', 45)],
       soCheckInChoDuyet: 0,
-      soBuoiTapHomNay: 0,
       nhiemVuTiepTheo: {
         loai: 'bua_an',
         chiTiet: 'Check-in bữa sáng (quá hạn 2 ngày)',
@@ -292,7 +287,6 @@ export function taoDuLieuMau(homNay: Date): {
         nguoi('hv-7', 'Ngô Tuấn Kiệt', 60),
       ],
       soCheckInChoDuyet: 5,
-      soBuoiTapHomNay: 1,
       nhiemVuTiepTheo: {
         loai: 'buoi_tap',
         chiTiet: 'Buổi tập Chân (hôm nay, 18:00)',
@@ -311,7 +305,6 @@ export function taoDuLieuMau(homNay: Date): {
       anhBia: bia('hv-phuc'),
       nguoiThamGia: [nguoi('hv-8', 'Hoàng Gia Phúc', 11)],
       soCheckInChoDuyet: 0,
-      soBuoiTapHomNay: 0,
     },
     {
       id: 'ql-5',
@@ -325,105 +318,11 @@ export function taoDuLieuMau(homNay: Date): {
       anhBia: bia('hv-mai'),
       nguoiThamGia: [nguoi('hv-9', 'Bùi Thanh Mai', 48)],
       soCheckInChoDuyet: 0,
-      soBuoiTapHomNay: 0,
       lyDoDong: 'Học viên nghỉ tập do bận công việc, hai bên thống nhất dừng lộ trình.',
     },
   ];
 
   return { cuaToi, quanLy };
-}
-
-/** Lời mời đang chờ học viên trả lời; lộ trình bắt đầu sau `homNay` nên chưa có nhiệm vụ. */
-// TODO(ROUTE): thay bằng API lời mời của học viên (bảng lượt tham gia, adr.md, N23, K9).
-export function taoLoiMoiMau(homNay: Date): LoiMoiLoTrinh[] {
-  const keHoach = taoKeHoachMau();
-  // Tuần 4 giảm tải: chỉ giữ hai buổi đầu.
-  keHoach.lichTap.rieng[4] = keHoach.lichTap.chung.slice(0, 2);
-  return [
-    {
-      loTrinh: {
-        id: 'lm-1',
-        ten: 'Săn chắc toàn thân 8 tuần',
-        loai: 'don',
-        trangThai: 'dang_hoat_dong',
-        ngayBatDau: layNgayLech(homNay, 3),
-        ngayKetThuc: layNgayLech(homNay, 59),
-        tongTuan: 8,
-        tienDo: 0,
-        anhBia: bia('san-chac'),
-        pt: nguoi('pt-4', 'Nguyễn Thu Trang', 32),
-        tuanHienTai: 1,
-        mucTieu: { tu: 64, den: 60, donVi: 'kg' },
-        tuanThu: 0,
-        checkInTiepTheo: 'Khi lộ trình bắt đầu',
-        nhiemVuHomNay: [],
-      },
-      loiNhan: 'Mình đã lên lộ trình theo mục tiêu bạn chia sẻ. Bạn xem kỹ rồi tham gia nhé.',
-      keHoach,
-      canMoiTuan: 2,
-      chuKyAnhTuan: 2,
-    },
-  ];
-}
-
-/**
- * Danh sách bạn của PT để mời vào lộ trình (form tạo lộ trình).
- */
-// TODO(ROUTE): lấy từ API danh sách bạn, chỉ người đã kết bạn với PT, tải dần và phân trang (adr.md, N25, N26).
-export function taoBanBeMau(): NguoiLoTrinh[] {
-  return [
-    nguoi('hv-10', 'Minh Khôi', 12),
-    nguoi('hv-1', 'Nguyễn Văn Minh', 14),
-    nguoi('hv-2', 'Trần Thị Lan', 45),
-    nguoi('hv-3', 'Lê Hoàng Nam', 8),
-    nguoi('hv-4', 'Phạm Thu Hà', 44),
-    nguoi('hv-5', 'Đỗ Quốc Bảo', 52),
-    nguoi('hv-6', 'Vũ Khánh Linh', 49),
-    nguoi('hv-7', 'Ngô Tuấn Kiệt', 60),
-  ];
-}
-
-/** Số lần cân mỗi tuần trong dữ liệu mẫu. */
-const LAN_CAN_MOI_TUAN = 2;
-
-/** Tỉ lệ quãng đường đã đi tới mục tiêu ở từng lần cân (8 tuần x 2 lần), có vài lần tụt nhẹ cho giống thật. */
-const TI_LE_CAN_NANG = [
-  0, 0.03, 0.08, 0.07, 0.17, 0.2, 0.29, 0.33, 0.4, 0.43, 0.48, 0.47, 0.59, 0.61, 0.65, 0.65,
-];
-
-/** Ảnh cơ thể chụp cách nhau 2 tuần, bắt đầu từ Tuần 1 và luôn có mốc của tuần hiện tại. Mốc đầu cho PT xem, các mốc sau riêng tư. */
-function taoMocAnhMau(lo: Pick<LoTrinhCuaToi, 'id' | 'tuanHienTai'>): AnhCoTheMoc[] {
-  const tuan: number[] = [];
-  for (let t = 1; t < lo.tuanHienTai; t += 2) tuan.push(t);
-  tuan.push(lo.tuanHienTai);
-  return tuan.map((t, i) => ({
-    tuan: t,
-    uri: bia(`${lo.id}-tuan-${t}`),
-    quyenXem: i === 0 ? 'cho_pt' : 'rieng_tu',
-  }));
-}
-
-/** Số liệu tiến độ mẫu cho màn chi tiết lộ trình, suy ra từ mục tiêu của lộ trình. */
-// TODO(ROUTE): thay bằng API tiến độ (cân nặng theo tuần, check-in đã duyệt, ảnh theo mốc, đánh giá mới nhất của PT).
-export function taoTienDoMau(
-  lo: Pick<LoTrinhCuaToi, 'id' | 'mucTieu' | 'tuanHienTai' | 'tienDo' | 'pt'>,
-): TienDoLoTrinh {
-  const quang = lo.mucTieu.den - lo.mucTieu.tu;
-  return {
-    canNang: TI_LE_CAN_NANG.map((tiLe, i) => ({
-      tuan: Math.floor(i / LAN_CAN_MOI_TUAN) + 1,
-      lan: (i % LAN_CAN_MOI_TUAN) + 1,
-      kg: Math.round((lo.mucTieu.tu + quang * tiLe) * 10) / 10,
-    })),
-    buoiTap: { xong: 14, tong: 16 },
-    buaAn: { xong: 24, tong: 30 },
-    anhMoc: taoMocAnhMau(lo),
-    danhGia: {
-      pt: lo.pt,
-      noiDung: `Tiến độ rất tốt! Bạn đã đi được ${lo.tienDo}% chặng đường, bám sát lộ trình. Hãy tiếp tục duy trì lịch tập và ăn đủ lượng theo kế hoạch. Cố lên! 💪`,
-      thoiDiem: 'Hôm nay',
-    },
-  };
 }
 
 /** Kế hoạch ăn và lịch tập mẫu: điền sẵn cho form tạo lộ trình và là nội dung tab Kế hoạch ở chi tiết lộ trình của PT. */
@@ -505,12 +404,6 @@ export function taoKeHoachMau(): KeHoachLoTrinh {
     },
   };
 }
-
-const MUC_TIEU_QUAN_LY: Record<string, { tu: number; den: number; donVi: string }> = {
-  'ql-2': { tu: 70, den: 64, donVi: 'kg' },
-  'ql-3': { tu: 72, den: 68, donVi: 'kg' },
-};
-const MUC_TIEU_MAC_DINH = { tu: 60, den: 70, donVi: 'kg' };
 
 /** Lượt tham gia mẫu: lộ trình nhóm đang chạy có một người mới được mời, chưa chấp nhận (N23). */
 function taoThanhVienMau(lo: LoTrinhQuanLy): ThanhVienLoTrinh[] {
@@ -692,7 +585,6 @@ function taoCheckInQuanLyMau(
 }
 
 /** Chi tiết lộ trình của PT (PT-03) dựng từ thẻ ở PT-01, dành cho cả lộ trình đơn lẫn nhóm. */
-// TODO(ROUTE): thay bằng API chi tiết lộ trình của PT (thành viên, nhiệm vụ hôm nay, check-in, hoạt động gần đây, kế hoạch).
 export function taoChiTietQuanLyMau(lo: LoTrinhQuanLy, homNay: Date): ChiTietQuanLy {
   const thanhVien = taoThanhVienMau(lo);
   const dangChay = lo.trangThai === 'dang_hoat_dong';
@@ -701,7 +593,6 @@ export function taoChiTietQuanLyMau(lo: LoTrinhQuanLy, homNay: Date): ChiTietQua
     loTrinh: lo,
     pt: ptTranDucAnh,
     tuanHienTai: tuanHienTaiCua(lo.ngayBatDau, homNay, lo.tongTuan),
-    mucTieu: MUC_TIEU_QUAN_LY[lo.id] ?? MUC_TIEU_MAC_DINH,
     thanhVien,
     nhiemVuHomNay: dangChay ? taoNhiemVuNhomMau(thanhVien) : [],
     checkIn: taoCheckInQuanLyMau(lo, thanhVien),

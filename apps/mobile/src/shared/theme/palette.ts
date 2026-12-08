@@ -13,6 +13,7 @@ const light = {
   onPrimary: '#FFFFFF',
   error: '#A6504A',
   warning: '#B58A51',
+  warningStrong: '#7C5D35',
 };
 const dark: typeof light = {
   background: '#222D35',
@@ -20,11 +21,12 @@ const dark: typeof light = {
   text: '#F5F6F5',
   muted: '#BAC3C8',
   border: '#43515B',
-  inputBorder: '#73838E',
+  inputBorder: '#7F8E98',
   primary: '#89A5A0',
   onPrimary: '#222D35',
   error: '#E08E87',
   warning: '#D4A96A',
+  warningStrong: '#D9B47C',
 };
 
 export const palette = { light, dark };

@@ -79,7 +79,7 @@ export function createProfileDetailSchema(vaiTro: VaiTro) {
       if (coKhoiPt(vaiTro)) {
         if (form.chuyen_mon.length === 0) fail('chuyen_mon', 'Vui lòng chọn ít nhất 1 chuyên môn.');
         if (form.chuyen_mon.length > CHUYEN_MON_TOI_DA) {
-          fail('chuyen_mon', `Chọn tối đa ${CHUYEN_MON_TOI_DA} chuyên môn.`);
+          fail('chuyen_mon', `Bạn chỉ chọn được tối đa ${CHUYEN_MON_TOI_DA} chuyên môn.`);
         }
         addNumberRules(ctx, 'so_nam_kinh_nghiem', form.so_nam_kinh_nghiem, {
           tenTruong: 'số năm kinh nghiệm',

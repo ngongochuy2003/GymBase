@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { TextField } from '@/shared/components/ui';
 import { DauManCheckIn } from '../components/check-in-bua-an';
 import { ChonMotAnh } from '../components/chon-mot-anh';
 import { ChonGio } from '../components/form/chon-gio';
+import { ThanhXong } from '../components/form/thanh-xong';
 import { KhungThe } from '../components/khung-the';
 import { datBuaAn, layBanNhap, useBanNhapLoTrinh, xoaBua } from '../data/ban-nhap-lo-trinh-store';
 import { layMotAnh } from '../hooks/use-chon-mot-anh';
@@ -24,8 +25,7 @@ const TOI_DA_KY_TU_TEN = 40;
  * ảnh minh họa món. Sửa tới đâu ghi vào bản nháp của form tới đó nên quay lại PT-02 là đủ, không cần nút lưu. Bữa lặp
  * mỗi ngày: đây là kế hoạch bữa mà học viên thấy ở HV-04.
  */
-// TODO(ROUTE): PT-02a chưa có bản thiết kế (luong-man-hinh.md, PT-02a); màn này tự thiết kế theo khuôn các màn check-in.
-//   Chưa có thực đơn khác nhau theo ngày; ảnh món chưa upload (shared/file), chỉ giữ đường dẫn cục bộ.
+// TODO(ROUTE): chưa có thực đơn khác nhau theo ngày; ảnh món chưa upload (shared/file), chỉ giữ đường dẫn cục bộ.
 export function DatBuaAnScreen({ buaId }: { buaId?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -61,35 +61,55 @@ export function DatBuaAnScreen({ buaId }: { buaId?: string }) {
             contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
             contentContainerStyle={{ paddingBottom: 24 }}
           >
-            <KhungThe icon="edit" tieuDe="Tên bữa">
-              <TextField
-                hideLabel
-                label="Tên bữa"
-                placeholder="Ví dụ: Bữa phụ chiều"
-                value={bua.ten}
-                onChangeText={(ten) => sua({ ten })}
-                maxLength={TOI_DA_KY_TU_TEN}
-                containerClassName="h-11 px-3"
-              />
-            </KhungThe>
-
-            <KhungThe icon="clock" tieuDe="Thời gian ăn">
-              <View className="flex-row items-center justify-between gap-3">
-                <Text variant="muted" className="flex-1 text-sm">
-                  Học viên nhận nhắc check-in vào giờ này mỗi ngày.
-                </Text>
-                <ChonGio
-                  gio={bua.gio}
-                  tieuDe={`Giờ ${tenBua(bua)}`}
-                  onDoi={(gio) => sua({ gio })}
+            <KhungThe icon="meal" tieuDe="Thông tin bữa ăn">
+              <View className="gap-3">
+                <TextField
+                  label="Tên bữa"
+                  placeholder="Ví dụ: Bữa phụ chiều"
+                  value={bua.ten}
+                  onChangeText={(ten) => sua({ ten })}
+                  maxLength={TOI_DA_KY_TU_TEN}
+                  containerClassName="h-11 px-3"
                 />
+                <View className="flex-row items-center gap-3">
+                  <View className="flex-1">
+                    <Text className="text-base">Giờ ăn</Text>
+                    <Text variant="muted" className="text-sm">
+                      Học viên nhận nhắc check-in vào giờ này mỗi ngày.
+                    </Text>
+                  </View>
+                  <ChonGio
+                    gio={bua.gio}
+                    tieuDe={`Giờ ${tenBua(bua)}`}
+                    onDoi={(gio) => sua({ gio })}
+                  />
+                </View>
+                <View className="flex-row items-center gap-3">
+                  <Text className="flex-1 text-base">Năng lượng</Text>
+                  <View className="w-20">
+                    <TextField
+                      hideLabel
+                      label="Năng lượng bữa ăn (kcal)"
+                      placeholder="550"
+                      keyboardType="number-pad"
+                      value={bua.kcal === undefined ? '' : String(bua.kcal)}
+                      onChangeText={(chu) => {
+                        const so = chu.replace(/\D/g, '').slice(0, TOI_DA_CHU_SO_KCAL);
+                        sua({ kcal: so ? Number(so) : undefined });
+                      }}
+                      containerClassName="h-11 px-3"
+                    />
+                  </View>
+                  <Text variant="muted" className="text-base">
+                    kcal
+                  </Text>
+                </View>
               </View>
             </KhungThe>
 
-            <KhungThe icon="meal" tieuDe="Món ăn">
+            <KhungThe icon="clipboard" tieuDe="Món ăn">
               <View>
                 <TextField
-                  hideLabel
                   multiline
                   label="Mô tả món ăn"
                   placeholder="Ví dụ: Yến mạch với sữa, 3 trứng luộc, 1 chuối. Ưu tiên trứng luộc, hạn chế dầu mỡ."
@@ -107,32 +127,12 @@ export function DatBuaAnScreen({ buaId }: { buaId?: string }) {
                 Ghi cả món ưu tiên hoặc điều cần tránh. Học viên xem được nội dung này trước khi
                 check-in.
               </Text>
-            </KhungThe>
-
-            <KhungThe icon="flame" tieuDe="Năng lượng">
-              <View className="flex-row items-center gap-3">
-                <View className="w-28">
-                  <TextField
-                    hideLabel
-                    label="Năng lượng bữa ăn (kcal)"
-                    placeholder="550"
-                    keyboardType="number-pad"
-                    value={bua.kcal === undefined ? '' : String(bua.kcal)}
-                    onChangeText={(chu) => {
-                      const so = chu.replace(/\D/g, '').slice(0, TOI_DA_CHU_SO_KCAL);
-                      sua({ kcal: so ? Number(so) : undefined });
-                    }}
-                    containerClassName="h-11 px-3"
-                  />
-                </View>
-                <Text className="text-base">kcal</Text>
-              </View>
-              <Text variant="muted" className="text-sm leading-5">
-                PT nhập tay, không cần cộng từng món (N30).
+              <Text className="text-base">
+                Ảnh món ăn
+                <Text variant="muted" className="text-sm">
+                  {' (không bắt buộc)'}
+                </Text>
               </Text>
-            </KhungThe>
-
-            <KhungThe icon="images" tieuDe="Ảnh món ăn" tieuDePhu="(không bắt buộc)">
               <ChonMotAnh
                 anh={bua.anh}
                 nhanAnh="Ảnh món ăn đã thêm"
@@ -146,33 +146,18 @@ export function DatBuaAnScreen({ buaId }: { buaId?: string }) {
                 </Text>
               ) : null}
             </KhungThe>
-
-            <Button
-              variant="outline"
-              shape="pill"
-              accessibilityLabel="Xóa bữa"
-              onPress={() => {
-                router.back();
-                xoaBua(bua.id);
-              }}
-            >
-              <Text className="text-destructive">Xóa bữa</Text>
-            </Button>
           </ScrollView>
 
-          <View
-            className="border-t border-border bg-background px-4 pt-3"
-            style={{ paddingBottom: 12 + insets.bottom }}
-          >
-            <Button
-              shape="pill"
-              accessibilityLabel="Xong"
-              onPress={() => router.back()}
-              className="min-h-[56px]"
-            >
-              <Text>Xong</Text>
-            </Button>
-          </View>
+          <ThanhXong
+            nhanXoa="Xóa bữa"
+            cauHoi={`Xóa “${tenBua(bua)}”?`}
+            hauQua="Món ăn, năng lượng và ảnh của bữa này sẽ bị xóa khỏi kế hoạch. Không hoàn tác được."
+            onXoa={() => {
+              router.back();
+              xoaBua(bua.id);
+            }}
+            onXong={() => router.back()}
+          />
         </>
       ) : (
         <View className="items-center p-8">
