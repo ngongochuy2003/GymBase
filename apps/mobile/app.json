@@ -25,6 +25,26 @@
           "photosPermission": "Cho phép GymBase truy cập thư viện ảnh để chọn ảnh và video đăng bài.",
           "cameraPermission": "Cho phép GymBase truy cập máy ảnh để chụp ảnh và quay video đăng bài."
         }
+      ],
+      [
+        "@livekit/react-native-expo-plugin"
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Cho phép GymBase dùng máy ảnh để gọi video.",
+          "microphonePermission": "Cho phép GymBase dùng micro để gọi thoại và gọi video."
+        }
+      ],
+      [
+        "expo-callkit-telecom",
+        {
+          "supportsVideo": true,
+          "incomingCallTimeout": 30,
+          "outgoingCallTimeout": 30,
+          "includesCallsInRecents": false,
+          "microphonePermission": "Cho phép GymBase dùng micro để gọi thoại và gọi video."
+        }
       ]
     ],
     "android": {
@@ -40,14 +60,27 @@
         "android.permission.WAKE_LOCK",
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.USE_FULL_SCREEN_INTENT",
-        "android.permission.VIBRATE"
+        "android.permission.VIBRATE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.MANAGE_OWN_CALLS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_PHONE_CALL",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+        "android.permission.FOREGROUND_SERVICE_CAMERA",
+        "android.permission.BLUETOOTH_CONNECT"
       ]
     },
     "ios": {
       "infoPlist": {
         "UIBackgroundModes": [
-          "remote-notification"
-        ]
+          "remote-notification",
+          "voip",
+          "audio"
+        ],
+        "NSCameraUsageDescription": "Cho phép GymBase dùng máy ảnh để gọi video.",
+        "NSMicrophoneUsageDescription": "Cho phép GymBase dùng micro để gọi thoại và gọi video."
       }
     },
     "web": {
