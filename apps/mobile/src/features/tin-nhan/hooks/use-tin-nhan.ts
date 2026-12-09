@@ -20,12 +20,21 @@ export { tinNhanKeys };
 /** Mỗi hội thoại gộp tối đa một lần báo "đã xem" trong khoảng này. */
 export const GIAN_CACH_DA_XEM_MS = 2_000;
 
+/** Đọc lại hội thoại và danh sách (nhóm có thể vừa chuyển chỉ đọc, 422 GROUP_CHAT_READ_ONLY). */
+function lamMoiHoiThoai(client: QueryClient, id: string) {
+  void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoai(id) });
+  void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoaiAll() });
+}
+
 // Hàng đợi gửi sống ngoài màn hình: rời màn chat giữa lúc đang gửi thì tin vẫn đi tiếp.
 let clientHienTai: QueryClient | undefined;
 const khoDangGui = taoKhoDangGui({
   gui: (input) => tinNhanApi.guiTinNhan(input),
   khiDaGui: (tin) => {
     if (clientHienTai) apTinDaGui(clientHienTai, tin);
+  },
+  khiLoi: (id) => {
+    if (clientHienTai) lamMoiHoiThoai(clientHienTai, id);
   },
 });
 
@@ -65,6 +74,7 @@ export function useDatChuong() {
     mutationFn: ({ id, tat }: { id: string; tat: boolean }) => tinNhanApi.datTatThongBao(id, tat),
     onMutate: ({ id, tat }) => apTatThongBao(client, id, tat),
     onError: (_loi, { id, tat }) => apTatThongBao(client, id, !tat),
+    onSettled: (_d, _e, { id }) => lamMoiHoiThoai(client, id),
   });
 }
 
@@ -200,6 +210,13 @@ export function useTinNhanActions() {
       onSuccess: (tin) => {
         apTinDaGui(queryClient, tin);
         void queryClient.invalidateQueries({ queryKey: tinNhanKeys.hoiThoaiAll() });
+      },
+      onError: (_loi, tinNhanId) => {
+        const tin = queryClient
+          .getQueriesData<TinNhan[]>({ queryKey: [...tinNhanKeys.all, 'tin-nhan'] })
+          .flatMap(([, ds]) => ds ?? [])
+          .find((t) => t.id === tinNhanId);
+        if (tin) lamMoiHoiThoai(queryClient, tin.cuoc_tro_chuyen_id);
       },
     }),
   };

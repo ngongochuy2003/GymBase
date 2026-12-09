@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useRouter } from 'expo-router';
+import { useColorScheme } from 'nativewind';
 import { Modal, Pressable, View } from 'react-native';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { FlatList, ScrollView } from '@/components/ui/scroll';
@@ -9,6 +10,7 @@ import { MainTabBar } from '@/shared/components/main-tab-bar';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/ui';
 import { UserAvatar } from '@/shared/components/user-avatar';
 import { useHeaderActions } from '@/shared/navigation';
+import { palette } from '@/shared/theme/palette';
 import { useTheme } from '@/shared/theme/theme';
 import { AppHeader } from '@/shared/ui-kit';
 import { useDanhSachHoiThoai } from '../hooks/use-tin-nhan';
@@ -63,7 +65,8 @@ function DongHoiThoai({
   item: CuocTroChuyen;
   onPress: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colorScheme } = useColorScheme();
+  const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
   const laNhom = laNhomChat(item);
   const ten = (laNhom ? item.ten_nhom : item.doi_phuong_ten) ?? 'Cuộc trò chuyện';
   return (

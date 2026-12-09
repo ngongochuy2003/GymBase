@@ -528,6 +528,7 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
             </View>
 
             <Pressable
+              accessibilityLabel="Gửi"
               disabled={khoaNhap || !noiDung.trim()}
               onPress={handleGui}
               className="h-9 w-9 items-center justify-center rounded-full"

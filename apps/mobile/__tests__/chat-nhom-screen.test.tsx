@@ -167,6 +167,10 @@ describe('khung chat nhóm', () => {
 
   it('bấm chuông trên đầu màn tắt chuông nhóm rồi bật lại', async () => {
     await moChat(nhom(), [tin(1)]);
+    // Server ghi nhận: lần đọc lại sau đó trả đúng trạng thái chuông mới.
+    api.datTatThongBao.mockImplementation(async (_id, tat) => {
+      api.layHoiThoai.mockResolvedValue(nhom({ tat_thong_bao: tat }));
+    });
 
     fireEvent.press(await screen.findByLabelText('Tắt chuông nhóm'));
     await waitFor(() => expect(api.datTatThongBao).toHaveBeenCalledWith('g1', true));
@@ -189,6 +193,22 @@ describe('khung chat nhóm', () => {
     expect(await screen.findByText('Thành viên (3)')).toBeTruthy();
     fireEvent.press(await screen.findByLabelText('Chuông nhóm'));
     await waitFor(() => expect(api.datTatThongBao).toHaveBeenCalledWith('g1', true));
+  });
+});
+
+describe('gửi vào nhóm vừa chuyển chỉ đọc', () => {
+  it('gửi lỗi thì đọc lại hội thoại và thay ô nhập bằng thông báo chỉ đọc', async () => {
+    await moChat(nhom(), [tin(1)]);
+    api.guiTinNhan.mockImplementation(async () => {
+      api.layHoiThoai.mockResolvedValue(nhom({ chi_doc: true }));
+      throw new Error('422 GROUP_CHAT_READ_ONLY');
+    });
+
+    const o = await screen.findByPlaceholderText('Nhắn tin');
+    await fireEvent.changeText(o, 'xin chào');
+    await fireEvent.press(screen.getByLabelText('Gửi'));
+
+    expect(await screen.findByText('Lộ trình đã kết thúc, nhóm chỉ còn để đọc lại.')).toBeTruthy();
   });
 });
 

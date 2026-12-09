@@ -5,6 +5,8 @@ type Deps = {
   gui(input: GuiTinNhanInput): Promise<TinNhan>;
   /** Server đã nhận tin: đưa vào danh sách tin của hội thoại. */
   khiDaGui(tin: TinNhan): void;
+  /** Gửi lỗi trong hội thoại `cuocTroChuyenId` (nếu đã có): để đọc lại trạng thái, vd nhóm vừa chuyển chỉ đọc. */
+  khiLoi?(cuocTroChuyenId: string): void;
   now?(): Date;
 };
 
@@ -20,7 +22,7 @@ export type DauVaoDangGui = {
  * hội thoại đó (các tin sau đánh dấu lỗi luôn, giữ nguyên thứ tự); `guiLai` đẩy cả nhóm đi lại bằng chính mã client
  * cũ nên không gửi đúp. Trạng thái nằm trong bộ nhớ, mất khi app bị tắt hẳn.
  */
-export function taoKhoDangGui({ gui, khiDaGui, now = () => new Date() }: Deps) {
+export function taoKhoDangGui({ gui, khiDaGui, khiLoi, now = () => new Date() }: Deps) {
   const theoKhoa = new Map<string, TinDangGui[]>();
   const dangChay = new Set<string>();
   const idTheoKhoa = new Map<string, string>();
@@ -63,6 +65,7 @@ export function taoKhoDangGui({ gui, khiDaGui, now = () => new Date() }: Deps) {
               ),
           );
         } catch {
+          if (tin.cuoc_tro_chuyen_id) khiLoi?.(tin.cuoc_tro_chuyen_id);
           capNhat(
             khoa,
             (theoKhoa.get(khoa) ?? []).map((t) =>

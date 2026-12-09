@@ -178,3 +178,19 @@ describe('Nhóm chat', () => {
     expect(tenNguoiGui(undefined, 'a')).toBe('Thành viên cũ');
   });
 });
+
+describe('kho đang gửi: báo lỗi gửi', () => {
+  it('gửi lỗi thì gọi khiLoi với hội thoại của tin (để app đọc lại trạng thái, vd nhóm chỉ đọc)', async () => {
+    const khiLoi = jest.fn();
+    const kho = taoKhoDangGui({
+      gui: async () => {
+        throw new Error('422');
+      },
+      khiDaGui: jest.fn(),
+      khiLoi,
+    });
+    kho.dua('c1', { ma_tin_nhan_client: 'a', noi_dung: '1', cuoc_tro_chuyen_id: 'c1' });
+    await new Promise((r) => setTimeout(r, 5));
+    expect(khiLoi).toHaveBeenCalledWith('c1');
+  });
+});
