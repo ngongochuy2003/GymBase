@@ -20,6 +20,7 @@ using GymBase.DLAuth.Contract.DLDangNhapNgoai;
 using GymBase.DLAuth.Contract.DLPhienDangNhap;
 using GymBase.DLAuth.Contract.DLTaiKhoan;
 using GymBase.DLBiz.Contract.DLChanTaiKhoan;
+using GymBase.DLBiz.Contract.DLCuocGoi;
 using GymBase.DLBiz.Contract.DLChiSoCoThe;
 using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
 using GymBase.DLBiz.Contract.DLKetBan;
@@ -112,6 +113,10 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<ILoTrinhThanhVienRepository, InMemoryLoTrinhThanhVienRepository>();
             builder.Services.AddScoped<ICuocTroChuyenRepository, InMemoryCuocTroChuyenRepository>();
             builder.Services.AddScoped<ITinNhanRepository, InMemoryTinNhanRepository>();
+            builder.Services.AddSingleton<InMemoryCuocGoiThanhVienStore>();
+            builder.Services.AddScoped<ICuocGoiRepository, InMemoryCuocGoiRepository>();
+            builder.Services.AddSingleton<FakePhongGoi>();
+            builder.Services.AddSingleton<GymBase.ModuleContracts.CuocGoi.IPhongGoi>(sp => sp.GetRequiredService<FakePhongGoi>());
             builder.Services.AddScoped<IThongBaoRepository, InMemoryThongBaoRepository>();
             builder.Services.AddScoped<ICaiDatThongBaoRepository, InMemoryCaiDatThongBaoRepository>();
             builder.Services.AddScoped<ThongBaoService>();
