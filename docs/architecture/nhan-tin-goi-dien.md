@@ -1,6 +1,6 @@
 # Nhắn tin và gọi điện trong GymBase
 
-> **Ngày viết:** 08/12/2026 · **Cập nhật:** 08/12/2026 · **Trạng thái:** thiết kế đã chốt (chưa viết code; phần 3 còn chờ xác nhận)
+> **Ngày viết:** 08/12/2026 · **Cập nhật:** 09/12/2026 · **Trạng thái:** thiết kế đã chốt (chưa viết code; phần 3 còn chờ xác nhận)
 
 Tài liệu trả lời hai câu hỏi: **người dùng làm được gì** (phần 1) và **hệ thống chạy ra sao** (phần 2).
 Đọc phần 1 không cần biết lập trình.
