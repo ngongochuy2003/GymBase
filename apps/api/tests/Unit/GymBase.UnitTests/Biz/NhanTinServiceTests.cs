@@ -4,7 +4,9 @@ using GymBase.Base.Exceptions;
 using GymBase.BLBiz.BLNhanTin;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
+using GymBase.ModuleContracts.Realtime;
 using GymBase.ModuleContracts.ThongBao;
+using Microsoft.Extensions.Logging.Abstractions;
 using GymBase.TestDoubles;
 using Xunit;
 
@@ -68,8 +70,19 @@ public sealed class NhanTinServiceTests
         }
     }
 
+    /// <summary>Bộ phát giả có thể bật chế độ ném lỗi để thử lỗi phát chỉ ghi log.</summary>
+    private sealed class BoPhatCoTheLoi(FakeRealtimePublisher goc) : IRealtimePublisher
+    {
+        public bool NemLoi { get; set; }
+
+        public Task PhatAsync(Guid taiKhoanId, string suKien, object duLieu, CancellationToken ct = default) =>
+            NemLoi ? throw new InvalidOperationException("Hub không phát được.") : goc.PhatAsync(taiKhoanId, suKien, duLieu, ct);
+    }
+
     private sealed class Fixture
     {
+        public FakeRealtimePublisher Realtime { get; } = new();
+        public BoPhatCoTheLoi BoPhat { get; }
         public TestCurrentUser CurrentUser { get; } = new();
         public FixedTimeProvider Time { get; } = new(new DateTimeOffset(2026, 11, 30, 10, 0, 0, TimeSpan.Zero));
         public InMemoryHoSoNguoiDungStore HoSoStore { get; } = new();
@@ -86,6 +99,7 @@ public sealed class NhanTinServiceTests
 
         public Fixture(bool giaLapGiaoDichThat = false)
         {
+            BoPhat = new BoPhatCoTheLoi(Realtime);
             HoiThoaiRepo = new InMemoryCuocTroChuyenRepository(HoiThoaiStore, ThanhVienStore);
             TinNhanRepo = new InMemoryTinNhanRepository(TinNhanStore, ThanhVienStore);
             Service = new NhanTinService(
@@ -95,6 +109,7 @@ public sealed class NhanTinServiceTests
                 new InMemoryChanTaiKhoanRepository(ChanStore),
                 new InMemoryHoSoNguoiDungRepository(HoSoStore, ChiSoStore),
                 ThongBao,
+                BoPhat,
                 giaLapGiaoDichThat
                     ? new TuanTuGiaoDich(() =>
                     {
@@ -105,7 +120,8 @@ public sealed class NhanTinServiceTests
                     : new NoOpGiaoDich(),
                 CurrentUser,
                 Time,
-                new GuiTinNhanValidator());
+                new GuiTinNhanValidator(),
+                NullLogger<NhanTinService>.Instance);
         }
 
         public Guid SeedHoSo(string tenHienThi)
@@ -420,4 +436,76 @@ public sealed class NhanTinServiceTests
         await Assert.ThrowsAsync<ForbiddenException>(() =>
             f.Service.BLTaiBuTinNhanAsync(hoiThoaiId, 0, 0, CancellationToken.None));
     }
+
+    [Fact]
+    public async Task GuiTin_PhatTinNhanMoiChoNguoiNhanTheoThuTu()
+    {
+        var (f, a, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        f.Realtime.Xoa();
+
+        var tin2 = await GuiAsync(f, hoiThoaiId, "Tin 2");
+        var tin3 = await GuiAsync(f, hoiThoaiId, "Tin 3");
+
+        var daPhat = f.Realtime.DaPhat;
+        Assert.Equal(2, daPhat.Count);
+        Assert.All(daPhat, p =>
+        {
+            Assert.Equal(b, p.TaiKhoanId);
+            Assert.Equal("TinNhanMoi", p.SuKien);
+        });
+        var goi = daPhat.Select(p => Assert.IsType<TinNhanDto>(p.DuLieu)).ToList();
+        Assert.Equal([tin2.id, tin3.id], goi.Select(t => t.id));
+        Assert.Equal([2L, 3L], goi.Select(t => t.thu_tu));
+        Assert.All(goi, t =>
+        {
+            Assert.Equal(hoiThoaiId, t.cuoc_tro_chuyen_id);
+            Assert.False(t.la_cua_toi);
+            Assert.Equal(a, t.nguoi_gui_id);
+        });
+    }
+
+    [Fact]
+    public async Task GuiTin_TrungMa_KhongPhatLai()
+    {
+        var (f, _, _, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        var ma = Guid.CreateVersion7();
+        await GuiAsync(f, hoiThoaiId, "Tin 2", ma);
+        var truoc = f.Realtime.DaPhat.Count;
+
+        await GuiAsync(f, hoiThoaiId, "Tin 2", ma);
+
+        Assert.Equal(truoc, f.Realtime.DaPhat.Count);
+    }
+
+    [Fact]
+    public async Task GuiTin_LoiPhat_VanTraTinVaTinDaLuu()
+    {
+        var (f, _, _, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        f.BoPhat.NemLoi = true;
+
+        var tin2 = await GuiAsync(f, hoiThoaiId, "Tin 2");
+
+        Assert.Equal(2, tin2.thu_tu);
+        Assert.Equal(2, (await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None)).thu_tu_cuoi);
+    }
+
+    [Fact]
+    public async Task GuiTin_BiTuChoi_KhongPhat()
+    {
+        var f = new Fixture();
+        var a = f.SeedHoSo("Nguyen A");
+        var b = f.SeedHoSo("Tran B");
+        f.CurrentUser.UserId = a;
+        await GuiTinChoAsync(f, b, "Tin 1");
+        f.Realtime.Xoa();
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() => GuiTinChoAsync(f, b, "Tin 2"));
+
+        Assert.Empty(f.Realtime.DaPhat);
+    }
+
+    private static Task<TinNhanDto> GuiTinChoAsync(Fixture f, Guid nguoiNhan, string noiDung) =>
+        f.Service.BLGuiTinNhanAsync(
+            new GuiTinNhanDto(null, nguoiNhan, Guid.CreateVersion7(), noiDung),
+            CancellationToken.None);
 }

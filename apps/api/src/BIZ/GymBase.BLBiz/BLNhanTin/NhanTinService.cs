@@ -9,7 +9,9 @@ using GymBase.DLBiz.Contract.DLKetBan;
 using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
+using GymBase.ModuleContracts.Realtime;
 using GymBase.ModuleContracts.ThongBao;
+using Microsoft.Extensions.Logging;
 
 namespace GymBase.BLBiz.BLNhanTin;
 
@@ -23,15 +25,18 @@ public sealed class NhanTinService(
     IChanTaiKhoanRepository chanRepository,
     IHoSoNguoiDungRepository hoSoRepository,
     IThongBaoTao thongBaoTao,
+    IRealtimePublisher realtimePublisher,
     IGiaoDich giaoDich,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
-    IValidator<GuiTinNhanDto> guiTinNhanValidator)
+    IValidator<GuiTinNhanDto> guiTinNhanValidator,
+    ILogger<NhanTinService> logger)
 {
     private DateTime UtcNow => timeProvider.GetUtcNow().UtcDateTime;
 
     private Guid TaiKhoanIdHienTai() => currentUser.UserId ?? throw new UnauthorizedException();
 
+    private const string SuKienTinNhanMoi = "TinNhanMoi";
     private const int SoHoiThoaiMacDinh = 50;
     private const int SoTinMacDinh = 30;
     private const int SoThayDoiMacDinh = 100;
@@ -406,6 +411,16 @@ public sealed class NhanTinService(
                 tinMoi.cuoc_tro_chuyen_id,
                 $"tin_nhan:{tinMoi.Id}"),
             cancellationToken);
+
+        // Phát sau COMMIT; dữ liệu đã nằm trong DB nên lỗi phát chỉ ghi log (người nhận tải bù hoặc nhận push).
+        try
+        {
+            await realtimePublisher.PhatAsync(doiPhuongId, SuKienTinNhanMoi, ToTinNhanDto(tinMoi, doiPhuongId), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Không phát được {SuKien} cho tài khoản {TaiKhoanId}.", SuKienTinNhanMoi, doiPhuongId);
+        }
 
         return ToTinNhanDto(tinMoi, userId);
     }
