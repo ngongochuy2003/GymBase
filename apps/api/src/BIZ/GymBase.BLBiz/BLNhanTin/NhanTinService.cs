@@ -10,6 +10,7 @@ using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using GymBase.ModuleContracts.Realtime;
+using GymBase.ModuleContracts.TepTin;
 using GymBase.ModuleContracts.ThongBao;
 using Microsoft.Extensions.Logging;
 
@@ -25,6 +26,7 @@ public sealed class NhanTinService(
     IChanTaiKhoanRepository chanRepository,
     IHoSoNguoiDungRepository hoSoRepository,
     IThongBaoTao thongBaoTao,
+    IFileLienKet fileLienKet,
     IRealtimePublisher realtimePublisher,
     IGiaoDich giaoDich,
     ICurrentUser currentUser,
@@ -35,6 +37,9 @@ public sealed class NhanTinService(
     private DateTime UtcNow => timeProvider.GetUtcNow().UtcDateTime;
 
     private Guid TaiKhoanIdHienTai() => currentUser.UserId ?? throw new UnauthorizedException();
+
+    /// <summary><c>tep_tin.muc_dich</c> của ảnh đính kèm tin nhắn.</summary>
+    private const string MucDichAnh = "tin_nhan_anh";
 
     private const int SoHoiThoaiMacDinh = 50;
     private const int SoTinMacDinh = 30;
@@ -367,9 +372,18 @@ public sealed class NhanTinService(
                         await cuocTroChuyenRepository.DLCapNhatNgayDocDenAsync(hoiThoai.Id, userId, now, ct);
                     }
 
+                    var tinId = Guid.CreateVersion7();
+                    if (dto.tep_tin_id is { } tepId)
+                    {
+                        // Gắn trước khi lưu tin: file không phải của người gửi, chưa upload xong hoặc đã gắn nơi khác thì lỗi
+                        // và giao dịch hoàn tác, không để lại tin dở.
+                        await fileLienKet.BLGanAsync(
+                            userId, [tepId], nameof(LoaiDoiTuongTepTin.tin_nhan), tinId, [MucDichAnh], ct);
+                    }
+
                     var tin = new tin_nhan
                     {
-                        Id = Guid.CreateVersion7(),
+                        Id = tinId,
                         cuoc_tro_chuyen_id = hoiThoai.Id,
                         nguoi_gui_id = userId,
                         ma_tin_nhan_client = dto.ma_tin_nhan_client,

@@ -1,10 +1,12 @@
 using GymBase.Base.Auth;
 using GymBase.Base.Crud;
 using GymBase.Base.Exceptions;
+using GymBase.BLBiz;
 using GymBase.BLBiz.BLNhanTin;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using GymBase.ModuleContracts.Realtime;
+using GymBase.ModuleContracts.TepTin;
 using GymBase.ModuleContracts.ThongBao;
 using GymBase.TestDoubles;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -99,6 +101,7 @@ public sealed class NhanTinServiceTests
         public InMemoryThanhVienHoiThoaiStore ThanhVienStore { get; } = new();
         public InMemoryStore<tin_nhan> TinNhanStore { get; } = new();
         public FakeThongBaoTao ThongBao { get; } = new();
+        public FakeFileLienKet FileLienKet { get; } = new();
         public InMemoryTinNhanRepository TinNhanRepo { get; }
         public InMemoryCuocTroChuyenRepository HoiThoaiRepo { get; }
         public NhanTinService Service { get; }
@@ -115,6 +118,7 @@ public sealed class NhanTinServiceTests
                 new InMemoryChanTaiKhoanRepository(ChanStore),
                 new InMemoryHoSoNguoiDungRepository(HoSoStore, ChiSoStore),
                 ThongBao,
+                FileLienKet,
                 BoPhat,
                 giaLapGiaoDichThat
                     ? new TuanTuGiaoDich(() =>
@@ -213,6 +217,111 @@ public sealed class NhanTinServiceTests
             new GuiTinNhanDto(tin1.cuoc_tro_chuyen_id, null, Guid.CreateVersion7(), "Cảm ơn bạn", Guid.CreateVersion7()),
             CancellationToken.None);
         Assert.Equal(LoaiTinNhan.hon_hop, tin2.loai_tin_nhan);
+    }
+
+    [Fact]
+    public async Task TuChoi_NguoiGuiKhongNhanThemDuocTruKhiKetBan()
+    {
+        var f = new Fixture();
+        var a = f.SeedHoSo("Nguyen A");
+        var b = f.SeedHoSo("Tran B");
+        f.CurrentUser.UserId = a;
+        var tin1 = await f.Service.BLGuiTinNhanAsync(
+            new GuiTinNhanDto(null, b, Guid.CreateVersion7(), "Xin chào"), CancellationToken.None);
+
+        f.CurrentUser.UserId = b;
+        await f.Service.BLTuChoiHoiThoaiAsync(tin1.cuoc_tro_chuyen_id, CancellationToken.None);
+
+        f.CurrentUser.UserId = a;
+        var loi = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            f.Service.BLGuiTinNhanAsync(
+                new GuiTinNhanDto(tin1.cuoc_tro_chuyen_id, null, Guid.CreateVersion7(), "Thêm"), CancellationToken.None));
+        Assert.Equal(BizErrorCodes.MessageRequestInvalidState, loi.Code);
+
+        f.SeedBanBe(a, b);
+        var tin2 = await f.Service.BLGuiTinNhanAsync(
+            new GuiTinNhanDto(tin1.cuoc_tro_chuyen_id, null, Guid.CreateVersion7(), "Kết bạn rồi"), CancellationToken.None);
+        Assert.Equal(tin1.cuoc_tro_chuyen_id, tin2.cuoc_tro_chuyen_id);
+    }
+
+    [Fact]
+    public async Task Chan_CaHaiKhongNhanDuocNhungTinCuVanCon()
+    {
+        var f = new Fixture();
+        var a = f.SeedHoSo("Nguyen A");
+        var b = f.SeedHoSo("Tran B");
+        f.SeedBanBe(a, b);
+        f.CurrentUser.UserId = a;
+        var tin1 = await f.Service.BLGuiTinNhanAsync(
+            new GuiTinNhanDto(null, b, Guid.CreateVersion7(), "Tin cũ"), CancellationToken.None);
+
+        f.ChanStore.Add(b, a, f.Time.GetUtcNow().UtcDateTime);
+
+        foreach (var nguoi in new[] { a, b })
+        {
+            f.CurrentUser.UserId = nguoi;
+            await Assert.ThrowsAsync<ForbiddenException>(() =>
+                f.Service.BLGuiTinNhanAsync(
+                    new GuiTinNhanDto(tin1.cuoc_tro_chuyen_id, null, Guid.CreateVersion7(), "Alo"), CancellationToken.None));
+            var tins = await f.Service.BLLayTinNhanAsync(tin1.cuoc_tro_chuyen_id, 30, null, CancellationToken.None);
+            Assert.Single(tins);
+        }
+    }
+
+    [Fact]
+    public async Task HuyKetBanSauKhiChapNhan_VanNhanDuoc()
+    {
+        var f = new Fixture();
+        var a = f.SeedHoSo("Nguyen A");
+        var b = f.SeedHoSo("Tran B");
+        f.CurrentUser.UserId = a;
+        var tin1 = await f.Service.BLGuiTinNhanAsync(
+            new GuiTinNhanDto(null, b, Guid.CreateVersion7(), "Xin chào"), CancellationToken.None);
+        f.CurrentUser.UserId = b;
+        await f.Service.BLChapNhanHoiThoaiAsync(tin1.cuoc_tro_chuyen_id, CancellationToken.None);
+
+        // Hai người không còn là bạn (không có dòng ket_ban nào đang hiệu lực).
+        var tin2 = await f.Service.BLGuiTinNhanAsync(
+            new GuiTinNhanDto(tin1.cuoc_tro_chuyen_id, null, Guid.CreateVersion7(), "Vẫn nhắn được"), CancellationToken.None);
+        Assert.Equal(2, tin2.thu_tu);
+    }
+
+    [Fact]
+    public async Task GuiAnh_GanDungFileCuaNguoiGui()
+    {
+        var f = new Fixture();
+        var a = f.SeedHoSo("Nguyen A");
+        var b = f.SeedHoSo("Tran B");
+        f.SeedBanBe(a, b);
+        f.CurrentUser.UserId = a;
+        var tepId = Guid.CreateVersion7();
+
+        var tin = await f.Service.BLGuiTinNhanAsync(
+            new GuiTinNhanDto(null, b, Guid.CreateVersion7(), null, tepId), CancellationToken.None);
+
+        Assert.Equal(LoaiTinNhan.tep_tin, tin.loai_tin_nhan);
+        var goi = Assert.Single(f.FileLienKet.Calls);
+        Assert.Equal(a, goi.NguoiDungId);
+        Assert.Equal([tepId], goi.FileIds);
+        Assert.Equal("tin_nhan", goi.LoaiDoiTuong);
+        Assert.Equal(tin.id, goi.DoiTuongId);
+    }
+
+    [Fact]
+    public async Task GuiAnh_FileKhongHopLe_KhongLuuTin()
+    {
+        var f = new Fixture(giaLapGiaoDichThat: true);
+        var a = f.SeedHoSo("Nguyen A");
+        var b = f.SeedHoSo("Tran B");
+        f.SeedBanBe(a, b);
+        f.CurrentUser.UserId = a;
+        f.FileLienKet.Throw = new ValidationFailedException("tep_tin_id", "Tệp không hợp lệ.");
+
+        await Assert.ThrowsAsync<ValidationFailedException>(() =>
+            f.Service.BLGuiTinNhanAsync(
+                new GuiTinNhanDto(null, b, Guid.CreateVersion7(), "Ảnh", Guid.CreateVersion7()), CancellationToken.None));
+
+        Assert.Empty(f.TinNhanStore.All());
     }
 
     [Fact]
