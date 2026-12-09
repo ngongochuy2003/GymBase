@@ -274,6 +274,7 @@ public sealed partial class CuocGoiService
         cuoc_goi cuocGoi,
         cuoc_goi_thanh_vien? toi,
         Guid? thietBiId,
+        string? maThietBi,
         CancellationToken cancellationToken)
     {
         if (cuocGoi.trang_thai == TrangThaiCuocGoi.ket_thuc)
@@ -301,7 +302,7 @@ public sealed partial class CuocGoiService
         var phong = await CapPhongAsync(cuocGoi.Id, userId, cancellationToken);
         if (doiSang)
         {
-            await PhatThayDoiAsync(hienTai, cancellationToken);
+            await PhatThayDoiAsync(hienTai, cancellationToken, maThietBi);
         }
 
         return ToDto(userId, hienTai, phong);

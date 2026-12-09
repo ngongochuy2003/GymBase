@@ -242,7 +242,7 @@ public sealed partial class CuocGoiService(
         var thietBiId = dto?.thiet_bi_id;
         if (hoiThoai.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.nhom)
         {
-            return await NgheNhomAsync(userId, cuocGoi, toi, thietBiId, cancellationToken);
+            return await NgheNhomAsync(userId, cuocGoi, toi, thietBiId, dto?.ma_thiet_bi, cancellationToken);
         }
 
         if (cuocGoi.nguoi_goi_id == userId)
@@ -275,7 +275,7 @@ public sealed partial class CuocGoiService(
             cancellationToken);
 
         var moi = await cuocGoiRepository.DLGetByIdAsync(cuocGoi.Id, cancellationToken) ?? cuocGoi;
-        await PhatThayDoiAsync(moi, cancellationToken);
+        await PhatThayDoiAsync(moi, cancellationToken, dto?.ma_thiet_bi);
         return ToDto(userId, moi, await CapPhongAsync(cuocGoi.Id, userId, cancellationToken));
     }
 
@@ -586,7 +586,7 @@ public sealed partial class CuocGoiService(
     /// tắt chuông tới mọi máy của người đã được đổ chuông (máy đã tắt app không có kết nối realtime). Cuộc đã nói chuyện rồi kết
     /// thúc thì bỏ qua FCM vì chuông đã tắt từ lúc có người nghe. Lỗi chỉ ghi log.
     /// </summary>
-    private async Task PhatThayDoiAsync(cuoc_goi cuocGoi, CancellationToken ct)
+    private async Task PhatThayDoiAsync(cuoc_goi cuocGoi, CancellationToken ct, string? boQuaMaThietBi = null)
     {
         try
         {
@@ -608,7 +608,7 @@ public sealed partial class CuocGoiService(
             if (nguoiNhans.Count > 0)
             {
                 await GuiChuongCoGioiHanAsync(
-                    token => chuongGoi.BLTatChuongNhieuAsync(nguoiNhans, cuocGoi.Id, dto.trang_thai, dto.ket_qua, token),
+                    token => chuongGoi.BLTatChuongNhieuAsync(nguoiNhans, cuocGoi.Id, dto.trang_thai, dto.ket_qua, boQuaMaThietBi, token),
                     "tắt chuông",
                     cuocGoi.Id,
                     ct);

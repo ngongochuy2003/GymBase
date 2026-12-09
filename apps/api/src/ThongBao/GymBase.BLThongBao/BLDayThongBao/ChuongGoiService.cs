@@ -1,3 +1,4 @@
+using System.Text.Json;
 using GymBase.DLThongBao.Contract;
 using GymBase.Entities.Biz;
 using GymBase.ModuleContracts.CuocGoi;
@@ -19,6 +20,15 @@ public sealed class ChuongGoiService(
 {
     public const string LoaiChuong = "cuoc_goi";
     public const string LoaiTatChuong = "cuoc_goi_thay_doi";
+
+    /// <summary>
+    /// Giá trị <c>messageType</c> mà <c>expo-callkit-telecom</c> trên app đọc ngay trong service FCM native (cả khi app đã tắt) để
+    /// hiện hoặc tắt màn gọi đến của hệ điều hành; khóa cùng tên chứa JSON camelCase của sự kiện. Các khóa riêng (<c>cuoc_goi_id</c>...)
+    /// vẫn được gửi kèm cho app đang mở.
+    /// </summary>
+    public const string KieuGoiDen = "incomingCall";
+
+    public const string KieuKetThucGoi = "callEnded";
 
     private static readonly TimeSpan TtlToiThieu = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan TtlTatChuong = TimeSpan.FromSeconds(30);
@@ -55,6 +65,16 @@ public sealed class ChuongGoiService(
                 ["ten_nguoi_goi"] = chuong.TenNguoiGoi,
                 ["loai"] = chuong.Loai,
                 ["het_han"] = new DateTimeOffset(DateTime.SpecifyKind(chuong.HetHanLuc, DateTimeKind.Utc)).ToUnixTimeSeconds().ToString(),
+                ["messageType"] = KieuGoiDen,
+                // eventId là cuoc_goi_id: app chống trùng chuông của một cuộc gọi trên một máy (retry FCM, SignalR cùng lúc).
+                [KieuGoiDen] = JsonSerializer.Serialize(new
+                {
+                    eventId = chuong.CuocGoiId,
+                    serverCallId = chuong.CuocGoiId,
+                    hasVideo = chuong.Loai == "video",
+                    startedAt = now.ToString("O"),
+                    caller = new { id = chuong.NguoiGoiId, displayName = chuong.TenNguoiGoi },
+                }),
             };
             return new ViecGui(chuong.NguoiNhanId, chuong.TenNguoiGoi, ttl, duLieu);
         }).ToList();
@@ -62,13 +82,14 @@ public sealed class ChuongGoiService(
     }
 
     public Task BLTatChuongAsync(Guid nguoiNhanId, Guid cuocGoiId, string trangThai, string? ketQua, CancellationToken ct = default) =>
-        BLTatChuongNhieuAsync([nguoiNhanId], cuocGoiId, trangThai, ketQua, ct);
+        BLTatChuongNhieuAsync([nguoiNhanId], cuocGoiId, trangThai, ketQua, null, ct);
 
     public Task BLTatChuongNhieuAsync(
         IReadOnlyCollection<Guid> nguoiNhanIds,
         Guid cuocGoiId,
         string trangThai,
         string? ketQua,
+        string? boQuaMaThietBi = null,
         CancellationToken ct = default)
     {
         var viecs = nguoiNhanIds.Select(nguoi =>
@@ -77,6 +98,13 @@ public sealed class ChuongGoiService(
             {
                 ["cuoc_goi_id"] = cuocGoiId.ToString(),
                 ["trang_thai"] = trangThai,
+                ["messageType"] = KieuKetThucGoi,
+                [KieuKetThucGoi] = JsonSerializer.Serialize(new
+                {
+                    eventId = Guid.NewGuid(),
+                    serverCallId = cuocGoiId,
+                    reason = LyDoKetThuc(trangThai, ketQua),
+                }),
             };
             if (ketQua != null)
             {
@@ -85,10 +113,22 @@ public sealed class ChuongGoiService(
 
             return new ViecGui(nguoi, "Cuộc gọi", TtlTatChuong, duLieu);
         }).ToList();
-        return GuiAsync(cuocGoiId, LoaiTatChuong, viecs, ct);
+        return GuiAsync(cuocGoiId, LoaiTatChuong, viecs, ct, boQuaMaThietBi);
     }
 
-    private async Task GuiAsync(Guid cuocGoiId, string loai, IReadOnlyList<ViecGui> viecs, CancellationToken ct)
+    /// <summary>Lý do kết thúc theo từ vựng của <c>expo-callkit-telecom</c> (<c>CallEndedReason</c>).</summary>
+    private static string LyDoKetThuc(string trangThai, string? ketQua) => trangThai == "dang_goi"
+        ? "answeredElsewhere"
+        : ketQua switch
+        {
+            "tu_choi" => "declinedElsewhere",
+            "nho" => "unanswered",
+            "ban" or "loi" => "failed",
+            _ => "remoteEnded",
+        };
+
+    private async Task GuiAsync(
+        Guid cuocGoiId, string loai, IReadOnlyList<ViecGui> viecs, CancellationToken ct, string? boQuaMaThietBi = null)
     {
         if (viecs.Count == 0)
         {
@@ -96,7 +136,9 @@ public sealed class ChuongGoiService(
         }
 
         var theoNguoi = viecs.ToDictionary(v => v.NguoiNhanId);
-        var danhSach = await thietBis.DLFindActiveWithTokenAsync([.. theoNguoi.Keys], ct);
+        var danhSach = (await thietBis.DLFindActiveWithTokenAsync([.. theoNguoi.Keys], ct))
+            .Where(tb => boQuaMaThietBi is null || tb.ma_thiet_bi != boQuaMaThietBi)
+            .ToList();
         if (danhSach.Count == 0)
         {
             return;

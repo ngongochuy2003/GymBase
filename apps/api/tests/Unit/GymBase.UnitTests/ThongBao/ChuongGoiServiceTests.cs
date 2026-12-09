@@ -167,6 +167,63 @@ public sealed class ChuongGoiServiceTests
     }
 
     [Fact]
+    public async Task DoChuong_KemKhoaChoServiceFcmNativeCuaApp_ChuongHienKhiTatApp()
+    {
+        var kit = new ThongBaoKit();
+        var nguoi = Guid.CreateVersion7();
+        await kit.ThemThietBiAsync(nguoi, "tok");
+        var chuong = Chuong(nguoi);
+
+        await Tao(kit).BLDoChuongAsync(chuong);
+
+        var du = kit.Sender.DaGui.Single().DuLieuThem!;
+        Assert.Equal("incomingCall", du["messageType"]);
+        using var json = System.Text.Json.JsonDocument.Parse(du["incomingCall"]);
+        var goc = json.RootElement;
+        Assert.Equal(chuong.CuocGoiId.ToString(), goc.GetProperty("eventId").GetString());
+        Assert.Equal(chuong.CuocGoiId.ToString(), goc.GetProperty("serverCallId").GetString());
+        Assert.True(goc.GetProperty("hasVideo").GetBoolean());
+        Assert.Equal("An", goc.GetProperty("caller").GetProperty("displayName").GetString());
+        Assert.Equal(chuong.NguoiGoiId.ToString(), goc.GetProperty("caller").GetProperty("id").GetString());
+    }
+
+    [Theory]
+    [InlineData("dang_goi", null, "answeredElsewhere")]
+    [InlineData("ket_thuc", "huy", "remoteEnded")]
+    [InlineData("ket_thuc", "nho", "unanswered")]
+    [InlineData("ket_thuc", "tu_choi", "declinedElsewhere")]
+    [InlineData("ket_thuc", "loi", "failed")]
+    public async Task TatChuong_KemKhoaTatChuongCuaServiceFcmNativeVaLyDo(string trangThai, string? ketQua, string lyDo)
+    {
+        var kit = new ThongBaoKit();
+        var nguoi = Guid.CreateVersion7();
+        var cuocGoiId = Guid.CreateVersion7();
+        await kit.ThemThietBiAsync(nguoi, "tok");
+
+        await Tao(kit).BLTatChuongAsync(nguoi, cuocGoiId, trangThai, ketQua);
+
+        var du = kit.Sender.DaGui.Single().DuLieuThem!;
+        Assert.Equal("callEnded", du["messageType"]);
+        using var json = System.Text.Json.JsonDocument.Parse(du["callEnded"]);
+        Assert.Equal(cuocGoiId.ToString(), json.RootElement.GetProperty("serverCallId").GetString());
+        Assert.Equal(lyDo, json.RootElement.GetProperty("reason").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(json.RootElement.GetProperty("eventId").GetString()));
+    }
+
+    [Fact]
+    public async Task TatChuongNhieu_BoQuaThietBiVuaNghe_ThietBiKhacCuaCungNguoiVanNhan()
+    {
+        var kit = new ThongBaoKit();
+        var nguoi = Guid.CreateVersion7();
+        await kit.ThemThietBiAsync(nguoi, "tok-may-nghe", ma: "may-nghe");
+        await kit.ThemThietBiAsync(nguoi, "tok-may-khac", ma: "may-khac");
+
+        await Tao(kit).BLTatChuongNhieuAsync([nguoi], Guid.CreateVersion7(), "dang_goi", null, "may-nghe");
+
+        Assert.Equal(["tok-may-khac"], kit.Sender.DaGui.Select(t => t.PushToken));
+    }
+
+    [Fact]
     public async Task DoChuongNhieu_DanhSachRong_KhongLamGi()
     {
         var kit = new ThongBaoKit();

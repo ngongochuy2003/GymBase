@@ -43,7 +43,7 @@ public sealed class CuocGoiNhomServiceTests
 
         public Task BLDoChuongNhieuAsync(IReadOnlyList<ChuongGoiDen> chuongs, CancellationToken ct = default) => Task.Delay(Timeout.Infinite, ct);
 
-        public Task BLTatChuongNhieuAsync(IReadOnlyCollection<Guid> nguoiNhanIds, Guid cuocGoiId, string trangThai, string? ketQua, CancellationToken ct = default) =>
+        public Task BLTatChuongNhieuAsync(IReadOnlyCollection<Guid> nguoiNhanIds, Guid cuocGoiId, string trangThai, string? ketQua, string? boQuaMaThietBi = null, CancellationToken ct = default) =>
             Task.Delay(Timeout.Infinite, ct);
     }
 

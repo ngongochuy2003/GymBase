@@ -559,6 +559,19 @@ public sealed class CuocGoiServiceTests
     }
 
     [Fact]
+    public async Task Nghe_KemMaThietBi_TinTatChuongBoQuaChinMayVuaNghe()
+    {
+        var f = new Fixture();
+        var (a, b, hoiThoai) = f.SeedChat();
+        var goi = await f.Goi(a, hoiThoai);
+        f.User.UserId = b;
+
+        await f.Service.BLNgheAsync(goi.id, new NgheCuocGoiDto(null, "may-b"), CancellationToken.None);
+
+        Assert.Equal([(goi.id, (string?)"may-b")], f.Chuong.BoQuaKhiTatChuong);
+    }
+
+    [Fact]
     public async Task NgheThua_KhongPhatThayDoiThem()
     {
         var f = new Fixture();

@@ -13,6 +13,11 @@ public sealed class FakeChuongGoi : IChuongGoi
 
     public IReadOnlyList<TatChuongDaGui> DaTatChuong => [.. _tatChuong];
 
+    private readonly ConcurrentQueue<(Guid CuocGoiId, string? MaThietBi)> _boQua = new();
+
+    /// <summary>Mã thiết bị được bỏ qua ở mỗi lần tắt chuông nhiều người (thiết bị vừa nghe máy).</summary>
+    public IReadOnlyList<(Guid CuocGoiId, string? MaThietBi)> BoQuaKhiTatChuong => [.. _boQua];
+
     /// <summary>Bật lên thì mọi lần gọi ném lỗi, như FCM sập.</summary>
     public bool Hong { get; set; }
 
@@ -51,11 +56,13 @@ public sealed class FakeChuongGoi : IChuongGoi
         Guid cuocGoiId,
         string trangThai,
         string? ketQua,
+        string? boQuaMaThietBi = null,
         CancellationToken ct = default)
     {
         foreach (var nguoi in nguoiNhanIds)
         {
             await BLTatChuongAsync(nguoi, cuocGoiId, trangThai, ketQua, ct);
+            _boQua.Enqueue((cuocGoiId, boQuaMaThietBi));
         }
     }
 }

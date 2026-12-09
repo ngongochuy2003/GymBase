@@ -6,8 +6,11 @@ namespace GymBase.BLBiz.BLCuocGoi;
 /// </summary>
 public sealed record BatDauCuocGoiDto(Guid cuoc_tro_chuyen_id, Guid ma_client, string loai);
 
-/// <summary>Nghe máy. <c>thiet_bi_id</c> (nếu có) để bấm nghe lại từ cùng thiết bị không bị coi là máy khác.</summary>
-public sealed record NgheCuocGoiDto(Guid? thiet_bi_id = null);
+/// <summary>
+/// Nghe máy. <c>thiet_bi_id</c> (nếu có) để bấm nghe lại từ cùng thiết bị không bị coi là máy khác. <c>ma_thiet_bi</c> (mã đã gửi
+/// ở <c>PUT thiet-bi</c>) để tin tắt chuông "đã có máy nghe" không gửi lại cho chính máy vừa nghe (máy đó đang ở trong cuộc gọi).
+/// </summary>
+public sealed record NgheCuocGoiDto(Guid? thiet_bi_id = null, string? ma_thiet_bi = null);
 
 /// <summary>Thông tin để app kết nối phòng gọi: <c>url</c> signaling và <c>token</c> chỉ vào được đúng phòng này.</summary>
 public sealed record PhongCuocGoiDto(string url, string token, DateTime het_han_token);

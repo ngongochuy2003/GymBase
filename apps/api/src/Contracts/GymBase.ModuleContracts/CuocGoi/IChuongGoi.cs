@@ -22,12 +22,16 @@ public interface IChuongGoi
     /// </summary>
     Task BLDoChuongNhieuAsync(IReadOnlyList<ChuongGoiDen> chuongs, CancellationToken ct = default);
 
-    /// <summary>Tắt chuông của nhiều người một lúc, cùng cách làm với <see cref="BLDoChuongNhieuAsync"/>.</summary>
+    /// <summary>
+    /// Tắt chuông của nhiều người một lúc, cùng cách làm với <see cref="BLDoChuongNhieuAsync"/>. <paramref name="boQuaMaThietBi"/> là
+    /// mã thiết bị vừa nghe máy: thiết bị đó không nhận tin (nó đang ở trong cuộc gọi, tin tắt chuông sẽ cắt cuộc gọi của chính nó).
+    /// </summary>
     Task BLTatChuongNhieuAsync(
         IReadOnlyCollection<Guid> nguoiNhanIds,
         Guid cuocGoiId,
         string trangThai,
         string? ketQua,
+        string? boQuaMaThietBi = null,
         CancellationToken ct = default);
 }
 
