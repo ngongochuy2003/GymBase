@@ -36,8 +36,11 @@ public sealed class NhanTinServiceTests
         }
     }
 
-    /// <summary>Giả lập khóa dòng hội thoại: các transaction chạy lần lượt như SELECT ... FOR UPDATE.</summary>
-    private sealed class TuanTuGiaoDich : IGiaoDich
+    /// <summary>
+    /// Giả lập transaction MySQL: chạy lần lượt như khóa dòng SELECT ... FOR UPDATE, và khi hành động ném lỗi
+    /// thì khôi phục các bảng đã chụp (rollback), như DB thật.
+    /// </summary>
+    private sealed class TuanTuGiaoDich(Func<Action> chup) : IGiaoDich
     {
         private readonly SemaphoreSlim _khoa = new(1, 1);
 
@@ -47,10 +50,16 @@ public sealed class NhanTinServiceTests
         public async Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> hanhDong, CancellationToken cancellationToken = default)
         {
             await _khoa.WaitAsync(cancellationToken);
+            var khoiPhuc = chup();
             try
             {
                 await Task.Yield();
                 return await hanhDong(cancellationToken);
+            }
+            catch
+            {
+                khoiPhuc();
+                throw;
             }
             finally
             {
@@ -75,7 +84,7 @@ public sealed class NhanTinServiceTests
         public InMemoryCuocTroChuyenRepository HoiThoaiRepo { get; }
         public NhanTinService Service { get; }
 
-        public Fixture(IGiaoDich? giaoDich = null)
+        public Fixture(bool giaLapGiaoDichThat = false)
         {
             HoiThoaiRepo = new InMemoryCuocTroChuyenRepository(HoiThoaiStore, ThanhVienStore);
             TinNhanRepo = new InMemoryTinNhanRepository(TinNhanStore, ThanhVienStore);
@@ -86,7 +95,14 @@ public sealed class NhanTinServiceTests
                 new InMemoryChanTaiKhoanRepository(ChanStore),
                 new InMemoryHoSoNguoiDungRepository(HoSoStore, ChiSoStore),
                 ThongBao,
-                giaoDich ?? new NoOpGiaoDich(),
+                giaLapGiaoDichThat
+                    ? new TuanTuGiaoDich(() =>
+                    {
+                        var khoiPhucHoiThoai = HoiThoaiStore.Chup();
+                        var khoiPhucTin = TinNhanStore.Chup();
+                        return () => { khoiPhucHoiThoai(); khoiPhucTin(); };
+                    })
+                    : new NoOpGiaoDich(),
                 CurrentUser,
                 Time,
                 new GuiTinNhanValidator());
@@ -268,9 +284,9 @@ public sealed class NhanTinServiceTests
         Assert.Equal(5, trang1.Concat(trang2).Concat(trang3).Select(d => d.id).Distinct().Count());
     }
 
-    private static async Task<(Fixture F, Guid A, Guid B, Guid HoiThoaiId)> TaoHoiThoaiBanBeAsync(IGiaoDich? giaoDich = null)
+    private static async Task<(Fixture F, Guid A, Guid B, Guid HoiThoaiId)> TaoHoiThoaiBanBeAsync(bool giaLapGiaoDichThat = false)
     {
-        var f = new Fixture(giaoDich);
+        var f = new Fixture(giaLapGiaoDichThat);
         var a = f.SeedHoSo("Nguyen A");
         var b = f.SeedHoSo("Tran B");
         f.SeedBanBe(a, b);
@@ -326,7 +342,7 @@ public sealed class NhanTinServiceTests
     [Fact]
     public async Task GuiTin_DongThoiCungMa_ChiMotTin()
     {
-        var (f, _, _, hoiThoaiId) = await TaoHoiThoaiBanBeAsync(new TuanTuGiaoDich());
+        var (f, _, _, hoiThoaiId) = await TaoHoiThoaiBanBeAsync(giaLapGiaoDichThat: true);
         var ma = Guid.CreateVersion7();
 
         var ketQua = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => GuiAsync(f, hoiThoaiId, "Trùng", ma)));
@@ -339,7 +355,7 @@ public sealed class NhanTinServiceTests
     [Fact]
     public async Task GuiTin_DongThoiMaKhacNhau_SoLienTucKhongTrung()
     {
-        var (f, _, _, hoiThoaiId) = await TaoHoiThoaiBanBeAsync(new TuanTuGiaoDich());
+        var (f, _, _, hoiThoaiId) = await TaoHoiThoaiBanBeAsync(giaLapGiaoDichThat: true);
 
         var ketQua = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => GuiAsync(f, hoiThoaiId, $"Tin {i}")));
 
