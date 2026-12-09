@@ -1,6 +1,6 @@
 # Nhắn tin và gọi điện trong GymBase
 
-> **Ngày viết:** 08/12/2026 · **Cập nhật:** 09/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); chưa làm cuộc gọi · **Đối chiếu code:** ffe701c
+> **Ngày viết:** 08/12/2026 · **Cập nhật:** 10/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); Gọi 1-1 phần backend (#73: bắt đầu, nghe, từ chối, hủy, kết thúc, cuộc gọi nhỡ, báo bận, giới hạn gọi; xem mục 2.10); chưa làm webhook LiveKit, chuông (sự kiện và push), app gọi, gọi nhóm · **Đối chiếu code:** 7b09ef8
 
 Tài liệu trả lời hai câu hỏi: **người dùng làm được gì** (phần 1) và **hệ thống chạy ra sao** (phần 2).
 Đọc phần 1 không cần biết lập trình.
@@ -176,7 +176,7 @@ Lưu lượng tháng, giả định mỗi ngày tương đương 2 giờ ở k�
 | 1 | Worker push gửi **tuần tự** từng dòng, từng thiết bị (`ThongBaoDayService`, lô 50) | Giả định mỗi lần gọi FCM 100–200 ms thì được 5–10/giây, **cần ~58** | Gửi song song 20–50 luồng (~100–500/giây); tách lượt xử lý chat khỏi nhắc lịch để chat dồn không làm trễ nhắc |
 | 2 | Danh sách hội thoại truy vấn khoảng 5 lần **cho mỗi** hội thoại | 20 hội thoại ≈ 100 truy vấn một lần mở | Gom thành vài truy vấn, phân trang |
 | 3 | API khởi động lại, mọi máy kết nối lại cùng lúc | 800 máy × 100 truy vấn = 80.000 truy vấn | Kết nối lại lùi ngẫu nhiên 0–30 giây (~27 máy/giây), và sửa điểm 2 |
-| 4 | Chỉ có rate limit cho đăng nhập | Một tài khoản có thể spam nhóm 50 người | Giới hạn gửi tin và bắt đầu gọi theo tài khoản (đề xuất 30 tin/phút, 5 cuộc gọi/phút). **Đã làm phần giới hạn tin** (30 tin/60 giây, cấu hình `NhanTin`, vượt thì 429 `MESSAGE_RATE_LIMITED` kèm `Retry-After`); chưa làm giới hạn gọi. Đây là giới hạn mềm: đếm rồi mới chèn, không nguyên tử, nên request đồng thời có thể vượt một chút |
+| 4 | Chỉ có rate limit cho đăng nhập | Một tài khoản có thể spam nhóm 50 người | Giới hạn gửi tin và bắt đầu gọi theo tài khoản (đề xuất 30 tin/phút, 5 cuộc gọi/phút). **Đã làm phần giới hạn tin** (30 tin/60 giây, cấu hình `NhanTin`, vượt thì 429 `MESSAGE_RATE_LIMITED` kèm `Retry-After`); **giới hạn gọi đã làm** (5 cuộc/60 giây, cấu hình `CuocGoi`, vượt thì 429 `CALL_RATE_LIMITED`). Đây là giới hạn mềm: đếm rồi mới chèn, không nguyên tử, nên request đồng thời có thể vượt một chút |
 
 Số 16 tin/giây rất nhỏ với MySQL và SignalR. **Thứ quyết định chi phí và giới hạn là push và băng thông video.**
 
@@ -326,18 +326,18 @@ erDiagram
 | Bảng | Cột thêm hoặc bảng mới |
 | --- | --- |
 | `cuoc_tro_chuyen` | `lo_trinh_id` NULL unique (**đã làm**); `thu_tu_cuoi` bigint |
-| `tin_nhan` | `thu_tu` (vị trí, không đổi); `thu_tu_thay_doi` (số của lần đổi cuối); `cuoc_goi_id`; loại thêm `cuoc_goi` |
+| `tin_nhan` | `thu_tu` (vị trí, không đổi); `thu_tu_thay_doi` (số của lần đổi cuối); `cuoc_goi_id` (**đã làm**, unique); loại thêm `cuoc_goi` (**đã làm**) |
 | `thanh_vien_cuoc_tro_chuyen` | `thu_tu_vao` (**đã làm**); `tat_thong_bao` (lưu ở cột `tat_chuong`); dùng `ngay_roi`, `ngay_doc_den` |
-| `cuoc_goi` | `Id`, `cuoc_tro_chuyen_id`, `nguoi_goi_id`, `ma_client`, `loai` (thoai, video), `trang_thai` (do_chuong, dang_goi, ket_thuc), `ket_qua` (hoan_thanh, nho, tu_choi, huy, ban, loi), `ngay_tao`, `ngay_bat_dau`, `ngay_ket_thuc` |
-| `cuoc_goi_thanh_vien` | `cuoc_goi_id`, `tai_khoan_id`, `trang_thai` (dang_do_chuong, da_vao, tu_choi, da_roi, nho), `thiet_bi_id`, `ngay_vao`, `ngay_roi`, `mat_ket_noi_luc` |
+| `cuoc_goi` (**đã làm**) | `Id`, `cuoc_tro_chuyen_id`, `nguoi_goi_id`, `ma_client`, `loai` (thoai, video), `trang_thai` (do_chuong, dang_goi, ket_thuc), `ket_qua` (hoan_thanh, nho, tu_choi, huy, ban, loi), `ngay_tao`, `ngay_het_han` (hạn đổ chuông, thêm so với thiết kế đầu), `ngay_bat_dau`, `ngay_ket_thuc` |
+| `cuoc_goi_thanh_vien` (**đã làm**) | `cuoc_goi_id`, `tai_khoan_id`, `trang_thai` (dang_do_chuong, da_vao, tu_choi, da_roi, nho), `thiet_bi_id`, `ngay_vao`, `ngay_roi`, `mat_ket_noi_luc` |
 
 | Index, ràng buộc | Mục đích |
 | --- | --- |
 | unique `tin_nhan(cuoc_tro_chuyen_id, thu_tu)` | Phân trang, không trùng số |
 | `tin_nhan(cuoc_tro_chuyen_id, thu_tu_thay_doi)` | Tải bù |
 | unique `tin_nhan(nguoi_gui_id, ma_tin_nhan_client)` (đã có) | Chống gửi trùng |
-| cột sinh = `cuoc_tro_chuyen_id` khi chưa kết thúc, unique | Một cuộc gọi sống mỗi hội thoại |
-| cột sinh = `tai_khoan_id` khi `da_vao`, unique | Một người chỉ ở một cuộc gọi (báo bận không bị đua) |
+| cột sinh `cuoc_tro_chuyen_song` = `cuoc_tro_chuyen_id` khi chưa kết thúc, unique (**đã làm**) | Một cuộc gọi sống mỗi hội thoại |
+| cột sinh `tai_khoan_dang_noi` = `tai_khoan_id` khi `da_vao`, unique (**đã làm**) | Một người chỉ ở một cuộc gọi (báo bận không bị đua) |
 
 Migration dữ liệu cũ: đánh `thu_tu` theo `(ngay_gui, Id)`, đặt `thu_tu_cuoi`, `thu_tu_vao = 0`.
 
@@ -415,9 +415,9 @@ App gọi khi mở hội thoại, kết nối lại, quay lại foreground, th�
 | `POST tin-nhan/{id}/thu-hoi` | Thu hồi | đã làm |
 | `POST tin-nhan/hoi-thoai/{id}/da-doc` | Đã xem | sửa |
 | `POST tin-nhan/hoi-thoai/{id}/tat-thong-bao`, `bat-thong-bao` | Chuông (lưu ở `thanh_vien_cuoc_tro_chuyen.tat_chuong`, trả `tat_thong_bao` trong hội thoại) | đã làm |
-| `POST cuoc-goi` | Bắt đầu (hoặc vào cuộc nhóm đang có) | mới |
-| `POST cuoc-goi/{id}/nghe`, `tu-choi`, `tham-gia`, `ket-thuc` | Điều khiển | mới |
-| `GET cuoc-goi/{id}` | Trạng thái, dùng khi mở từ push | mới |
+| `POST cuoc-goi` | Bắt đầu (hoặc vào cuộc nhóm đang có) | 1-1 đã làm (#73): `{cuoc_tro_chuyen_id, ma_client, loai}` |
+| `POST cuoc-goi/{id}/nghe`, `tu-choi`, `tham-gia`, `ket-thuc` | Điều khiển | `nghe`, `tu-choi`, `ket-thuc` đã làm (1-1); `tham-gia` chưa (gọi nhóm) |
+| `GET cuoc-goi/{id}` | Trạng thái, dùng khi mở từ push | đã làm (không cấp token) |
 | `POST /webhooks/livekit` | Webhook, xác thực chữ ký, không đi qua JWT người dùng | mới |
 
 ## 2.10. Cuộc gọi
@@ -460,6 +460,17 @@ sequenceDiagram
     S->>L: xóa phòng
     S->>S: ket_qua, thời lượng, tin_nhan loại cuoc_goi
 ```
+
+### Đã làm cho gọi 1-1 (backend, #73)
+
+- `CuocGoiService` (`BLCuocGoi`) giữ máy trạng thái; mỗi chuyển trạng thái là một câu UPDATE có điều kiện (`DLChuyenDangGoiAsync`, `DLKetThucAsync`) và khóa dòng hội thoại trước, cùng khóa với việc gửi tin. Hai máy cùng bấm nghe thì máy thua nhận `409 CALL_STATE_CONFLICT`; nghe khi đang ở cuộc gọi khác thì `409 CALL_BUSY` và cuộc gọi vẫn đổ chuông.
+- Gọi được khi là chat 1-1 đã chấp nhận (không phải tin chờ) và không ai chặn ai (`422 CALL_NOT_ALLOWED`, `403 USER_BLOCKED`). `ma_client` chống tạo trùng khi bấm gọi lại.
+- Người nhận đang ở hoặc đang được đổ chuông ở cuộc khác: tạo cuộc đã kết thúc `ban`, không có phòng, có dòng "Máy bận" trong khung chat. Người nhận đang gọi mình (đổ chuông) thì cuộc của mình gộp vào cuộc đó và vào phòng luôn.
+- `CuocGoiWorker` (chu kỳ 5 giây) gọi `BLXuLyQuaHanAsync`: quá `ngay_het_han` (30 giây) mà chưa ai nghe thì thành `nho`; nghe sau hạn dù worker chưa chạy cũng bị từ chối.
+- Kết thúc ghi một dòng `tin_nhan` loại `cuoc_goi` (`TinNhanCuocGoiService` trong `BLNhanTin`, cùng transaction), ví dụ "Cuộc gọi video 5 phút", "Cuộc gọi nhỡ", "Máy bận"; sau COMMIT phát `TinNhanMoi` cho hai người và đóng phòng. Dòng cuộc gọi không thu hồi được. Các trường enum của `CuocGoiDto` là chuỗi snake_case.
+- Giới hạn bắt đầu gọi: 5 cuộc trong 60 giây theo tài khoản (`CuocGoi:GioiHanGoiMoiCuaSo`, `CuaSoGiay`), vượt thì `429 CALL_RATE_LIMITED`.
+- Phòng gọi nằm sau `IPhongGoi` (`GymBase.ModuleContracts`), test dùng `FakePhongGoi`. Hiện thực `LiveKitPhongGoi` ký token JWT HS256 tại chỗ (chỉ `roomJoin` đúng một phòng, hạn `CuocGoi:HanTokenGiay` = 300 giây) và gọi `DeleteRoom` khi kết thúc; chưa cấu hình mục `LiveKit` thì dùng `PhongGoiTam` (token rỗng). Chưa thử với LiveKit thật (#64): `TODO(CALL)`.
+- **Chưa làm:** sự kiện `CuocGoiDen`, `CuocGoiThayDoi` và push chuông (#75), webhook LiveKit, mất kết nối quá 30 giây và đối chiếu phòng (#74), gọi nhóm (#79).
 
 ### Token và phòng
 
