@@ -85,4 +85,65 @@ public sealed class CuocGoiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await _app.GetTestClient().GetAsync($"{CuocGoi}/{id}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Client(_b).GetAsync($"{CuocGoi}/{id}")).StatusCode);
     }
+
+    private static string B64(byte[] d) => Convert.ToBase64String(d).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    /// <summary>Request webhook như LiveKit gửi: thân JSON, header Authorization là JWT HS256 mang băm sha256 của thân.</summary>
+    private static HttpRequestMessage Webhook(string loai, Guid phong, Guid? tk = null, string bimat = TestApp.WebhookApiSecret)
+    {
+        var nguoi = tk is null ? string.Empty : $$""","participant":{"identity":"{{tk}}"}""";
+        var than = System.Text.Encoding.UTF8.GetBytes($$"""{"event":"{{loai}}","room":{"name":"{{phong}}"}{{nguoi}}}""");
+        var giay = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var dau = B64(System.Text.Encoding.UTF8.GetBytes("""{"alg":"HS256","typ":"JWT"}"""));
+        var payload = B64(System.Text.Encoding.UTF8.GetBytes(
+            $$"""{"iss":"{{TestApp.WebhookApiKey}}","nbf":{{giay - 5}},"exp":{{giay + 300}},"sha256":"{{Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(than))}}"}"""));
+        var ky = System.Security.Cryptography.HMACSHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(bimat), System.Text.Encoding.ASCII.GetBytes($"{dau}.{payload}"));
+        var request = new HttpRequestMessage(HttpMethod.Post, "/webhooks/livekit") { Content = new ByteArrayContent(than) };
+        request.Headers.TryAddWithoutValidation("Authorization", $"{dau}.{payload}.{B64(ky)}");
+        return request;
+    }
+
+    [Fact]
+    public async Task Webhook_ChuKySaiBi401VaRoomFinishedKetThucCuocGoi()
+    {
+        var hoiThoai = await DungChatAsync();
+        var batDau = await (await Client(_a).PostAsJsonAsync(
+                CuocGoi, new { cuoc_tro_chuyen_id = hoiThoai, ma_client = Guid.CreateVersion7(), loai = "thoai" }))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var id = batDau.GetProperty("id").GetGuid();
+        await Client(_b).PostAsJsonAsync($"{CuocGoi}/{id}/nghe", new { });
+        var khach = _app.GetTestClient();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await khach.PostAsync("/webhooks/livekit", new StringContent("{}"))).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await khach.SendAsync(Webhook("room_finished", id, bimat: "bi-mat-khac-bi-mat-khac-bi-mat-ba"))).StatusCode);
+        Assert.Equal("dang_goi", (await Client(_a).GetFromJsonAsync<JsonElement>($"{CuocGoi}/{id}")).GetProperty("trang_thai").GetString());
+
+        Assert.Equal(HttpStatusCode.OK, (await khach.SendAsync(Webhook("room_finished", id))).StatusCode);
+        // Gửi trùng vẫn 200 và không đổi gì.
+        Assert.Equal(HttpStatusCode.OK, (await khach.SendAsync(Webhook("room_finished", id))).StatusCode);
+        var xong = await Client(_a).GetFromJsonAsync<JsonElement>($"{CuocGoi}/{id}");
+        Assert.Equal("ket_thuc", xong.GetProperty("trang_thai").GetString());
+        Assert.Equal("hoan_thanh", xong.GetProperty("ket_qua").GetString());
+    }
+
+    [Fact]
+    public async Task Chan_TrongLucDangGoiThiCuocGoiKetThucVaNguoiBiChanBiDuoi()
+    {
+        var hoiThoai = await DungChatAsync();
+        var batDau = await (await Client(_a).PostAsJsonAsync(
+                CuocGoi, new { cuoc_tro_chuyen_id = hoiThoai, ma_client = Guid.CreateVersion7(), loai = "video" }))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var id = batDau.GetProperty("id").GetGuid();
+        await Client(_b).PostAsJsonAsync($"{CuocGoi}/{id}/nghe", new { });
+
+        var chan = await Client(_a).PostAsync($"/api/v1/mob/ket-noi/chan/{_b}", null);
+        Assert.True(chan.IsSuccessStatusCode, await chan.Content.ReadAsStringAsync());
+
+        var xong = await Client(_b).GetFromJsonAsync<JsonElement>($"{CuocGoi}/{id}");
+        Assert.Equal("ket_thuc", xong.GetProperty("trang_thai").GetString());
+        Assert.Contains((id, _b), _app.Services.GetRequiredService<FakePhongGoi>().DaDuoi);
+    }
 }

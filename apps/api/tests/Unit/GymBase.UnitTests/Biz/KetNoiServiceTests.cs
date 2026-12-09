@@ -53,6 +53,8 @@ public sealed class KetNoiServiceTests
         public FakeThongBaoTao ThongBao { get; } = new();
         public KetNoiService Service { get; }
 
+        public GhiNhanCuocGoiChan CuocGoiChan { get; } = new();
+
         public Fixture()
         {
             Service = new KetNoiService(
@@ -63,6 +65,7 @@ public sealed class KetNoiServiceTests
                 new InMemoryCuocTroChuyenRepository(new InMemoryStore<cuoc_tro_chuyen>(), new InMemoryThanhVienHoiThoaiStore()),
                 new InMemoryHoSoNguoiDungRepository(HoSoStore, ChiSoStore),
                 ThongBao,
+                CuocGoiChan,
                 new NoOpGiaoDich(),
                 CurrentUser,
                 Time);
@@ -195,6 +198,7 @@ public sealed class KetNoiServiceTests
         Assert.False(sauChan.duoc_theo_doi);
         Assert.True(sauChan.da_chan);
         Assert.Equal(1, f.LoTrinhTvRepo.SoLanChamDut);
+        Assert.Equal([(a, b)], f.CuocGoiChan.DaGoi);
 
         f.CurrentUser.UserId = b;
         await Assert.ThrowsAsync<ForbiddenException>(() => f.Service.BLGuiLoiMoiKetBanAsync(a, CancellationToken.None));

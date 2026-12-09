@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using GymBase.API.Webhooks;
 using GymBase.API.Realtime;
 using GymBase.Base.Auth;
 using GymBase.Base.Crud;
@@ -56,6 +57,9 @@ namespace GymBase.IntegrationTests
 
         /// <summary>Khóa ký chỉ dùng trong test (Base64 của 32 byte).</summary>
         public const string SigningKey = "dGVzdC1vbmx5LXNpZ25pbmcta2V5LTMyLWJ5dGVzLWxvbmc=";
+
+        public const string WebhookApiKey = "khoa-api-test";
+        public const string WebhookApiSecret = "bi-mat-bi-mat-bi-mat-bi-mat-32";
 
         public static async Task<WebApplication> StartAsync()
         {
@@ -115,6 +119,12 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<ITinNhanRepository, InMemoryTinNhanRepository>();
             builder.Services.AddSingleton<InMemoryCuocGoiThanhVienStore>();
             builder.Services.AddScoped<ICuocGoiRepository, InMemoryCuocGoiRepository>();
+            builder.Services.Configure<GymBase.BLBiz.BLCuocGoi.LiveKitOptions>(o =>
+            {
+                o.Url = "wss://fake.livekit.test";
+                o.ApiKey = WebhookApiKey;
+                o.ApiSecret = WebhookApiSecret;
+            });
             builder.Services.AddSingleton<FakePhongGoi>();
             builder.Services.AddSingleton<GymBase.ModuleContracts.CuocGoi.IPhongGoi>(sp => sp.GetRequiredService<FakePhongGoi>());
             builder.Services.AddScoped<IThongBaoRepository, InMemoryThongBaoRepository>();
@@ -137,6 +147,7 @@ namespace GymBase.IntegrationTests
             var app = builder.Build();
             app.UseAppApi();
             app.MapAppRealtime();
+            app.MapLiveKitWebhook();
             await app.StartAsync();
             return app;
         }

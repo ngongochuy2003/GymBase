@@ -84,6 +84,50 @@ public sealed class InMemoryCuocGoiThanhVienStore
         }
     }
 
+    public bool DatMatKetNoi(Guid cuocGoiId, Guid taiKhoanId, DateTime luc)
+    {
+        lock (Khoa)
+        {
+            var dong = _rows.FirstOrDefault(r => r.cuoc_goi_id == cuocGoiId && r.tai_khoan_id == taiKhoanId
+                && r.trang_thai == TrangThaiThanhVienCuocGoi.da_vao && r.mat_ket_noi_luc is null);
+            if (dong is null)
+            {
+                return false;
+            }
+
+            dong.mat_ket_noi_luc = luc;
+            return true;
+        }
+    }
+
+    public bool XoaMatKetNoi(Guid cuocGoiId, Guid taiKhoanId)
+    {
+        lock (Khoa)
+        {
+            var dong = _rows.FirstOrDefault(r => r.cuoc_goi_id == cuocGoiId && r.tai_khoan_id == taiKhoanId
+                && r.mat_ket_noi_luc is not null);
+            if (dong is null)
+            {
+                return false;
+            }
+
+            dong.mat_ket_noi_luc = null;
+            return true;
+        }
+    }
+
+    public IReadOnlyList<cuoc_goi_thanh_vien> GetDaVaoMatKetNoi()
+    {
+        lock (Khoa)
+        {
+            return _rows
+                .Where(r => r.trang_thai == TrangThaiThanhVienCuocGoi.da_vao && r.mat_ket_noi_luc is not null)
+                .OrderBy(r => r.mat_ket_noi_luc)
+                .Select(Sao)
+                .ToList();
+        }
+    }
+
     private static cuoc_goi_thanh_vien Sao(cuoc_goi_thanh_vien r) => new()
     {
         cuoc_goi_id = r.cuoc_goi_id,
@@ -209,4 +253,33 @@ public sealed class InMemoryCuocGoiRepository(
         thanhVienStore.KetThuc(cuocGoiId, trangThaiNguoiChuaVao, now);
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<cuoc_goi>> DLGetDangGoiAsync(int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<cuoc_goi>>(Store.All()
+            .Where(c => c.trang_thai == TrangThaiCuocGoi.dang_goi)
+            .OrderBy(c => c.ngay_bat_dau)
+            .Take(limit)
+            .ToList());
+
+    public Task<cuoc_goi?> DLFindSongGiuaAsync(Guid taiKhoanA, Guid taiKhoanB, CancellationToken cancellationToken) =>
+        Task.FromResult(Store.All().FirstOrDefault(c =>
+            c.trang_thai != TrangThaiCuocGoi.ket_thuc
+            && thanhVienStore.GetByCuocGoi(c.Id).Any(tv => tv.tai_khoan_id == taiKhoanA)
+            && thanhVienStore.GetByCuocGoi(c.Id).Any(tv => tv.tai_khoan_id == taiKhoanB)));
+
+    public Task<bool> DLDatMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, DateTime luc, CancellationToken cancellationToken) =>
+        Task.FromResult(Store.Find(cuocGoiId) is { trang_thai: TrangThaiCuocGoi.dang_goi }
+            && thanhVienStore.DatMatKetNoi(cuocGoiId, taiKhoanId, luc));
+
+    public Task<bool> DLXoaMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, CancellationToken cancellationToken) =>
+        Task.FromResult(thanhVienStore.XoaMatKetNoi(cuocGoiId, taiKhoanId));
+
+    public Task<IReadOnlyList<cuoc_goi_thanh_vien>> DLGetMatKetNoiQuaHanAsync(
+        DateTime truocLuc,
+        int limit,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<cuoc_goi_thanh_vien>>(thanhVienStore.GetDaVaoMatKetNoi()
+            .Where(tv => tv.mat_ket_noi_luc <= truocLuc && Store.Find(tv.cuoc_goi_id) is { trang_thai: TrangThaiCuocGoi.dang_goi })
+            .Take(limit)
+            .ToList());
 }

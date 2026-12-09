@@ -10,10 +10,20 @@ public sealed class FakePhongGoi : IPhongGoi
 {
     private readonly ConcurrentQueue<TokenDaCap> _daCap = new();
     private readonly ConcurrentQueue<Guid> _daDong = new();
+    private readonly ConcurrentQueue<(Guid PhongId, Guid TaiKhoanId)> _daDuoi = new();
+    private readonly ConcurrentDictionary<Guid, HashSet<Guid>> _phong = new();
 
     public IReadOnlyList<TokenDaCap> DaCap => [.. _daCap];
 
     public IReadOnlyList<Guid> DaDong => [.. _daDong];
+
+    /// <summary>Người đã bị đuổi khỏi phòng.</summary>
+    public IReadOnlyList<(Guid PhongId, Guid TaiKhoanId)> DaDuoi => [.. _daDuoi];
+
+    /// <summary>Bật lên thì mọi hàm hỏi LiveKit (danh sách phòng, người trong phòng) ném lỗi, như LiveKit đã chết.</summary>
+    public bool LiveKitChet { get; set; }
+
+    public bool DoiChieuDuoc => true;
 
     public DateTimeOffset Gio { get; set; } = DateTimeOffset.UtcNow;
 
@@ -24,10 +34,48 @@ public sealed class FakePhongGoi : IPhongGoi
         return Task.FromResult(new ThongTinVaoPhong("wss://fake.livekit.test", $"fake-token:{phongId}:{taiKhoanId}", het));
     }
 
+    /// <summary>Dựng một phòng đang có sẵn ở "LiveKit" cùng những người đang ở trong đó.</summary>
+    public void DungPhong(Guid phongId, params Guid[] nguoi) => _phong[phongId] = [.. nguoi];
+
+    public void XoaPhongKhongGhi(Guid phongId) => _phong.TryRemove(phongId, out _);
+
     public Task DongPhongAsync(Guid phongId, CancellationToken ct = default)
     {
         _daDong.Enqueue(phongId);
+        _phong.TryRemove(phongId, out _);
         return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyCollection<Guid>> LayDanhSachPhongAsync(CancellationToken ct = default)
+    {
+        KiemTraSong();
+        return Task.FromResult<IReadOnlyCollection<Guid>>([.. _phong.Keys]);
+    }
+
+    public Task<IReadOnlyCollection<Guid>> LayNguoiTrongPhongAsync(Guid phongId, CancellationToken ct = default)
+    {
+        KiemTraSong();
+        return Task.FromResult<IReadOnlyCollection<Guid>>(
+            _phong.TryGetValue(phongId, out var nguoi) ? [.. nguoi] : []);
+    }
+
+    public Task DuoiKhoiPhongAsync(Guid phongId, Guid taiKhoanId, CancellationToken ct = default)
+    {
+        _daDuoi.Enqueue((phongId, taiKhoanId));
+        if (_phong.TryGetValue(phongId, out var nguoi))
+        {
+            nguoi.Remove(taiKhoanId);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void KiemTraSong()
+    {
+        if (LiveKitChet)
+        {
+            throw new HttpRequestException("LiveKit không trả lời.");
+        }
     }
 }
 
