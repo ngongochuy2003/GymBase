@@ -391,28 +391,26 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
               />
             </Pressable>
           ) : null}
-          <>
-            <Pressable
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Gọi thoại"
-              disabled={!choPhepGoi}
-              onPress={() => goi('thoai')}
-              className={`h-9 w-9 items-center justify-center rounded-full ${choPhepGoi ? '' : 'opacity-40'}`}
-            >
-              <Ionicons name="call-outline" size={20} color={colors.text} />
-            </Pressable>
-            <Pressable
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Gọi video"
-              disabled={!choPhepGoi}
-              onPress={() => goi('video')}
-              className={`h-9 w-9 items-center justify-center rounded-full ${choPhepGoi ? '' : 'opacity-40'}`}
-            >
-              <Ionicons name="videocam-outline" size={21} color={colors.text} />
-            </Pressable>
-          </>
+          <Pressable
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Gọi thoại"
+            disabled={!choPhepGoi}
+            onPress={() => goi('thoai')}
+            className={`h-9 w-9 items-center justify-center rounded-full ${choPhepGoi ? '' : 'opacity-40'}`}
+          >
+            <Ionicons name="call-outline" size={20} color={colors.text} />
+          </Pressable>
+          <Pressable
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Gọi video"
+            disabled={!choPhepGoi}
+            onPress={() => goi('video')}
+            className={`h-9 w-9 items-center justify-center rounded-full ${choPhepGoi ? '' : 'opacity-40'}`}
+          >
+            <Ionicons name="videocam-outline" size={21} color={colors.text} />
+          </Pressable>
           <Pressable
             hitSlop={8}
             accessibilityLabel={laNhom ? 'Thành viên nhóm' : 'Thông tin'}

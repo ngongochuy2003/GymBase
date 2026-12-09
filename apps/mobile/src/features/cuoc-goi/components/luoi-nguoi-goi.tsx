@@ -66,7 +66,15 @@ function useNguoiTrongPhong(
   return nguoi;
 }
 
-function O({ nguoi, lon, onPress }: { nguoi: NguoiCoHinh; lon?: boolean; onPress?: () => void }) {
+function OGoi({
+  nguoi,
+  lon,
+  onPress,
+}: {
+  nguoi: NguoiCoHinh;
+  lon?: boolean;
+  onPress?: () => void;
+}) {
   const mau = palette[useColorScheme().colorScheme === 'dark' ? 'dark' : 'light'];
   // Nạp muộn: `VideoTrack` kéo theo module WebRTC native (không có trong Jest và bản web).
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -130,12 +138,12 @@ export function LuoiNguoiGoi({
       <Text className="text-center text-xs text-muted-foreground" accessibilityLiveRegion="polite">
         {nguoi.length} người trong phòng
       </Text>
-      <O nguoi={chinh} lon onPress={() => datGhimId(undefined)} />
+      <OGoi nguoi={chinh} lon onPress={() => datGhimId(undefined)} />
       {phu.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} className="max-h-28 grow-0">
           <View className="flex-row gap-2">
             {phu.map((n) => (
-              <O key={n.id} nguoi={n} onPress={() => datGhimId(n.id)} />
+              <OGoi key={n.id} nguoi={n} onPress={() => datGhimId(n.id)} />
             ))}
           </View>
         </ScrollView>
