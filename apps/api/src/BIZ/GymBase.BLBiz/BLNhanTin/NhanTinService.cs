@@ -259,7 +259,14 @@ public sealed class NhanTinService(
             rows.Count > soTin);
     }
 
-    public async Task<TinNhanDto> BLGuiTinNhanAsync(GuiTinNhanDto dto, CancellationToken cancellationToken)
+    public Task<TinNhanDto> BLGuiTinNhanAsync(GuiTinNhanDto dto, CancellationToken cancellationToken) =>
+        GuiTinNhanAsync(dto, daThuLai: false, cancellationToken);
+
+    /// <param name="daThuLai">
+    /// Đã chạy lại một lần vì thua cuộc đua tạo hội thoại đôi (hai tin đầu tiên khác mã gửi cùng lúc). Lần chạy lại thấy hội thoại
+    /// vừa được tạo nên đi đường gửi vào hội thoại có sẵn.
+    /// </param>
+    private async Task<TinNhanDto> GuiTinNhanAsync(GuiTinNhanDto dto, bool daThuLai, CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
         await guiTinNhanValidator.ValidateOrThrowAsync(dto, cancellationToken);
@@ -366,6 +373,7 @@ public sealed class NhanTinService(
         var tenGui = hoSoGui?.ten_hien_thi ?? "Một người dùng";
 
         tin_nhan tinMoi;
+        var taoHoiThoaiMoi = hoiThoai is null;
         try
         {
             tinMoi = await giaoDich.ExecuteAsync(
@@ -446,6 +454,12 @@ public sealed class NhanTinService(
             var daCo = await tinNhanRepository.DLFindByClientKeyAsync(userId, dto.ma_tin_nhan_client, cancellationToken);
             if (daCo is null)
             {
+                if (taoHoiThoaiMoi && !daThuLai)
+                {
+                    // Tin khác mã của một trong hai người vừa tạo hội thoại đôi trước (unique index ma_hoi_thoai_doi): gửi vào hội thoại đó.
+                    return await GuiTinNhanAsync(dto, daThuLai: true, cancellationToken);
+                }
+
                 throw;
             }
 
