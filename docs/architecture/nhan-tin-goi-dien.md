@@ -1,6 +1,6 @@
 # Nhắn tin và gọi điện trong GymBase
 
-> **Ngày viết:** 08/12/2026 · **Cập nhật:** 10/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); Gọi 1-1 phần backend (#73: bắt đầu, nghe, từ chối, hủy, kết thúc, cuộc gọi nhỡ, báo bận, giới hạn gọi; #74: webhook LiveKit, mất kết nối, đối chiếu phòng, chặn; xem mục 2.10); chưa làm chuông (sự kiện và push), app gọi, gọi nhóm; chưa thử với LiveKit thật (#64) · **Đối chiếu code:** 7eb59a1
+> **Ngày viết:** 08/12/2026 · **Cập nhật:** 10/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); Gọi 1-1 phần backend (#73: bắt đầu, nghe, từ chối, hủy, kết thúc, cuộc gọi nhỡ, báo bận, giới hạn gọi; #74: webhook LiveKit, mất kết nối, đối chiếu phòng, chặn; xem mục 2.10); chuông cuộc gọi (#75: sự kiện và push ưu tiên cao, nhiều máy; xem mục 2.11); chưa làm app gọi, gọi nhóm; chưa thử với LiveKit thật và chưa thử chuông khi tắt app trên máy thật (#64) · **Đối chiếu code:** 1247a82
 
 Tài liệu trả lời hai câu hỏi: **người dùng làm được gì** (phần 1) và **hệ thống chạy ra sao** (phần 2).
 Đọc phần 1 không cần biết lập trình.
@@ -355,8 +355,8 @@ Migration dữ liệu cũ: đánh `thu_tu` theo `(ngay_gui, Id)`, đặt `thu_tu
 | `TinNhanThayDoi` | `id`, `cuoc_tro_chuyen_id`, `thu_tu_thay_doi` | Thay nội dung bằng "đã thu hồi" (đã làm, phát cho mọi thành viên) |
 | `DaDoc` | `cuoc_tro_chuyen_id`, `tai_khoan_id`, `ngay_doc_den` | Cập nhật "đã xem" (đã làm, phát cho người còn lại) |
 | `HoiThoaiThayDoi` | `cuoc_tro_chuyen_id`, `loai_thay_doi` | Tải lại hội thoại (đã làm cho Nhóm chat: gửi mọi người còn trong nhóm khi có người vào hoặc nhóm mới có, `loai_thay_doi` = `thanh_vien`; không gửi người đã rời) |
-| `CuocGoiDen` | `cuoc_goi_id`, người gọi, loại, hạn | Hiện màn gọi đến |
-| `CuocGoiThayDoi` | `cuoc_goi_id`, trạng thái | Tắt chuông, đóng màn |
+| `CuocGoiDen` | `cuoc_goi_id`, `cuoc_tro_chuyen_id`, `nguoi_goi_id`, `ten_nguoi_goi`, `loai`, `ngay_het_han` (**đã làm**, chỉ gửi người nhận) | Hỏi `GET cuoc-goi/{id}` rồi hiện màn gọi đến |
+| `CuocGoiThayDoi` | `cuoc_goi_id`, `trang_thai`, `ket_qua` (**đã làm**, gửi cả hai bên) | Tắt chuông, đóng màn |
 
 Sự kiện có thể trùng hoặc đảo thứ tự: app khử trùng theo `id` và chỉ áp thay đổi có số lớn hơn.
 
@@ -470,7 +470,7 @@ sequenceDiagram
 - Kết thúc ghi một dòng `tin_nhan` loại `cuoc_goi` (`TinNhanCuocGoiService` trong `BLNhanTin`, cùng transaction), ví dụ "Cuộc gọi video 5 phút", "Cuộc gọi nhỡ", "Máy bận"; sau COMMIT phát `TinNhanMoi` cho hai người và đóng phòng. Dòng cuộc gọi không thu hồi được. Các trường enum của `CuocGoiDto` là chuỗi snake_case.
 - Giới hạn bắt đầu gọi: 5 cuộc trong 60 giây theo tài khoản (`CuocGoi:GioiHanGoiMoiCuaSo`, `CuaSoGiay`), vượt thì `429 CALL_RATE_LIMITED`.
 - Phòng gọi nằm sau `IPhongGoi` (`GymBase.ModuleContracts`), test dùng `FakePhongGoi`. Hiện thực `LiveKitPhongGoi` ký token JWT HS256 tại chỗ (chỉ `roomJoin` đúng một phòng, hạn `CuocGoi:HanTokenGiay` = 300 giây) và gọi `DeleteRoom` khi kết thúc; chưa cấu hình mục `LiveKit` thì dùng `PhongGoiTam` (token rỗng). Chưa thử với LiveKit thật (#64): `TODO(CALL)`.
-- **Chưa làm:** sự kiện `CuocGoiDen`, `CuocGoiThayDoi` và push chuông (#75), gọi nhóm (#79).
+- Chuông (sự kiện và push) đã làm ở #75, xem mục 2.11. **Chưa làm:** gọi nhóm (#79).
 
 ### Đã làm cho webhook, mất kết nối, đối chiếu phòng và chặn (backend, #74)
 
@@ -517,6 +517,12 @@ Opus cho thoại; video bật simulcast để SFU gửi lớp thấp cho máy m�
 - App nhận chuông phải gọi `GET cuoc-goi/{id}` trước khi cho nghe, tránh nghe cuộc đã hủy.
 - Android: màn gọi đến cần module native, `USE_FULL_SCREEN_INTENT` (14+), `POST_NOTIFICATIONS`, foreground service loại phoneCall/microphone/camera.
 - FCM hạ ưu tiên nếu tin ưu tiên cao không dẫn tới thông báo nhìn thấy được, nên mỗi tin gọi phải hiện gì đó.
+- **Đã làm (#75):** `IChuongGoi` (`ModuleContracts/CuocGoi`) do `ChuongGoiService` (`BLThongBao`) hiện thực qua `IPushSender`. `CuocGoiService` gọi sau COMMIT, không qua `thong_bao` và worker.
+  - Bắt đầu gọi (cuộc mới đang đổ chuông, sau khi người gọi đã có phòng): phát `CuocGoiDen` và gửi FCM data ưu tiên cao (`loai_thong_bao = cuoc_goi`; data có `cuoc_goi_id`, `nguoi_goi_id`, `ten_nguoi_goi`, `loai`, `het_han` là giây Unix) tới mọi thiết bị đang hoạt động của người nhận, song song; TTL là phần còn lại của hạn đổ chuông (tối thiểu 1 giây); gộp theo `cuoc_goi:{id}`. Gọi lại cùng `ma_client` hoặc báo bận thì không đổ chuông.
+  - Nghe, từ chối, hủy, hết hạn (worker), kết thúc hệ thống (webhook, chặn, đối chiếu), cuộc cũ quá hạn bị đóng khi gọi mới, người nhận gọi ngược vào cuộc đang đổ chuông: phát `CuocGoiThayDoi` cho cả hai bên và FCM data `cuoc_goi_thay_doi` (`cuoc_goi_id`, `trang_thai`, `ket_qua`) tới mọi máy người nhận để tắt chuông kể cả máy đã tắt app. Máy vừa nghe cũng nhận tin này nên app bỏ qua khi cuộc gọi đã là của mình. Nghe trùng thiết bị hoặc thua cuộc đua (409) không phát gì.
+  - Lỗi từng thiết bị chỉ ghi log; token chết (`UNREGISTERED`) thì gỡ token. Lỗi phát không làm hỏng cuộc gọi: người nhận vẫn có `GET cuoc-goi/{id}`.
+  - Tin chỉ có `data` (không `notification`): Android `priority = HIGH` kèm `ttl`; iOS gửi dạng nền (`content-available`). iOS đổ chuông khi tắt app cần PushKit/CallKit, chưa làm (`TODO(CALL)` ở `FcmPushSender`).
+  - **Chưa thử trên máy thật** (#64): chuông khi tắt app, độ ổn định theo hãng máy. Kiểm thử dùng FCM giả (`FakePushSender`), `FakeChuongGoi` và bộ phát giả (`FakeRealtimePublisher`).
 - Thư viện màn gọi đến chưa chọn: `expo-callkit-telecom` (dựa trên Core-Telecom) hay `react-native-callkeep` (ConnectionService, tình trạng bảo trì còn tranh cãi).
 
 ## 2.12. Sự cố
