@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- DL giả lưu trong bộ nhớ, để test BL và lớp HTTP không cần MySQL. Chỉ project test được tham chiếu. -->
+  <!-- DL giả lưu trong bộ nhớ và các bản giả của hợp đồng giữa module (ModuleContracts), để test BL và lớp HTTP không cần MySQL. Chỉ project test được tham chiếu. -->
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Base\GymBase.Base\GymBase.Base.csproj" />
     <ProjectReference Include="..\..\..\src\Contracts\GymBase.ModuleContracts\GymBase.ModuleContracts.csproj" />

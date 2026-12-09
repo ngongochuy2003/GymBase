@@ -520,7 +520,7 @@ Không mã hóa đầu cuối: làm E2EE cho chat kéo theo quản lý khóa, đ
 ## 2.14. Triển khai
 
 - Thêm service `livekit` vào `deploy/production/compose.yml`, dùng host network cho dải UDP; khóa trong `.env`.
-- nginx: `location /hubs/` đã có `Upgrade`, `Connection`, `proxy_read_timeout` 1 giờ, và access log che giá trị `access_token` (`deploy/production/nginx/templates/default.conf.template`). Lưu ý `error_log` của nginx vẫn có thể ghi dòng request đầy đủ khi lỗi upstream; đừng hạ mức log xuống `info` hay `debug` trên production. Còn lại: thêm tên miền con cho signaling LiveKit.
+- nginx: `location /hubs/` đã có `Upgrade`, `Connection`, `proxy_read_timeout` 1 giờ, và access log che giá trị `access_token` (`deploy/production/nginx/templates/default.conf.template`). `error_log` của nginx ghi nguyên request kèm `access_token` khi upstream lỗi (mức `error`) và không che được, nên `location /hubs/` đặt `error_log` mức `crit` để không ghi các dòng đó; lỗi upstream của hub chỉ còn thấy qua access log (502/504) và log của API. Không đặt `error_log` của location này xuống `error`, `info` hay `debug`. **Giới hạn xác thực:** `ValidateSessionAsync` (kiểm phiên còn hiệu lực) chỉ chạy lúc kết nối hub; sau khi người dùng đăng xuất hoặc tài khoản bị khóa, kết nối đang mở vẫn nhận sự kiện cho đến khi access token hết hạn (15 phút) hoặc kết nối đứt. Còn lại: thêm tên miền con cho signaling LiveKit.
 - Cổng (kiểm lại với bản cài): 7881/TCP, 3478/UDP, 50000–60000/UDP.
 - **TURN trên 443:** UDP 443 dùng được vì nginx chỉ giữ TCP 443. TURN/TLS trên TCP 443 thì đụng nginx; phải dùng IP thứ hai hoặc chia theo SNI. Không làm thì mạng chỉ cho TCP 443 không gọi được.
 - Deploy lại API không làm đứt media; đừng khởi động lại LiveKit giờ cao điểm.

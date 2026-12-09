@@ -58,6 +58,10 @@ server {
 
     # Hub realtime: giữ kết nối WebSocket sống lâu. Heartbeat của hub là 15 giây nên 1 giờ chỉ là mức chặn kết nối treo.
     location /hubs/ {
+        # Dòng error_log khi upstream lỗi (error) ghi nguyên request kèm access_token và nginx không che được; chỉ nhận từ mức crit.
+        # Lỗi vẫn thấy qua access log (502/504) và log của API.
+        error_log /var/log/nginx/error.log crit;
+
         set $api_upstream http://api:8080;
         proxy_pass $api_upstream;
         proxy_http_version 1.1;
