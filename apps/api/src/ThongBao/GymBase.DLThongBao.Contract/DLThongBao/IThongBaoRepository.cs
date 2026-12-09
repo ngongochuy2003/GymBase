@@ -27,8 +27,8 @@ public interface IThongBaoRepository : IBaseRepository<thong_bao>
     Task<IReadOnlyList<thong_bao>> DLFindInboxAsync(
         Guid taiKhoanId, DateTime now, bool chiChuaDoc, int boQua, int soLuong, CancellationToken ct = default);
 
-    /// <summary>Hủy dòng còn <c>cho_gui</c> theo mã chống trùng (dòng đã bị worker giành thì giữ nguyên). Trả số dòng đã hủy.</summary>
-    Task<int> DLHuyChoGuiAsync(Guid taiKhoanId, string maChongTrung, CancellationToken ct = default);
+    /// <summary>Hủy dòng còn <c>cho_gui</c> của các tài khoản theo mã chống trùng (dòng đã bị worker giành thì giữ nguyên). Trả số dòng đã hủy.</summary>
+    Task<int> DLHuyChoGuiAsync(IReadOnlyCollection<Guid> taiKhoanIds, string maChongTrung, CancellationToken ct = default);
 
     Task<int> DLCountUnreadAsync(Guid taiKhoanId, DateTime now, CancellationToken ct = default);
 

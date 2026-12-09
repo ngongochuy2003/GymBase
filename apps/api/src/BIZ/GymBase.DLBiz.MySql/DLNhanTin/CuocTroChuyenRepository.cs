@@ -109,18 +109,13 @@ public sealed class CuocTroChuyenRepository(AppDbContext db)
         bool tatChuong,
         CancellationToken cancellationToken)
     {
-        // Không dùng số dòng đổi để phân biệt thành viên: đặt lại đúng giá trị cũ (idempotent) cũng là thành công.
-        var laThanhVien = await Db.Set<thanh_vien_cuoc_tro_chuyen>()
-            .AnyAsync(tv => tv.cuoc_tro_chuyen_id == cuocTroChuyenId && tv.tai_khoan_id == taiKhoanId && tv.ngay_roi == null, cancellationToken);
-        if (!laThanhVien)
-        {
-            return false;
-        }
+        var thanhVien = Db.Set<thanh_vien_cuoc_tro_chuyen>()
+            .Where(tv => tv.cuoc_tro_chuyen_id == cuocTroChuyenId && tv.tai_khoan_id == taiKhoanId && tv.ngay_roi == null);
 
-        await Db.Set<thanh_vien_cuoc_tro_chuyen>()
-            .Where(tv => tv.cuoc_tro_chuyen_id == cuocTroChuyenId && tv.tai_khoan_id == taiKhoanId)
-            .ExecuteUpdateAsync(s => s.SetProperty(tv => tv.tat_chuong, tatChuong), cancellationToken);
-        return true;
+        // Một câu UPDATE có điều kiện còn là thành viên. MySQL mặc định trả số dòng khớp (matched) nên đặt lại đúng giá trị cũ vẫn > 0;
+        // nếu connection bật UseAffectedRows thì trả số dòng đổi, và 0 chưa chắc là người ngoài, nên kiểm tra thêm khi gặp 0.
+        var soDong = await thanhVien.ExecuteUpdateAsync(s => s.SetProperty(tv => tv.tat_chuong, tatChuong), cancellationToken);
+        return soDong > 0 || await thanhVien.AnyAsync(cancellationToken);
     }
 
     public async Task<bool> DLCapNhatNgayDocDenAsync(

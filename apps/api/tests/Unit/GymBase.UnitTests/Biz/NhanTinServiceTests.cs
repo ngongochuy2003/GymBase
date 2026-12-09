@@ -35,11 +35,13 @@ public sealed class NhanTinServiceTests
         public List<TaoThongBaoRequest> Requests { get; } = [];
         public List<(Guid TaiKhoanId, string Ma)> DaHuy { get; } = [];
         public bool NemLoi { get; set; }
+        public int LanGoiHuy { get; private set; }
 
-        public Task<int> BLHuyChoGuiAsync(Guid taiKhoanId, string maChongTrung, CancellationToken ct = default)
+        public Task<int> BLHuyChoGuiAsync(IReadOnlyCollection<Guid> taiKhoanIds, string maChongTrung, CancellationToken ct = default)
         {
-            DaHuy.Add((taiKhoanId, maChongTrung));
-            return Task.FromResult(1);
+            LanGoiHuy++;
+            DaHuy.AddRange(taiKhoanIds.Select(id => (id, maChongTrung)));
+            return Task.FromResult(taiKhoanIds.Count);
         }
 
         public Task<Guid> BLTaoAsync(TaoThongBaoRequest request, CancellationToken ct = default)
@@ -824,6 +826,35 @@ public sealed class NhanTinServiceTests
         var huy = Assert.Single(f.ThongBao.DaHuy);
         Assert.Equal(b, huy.TaiKhoanId);
         Assert.Equal($"tin_nhan:{tin.id}", huy.Ma);
+    }
+
+    [Fact]
+    public async Task GuiTin_NguoiNhanDaRoi_KhongGhiDongPush()
+    {
+        var (f, a, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        f.ThongBao.Requests.Clear();
+        f.CurrentUser.UserId = a;
+        // Người nhận rời giữa lúc đang gửi (sau khi kiểm tra, trước khi ghi push).
+        f.FileLienKet.KhiGan = () => f.ThanhVienStore.Find(hoiThoaiId, b)!.ngay_roi = f.Time.GetUtcNow().UtcDateTime;
+
+        await f.Service.BLGuiTinNhanAsync(
+            new GuiTinNhanDto(hoiThoaiId, null, Guid.CreateVersion7(), "Gửi cho người đã rời", Guid.CreateVersion7()), CancellationToken.None);
+
+        Assert.Empty(f.ThongBao.Requests);
+    }
+
+    [Fact]
+    public async Task ThuHoi_HuyMotLanChoThanhVienConLai_BoNguoiThuHoiVaNguoiDaRoi()
+    {
+        var (f, a, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        var tin = await GuiAsync(f, hoiThoaiId, "Tin 2");
+        f.ThanhVienStore.Find(hoiThoaiId, b)!.ngay_roi = f.Time.GetUtcNow().UtcDateTime;
+
+        await f.Service.BLThuHoiTinNhanAsync(tin.id, CancellationToken.None);
+
+        Assert.Equal(1, f.ThongBao.LanGoiHuy);
+        Assert.Empty(f.ThongBao.DaHuy);
+        Assert.DoesNotContain(f.ThongBao.DaHuy, h => h.TaiKhoanId == a);
     }
 
     [Fact]

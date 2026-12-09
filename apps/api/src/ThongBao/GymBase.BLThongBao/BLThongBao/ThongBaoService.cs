@@ -31,6 +31,13 @@ public sealed class ThongBaoService(
             return daCo.Id;
         }
 
+        var kenh = await ChonKenhAsync(request.TaiKhoanId, loai, ct);
+        if (loai == LoaiThongBao.tin_nhan && kenh == KenhThongBao.chi_hop_thu)
+        {
+            // Hộp thư ẩn loại tin_nhan và worker không gửi dòng chi_hop_thu: ghi ra chỉ thành dòng mồ côi.
+            return Guid.Empty;
+        }
+
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var dong = new thong_bao
         {
@@ -42,7 +49,7 @@ public sealed class ThongBaoService(
             doi_tuong_id = request.DoiTuongId,
             thoi_diem_du_kien = request.ThoiDiemDuKien ?? now,
             trang_thai_gui = TrangThaiGui.cho_gui,
-            kenh = await ChonKenhAsync(request.TaiKhoanId, loai, ct),
+            kenh = kenh,
             ma_chong_trung = request.MaChongTrung,
             ngay_tao = now,
         };
@@ -61,8 +68,8 @@ public sealed class ThongBaoService(
         return dong.Id;
     }
 
-    public Task<int> BLHuyChoGuiAsync(Guid taiKhoanId, string maChongTrung, CancellationToken ct = default) =>
-        thongBaos.DLHuyChoGuiAsync(taiKhoanId, maChongTrung, ct);
+    public Task<int> BLHuyChoGuiAsync(IReadOnlyCollection<Guid> taiKhoanIds, string maChongTrung, CancellationToken ct = default) =>
+        taiKhoanIds.Count == 0 ? Task.FromResult(0) : thongBaos.DLHuyChoGuiAsync(taiKhoanIds, maChongTrung, ct);
 
     /// <summary>
     /// Hộp thư của người dùng, mới nhất trước, chỉ gồm dòng đã tới giờ. Phân trang theo <paramref name="boQua"/>; app bỏ trùng theo Id

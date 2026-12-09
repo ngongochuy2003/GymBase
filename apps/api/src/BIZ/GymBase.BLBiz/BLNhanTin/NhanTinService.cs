@@ -451,7 +451,7 @@ public sealed class NhanTinService(
 
     /// <summary>
     /// Ghi dòng push cho người nhận (ADR-6): tên người gửi làm tiêu đề, nội dung cắt ngắn làm thân; tin chờ chưa được chấp nhận
-    /// thì không lộ nội dung; người nhận đã tắt chuông hội thoại thì không ghi dòng nào.
+    /// thì không lộ nội dung; người nhận đã tắt chuông hoặc đã rời hội thoại thì không ghi dòng nào.
     /// </summary>
     private async Task TaoPushTinNhanAsync(
         tin_nhan tin,
@@ -461,7 +461,8 @@ public sealed class NhanTinService(
         CancellationToken ct)
     {
         var nguoiNhan = await cuocTroChuyenRepository.DLFindThanhVienAsync(hoiThoai.Id, nguoiNhanId, ct);
-        if (nguoiNhan is { tat_chuong: true })
+        // Null: đã rời hội thoại (hoặc không còn là thành viên), không có ai để báo.
+        if (nguoiNhan is null or { tat_chuong: true })
         {
             return;
         }
@@ -645,10 +646,11 @@ public sealed class NhanTinService(
 
                     // Hủy push chưa gửi cùng transaction; push worker đã giành hoặc đã gửi thì không gỡ được (ADR-6).
                     var thanhViens = await cuocTroChuyenRepository.DLGetThanhVienAsync(hienTai.cuoc_tro_chuyen_id, ct);
-                    foreach (var tv in thanhViens.Where(tv => tv.tai_khoan_id != userId))
-                    {
-                        await thongBaoTao.BLHuyChoGuiAsync(tv.tai_khoan_id, MaChongTrungPush(tinNhanId), ct);
-                    }
+                    var nguoiNhans = thanhViens
+                        .Where(tv => tv.tai_khoan_id != userId && tv.ngay_roi == null)
+                        .Select(tv => tv.tai_khoan_id)
+                        .ToList();
+                    await thongBaoTao.BLHuyChoGuiAsync(nguoiNhans, MaChongTrungPush(tinNhanId), ct);
 
                     return hienTai;
                 },

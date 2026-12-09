@@ -8,16 +8,17 @@ public interface IThongBaoTao
 {
     /// <summary>
     /// Tạo thông báo cho một tài khoản. Gọi lại với cùng <see cref="TaoThongBaoRequest.MaChongTrung"/> thì không tạo thêm dòng
-    /// và trả về Id của dòng đã có, nên retry của nghiệp vụ gọi vào đây là an toàn.
+    /// và trả về Id của dòng đã có, nên retry của nghiệp vụ gọi vào đây là an toàn. Loại <c>tin_nhan</c> mà người nhận đã tắt
+    /// thì không tạo dòng nào (hộp thư không hiện loại này, dòng chỉ-hộp-thư sẽ mồ côi) và trả <see cref="Guid.Empty"/>.
     /// </summary>
     /// <exception cref="GymBase.Base.Exceptions.ValidationFailedException">Loại thông báo không hợp lệ, hoặc thiếu tiêu đề hay mã chống trùng.</exception>
     Task<Guid> BLTaoAsync(TaoThongBaoRequest request, CancellationToken ct = default);
 
     /// <summary>
-    /// Hủy dòng push chưa gửi có mã chống trùng này của tài khoản (ví dụ thu hồi tin nhắn). Dòng worker đã giành hoặc đã gửi
-    /// thì giữ nguyên, push đã tới máy không gỡ được. Trả số dòng đã hủy; gọi lại là an toàn.
+    /// Hủy dòng push chưa gửi có mã chống trùng này của các tài khoản (ví dụ thu hồi tin nhắn), trong một lần gọi. Dòng worker
+    /// đã giành hoặc đã gửi thì giữ nguyên, push đã tới máy không gỡ được. Trả số dòng đã hủy; gọi lại là an toàn.
     /// </summary>
-    Task<int> BLHuyChoGuiAsync(Guid taiKhoanId, string maChongTrung, CancellationToken ct = default);
+    Task<int> BLHuyChoGuiAsync(IReadOnlyCollection<Guid> taiKhoanIds, string maChongTrung, CancellationToken ct = default);
 }
 
 /// <param name="TaiKhoanId">Người nhận.</param>

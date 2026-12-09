@@ -52,8 +52,8 @@ public sealed class ThongBaoRepository(AppDbContext db) : BaseRepository<thong_b
             .Where(t => t.tai_khoan_id == taiKhoanId && t.loai_thong_bao != LoaiThongBao.tin_nhan && t.thoi_diem_du_kien <= now && t.ngay_da_doc == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.ngay_da_doc, now), ct);
 
-    public Task<int> DLHuyChoGuiAsync(Guid taiKhoanId, string maChongTrung, CancellationToken ct = default) =>
+    public Task<int> DLHuyChoGuiAsync(IReadOnlyCollection<Guid> taiKhoanIds, string maChongTrung, CancellationToken ct = default) =>
         Set
-            .Where(t => t.tai_khoan_id == taiKhoanId && t.ma_chong_trung == maChongTrung && t.trang_thai_gui == TrangThaiGui.cho_gui)
+            .Where(t => taiKhoanIds.Contains(t.tai_khoan_id) && t.ma_chong_trung == maChongTrung && t.trang_thai_gui == TrangThaiGui.cho_gui)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.trang_thai_gui, TrangThaiGui.huy), ct);
 }

@@ -112,6 +112,33 @@ public sealed class ThongBaoServiceTests
     }
 
     [Fact]
+    public async Task CancelPending_CancelsRowsOfManyAccountsInOneCall()
+    {
+        var khac = Guid.NewGuid();
+        var nguoiNgoai = Guid.NewGuid();
+        var a = await Service().BLTaoAsync(Req(_tk, ma: "tin_nhan:x"));
+        var b = await Service().BLTaoAsync(Req(khac, ma: "tin_nhan:x"));
+        var c = await Service().BLTaoAsync(Req(nguoiNgoai, ma: "tin_nhan:x"));
+
+        Assert.Equal(2, await Service().BLHuyChoGuiAsync([_tk, khac], "tin_nhan:x"));
+
+        Assert.Equal(TrangThaiGui.huy, (await LayAsync(a)).trang_thai_gui);
+        Assert.Equal(TrangThaiGui.huy, (await LayAsync(b)).trang_thai_gui);
+        Assert.Equal(TrangThaiGui.cho_gui, (await LayAsync(c)).trang_thai_gui);
+    }
+
+    [Fact]
+    public async Task Create_ChatTypeDisabled_WritesNoOrphanRow()
+    {
+        await _kit.CaiDats.DLInsertAsync(new cai_dat_thong_bao { tai_khoan_id = _tk, loai_thong_bao = LoaiThongBao.tin_nhan, bat = false, ngay_tao = Now }, default);
+
+        var id = await Service().BLTaoAsync(Req(_tk, "tin_nhan", ma: "tin_nhan:off"));
+
+        Assert.Equal(Guid.Empty, id);
+        Assert.Null(await _kit.ThongBaos.DLFindByMaChongTrungAsync(_tk, "tin_nhan:off", default));
+    }
+
+    [Fact]
     public async Task CancelPending_CancelsOnlyRowsStillWaiting()
     {
         var id = await Service().BLTaoAsync(Req(_tk, ma: "tin_nhan:a"));
@@ -120,9 +147,10 @@ public sealed class ThongBaoServiceTests
         dong.trang_thai_gui = TrangThaiGui.da_gui;
         await _kit.ThongBaos.DLUpdateAsync(dong, default);
 
-        Assert.Equal(1, await Service().BLHuyChoGuiAsync(_tk, "tin_nhan:a"));
-        Assert.Equal(0, await Service().BLHuyChoGuiAsync(_tk, "tin_nhan:b"));
-        Assert.Equal(0, await Service().BLHuyChoGuiAsync(_tk, "tin_nhan:a"));
+        Assert.Equal(1, await Service().BLHuyChoGuiAsync([_tk], "tin_nhan:a"));
+        Assert.Equal(0, await Service().BLHuyChoGuiAsync([_tk], "tin_nhan:b"));
+        Assert.Equal(0, await Service().BLHuyChoGuiAsync([_tk], "tin_nhan:a"));
+        Assert.Equal(0, await Service().BLHuyChoGuiAsync([], "tin_nhan:a"));
 
         Assert.Equal(TrangThaiGui.huy, (await LayAsync(id)).trang_thai_gui);
         Assert.Equal(TrangThaiGui.da_gui, (await LayAsync(daGui)).trang_thai_gui);

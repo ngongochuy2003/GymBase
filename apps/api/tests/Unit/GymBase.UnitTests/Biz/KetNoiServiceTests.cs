@@ -21,7 +21,7 @@ public sealed class KetNoiServiceTests
             return Task.FromResult(Guid.CreateVersion7());
         }
 
-        public Task<int> BLHuyChoGuiAsync(Guid taiKhoanId, string maChongTrung, CancellationToken ct = default) =>
+        public Task<int> BLHuyChoGuiAsync(IReadOnlyCollection<Guid> taiKhoanIds, string maChongTrung, CancellationToken ct = default) =>
             Task.FromResult(0);
     }
 
