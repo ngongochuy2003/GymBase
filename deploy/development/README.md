@@ -1,6 +1,6 @@
 # Development
 
-Chạy MySQL, MinIO (S3 cục bộ) và API trên máy dev bằng Docker. Môi trường **thật** nằm ở [../production](../production/README.md); hai môi trường
+Chạy MySQL, MinIO (S3 cục bộ), LiveKit (gọi thoại, video) và API trên máy dev bằng Docker. Môi trường **thật** nằm ở [../production](../production/README.md); hai môi trường
 tách hẳn nhau:
 
 | | Development (thư mục này) | Production (`../production`) |
@@ -50,6 +50,15 @@ Thêm migration mới thì chạy lại `docker compose up --build -d`: `migrate
   ([ADR-0003](../../docs/adr/0003-upload-file-presigned-minio-s3.md)); dữ liệu cũ được xóa chứ không chuyển.
 - MinIO chạy riêng ở `infrastructure/docker/docker-compose.minio.yml` (cổng 9000, 9001) dành cho lúc chạy API bằng tay; hai
   cái không đụng nhau vì khác cổng và khác volume.
+
+## Gọi thoại, video (LiveKit)
+
+- Dịch vụ `livekit` chạy cùng compose, cổng `7880` (signaling và API), `7881/tcp` và `50000-50100/udp` (media). Khác MySQL và MinIO, các cổng này mở cho **cả mạng LAN** để điện thoại thật cùng Wi-Fi nối được.
+- Đặt `LIVEKIT_NODE_IP` trong `.env` là IP LAN của máy chạy Docker (`ip -4 addr`), mở tường lửa cho các cổng trên. Điện thoại và API đều dùng địa chỉ `ws://<LIVEKIT_NODE_IP>:7880`.
+- Khóa dev mặc định `devkey` và một secret dev dài hơn 32 ký tự, khớp `LiveKit__*` của dịch vụ api; đổi bằng `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (secret tối thiểu 32 ký tự).
+- Webhook gọi về `http://api:8080/webhooks/livekit`. Nếu API chạy tay trên máy (không trong compose) thì đặt `LIVEKIT_WEBHOOK_URL=http://host.docker.internal:5020/webhooks/livekit` và cấu hình `LiveKit:Url`, `ApiKey`, `ApiSecret` cho API tay.
+- Chỉ dùng được trong cùng mạng: không TLS, không TURN (mạng 4G không vào được); phần này của production làm ở #81.
+- Chạy riêng một dịch vụ: `docker compose up -d livekit`.
 
 ## Ghi chú
 

@@ -1,4 +1,4 @@
-# MÔI TRƯỜNG DEV: MySQL + API build từ mã nguồn, dữ liệu dùng để thử. Không dùng cho máy chủ thật (xem ../production).
+# MÔI TRƯỜNG DEV: MySQL + MinIO + LiveKit + API build từ mã nguồn, dữ liệu dùng để thử. Không dùng cho máy chủ thật (xem ../production).
 # Chạy trong thư mục này; docker compose tự đọc `.env` cùng thư mục (mẫu: .env.example):
 #   docker compose up --build -d
 #
@@ -51,6 +51,38 @@ services:
     volumes:
       - minio_data:/data
 
+  # LiveKit (SFU cho gọi thoại, video) chạy cục bộ để dev thử cuộc gọi như production. Khác các dịch vụ trên, cổng này mở
+  # cho CẢ MẠNG LAN (không giới hạn 127.0.0.1) vì điện thoại thật phải với tới: đặt LIVEKIT_NODE_IP là IP LAN của máy này
+  # (ví dụ 192.168.1.13; emulator Android thì vẫn dùng IP LAN, không phải 10.0.2.2, vì ICE cần đúng địa chỉ này) và mở tường
+  # lửa cho 7880/tcp, 7881/tcp, 50000-50100/udp. Chỉ dùng được trong cùng Wi-Fi: không TLS, không TURN (production làm ở #81).
+  # Khóa dev bên dưới chỉ để thử, đừng dùng lại ở production. Secret phải dài ít nhất 32 ký tự.
+  livekit:
+    image: livekit/livekit-server:latest
+    restart: unless-stopped
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        log_level: info
+        rtc:
+          tcp_port: 7881
+          port_range_start: 50000
+          port_range_end: 50100
+          use_external_ip: false
+          node_ip: ${LIVEKIT_NODE_IP:-127.0.0.1}
+        keys:
+          ${LIVEKIT_API_KEY:-devkey}: ${LIVEKIT_API_SECRET:-devsecret-chi-dung-khi-thu-o-may-dev-0123456789}
+        webhook:
+          api_key: ${LIVEKIT_API_KEY:-devkey}
+          urls:
+            - ${LIVEKIT_WEBHOOK_URL:-http://api:8080/webhooks/livekit}
+    ports:
+      - "${LIVEKIT_PORT:-7880}:7880"        # signaling (WebSocket) và API Twirp
+      - "7881:7881"                          # media qua TCP khi UDP không thông
+      - "50000-50100:50000-50100/udp"        # media qua UDP
+    extra_hosts:
+      # Để đặt LIVEKIT_WEBHOOK_URL=http://host.docker.internal:5020/webhooks/livekit khi API chạy tay trên máy (không trong compose).
+      - "host.docker.internal:host-gateway"
+
   # Ở dev, migration tự chạy mỗi lần `up` rồi thoát; api chỉ khởi động khi bước này thành công.
   # (Production thì chạy tay, có sao lưu trước.)
   migrate:
@@ -78,6 +110,11 @@ services:
       Storage__AccessKey: ${MINIO_ROOT_USER:-minioadmin}
       Storage__SecretKey: ${MINIO_ROOT_PASSWORD:-minioadmin}
       Storage__ForcePathStyle: "true"
+      # App kết nối tới LiveKit bằng địa chỉ này và API cũng gọi Twirp qua nó (ws:// được đổi thành http://), nên phải là IP LAN
+      # mà cả điện thoại lẫn container api với tới được.
+      LiveKit__Url: ws://${LIVEKIT_NODE_IP:-127.0.0.1}:${LIVEKIT_PORT:-7880}
+      LiveKit__ApiKey: ${LIVEKIT_API_KEY:-devkey}
+      LiveKit__ApiSecret: ${LIVEKIT_API_SECRET:-devsecret-chi-dung-khi-thu-o-may-dev-0123456789}
     ports:
       # Giữ 5020 để EXPO_PUBLIC_API_URL của mobile không đổi; đặt API_PORT khác nếu cổng này đang bận.
       - "${API_PORT:-5020}:8080"
@@ -88,6 +125,8 @@ services:
       migrate:
         condition: service_completed_successfully
       minio:
+        condition: service_started
+      livekit:
         condition: service_started
     healthcheck:
       # Image không có curl nên gọi /health (có kiểm tra DB) bằng bash.
