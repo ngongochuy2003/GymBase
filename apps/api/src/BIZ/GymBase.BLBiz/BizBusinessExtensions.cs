@@ -46,6 +46,10 @@ public static class BizBusinessExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddScoped<CuocGoiService>();
+        services.AddScoped<ICuocGoiDongKhiChan>(sp => sp.GetRequiredService<CuocGoiService>());
+        services.AddSingleton<TinhTrangLiveKit>();
+        services.AddScoped<CuocGoiDoiChieuService>();
+        services.AddScoped<LiveKitWebhookService>();
         AddPhongGoi(services, configuration);
         services.AddScoped<NhomChatService>();
         services.AddScoped<INhomChatLoTrinh>(provider => provider.GetRequiredService<NhomChatService>());

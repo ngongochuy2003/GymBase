@@ -7,6 +7,12 @@ namespace GymBase.ModuleContracts.CuocGoi;
 public interface IPhongGoi
 {
     /// <summary>
+    /// False khi phòng gọi chỉ là bản tạm (chưa có LiveKit thật): không có danh sách phòng thật để đối chiếu, nên worker bỏ qua
+    /// việc đối chiếu thay vì coi mọi cuộc gọi là lệch.
+    /// </summary>
+    bool DoiChieuDuoc { get; }
+
+    /// <summary>
     /// Cấp thông tin để một tài khoản vào đúng một phòng. Token chỉ có quyền vào phòng đó, hạn ngắn (<paramref name="hanSong"/>),
     /// identity là <paramref name="taiKhoanId"/>; khóa bí mật của phòng gọi không bao giờ đi ra khỏi server.
     /// </summary>
@@ -14,6 +20,15 @@ public interface IPhongGoi
 
     /// <summary>Đóng phòng, đẩy mọi người ra. Phòng không tồn tại thì không làm gì.</summary>
     Task DongPhongAsync(Guid phongId, CancellationToken ct = default);
+
+    /// <summary>Id các phòng đang tồn tại ở phòng gọi (tên phòng không phải Guid thì bỏ qua). Phòng gọi không trả lời thì ném lỗi.</summary>
+    Task<IReadOnlyCollection<Guid>> LayDanhSachPhongAsync(CancellationToken ct = default);
+
+    /// <summary>Tài khoản (identity) đang ở trong phòng; phòng không tồn tại thì rỗng. Phòng gọi không trả lời thì ném lỗi.</summary>
+    Task<IReadOnlyCollection<Guid>> LayNguoiTrongPhongAsync(Guid phongId, CancellationToken ct = default);
+
+    /// <summary>Đuổi một tài khoản khỏi phòng. Phòng hoặc người không có thì không làm gì.</summary>
+    Task DuoiKhoiPhongAsync(Guid phongId, Guid taiKhoanId, CancellationToken ct = default);
 }
 
 /// <param name="Url">Địa chỉ signaling để app kết nối.</param>

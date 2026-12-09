@@ -10,6 +10,8 @@ namespace GymBase.BLBiz.BLCuocGoi;
 /// </summary>
 public sealed class PhongGoiTam(ILogger<PhongGoiTam> logger, TimeProvider timeProvider) : IPhongGoi
 {
+    public bool DoiChieuDuoc => false;
+
     public Task<ThongTinVaoPhong> TaoThongTinVaoAsync(Guid phongId, Guid taiKhoanId, TimeSpan hanSong, CancellationToken ct = default)
     {
         logger.LogWarning("LiveKit chưa cấu hình: không cấp được token vào phòng {PhongId}.", phongId);
@@ -17,4 +19,12 @@ public sealed class PhongGoiTam(ILogger<PhongGoiTam> logger, TimeProvider timePr
     }
 
     public Task DongPhongAsync(Guid phongId, CancellationToken ct = default) => Task.CompletedTask;
+
+    public Task<IReadOnlyCollection<Guid>> LayDanhSachPhongAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyCollection<Guid>>([]);
+
+    public Task<IReadOnlyCollection<Guid>> LayNguoiTrongPhongAsync(Guid phongId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyCollection<Guid>>([]);
+
+    public Task DuoiKhoiPhongAsync(Guid phongId, Guid taiKhoanId, CancellationToken ct = default) => Task.CompletedTask;
 }

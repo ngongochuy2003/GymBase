@@ -1,3 +1,4 @@
+using GymBase.API.Webhooks;
 using GymBase.API;
 using GymBase.API.Realtime;
 using GymBase.Base.Hosting;
@@ -66,6 +67,7 @@ var app = builder.Build();
 
 app.UseAppApi();
 app.MapAppRealtime();
+app.MapLiveKitWebhook();
 
 app.Run();
 return 0;

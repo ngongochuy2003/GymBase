@@ -9,6 +9,7 @@ using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.DLBiz.Contract.DLTheoDoi;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
+using GymBase.ModuleContracts.CuocGoi;
 using GymBase.ModuleContracts.ThongBao;
 
 namespace GymBase.BLBiz.BLKetNoi;
@@ -24,6 +25,7 @@ public sealed class KetNoiService(
     ICuocTroChuyenRepository cuocTroChuyenRepository,
     IHoSoNguoiDungRepository hoSoRepository,
     IThongBaoTao thongBaoTao,
+    ICuocGoiDongKhiChan cuocGoiDongKhiChan,
     IGiaoDich giaoDich,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
@@ -319,6 +321,8 @@ public sealed class KetNoiService(
             },
             cancellationToken);
 
+        // Sau COMMIT: cuộc gọi đang có giữa hai người bị đóng, người bị chặn bị đuổi khỏi phòng.
+        await cuocGoiDongKhiChan.BLDongKhiChanAsync(userId, mucTieuId, cancellationToken);
         return await LayTrangThaiGiuaHaiNguoiAsync(userId, mucTieuId, cancellationToken);
     }
 

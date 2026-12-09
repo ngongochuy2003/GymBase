@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using GymBase.ModuleContracts.CuocGoi;
 using Microsoft.Extensions.Options;
 
@@ -13,6 +14,8 @@ namespace GymBase.BLBiz.BLCuocGoi;
 /// </summary>
 public sealed class LiveKitPhongGoi(HttpClient httpClient, IOptions<LiveKitOptions> options, TimeProvider timeProvider) : IPhongGoi
 {
+    public bool DoiChieuDuoc => true;
+
     public Task<ThongTinVaoPhong> TaoThongTinVaoAsync(Guid phongId, Guid taiKhoanId, TimeSpan hanSong, CancellationToken ct = default)
     {
         var cauHinh = options.Value;
@@ -23,22 +26,80 @@ public sealed class LiveKitPhongGoi(HttpClient httpClient, IOptions<LiveKitOptio
 
     public async Task DongPhongAsync(Guid phongId, CancellationToken ct = default)
     {
+        // Phòng chưa từng được tạo (chưa ai vào) thì không có gì để đóng.
+        using var response = await GoiAsync("DeleteRoom", new { room = phongId.ToString() }, null, ct);
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> LayDanhSachPhongAsync(CancellationToken ct = default)
+    {
+        using var response = await GoiAsync("ListRooms", new { }, null, ct);
+        var ket = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        return DocGuid(ket, "rooms", "name");
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> LayNguoiTrongPhongAsync(Guid phongId, CancellationToken ct = default)
+    {
+        using var response = await GoiAsync("ListParticipants", new { room = phongId.ToString() }, phongId, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return [];
+        }
+
+        var ket = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        return DocGuid(ket, "participants", "identity");
+    }
+
+    public async Task DuoiKhoiPhongAsync(Guid phongId, Guid taiKhoanId, CancellationToken ct = default)
+    {
+        using var response = await GoiAsync(
+            "RemoveParticipant",
+            new { room = phongId.ToString(), identity = taiKhoanId.ToString() },
+            phongId,
+            ct);
+    }
+
+    /// <summary>
+    /// Gọi một hàm Twirp của RoomService. 404 (phòng hoặc người không có) trả nguyên cho người gọi xem xét; mã lỗi khác ném lỗi.
+    /// </summary>
+    private async Task<HttpResponseMessage> GoiAsync(string ham, object noiDung, Guid? phongId, CancellationToken ct)
+    {
         var cauHinh = options.Value;
         var url = cauHinh.Url.Replace("wss://", "https://", StringComparison.OrdinalIgnoreCase)
             .Replace("ws://", "http://", StringComparison.OrdinalIgnoreCase)
             .TrimEnd('/');
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{url}/twirp/livekit.RoomService/DeleteRoom")
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{url}/twirp/livekit.RoomService/{ham}")
         {
-            Content = JsonContent.Create(new { room = phongId.ToString() }),
+            Content = JsonContent.Create(noiDung),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue(
             "Bearer",
-            LiveKitToken.TaoQuanTri(cauHinh.ApiKey, cauHinh.ApiSecret, timeProvider.GetUtcNow().UtcDateTime));
-        using var response = await httpClient.SendAsync(request, ct);
-        // Phòng chưa từng được tạo (chưa ai vào) thì không có gì để đóng.
+            phongId is { } p
+                ? LiveKitToken.TaoQuanTriPhong(cauHinh.ApiKey, cauHinh.ApiSecret, p, now)
+                : LiveKitToken.TaoQuanTri(cauHinh.ApiKey, cauHinh.ApiSecret, now));
+        var response = await httpClient.SendAsync(request, ct);
         if (response.StatusCode != HttpStatusCode.NotFound)
         {
             response.EnsureSuccessStatusCode();
         }
+
+        return response;
+    }
+
+    private static List<Guid> DocGuid(JsonElement goc, string mang, string truong)
+    {
+        var ds = new List<Guid>();
+        if (goc.ValueKind == JsonValueKind.Object && goc.TryGetProperty(mang, out var arr) && arr.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var muc in arr.EnumerateArray())
+            {
+                if (muc.TryGetProperty(truong, out var ten) && Guid.TryParse(ten.GetString(), out var id))
+                {
+                    ds.Add(id);
+                }
+            }
+        }
+
+        return ds;
     }
 }

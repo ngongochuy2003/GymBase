@@ -29,4 +29,23 @@ public sealed class CuocGoiOptions
     /// <summary>Chu kỳ worker tìm cuộc gọi quá hạn đổ chuông (giây).</summary>
     [Range(1, int.MaxValue)]
     public int ChuKyWorkerGiay { get; set; } = 5;
+
+    /// <summary>Người đang nói mất kết nối quá số giây này mà chưa nối lại thì cuộc gọi kết thúc.</summary>
+    [Range(1, int.MaxValue)]
+    public int MatKetNoiToiDaGiay { get; set; } = 30;
+
+    /// <summary>Chu kỳ worker đối chiếu cuộc gọi đang nói với danh sách phòng của LiveKit (giây).</summary>
+    [Range(1, int.MaxValue)]
+    public int ChuKyDoiChieuGiay { get; set; } = 30;
+
+    /// <summary>
+    /// Cuộc gọi vừa chuyển sang đang nói được chừng này giây trước khi coi việc "không thấy phòng" là lệch: LiveKit chỉ tạo phòng
+    /// khi người đầu tiên vào.
+    /// </summary>
+    [Range(1, int.MaxValue)]
+    public int ChoPhongXuatHienGiay { get; set; } = 60;
+
+    /// <summary>Số lần đối chiếu liên tiếp không hỏi được LiveKit thì đóng mọi cuộc đang nói với kết quả lỗi.</summary>
+    [Range(1, int.MaxValue)]
+    public int SoLanLoiLiveKitDongCuocGoi { get; set; } = 3;
 }

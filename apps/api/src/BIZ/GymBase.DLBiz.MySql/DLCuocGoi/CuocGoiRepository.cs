@@ -128,4 +128,47 @@ public sealed class CuocGoiRepository(AppDbContext db) : BaseRepository<cuoc_goi
                 s => s.SetProperty(tv => tv.trang_thai, trangThaiNguoiChuaVao).SetProperty(tv => tv.ngay_roi, now),
                 cancellationToken);
     }
+
+    public async Task<IReadOnlyList<cuoc_goi>> DLGetDangGoiAsync(int limit, CancellationToken cancellationToken) =>
+        await Set.AsNoTracking()
+            .Where(c => c.trang_thai == TrangThaiCuocGoi.dang_goi)
+            .OrderBy(c => c.ngay_bat_dau)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+    public Task<cuoc_goi?> DLFindSongGiuaAsync(Guid taiKhoanA, Guid taiKhoanB, CancellationToken cancellationToken) =>
+        Set.AsNoTracking()
+            .Where(c => c.trang_thai != TrangThaiCuocGoi.ket_thuc
+                && Db.Set<cuoc_goi_thanh_vien>().Any(tv => tv.cuoc_goi_id == c.Id && tv.tai_khoan_id == taiKhoanA)
+                && Db.Set<cuoc_goi_thanh_vien>().Any(tv => tv.cuoc_goi_id == c.Id && tv.tai_khoan_id == taiKhoanB))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<bool> DLDatMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, DateTime luc, CancellationToken cancellationToken) =>
+        await Db.Set<cuoc_goi_thanh_vien>()
+            .Where(tv => tv.cuoc_goi_id == cuocGoiId
+                && tv.tai_khoan_id == taiKhoanId
+                && tv.trang_thai == TrangThaiThanhVienCuocGoi.da_vao
+                && tv.mat_ket_noi_luc == null
+                && Set.Any(c => c.Id == cuocGoiId && c.trang_thai == TrangThaiCuocGoi.dang_goi))
+            .ExecuteUpdateAsync(s => s.SetProperty(tv => tv.mat_ket_noi_luc, luc), cancellationToken) > 0;
+
+    public async Task<bool> DLXoaMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, CancellationToken cancellationToken) =>
+        await Db.Set<cuoc_goi_thanh_vien>()
+            .Where(tv => tv.cuoc_goi_id == cuocGoiId && tv.tai_khoan_id == taiKhoanId && tv.mat_ket_noi_luc != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(tv => tv.mat_ket_noi_luc, (DateTime?)null), cancellationToken) > 0;
+
+    public async Task<IReadOnlyList<cuoc_goi_thanh_vien>> DLGetMatKetNoiQuaHanAsync(
+        DateTime truocLuc,
+        int limit,
+        CancellationToken cancellationToken) =>
+        await (from tv in Db.Set<cuoc_goi_thanh_vien>().AsNoTracking()
+               join c in Set on tv.cuoc_goi_id equals c.Id
+               where c.trang_thai == TrangThaiCuocGoi.dang_goi
+                   && tv.trang_thai == TrangThaiThanhVienCuocGoi.da_vao
+                   && tv.mat_ket_noi_luc != null
+                   && tv.mat_ket_noi_luc <= truocLuc
+               orderby tv.mat_ket_noi_luc
+               select tv)
+        .Take(limit)
+        .ToListAsync(cancellationToken);
 }

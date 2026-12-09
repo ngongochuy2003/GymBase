@@ -29,7 +29,7 @@ public sealed class CuocGoiService(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IOptions<CuocGoiOptions> options,
-    ILogger<CuocGoiService> logger)
+    ILogger<CuocGoiService> logger) : ICuocGoiDongKhiChan
 {
     private const int SoQuaHanMoiLuot = 50;
 
@@ -301,6 +301,56 @@ public sealed class CuocGoiService(
         }
 
         return soNho;
+    }
+
+    /// <summary>
+    /// Việc của hệ thống (webhook, worker, chặn tài khoản): đóng cuộc gọi còn sống với <paramref name="ketQuaKhiDangGoi"/>. Cuộc còn
+    /// đổ chuông thì <c>hoan_thanh</c> đổi thành <c>huy</c> (chưa ai nói). False là cuộc gọi không có hoặc đã kết thúc (webhook trùng
+    /// hoặc đến muộn thì bỏ qua); hai bên cùng đóng thì chỉ một bên thắng nhờ UPDATE có điều kiện.
+    /// </summary>
+    public async Task<bool> BLKetThucHeThongAsync(Guid cuocGoiId, KetQuaCuocGoi ketQuaKhiDangGoi, CancellationToken cancellationToken)
+    {
+        var cuocGoi = await cuocGoiRepository.DLGetByIdAsync(cuocGoiId, cancellationToken);
+        if (cuocGoi is null or { trang_thai: TrangThaiCuocGoi.ket_thuc })
+        {
+            return false;
+        }
+
+        var ketQua = cuocGoi.trang_thai == TrangThaiCuocGoi.do_chuong && ketQuaKhiDangGoi == KetQuaCuocGoi.hoan_thanh
+            ? KetQuaCuocGoi.huy
+            : ketQuaKhiDangGoi;
+        return await KetThucNenAsync(cuocGoi, cuocGoi.trang_thai, ketQua, cancellationToken);
+    }
+
+    /// <summary>
+    /// Chặn tài khoản thì cuộc gọi sống giữa hai người đóng lại và người bị chặn bị đuổi khỏi phòng. Việc chặn đã COMMIT nên lỗi ở đây
+    /// chỉ ghi log, không làm hỏng thao tác chặn.
+    /// </summary>
+    public async Task BLDongKhiChanAsync(Guid nguoiChanId, Guid nguoiBiChanId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var cuocGoi = await cuocGoiRepository.DLFindSongGiuaAsync(nguoiChanId, nguoiBiChanId, cancellationToken);
+            if (cuocGoi is null)
+            {
+                return;
+            }
+
+            try
+            {
+                await phongGoi.DuoiKhoiPhongAsync(cuocGoi.Id, nguoiBiChanId, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Không đuổi được tài khoản {TaiKhoanId} khỏi phòng gọi {CuocGoiId}.", nguoiBiChanId, cuocGoi.Id);
+            }
+
+            await BLKetThucHeThongAsync(cuocGoi.Id, KetQuaCuocGoi.hoan_thanh, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Không đóng được cuộc gọi giữa {NguoiChanId} và {NguoiBiChanId} sau khi chặn.", nguoiChanId, nguoiBiChanId);
+        }
     }
 
     private async Task<CuocGoiDto> KetThucAsync(

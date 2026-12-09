@@ -26,9 +26,25 @@ public static class LiveKitToken
                 ["canSubscribe"] = true,
             });
 
-    /// <summary>Token ngắn hạn cho lệnh gọi API phòng của server (xóa phòng).</summary>
+    /// <summary>Token ngắn hạn cho lệnh gọi API phòng của server không gắn với phòng nào (xóa phòng, liệt kê phòng).</summary>
     public static string TaoQuanTri(string apiKey, string apiSecret, DateTime now) =>
-        Ky(apiKey, apiSecret, "gymbase-api", now, TimeSpan.FromMinutes(1), new JsonObject { ["roomCreate"] = true });
+        Ky(
+            apiKey,
+            apiSecret,
+            "gymbase-api",
+            now,
+            TimeSpan.FromMinutes(1),
+            new JsonObject { ["roomCreate"] = true, ["roomList"] = true });
+
+    /// <summary>Token ngắn hạn quản trị đúng một phòng (liệt kê người, đuổi người).</summary>
+    public static string TaoQuanTriPhong(string apiKey, string apiSecret, Guid phongId, DateTime now) =>
+        Ky(
+            apiKey,
+            apiSecret,
+            "gymbase-api",
+            now,
+            TimeSpan.FromMinutes(1),
+            new JsonObject { ["room"] = phongId.ToString(), ["roomAdmin"] = true });
 
     private static string Ky(string apiKey, string apiSecret, string identity, DateTime now, TimeSpan hanSong, JsonObject video)
     {
