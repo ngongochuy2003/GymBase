@@ -61,7 +61,11 @@ namespace GymBase.IntegrationTests
         public const string WebhookApiKey = "khoa-api-test";
         public const string WebhookApiSecret = "bi-mat-bi-mat-bi-mat-bi-mat-32";
 
-        public static async Task<WebApplication> StartAsync()
+        /// <param name="mySqlConnectionString">
+        /// Khác null: thay các repository trong bộ nhớ bằng repository EF thật trên MySQL (xem <c>MySqlFactAttribute</c>);
+        /// phòng gọi, chuông và bộ phát realtime vẫn là bản giả.
+        /// </param>
+        public static async Task<WebApplication> StartAsync(string? mySqlConnectionString = null)
         {
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
             builder.Logging.ClearProviders();
@@ -146,12 +150,28 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<GymBase.ModuleContracts.ThongBao.IThongBaoTao, GymBase.BLThongBao.BLThongBao.ThongBaoService>();
             builder.Services.AddScoped<IDanhMucRepository, InMemoryDanhMucRepository>();
 
+            if (mySqlConnectionString is not null)
+            {
+                DungMySqlThat(builder.Services, mySqlConnectionString);
+            }
+
             var app = builder.Build();
             app.UseAppApi();
             app.MapAppRealtime();
             app.MapLiveKitWebhook();
             await app.StartAsync();
             return app;
+        }
+
+        /// <summary>Đăng ký sau cùng nên thắng các bản trong bộ nhớ ở trên.</summary>
+        private static void DungMySqlThat(IServiceCollection services, string connectionString)
+        {
+            services.AddDbContext<GymBase.Persistence.AppDbContext>(
+                options => GymBase.Persistence.PersistenceServiceCollectionExtensions.ConfigureMySql(options, connectionString));
+            services.AddScoped<IGiaoDich, GymBase.Persistence.EfGiaoDich>();
+            GymBase.DLAuth.MySql.AuthDataExtensions.AddAuthData(services);
+            GymBase.DLBiz.MySql.BizDataExtensions.AddBizData(services);
+            GymBase.DLThongBao.MySql.ThongBaoDataExtensions.AddThongBaoData(services);
         }
 
         /// <summary>
