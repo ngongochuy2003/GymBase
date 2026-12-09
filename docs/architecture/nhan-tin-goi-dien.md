@@ -1,6 +1,6 @@
 # Nhắn tin và gọi điện trong GymBase
 
-> **Ngày viết:** 08/12/2026 · **Cập nhật:** 09/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime và Nhóm chat theo Lộ trình nhóm (backend, #77); chưa làm cuộc gọi và Nhóm chat trên app · **Đối chiếu code:** ee8c6c3
+> **Ngày viết:** 08/12/2026 · **Cập nhật:** 09/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); chưa làm cuộc gọi · **Đối chiếu code:** ffe701c
 
 Tài liệu trả lời hai câu hỏi: **người dùng làm được gì** (phần 1) và **hệ thống chạy ra sao** (phần 2).
 Đọc phần 1 không cần biết lập trình.
@@ -401,6 +401,7 @@ App gọi khi mở hội thoại, kết nối lại, quay lại foreground, th�
   - Gửi vào nhóm không kiểm bạn bè, chặn hay tin chờ; vẫn có giới hạn tốc độ, chống gửi trùng và gắn ảnh như chat 1-1. Thành viên và trạng thái lộ trình được đọc lại sau khi khóa dòng hội thoại. Lộ trình không còn `dang_hoat_dong` thì gửi và thu hồi trả `422 GROUP_CHAT_READ_ONLY`; đánh dấu đã xem và tắt chuông vẫn được.
   - Push của nhóm: tiêu đề là `tên người gửi · tên nhóm`, thân là nội dung cắt ngắn; người đã tắt chuông nhóm hoặc đã rời thì không có dòng push. Người rời nhóm bị hủy các dòng push chưa gửi của nhóm đó.
   - Nhóm tối đa 50 người (PT và 49 học viên): lộ trình không tạo hoặc mời quá 49 học viên (làm theo đề xuất ở phần 3, chưa được xác nhận). Lộ trình nhóm có sẵn trước khi có tính năng được tạo nhóm bằng migration `ThemNhomChatLoTrinh`.
+- App Nhóm chat (**đã làm**, #78): danh sách hội thoại hiện cả nhóm (chip **Nhóm**); khung chat nhóm hiện tên người gửi lấy từ `thanh-vien` (người đã rời hiện "Thành viên cũ"), "Đã xem bởi N" dưới tin cuối của mình (bấm xem danh sách), chuông nhóm ở đầu màn và trong tờ thành viên, nhóm `chi_doc` thì thay ô nhập bằng thông báo. Sự kiện `DaDoc` cập nhật mốc từng thành viên, `HoiThoaiThayDoi` tải lại hội thoại và thành viên. Gọi trong nhóm chưa làm nên màn nhóm chưa có nút gọi.
 
 ## 2.9. API
 
@@ -549,7 +550,7 @@ Không mã hóa đầu cuối: làm E2EE cho chat kéo theo quản lý khóa, đ
 | 1 | Làm thử: LiveKit trên VPS, chuông khi tắt app | Hai máy thật gọi được; đo băng thông một cuộc |
 | 2 | Chat 1-1 realtime, sửa 3 điểm nghẽn đầu và rate limit | Đạt bài tải chat |
 | 3 | Gọi 1-1 | Đủ tình huống mục 1.7 |
-| 4 | Chat nhóm | Thành viên đổi theo lộ trình (backend đã làm, #77; app chưa) |
+| 4 | Chat nhóm | Thành viên đổi theo lộ trình (backend đã làm, #77; app đã làm, #78) |
 | 5 | Gọi nhóm | 8 người video, đạt bài tải gọi |
 
 Rủi ro: chuông không ổn định theo hãng máy; thư viện màn gọi; TURN; băng thông và lưu lượng VPS vượt gói.
