@@ -1,6 +1,6 @@
 # Nhắn tin và gọi điện trong GymBase
 
-> **Ngày viết:** 08/12/2026 · **Cập nhật:** 09/12/2026 · **Trạng thái:** thiết kế đã chốt (chưa viết code; phần 3 còn chờ xác nhận)
+> **Ngày viết:** 08/12/2026 · **Cập nhật:** 09/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime và Nhóm chat theo Lộ trình nhóm (backend, #77); chưa làm cuộc gọi và Nhóm chat trên app · **Đối chiếu code:** ee8c6c3
 
 Tài liệu trả lời hai câu hỏi: **người dùng làm được gì** (phần 1) và **hệ thống chạy ra sao** (phần 2).
 Đọc phần 1 không cần biết lập trình.
@@ -325,9 +325,9 @@ erDiagram
 
 | Bảng | Cột thêm hoặc bảng mới |
 | --- | --- |
-| `cuoc_tro_chuyen` | `lo_trinh_id` NULL unique; `thu_tu_cuoi` bigint |
+| `cuoc_tro_chuyen` | `lo_trinh_id` NULL unique (**đã làm**); `thu_tu_cuoi` bigint |
 | `tin_nhan` | `thu_tu` (vị trí, không đổi); `thu_tu_thay_doi` (số của lần đổi cuối); `cuoc_goi_id`; loại thêm `cuoc_goi` |
-| `thanh_vien_cuoc_tro_chuyen` | `thu_tu_vao`; `tat_thong_bao`; dùng `ngay_roi`, `ngay_doc_den` |
+| `thanh_vien_cuoc_tro_chuyen` | `thu_tu_vao` (**đã làm**); `tat_thong_bao` (lưu ở cột `tat_chuong`); dùng `ngay_roi`, `ngay_doc_den` |
 | `cuoc_goi` | `Id`, `cuoc_tro_chuyen_id`, `nguoi_goi_id`, `ma_client`, `loai` (thoai, video), `trang_thai` (do_chuong, dang_goi, ket_thuc), `ket_qua` (hoan_thanh, nho, tu_choi, huy, ban, loi), `ngay_tao`, `ngay_bat_dau`, `ngay_ket_thuc` |
 | `cuoc_goi_thanh_vien` | `cuoc_goi_id`, `tai_khoan_id`, `trang_thai` (dang_do_chuong, da_vao, tu_choi, da_roi, nho), `thiet_bi_id`, `ngay_vao`, `ngay_roi`, `mat_ket_noi_luc` |
 
@@ -354,7 +354,7 @@ Migration dữ liệu cũ: đánh `thu_tu` theo `(ngay_gui, Id)`, đặt `thu_tu
 | `TinNhanMoi` | tin, `thu_tu` | Nếu số = số đang có + 1 thì chèn; nhảy số thì tải bù |
 | `TinNhanThayDoi` | `id`, `cuoc_tro_chuyen_id`, `thu_tu_thay_doi` | Thay nội dung bằng "đã thu hồi" (đã làm, phát cho mọi thành viên) |
 | `DaDoc` | `cuoc_tro_chuyen_id`, `tai_khoan_id`, `ngay_doc_den` | Cập nhật "đã xem" (đã làm, phát cho người còn lại) |
-| `HoiThoaiThayDoi` | hội thoại, loại thay đổi | Tải lại hội thoại |
+| `HoiThoaiThayDoi` | `cuoc_tro_chuyen_id`, `loai_thay_doi` | Tải lại hội thoại (đã làm cho Nhóm chat: gửi mọi người còn trong nhóm khi có người vào hoặc nhóm mới có, `loai_thay_doi` = `thanh_vien`; không gửi người đã rời) |
 | `CuocGoiDen` | `cuoc_goi_id`, người gọi, loại, hạn | Hiện màn gọi đến |
 | `CuocGoiThayDoi` | `cuoc_goi_id`, trạng thái | Tắt chuông, đóng màn |
 
@@ -395,13 +395,19 @@ App gọi khi mở hội thoại, kết nối lại, quay lại foreground, th�
 
 - Thu hồi: đặt `ngay_xoa`, lấy số mới cho `thu_tu_thay_doi`, API không trả nội dung và file nữa, hủy dòng push chưa gửi.
 - Đã xem: app gửi khi người dùng thật sự thấy tin, gộp tối đa một lần mỗi 2 giây; server chỉ cho mốc tiến lên.
-- Nhóm: vào thì ghi `thu_tu_vao = thu_tu_cuoi`; bị chấm dứt thì đặt `ngay_roi` và mọi truy vấn, sự kiện, push bỏ người đó; lộ trình đóng thì từ chối ghi.
+- Nhóm (**đã làm**): vào thì ghi `thu_tu_vao = thu_tu_cuoi`; bị chấm dứt thì đặt `ngay_roi` và mọi truy vấn, sự kiện, push bỏ người đó; lộ trình đóng thì từ chối ghi.
+  - `NhomChatService` (BLNhanTin, qua `INhomChatLoTrinh` trong `GymBase.ModuleContracts`) đưa nhóm về khớp với lộ trình: tạo nhóm cho lộ trình nhóm (lúc tạo, hoặc lúc lộ trình đơn có thêm người), thêm PT và học viên `tham_gia`, cho rời người đã chấm dứt. Gọi lại là an toàn. BLLoTrinh gọi sau mỗi lần đổi thành viên nhưng **chưa chung transaction** (lỗi đồng bộ chỉ ghi log, lần đổi thành viên sau sẽ sửa; `FIXME(CHAT)` ở `NhomChatDongBo`). Chặn tài khoản thì `KetNoiService` cho người bị chấm dứt rời nhóm trong cùng transaction với chấm dứt.
+  - Học viên chưa trả lời lời mời chưa có dòng thành viên. Người kết thúc vì lộ trình đóng vẫn ở trong nhóm, chỉ đọc. Hai học viên chặn nhau vẫn ở chung nhóm; việc chặn chỉ cắt liên lạc riêng.
+  - Gửi vào nhóm không kiểm bạn bè, chặn hay tin chờ; vẫn có giới hạn tốc độ, chống gửi trùng và gắn ảnh như chat 1-1. Thành viên và trạng thái lộ trình được đọc lại sau khi khóa dòng hội thoại. Lộ trình không còn `dang_hoat_dong` thì gửi và thu hồi trả `422 GROUP_CHAT_READ_ONLY`; đánh dấu đã xem và tắt chuông vẫn được.
+  - Push của nhóm: tiêu đề là `tên người gửi · tên nhóm`, thân là nội dung cắt ngắn; người đã tắt chuông nhóm hoặc đã rời thì không có dòng push. Người rời nhóm bị hủy các dòng push chưa gửi của nhóm đó.
+  - Nhóm tối đa 50 người (PT và 49 học viên): lộ trình không tạo hoặc mời quá 49 học viên (làm theo đề xuất ở phần 3, chưa được xác nhận). Lộ trình nhóm có sẵn trước khi có tính năng được tạo nhóm bằng migration `ThemNhomChatLoTrinh`.
 
 ## 2.9. API
 
 | Route (dưới `/api/v1/mob`) | Việc | Hiện trạng |
 | --- | --- | --- |
-| `GET tin-nhan/hoi-thoai` | Danh sách, thêm phân trang và nhóm | sửa |
+| `GET tin-nhan/hoi-thoai` | Danh sách, thêm phân trang và nhóm | sửa (phân trang đã làm; nhóm đã làm: `loai_cuoc_tro_chuyen`, `ten_nhom`, `lo_trinh_id`, `so_thanh_vien`, `chi_doc`, các trường `doi_phuong_*` là null) |
+| `GET tin-nhan/hoi-thoai/{id}/thanh-vien` | Thành viên Nhóm chat kèm `ngay_doc_den` của từng người (ai đã xem) | đã làm |
 | `GET tin-nhan/hoi-thoai/{id}/tin-nhan?truoc_thu_tu=` | Lịch sử | sửa (đang dùng `truoc_ngay`) |
 | `GET tin-nhan/hoi-thoai/{id}/thay-doi` | Tải bù | mới |
 | `POST tin-nhan/gui` | Gửi | sửa (gắn file) |
@@ -543,7 +549,7 @@ Không mã hóa đầu cuối: làm E2EE cho chat kéo theo quản lý khóa, đ
 | 1 | Làm thử: LiveKit trên VPS, chuông khi tắt app | Hai máy thật gọi được; đo băng thông một cuộc |
 | 2 | Chat 1-1 realtime, sửa 3 điểm nghẽn đầu và rate limit | Đạt bài tải chat |
 | 3 | Gọi 1-1 | Đủ tình huống mục 1.7 |
-| 4 | Chat nhóm | Thành viên đổi theo lộ trình |
+| 4 | Chat nhóm | Thành viên đổi theo lộ trình (backend đã làm, #77; app chưa) |
 | 5 | Gọi nhóm | 8 người video, đạt bài tải gọi |
 
 Rủi ro: chuông không ổn định theo hãng máy; thư viện màn gọi; TURN; băng thông và lưu lượng VPS vượt gói.
@@ -556,7 +562,7 @@ Rủi ro: chuông không ổn định theo hãng máy; thư viện màn gọi; T
 | --- | --- |
 | Tin nhắn chờ từ người lạ có hiện nội dung trên thông báo không? | Không |
 | Gọi thoại nhóm tối đa mấy người? | 20 |
-| Lộ trình nhóm đông hơn 49 học viên thì sao? | Không cho tạo quá 49 |
+| Lộ trình nhóm đông hơn 49 học viên thì sao? | Không cho tạo quá 49 (đã làm theo đề xuất, chưa được xác nhận) |
 | Thu hồi tin có giới hạn thời gian không? | Không |
 | Đang gọi dở mà nhóm khác gọi thì có đổ chuông không? | Không, chỉ hiện thông báo |
 | Lưu lịch sử tin nhắn, cuộc gọi bao lâu? | Lưu mãi |
