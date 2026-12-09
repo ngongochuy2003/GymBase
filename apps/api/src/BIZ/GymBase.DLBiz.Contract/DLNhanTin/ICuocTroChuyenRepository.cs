@@ -36,13 +36,11 @@ public interface ICuocTroChuyenRepository : IBaseRepository<cuoc_tro_chuyen>
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Khóa dòng hội thoại đến hết transaction hiện tại (SELECT ... FOR UPDATE) và trả <c>thu_tu_cuoi</c> mới nhất.
-    /// Phải gọi trong <c>IGiaoDich</c>; người gửi cùng hội thoại chờ nhau ở đây.
+    /// Khóa dòng hội thoại (SELECT ... FOR UPDATE), tăng <c>thu_tu_cuoi</c> thêm <paramref name="soLuong"/> và trả
+    /// số mới (số của tin cuối trong dải vừa cấp). Phải gọi trong <c>IGiaoDich</c>: khóa giữ đến hết transaction,
+    /// người gửi cùng hội thoại chờ nhau ở đây; rollback thì bộ đếm trở lại giá trị cũ.
     /// </summary>
-    Task<long> DLKhoaLayThuTuCuoiAsync(Guid cuocTroChuyenId, CancellationToken cancellationToken);
-
-    /// <summary>Ghi bộ đếm; chỉ gọi sau <see cref="DLKhoaLayThuTuCuoiAsync"/> trong cùng transaction.</summary>
-    Task DLGhiThuTuCuoiAsync(Guid cuocTroChuyenId, long thuTuCuoi, CancellationToken cancellationToken);
+    Task<long> DLCapSoThuTuAsync(Guid cuocTroChuyenId, int soLuong, CancellationToken cancellationToken);
 
     Task DLCapNhatNgayDocDenAsync(
         Guid cuocTroChuyenId,

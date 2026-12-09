@@ -117,15 +117,12 @@ public sealed class InMemoryCuocTroChuyenRepository(
         CancellationToken cancellationToken) =>
         Task.FromResult(thanhVienStore.Find(cuocTroChuyenId, taiKhoanId));
 
-    public Task<long> DLKhoaLayThuTuCuoiAsync(Guid cuocTroChuyenId, CancellationToken cancellationToken) =>
-        Task.FromResult(Store.Find(cuocTroChuyenId)?.thu_tu_cuoi ?? throw new InvalidOperationException());
-
-    public Task DLGhiThuTuCuoiAsync(Guid cuocTroChuyenId, long thuTuCuoi, CancellationToken cancellationToken)
+    public Task<long> DLCapSoThuTuAsync(Guid cuocTroChuyenId, int soLuong, CancellationToken cancellationToken)
     {
-        var hoiThoai = Store.Find(cuocTroChuyenId)!;
-        hoiThoai.thu_tu_cuoi = thuTuCuoi;
+        var hoiThoai = Store.Find(cuocTroChuyenId) ?? throw new InvalidOperationException();
+        hoiThoai.thu_tu_cuoi += soLuong;
         Store.TryReplace(hoiThoai);
-        return Task.CompletedTask;
+        return Task.FromResult(hoiThoai.thu_tu_cuoi);
     }
 
     public Task DLCapNhatNgayDocDenAsync(

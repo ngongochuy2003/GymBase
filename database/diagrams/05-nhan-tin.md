@@ -18,8 +18,8 @@ erDiagram
         string trang_thai_hoi_thoai "dang_cho, da_chap_nhan, tu_choi"
         guid nguoi_khoi_tao_id FK "NULL"
         datetime ngay_chap_nhan
-        datetime ngay_tao
         bigint thu_tu_cuoi
+        datetime ngay_tao
         datetime ngay_cap_nhat
     }
     thanh_vien_cuoc_tro_chuyen {
@@ -56,6 +56,6 @@ erDiagram
 - `ma_hoi_thoai_doi` có thể NULL (chat nhóm). MySQL cho phép nhiều NULL trong unique index nên không cần cột phụ.
 - Người gửi phải là thành viên của cuộc trò chuyện và không bị chặn (`chan_tai_khoan`), do service kiểm tra.
 - `thanh_vien_cuoc_tro_chuyen` có khóa chính kép. Index đề xuất: `(tai_khoan_id, ngay_tham_gia DESC)`,
-  `tin_nhan(cuoc_tro_chuyen_id, ngay_gui DESC)`.
+  `tin_nhan(cuoc_tro_chuyen_id, ngay_gui DESC)`, `tin_nhan(cuoc_tro_chuyen_id, thu_tu_thay_doi)` (tải bù).
 - `thu_tu` là số liên tục theo hội thoại, cấp từ `cuoc_tro_chuyen.thu_tu_cuoi` trong transaction khóa dòng hội thoại;
   `UNIQUE(cuoc_tro_chuyen_id, thu_tu)` và index `(cuoc_tro_chuyen_id, thu_tu_thay_doi)` phục vụ phân trang và tải bù.

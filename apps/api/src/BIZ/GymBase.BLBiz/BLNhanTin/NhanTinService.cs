@@ -91,21 +91,15 @@ public sealed class NhanTinService(
                 continue;
             }
 
-            ketQua.Add(new CuocTroChuyenDto(
-                hoiThoai.Id,
-                hoiThoai.trang_thai_hoi_thoai,
-                hoiThoai.nguoi_khoi_tao_id == userId,
+            ketQua.Add(ToCuocTroChuyenDto(
+                hoiThoai,
+                userId,
                 doiPhuong.tai_khoan_id,
-                hoSo.ten_hien_thi,
-                hoSo.ten_nguoi_dung,
-                hoSo.loai_nguoi_dung,
-                hoSo.anh_dai_dien_tep_tin_id,
+                hoSo,
                 tinCuois.GetValueOrDefault(hoiThoai.Id)?.noi_dung,
-                hoiThoai.ngay_cap_nhat,
                 chuaDocs.GetValueOrDefault(hoiThoai.Id),
                 biChans.Contains(doiPhuong.tai_khoan_id),
-                banBeIds.Contains(doiPhuong.tai_khoan_id),
-                hoiThoai.thu_tu_cuoi));
+                banBeIds.Contains(doiPhuong.tai_khoan_id)));
         }
 
         return ketQua;
@@ -323,80 +317,70 @@ public sealed class NhanTinService(
         tin_nhan tinMoi;
         try
         {
-            (tinMoi, var laTinMoi) = await giaoDich.ExecuteAsync(
-            async ct =>
-            {
-                long thuTu;
-                if (hoiThoai is not null)
+            tinMoi = await giaoDich.ExecuteAsync(
+                async ct =>
                 {
-                    // Khóa dòng hội thoại rồi mới kiểm trùng: request cùng mã đến sau phải thấy tin của request trước.
-                    var thuTuCuoi = await cuocTroChuyenRepository.DLKhoaLayThuTuCuoiAsync(hoiThoai.Id, ct);
-                    var daCo = await tinNhanRepository.DLFindByClientKeyAsync(userId, dto.ma_tin_nhan_client, ct);
-                    if (daCo is not null)
+                    long thuTu;
+                    var hoiThoaiDaCo = hoiThoai is not null;
+                    if (hoiThoai is not null)
                     {
-                        return (daCo, false);
+                        // Cấp số khóa dòng hội thoại; kiểm trùng sau khóa để request cùng mã đến sau thấy tin của request trước.
+                        thuTu = await cuocTroChuyenRepository.DLCapSoThuTuAsync(hoiThoai.Id, 1, ct);
+                        if (await tinNhanRepository.DLFindByClientKeyAsync(userId, dto.ma_tin_nhan_client, ct) is not null)
+                        {
+                            // Ném để rollback (trả lại số vừa cấp, không tạo khoảng trống); catch bên ngoài trả tin cũ.
+                            throw new ConflictException();
+                        }
+                    }
+                    else
+                    {
+                        thuTu = 1;
+                        hoiThoai = new cuoc_tro_chuyen
+                        {
+                            Id = Guid.CreateVersion7(),
+                            loai_cuoc_tro_chuyen = LoaiCuocTroChuyen.truc_tiep,
+                            ma_hoi_thoai_doi = TaoMaHoiThoaiDoi(userId, doiPhuongId),
+                            trang_thai_hoi_thoai = laBan ? TrangThaiHoiThoai.da_chap_nhan : TrangThaiHoiThoai.dang_cho,
+                            nguoi_khoi_tao_id = userId,
+                            ngay_chap_nhan = laBan ? now : null,
+                            thu_tu_cuoi = thuTu,
+                            ngay_tao = now,
+                            ngay_cap_nhat = now,
+                        };
+                        await cuocTroChuyenRepository.DLInsertAsync(hoiThoai, ct);
+                        await cuocTroChuyenRepository.DLThemThanhVienAsync(
+                            new thanh_vien_cuoc_tro_chuyen { cuoc_tro_chuyen_id = hoiThoai.Id, tai_khoan_id = userId, ngay_tham_gia = now, ngay_doc_den = now },
+                            ct);
+                        await cuocTroChuyenRepository.DLThemThanhVienAsync(
+                            new thanh_vien_cuoc_tro_chuyen { cuoc_tro_chuyen_id = hoiThoai.Id, tai_khoan_id = doiPhuongId, ngay_tham_gia = now },
+                            ct);
                     }
 
-                    thuTu = thuTuCuoi + 1;
-                    await cuocTroChuyenRepository.DLGhiThuTuCuoiAsync(hoiThoai.Id, thuTu, ct);
-                }
-                else
-                {
-                    thuTu = 1;
-                }
+                    if (hoiThoaiDaCo)
+                    {
+                        hoiThoai.ngay_cap_nhat = now;
+                        await cuocTroChuyenRepository.DLUpdateAsync(hoiThoai, ct);
+                        await cuocTroChuyenRepository.DLCapNhatNgayDocDenAsync(hoiThoai.Id, userId, now, ct);
+                    }
 
-                if (hoiThoai is null)
-                {
-                    hoiThoai = new cuoc_tro_chuyen
+                    var tin = new tin_nhan
                     {
                         Id = Guid.CreateVersion7(),
-                        loai_cuoc_tro_chuyen = LoaiCuocTroChuyen.truc_tiep,
-                        ma_hoi_thoai_doi = TaoMaHoiThoaiDoi(userId, doiPhuongId),
-                        trang_thai_hoi_thoai = laBan ? TrangThaiHoiThoai.da_chap_nhan : TrangThaiHoiThoai.dang_cho,
-                        nguoi_khoi_tao_id = userId,
-                        ngay_chap_nhan = laBan ? now : null,
-                        thu_tu_cuoi = thuTu,
-                        ngay_tao = now,
-                        ngay_cap_nhat = now,
+                        cuoc_tro_chuyen_id = hoiThoai.Id,
+                        nguoi_gui_id = userId,
+                        ma_tin_nhan_client = dto.ma_tin_nhan_client,
+                        loai_tin_nhan = dto.tep_tin_id.HasValue
+                            ? (string.IsNullOrWhiteSpace(dto.noi_dung) ? LoaiTinNhan.tep_tin : LoaiTinNhan.hon_hop)
+                            : LoaiTinNhan.van_ban,
+                        noi_dung = dto.noi_dung?.Trim(),
+                        thu_tu = thuTu,
+                        thu_tu_thay_doi = thuTu,
+                        ngay_gui = now,
                     };
-                    await cuocTroChuyenRepository.DLInsertAsync(hoiThoai, ct);
-                    await cuocTroChuyenRepository.DLThemThanhVienAsync(
-                        new thanh_vien_cuoc_tro_chuyen { cuoc_tro_chuyen_id = hoiThoai.Id, tai_khoan_id = userId, ngay_tham_gia = now, ngay_doc_den = now },
-                        ct);
-                    await cuocTroChuyenRepository.DLThemThanhVienAsync(
-                        new thanh_vien_cuoc_tro_chuyen { cuoc_tro_chuyen_id = hoiThoai.Id, tai_khoan_id = doiPhuongId, ngay_tham_gia = now },
-                        ct);
-                }
-                else
-                {
-                    hoiThoai.ngay_cap_nhat = now;
-                    await cuocTroChuyenRepository.DLUpdateAsync(hoiThoai, ct);
-                    await cuocTroChuyenRepository.DLCapNhatNgayDocDenAsync(hoiThoai.Id, userId, now, ct);
-                }
-
-                var tin = new tin_nhan
-                {
-                    Id = Guid.CreateVersion7(),
-                    cuoc_tro_chuyen_id = hoiThoai.Id,
-                    nguoi_gui_id = userId,
-                    ma_tin_nhan_client = dto.ma_tin_nhan_client,
-                    loai_tin_nhan = dto.tep_tin_id.HasValue
-                        ? (string.IsNullOrWhiteSpace(dto.noi_dung) ? LoaiTinNhan.tep_tin : LoaiTinNhan.hon_hop)
-                        : LoaiTinNhan.van_ban,
-                    noi_dung = dto.noi_dung?.Trim(),
-                    thu_tu = thuTu,
-                    thu_tu_thay_doi = thuTu,
-                    ngay_gui = now,
-                };
-                await tinNhanRepository.DLInsertAsync(tin, ct);
-                return (tin, true);
-            },
-            cancellationToken);
-            if (!laTinMoi)
-            {
-                // Tin đã có từ request khác (thấy sau khi khóa): trả tin cũ, không tạo thêm thông báo.
-                return ToTinNhanDto(tinMoi, userId);
-            }
+                    await tinNhanRepository.DLInsertAsync(tin, ct);
+                    return tin;
+                },
+                cancellationToken);
         }
         catch (ConflictException)
         {
@@ -540,22 +524,41 @@ public sealed class NhanTinService(
             cancellationToken);
         var biChan = await chanRepository.DLExistsHaiChieuAsync(userId, doiPhuong.tai_khoan_id, cancellationToken);
 
-        return new CuocTroChuyenDto(
+        return ToCuocTroChuyenDto(
+            hoiThoai,
+            userId,
+            doiPhuong.tai_khoan_id,
+            hoSoDoiPhuong,
+            tinCuoi?.noi_dung,
+            soChuaDoc,
+            biChan,
+            banBeIds.Contains(doiPhuong.tai_khoan_id));
+    }
+
+    private static CuocTroChuyenDto ToCuocTroChuyenDto(
+        cuoc_tro_chuyen hoiThoai,
+        Guid userId,
+        Guid doiPhuongId,
+        ho_so_nguoi_dung hoSoDoiPhuong,
+        string? tinNhanCuoi,
+        int soChuaDoc,
+        bool biChan,
+        bool laBanBe) =>
+        new(
             hoiThoai.Id,
             hoiThoai.trang_thai_hoi_thoai,
             hoiThoai.nguoi_khoi_tao_id == userId,
-            doiPhuong.tai_khoan_id,
+            doiPhuongId,
             hoSoDoiPhuong.ten_hien_thi,
             hoSoDoiPhuong.ten_nguoi_dung,
             hoSoDoiPhuong.loai_nguoi_dung,
             hoSoDoiPhuong.anh_dai_dien_tep_tin_id,
-            tinCuoi?.noi_dung,
+            tinNhanCuoi,
             hoiThoai.ngay_cap_nhat,
             soChuaDoc,
             biChan,
-            banBeIds.Contains(doiPhuong.tai_khoan_id),
+            laBanBe,
             hoiThoai.thu_tu_cuoi);
-    }
 
     private static TinNhanDto ToTinNhanDto(tin_nhan tin, Guid userId) =>
         new(

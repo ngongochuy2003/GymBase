@@ -83,18 +83,25 @@ public sealed class CuocTroChuyenRepository(AppDbContext db)
                 tv => tv.cuoc_tro_chuyen_id == cuocTroChuyenId && tv.tai_khoan_id == taiKhoanId && tv.ngay_roi == null,
                 cancellationToken);
 
-    public async Task<long> DLKhoaLayThuTuCuoiAsync(Guid cuocTroChuyenId, CancellationToken cancellationToken)
+    public async Task<long> DLCapSoThuTuAsync(Guid cuocTroChuyenId, int soLuong, CancellationToken cancellationToken)
     {
+        // Id lưu varchar(36) dạng chữ thường có gạch ngang (GuidToStringConverter); SQL thô không qua converter nên truyền chuỗi đúng dạng đó.
+        var id = cuocTroChuyenId.ToString("D");
+
         // ToListAsync (không FirstAsync) để EF không bọc câu lệnh vào subquery làm mất FOR UPDATE.
         var rows = await Db.Database
-            .SqlQuery<long>($"SELECT `thu_tu_cuoi` AS `Value` FROM `cuoc_tro_chuyen` WHERE `Id` = {cuocTroChuyenId} FOR UPDATE")
+            .SqlQuery<long>($"SELECT `thu_tu_cuoi` AS `Value` FROM `cuoc_tro_chuyen` WHERE `Id` = {id} FOR UPDATE")
             .ToListAsync(cancellationToken);
-        return rows.Count == 0 ? throw new InvalidOperationException("Không tìm thấy hội thoại để khóa.") : rows[0];
-    }
+        if (rows.Count == 0)
+        {
+            throw new InvalidOperationException("Không tìm thấy hội thoại để cấp số thứ tự.");
+        }
 
-    public Task DLGhiThuTuCuoiAsync(Guid cuocTroChuyenId, long thuTuCuoi, CancellationToken cancellationToken) =>
-        Set.Where(c => c.Id == cuocTroChuyenId)
-            .ExecuteUpdateAsync(s => s.SetProperty(c => c.thu_tu_cuoi, thuTuCuoi), cancellationToken);
+        var thuTuMoi = rows[0] + soLuong;
+        await Set.Where(c => c.Id == cuocTroChuyenId)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.thu_tu_cuoi, thuTuMoi), cancellationToken);
+        return thuTuMoi;
+    }
 
     public Task DLCapNhatNgayDocDenAsync(
         Guid cuocTroChuyenId,

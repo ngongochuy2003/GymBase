@@ -19,7 +19,7 @@ public sealed record TinNhanDto(
     bool la_cua_toi,
     long thu_tu,
     long thu_tu_thay_doi,
-    bool da_xoa = false);
+    bool da_xoa);
 
 /// <summary>Kết quả tải bù: các tin đổi sau mốc, tăng dần theo <c>thu_tu_thay_doi</c>; <c>con_nua</c> là còn trang sau.</summary>
 public sealed record ThayDoiTinNhanDto(IReadOnlyList<TinNhanDto> tin_nhan, bool con_nua);
