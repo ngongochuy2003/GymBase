@@ -1,6 +1,6 @@
 # Nhắn tin và gọi điện trong GymBase
 
-> **Ngày viết:** 08/12/2026 · **Cập nhật:** 10/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); Gọi 1-1 phần backend (#73: bắt đầu, nghe, từ chối, hủy, kết thúc, cuộc gọi nhỡ, báo bận, giới hạn gọi; #74: webhook LiveKit, mất kết nối, đối chiếu phòng, chặn; xem mục 2.10); chuông cuộc gọi (#75: sự kiện và push ưu tiên cao, nhiều máy; xem mục 2.11); Gọi nhóm phần backend (#79; xem mục 2.10); chưa làm app gọi; đã kiểm trên MySQL 8.4 thật (migration, truy vấn, tranh chấp của chat và gọi) và với LiveKit server 1.13 thật chạy local (token, Twirp, webhook, mất kết nối, đối chiếu phòng, gọi nhóm; xem mục 2.15); chưa thử LiveKit trên VPS qua mạng thật, chưa thử chuông khi tắt app trên máy thật (#64, #81) · **Đối chiếu code:** f3bf281
+> **Ngày viết:** 08/12/2026 · **Cập nhật:** 10/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); Gọi 1-1 phần backend (#73: bắt đầu, nghe, từ chối, hủy, kết thúc, cuộc gọi nhỡ, báo bận, giới hạn gọi; #74: webhook LiveKit, mất kết nối, đối chiếu phòng, chặn; xem mục 2.10); chuông cuộc gọi (#75: sự kiện và push ưu tiên cao, nhiều máy; xem mục 2.11); Gọi nhóm phần backend (#79; xem mục 2.10); app gọi 1-1 đã viết, chưa thử trên máy thật (#76, xem mục 2.17); đã kiểm trên MySQL 8.4 thật (migration, truy vấn, tranh chấp của chat và gọi) và với LiveKit server 1.13 thật chạy local (token, Twirp, webhook, mất kết nối, đối chiếu phòng, gọi nhóm; xem mục 2.15); chưa thử LiveKit trên VPS qua mạng thật, chưa thử chuông khi tắt app trên máy thật (#64, #81) · **Đối chiếu code:** cdfd0c0
 
 Tài liệu trả lời hai câu hỏi: **người dùng làm được gì** (phần 1) và **hệ thống chạy ra sao** (phần 2).
 Đọc phần 1 không cần biết lập trình.
@@ -538,7 +538,7 @@ Opus cho thoại; video bật simulcast để SFU gửi lớp thấp cho máy m�
   - Lỗi từng thiết bị chỉ ghi log; token chết (`UNREGISTERED`) thì gỡ token. Lỗi phát không làm hỏng cuộc gọi: người nhận vẫn có `GET cuoc-goi/{id}`.
   - Tin chỉ có `data` (không `notification`): Android `priority = HIGH` kèm `ttl`; iOS gửi dạng nền (`content-available`). iOS đổ chuông khi tắt app cần PushKit/CallKit, chưa làm (`TODO(CALL)` ở `FcmPushSender`).
   - **Chưa thử trên máy thật** (#64): chuông khi tắt app, độ ổn định theo hãng máy. Kiểm thử dùng FCM giả (`FakePushSender`), `FakeChuongGoi` và bộ phát giả (`FakeRealtimePublisher`).
-- Thư viện màn gọi đến chưa chọn: `expo-callkit-telecom` (dựa trên Core-Telecom) hay `react-native-callkeep` (ConnectionService, tình trạng bảo trì còn tranh cãi).
+- Thư viện màn gọi đến đã chọn: `expo-callkit-telecom` (#76, lý do ở mục 2.17). Vì vậy FCM data của chuông có thêm `messageType = incomingCall` kèm JSON `incomingCall` (`eventId` và `serverCallId` là `cuoc_goi_id`, `hasVideo`, `startedAt`, `caller {id, displayName}`), và tin tắt chuông có `messageType = callEnded` kèm JSON `callEnded` (`eventId` mới mỗi tin, `serverCallId`, `reason`: `answeredElsewhere` khi có máy nghe, `declinedElsewhere`, `unanswered` khi nhỡ, `failed`, còn lại `remoteEnded`). Service FCM native của thư viện đọc hai kiểu tin này trước khi JS chạy. `POST cuoc-goi/{id}/nghe` nhận thêm `ma_thiet_bi` (mã đã gửi ở `PUT thiet-bi`) để tin `answeredElsewhere` bỏ qua đúng máy vừa nghe, nếu không nó cắt luôn cuộc gọi của máy đó.
 
 ## 2.12. Sự cố
 
@@ -621,6 +621,48 @@ Cách chạy: (1) tạo file cấu hình LiveKit có khóa (bí mật từ 32 k�
 `keys: {<key>: <secret>}`, `webhook: {api_key: <key>, urls: ["http://<ip>:<cổng>/webhooks/livekit"]}`, rồi `docker run -d --name gymbase-test-livekit -p 127.0.0.1:7880:7880 -p 127.0.0.1:7881:7881 -v <file>:/livekit.yaml:ro livekit/livekit-server --config /livekit.yaml --bind 0.0.0.0` (với mạng bridge mặc định, `<ip>` là gateway Docker, thường `172.17.0.1`); (2) `npm i @livekit/rtc-node` ở một thư mục tạm; (3) dựng MySQL như trên; (4) đặt `GYMBASE_TEST_LIVEKIT=ws://127.0.0.1:7880`, `GYMBASE_TEST_LIVEKIT_KEY`, `GYMBASE_TEST_LIVEKIT_SECRET`, `GYMBASE_TEST_LIVEKIT_WEBHOOK=<ip>:<cổng>` (địa chỉ test lắng nghe webhook), `GYMBASE_TEST_LIVEKIT_NODE_MODULES=<thư mục tạm>/node_modules`, `GYMBASE_TEST_MYSQL`, và `GYMBASE_TEST_LIVEKIT_CONTAINER=gymbase-test-livekit` để chạy thêm bài dừng LiveKit; (5) `dotnet test tests/Integration/GymBase.IntegrationTests --filter Category=LiveKit` (khoảng 1,5 phút). Xong thì `docker rm -f` hai container.
 
 Rủi ro: chuông không ổn định theo hãng máy; thư viện màn gọi; TURN; băng thông và lưu lượng VPS vượt gói.
+
+## 2.17. App gọi 1-1 (#76)
+
+**Trạng thái:** đã viết và test phần logic (Jest, bản giả của API, hệ điều hành và LiveKit); **chưa chạy trên máy thật** nên chưa đạt tiêu chí "đủ tình huống mục 1.7 trên máy thật", "chuông khi tắt app" và "đổi Wi-Fi sang 4G". Mã nằm ở `apps/mobile/src/features/cuoc-goi`.
+
+### Thư viện đã chọn và lý do
+
+| Việc | Thư viện | Lý do |
+| --- | --- | --- |
+| Truyền thoại, video | `livekit-client` 2.x, `@livekit/react-native` 3.x, `@livekit/react-native-webrtc` 150.x, plugin `@livekit/react-native-expo-plugin` | Khớp SFU đã chọn (ADR-5); LiveKit có hướng dẫn chính thức cho Expo qua dev build |
+| Màn gọi đến và chuông khi tắt app | `expo-callkit-telecom` 1.x (CallKit trên iOS, Jetpack Core-Telecom trên Android) | Service FCM native của nó đọc push data và báo cuộc gọi cho hệ điều hành **trước khi JS chạy**, nên chuông khi tắt app không cần JS nền; có config plugin Expo, sự kiện nghe, từ chối, tắt tiếng, tắt cuộc gọi từ server (`callEnded`), và phối hợp phiên âm thanh với WebRTC của LiveKit; là cách làm của Android hiện đại (Core-Telecom, ConnectionService do hệ điều hành quản lý, được ưu tiên khi hãng máy chặn nền) |
+| Cấu hình quyền | `@config-plugins/react-native-webrtc` | Quyền micro, camera cho WebRTC |
+
+Đã loại: `react-native-callkeep` (ConnectionService cũ, ít bảo trì, không có plugin Expo, phải tự viết phần nhận FCM khi tắt app); notifee với full-screen intent (không còn bảo trì từ 12/2024, phải tự viết nhận FCM nền và tự quản lý âm thanh, chuông, giữ tiến trình sống); `expo-notifications` một mình (không có full-screen intent, không đổ chuông khi tắt app).
+
+Rủi ro của lựa chọn: `expo-callkit-telecom` mới ra bản 1.0 (10/2026), một người bảo trì; phải kiểm trên Xiaomi, Oppo thật. Nếu không đạt, phương án lùi là `react-native-callkeep` (đổi lớp `services/he-thong-cuoc-goi.ts`, backend giữ nguyên các khóa riêng `cuoc_goi_id`...). App **bắt buộc dev client** (đã có `expo-dev-client`; phần gọi không chạy trong Expo Go) và phải prebuild lại.
+
+### Cấu trúc
+
+- `logic/bo-dieu-khien.ts`: máy trạng thái (`khong`, `dang_goi_di`, `do_chuong_den`, `dang_nghe`, `dang_noi`, `ket_thuc`) nối API, sự kiện server, màn hệ thống và phòng LiveKit; mọi thứ bên ngoài đi qua `Deps` nên test bằng bản giả (`__tests__/cuoc-goi-bo-dieu-khien.test.ts`).
+- `services/phong-livekit.ts`: phòng LiveKit; `services/he-thong-cuoc-goi.ts`: cầu nối `expo-callkit-telecom`; `services/quyen.ts`: quyền micro, camera.
+- `cuoc-goi-sync.tsx` (trong nhóm đã đăng nhập): đăng ký sự kiện hệ thống, mở và đóng màn `cuoc-goi`, báo lỗi; `screens/man-goi-screen.tsx`: màn đang gọi.
+- `TinNhanRealtimeSync` nối `CuocGoiDen` và `CuocGoiThayDoi` vào bộ điều khiển và đối chiếu với server mỗi lần nối lại realtime.
+- Khung chat: nút gọi thoại, gọi video ở đầu màn (chỉ khi hội thoại đã chấp nhận và không bị chặn); dòng `cuoc_goi` hiện căn giữa kèm biểu tượng, đỏ khi nhỡ, từ chối, hủy, bận, lỗi.
+
+### Luồng
+
+- **Gọi đi:** xin quyền, `POST cuoc-goi`, vào phòng bằng token, báo hệ thống có cuộc gọi đi (giữ tiến trình sống), mở màn gọi. `CuocGoiThayDoi` `dang_goi` thì bắt đầu đếm giờ; `ket_thuc` thì hiện kết quả 2,5 giây ("Máy bận", "Không trả lời"...) rồi đóng. Người nhận bận: API trả cuộc đã kết thúc `ban`, không vào phòng. Không vào được phòng thì app hủy cuộc gọi.
+- **Gọi đến:** hai đường tới cùng một chỗ. Khi tắt app hoặc nền, FCM data `incomingCall` được service native báo cho hệ điều hành, hiện màn gọi đến toàn màn hình; khi app đang mở, `CuocGoiDen` qua SignalR làm app hỏi `GET cuoc-goi/{id}` (chỉ hiện khi còn `do_chuong`) rồi nhờ hệ thống hiện cùng màn đó. Một cuộc gọi hiện một lần dù nhận cả hai đường (khử trùng theo `cuoc_goi_id`). Bấm **Nghe**: `POST nghe` kèm `ma_thiet_bi`, vào phòng, rồi báo hệ thống đã nối; lỗi (đã bị máy khác nghe, 409) thì hệ thống báo cuộc gọi không nối được. **Từ chối** và **kết thúc** trên màn hệ thống gọi `tu-choi` hoặc `ket-thuc`. Máy khác nghe, người gọi hủy, hết giờ: server gửi `callEnded` (native) và `CuocGoiThayDoi` (app đang mở) để tắt chuông.
+- Khi phiên hệ thống biến mất mà không ai bấm gì, và mỗi lần app quay lại foreground hoặc nối lại realtime, app hỏi lại `GET cuoc-goi/{id}` (sự kiện chỉ là cái chuông, có thể rớt).
+- **Phòng:** Opus (tiếng nói, DTX và RED bật), video bật simulcast (540p kèm 360p, 180p), adaptive stream, dynacast, mặc định 540p, camera trước. Mất kết nối ngoài ý muốn mà thư viện không nối lại được thì app kết thúc cuộc gọi (`ket_qua = loi`); nối lại trong thời gian ngắn do LiveKit lo, server chờ `MatKetNoiToiDaGiay`.
+
+### Chạy thử
+
+Cần dev client: `pnpm --filter @gymbase/mobile exec expo prebuild --platform android` rồi `pnpm mobile:android` (xem [chay-mobile.md](../onboarding/chay-mobile.md), mục "Gọi thoại, video"). Backend cấu hình `LiveKit:Url` (địa chỉ máy thật tới được, ví dụ `ws://<IP-LAN>:7880`), `ApiKey`, `ApiSecret` và `ThongBao:PushProvider = FCM` (chuông khi tắt app cần FCM thật). Hai máy đăng nhập hai tài khoản đã là bạn bè.
+
+### Còn lại (`TODO(CALL)` trong code)
+
+- Máy thật: chuông và màn gọi đến khi tắt app trên Android 14+ (quyền full-screen intent) và trên Xiaomi, Oppo; thoại, video, âm thanh (tai nghe, loa ngoài) với Core-Telecom; đổi Wi-Fi sang 4G giữa cuộc; mục 1.7 đủ tình huống.
+- iOS: CallKit cần Apple Developer, VoIP push (PushKit) từ backend (`FcmPushSender` chưa gửi), kiểm quyền micro, camera trước khi vào phòng.
+- Gọi lại từ dòng cuộc gọi nhỡ; thông báo lỗi riêng cho từng mã (đã chặn, rate limit 429) thay cho thông báo chung "Không gọi được".
+- Gọi nhóm trên app (#79 mới có backend).
 
 ---
 

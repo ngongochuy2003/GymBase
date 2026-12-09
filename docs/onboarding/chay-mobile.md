@@ -136,6 +136,22 @@ thường do package name hoặc SHA-1 của client ID Android không khớp b�
 Email Google trùng email của tài khoản đã đăng ký bằng mật khẩu thì app báo "Email này đã đăng ký bằng mật khẩu"; việc liên kết
 Google vào tài khoản có sẵn từ màn Cá nhân chưa làm.
 
+## 7. Gọi thoại, video (dev client, máy thật)
+
+Gọi dùng WebRTC (LiveKit) và màn gọi đến của hệ điều hành nên **không chạy trong Expo Go**; app phải chạy từ dev client đã prebuild lại sau khi thêm các thư viện gọi (ticket #76). Thiết kế và lý do chọn thư viện ở [nhan-tin-goi-dien.md](../architecture/nhan-tin-goi-dien.md), mục 2.17.
+
+```bash
+# Tại apps/mobile. Cần apps/mobile/google-services.json (FCM, xem thong-bao-fcm.md mục 7) để nhận chuông khi tắt app.
+pnpm install
+npx expo prebuild --platform android      # áp config plugin LiveKit, WebRTC, expo-callkit-telecom; thư mục android/ không commit
+pnpm mobile:android                       # build và cài dev client lên máy hoặc emulator
+```
+
+- **Backend:** đặt `LiveKit:Url` là địa chỉ máy thật tới được (ví dụ `ws://192.168.1.13:7880`, LiveKit dev chạy bằng `deploy/development/compose.yml`), cùng `LiveKit:ApiKey`, `LiveKit:ApiSecret`. Chuông khi tắt app cần `ThongBao:PushProvider = FCM` và service account (thong-bao-fcm.md mục 7); thiếu thì chỉ chuông khi app đang mở (qua SignalR).
+- **Thử:** hai máy, hai tài khoản đã là bạn bè và đã nhắn tin được. Mở khung chat, bấm biểu tượng điện thoại hoặc camera ở đầu màn. Máy kia thấy màn gọi đến của hệ điều hành, kể cả khi đã vuốt tắt app. Cho phép micro, camera khi được hỏi.
+- **Emulator:** gọi thoại thử được (micro ảo); video cần camera ảo. Âm thanh, chuông khi tắt app và đổi mạng nên thử trên máy thật.
+- iOS: chưa làm (cần VoIP push và Apple Developer).
+
 ## Lỗi thường gặp
 
 | Hiện tượng | Nguyên nhân / cách xử lý |
@@ -146,6 +162,7 @@ Google vào tài khoản có sẵn từ màn Cá nhân chưa làm.
 | Đúng mật khẩu mà vẫn báo sai sau nhiều lần thử | Đăng nhập sai từ lần thứ 5 bị khóa tạm 1 đến 15 phút (vẫn báo email hoặc mật khẩu không đúng); chờ rồi thử lại. Quá 20 lần gọi mỗi phút theo IP thì trả 429 |
 | App báo `EXPO_PUBLIC_API_URL là bắt buộc` khi mở | Chưa tạo `apps/mobile/.env` |
 | Đăng ký báo email đã dùng nhưng bạn chưa từng đăng ký | Email đó đã có trong DB (tài khoản mẫu hoặc Admin); dùng email khác |
+| Bấm gọi không có gì xảy ra, hoặc app báo thiếu module native | Đang chạy Expo Go hoặc dev client cũ chưa prebuild lại sau khi thêm thư viện gọi (mục 7) |
 | Nút Google báo "cần bản dev build" | Đang chạy trong Expo Go; build và mở bản dev build (mục 6) |
 | Nút Google báo "chưa được cấu hình" | Thiếu `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` trong `.env` (build lại hoặc chạy Metro với `-c`) |
 | `/health` trả `Unhealthy` | MySQL chưa chạy, sai connection string, hoặc chưa chạy `dotnet ef database update` |
