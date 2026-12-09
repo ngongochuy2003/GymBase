@@ -77,6 +77,7 @@ public sealed class CuocGoiDoiChieuTests
             Webhook = new LiveKitWebhookService(
                 repo,
                 Service,
+                Phong,
                 Options.Create(new LiveKitOptions { Url = "wss://x", ApiKey = Khoa, ApiSecret = BiMat }),
                 Time,
                 NullLogger<LiveKitWebhookService>.Instance);
@@ -171,6 +172,30 @@ public sealed class CuocGoiDoiChieuTests
         await f.Gui("participant_joined", id, b);
         await f.Gui("participant_joined", id, b);
         Assert.Null(f.ThanhVien(id, b).mat_ket_noi_luc);
+        Assert.Empty(f.Phong.DaDuoi); // người đang ở trong cuộc nối lại thì không bị đuổi
+    }
+
+    [Fact]
+    public async Task Webhook_ParticipantJoinedCuaNguoiKhongConTrongCuocBiDuoiLai()
+    {
+        var f = new Fixture();
+        var (_, b, id) = await f.DangNoiAsync();
+        var la = Guid.CreateVersion7();
+
+        // Người lạ (token cũ của người đã bị chặn hay loại khỏi nhóm) nối vào phòng đang sống.
+        await f.Gui("participant_joined", id, la);
+        Assert.Equal([(id, la)], f.Phong.DaDuoi);
+
+        // Người đã rời cuộc (đã_roi) nối lại bằng token cũ.
+        await f.Service.BLXuLyMatKetNoiAsync(id, b, CancellationToken.None);
+        Assert.Equal(TrangThaiCuocGoi.ket_thuc, f.Cuoc(id).trang_thai);
+        await f.Gui("participant_joined", id, b);
+        Assert.Contains((id, b), f.Phong.DaDuoi); // cuộc đã kết thúc: phòng không được sống lại
+
+        // Phòng không thuộc cuộc gọi nào thì không đụng tới.
+        var truoc = f.Phong.DaDuoi.Count;
+        await f.Gui("participant_joined", Guid.CreateVersion7(), la);
+        Assert.Equal(truoc, f.Phong.DaDuoi.Count);
     }
 
     [Fact]

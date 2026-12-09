@@ -1,6 +1,7 @@
 using GymBase.Base.Exceptions;
 using GymBase.DLBiz.Contract.DLCuocGoi;
 using GymBase.Entities.Biz.Enums;
+using GymBase.ModuleContracts.CuocGoi;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -14,6 +15,7 @@ namespace GymBase.BLBiz.BLCuocGoi;
 public sealed class LiveKitWebhookService(
     ICuocGoiRepository cuocGoiRepository,
     CuocGoiService cuocGoiService,
+    IPhongGoi phongGoi,
     IOptions<LiveKitOptions> options,
     TimeProvider timeProvider,
     ILogger<LiveKitWebhookService> logger)
@@ -40,6 +42,13 @@ public sealed class LiveKitWebhookService(
         switch (suKien.Loai)
         {
             case "participant_joined" when suKien.TaiKhoanId is { } vao:
+                // Token vào phòng không thu hồi được và còn hạn tới HanTokenGiay, nên người vừa bị đuổi (chặn, bị loại khỏi nhóm, cuộc gọi
+                // đã kết thúc) vẫn nối lại được: đuổi lại ngay nếu họ không còn là người "đã vào" của một cuộc gọi đang sống.
+                if (await DuoiNeuKhongConTrongCuocAsync(cuocGoiId, vao, cancellationToken))
+                {
+                    break;
+                }
+
                 // Nối lại: bỏ mốc mất kết nối.
                 await cuocGoiRepository.DLClearMatKetNoiAsync(cuocGoiId, vao, cancellationToken);
                 break;
@@ -55,5 +64,37 @@ public sealed class LiveKitWebhookService(
 
                 break;
         }
+    }
+
+    /// <summary>
+    /// True khi đã đuổi. Phòng không thuộc cuộc gọi nào (của hệ thống khác) thì không đụng tới; không đuổi được thì chỉ ghi log, vì
+    /// đối chiếu phòng và mốc mất kết nối vẫn dọn ở lượt sau.
+    /// </summary>
+    private async Task<bool> DuoiNeuKhongConTrongCuocAsync(Guid cuocGoiId, Guid taiKhoanId, CancellationToken cancellationToken)
+    {
+        var cuocGoi = await cuocGoiRepository.DLGetByIdAsync(cuocGoiId, cancellationToken);
+        if (cuocGoi is null)
+        {
+            return false;
+        }
+
+        if (cuocGoi.trang_thai != TrangThaiCuocGoi.ket_thuc
+            && (await cuocGoiRepository.DLGetThanhVienAsync(cuocGoiId, cancellationToken))
+                .Any(tv => tv.tai_khoan_id == taiKhoanId && tv.trang_thai == TrangThaiThanhVienCuocGoi.da_vao))
+        {
+            return false;
+        }
+
+        try
+        {
+            await phongGoi.DuoiKhoiPhongAsync(cuocGoiId, taiKhoanId, cancellationToken);
+            logger.LogInformation("Tài khoản {TaiKhoanId} nối lại phòng {PhongId} khi không còn trong cuộc gọi nên bị đuổi.", taiKhoanId, cuocGoiId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Không đuổi được tài khoản {TaiKhoanId} nối lại phòng {PhongId}.", taiKhoanId, cuocGoiId);
+        }
+
+        return true;
     }
 }
