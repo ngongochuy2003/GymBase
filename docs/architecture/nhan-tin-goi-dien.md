@@ -176,7 +176,7 @@ Lưu lượng tháng, giả định mỗi ngày tương đương 2 giờ ở k�
 | 1 | Worker push gửi **tuần tự** từng dòng, từng thiết bị (`ThongBaoDayService`, lô 50) | Giả định mỗi lần gọi FCM 100–200 ms thì được 5–10/giây, **cần ~58** | Gửi song song 20–50 luồng (~100–500/giây); tách lượt xử lý chat khỏi nhắc lịch để chat dồn không làm trễ nhắc |
 | 2 | Danh sách hội thoại truy vấn khoảng 5 lần **cho mỗi** hội thoại | 20 hội thoại ≈ 100 truy vấn một lần mở | Gom thành vài truy vấn, phân trang |
 | 3 | API khởi động lại, mọi máy kết nối lại cùng lúc | 800 máy × 100 truy vấn = 80.000 truy vấn | Kết nối lại lùi ngẫu nhiên 0–30 giây (~27 máy/giây), và sửa điểm 2 |
-| 4 | Chỉ có rate limit cho đăng nhập | Một tài khoản có thể spam nhóm 50 người | Giới hạn gửi tin và bắt đầu gọi theo tài khoản (đề xuất 30 tin/phút, 5 cuộc gọi/phút) |
+| 4 | Chỉ có rate limit cho đăng nhập | Một tài khoản có thể spam nhóm 50 người | Giới hạn gửi tin và bắt đầu gọi theo tài khoản (đề xuất 30 tin/phút, 5 cuộc gọi/phút). **Đã làm phần giới hạn tin** (30 tin/60 giây, cấu hình `NhanTin`, vượt thì 429 `MESSAGE_RATE_LIMITED` kèm `Retry-After`); chưa làm giới hạn gọi. Đây là giới hạn mềm: đếm rồi mới chèn, không nguyên tử, nên request đồng thời có thể vượt một chút |
 
 Số 16 tin/giây rất nhỏ với MySQL và SignalR. **Thứ quyết định chi phí và giới hạn là push và băng thông video.**
 

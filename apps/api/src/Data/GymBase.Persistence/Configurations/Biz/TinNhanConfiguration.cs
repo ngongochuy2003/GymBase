@@ -18,6 +18,8 @@ public sealed class TinNhanConfiguration : IEntityTypeConfiguration<tin_nhan>
         builder.Property(e => e.noi_dung).AsText();
 
         builder.HasIndex(e => new { e.cuoc_tro_chuyen_id, e.ngay_gui }).IsDescending(false, true);
+        // Đếm tin đã gửi của một tài khoản trong cửa sổ giới hạn tốc độ (KiemTraTocDoGuiAsync).
+        builder.HasIndex(e => new { e.nguoi_gui_id, e.ngay_gui });
         builder.HasIndex(e => new { e.cuoc_tro_chuyen_id, e.thu_tu }).IsUnique();
         builder.HasIndex(e => new { e.cuoc_tro_chuyen_id, e.thu_tu_thay_doi });
         builder.HasIndex(e => new { e.nguoi_gui_id, e.ma_tin_nhan_client }).IsUnique();

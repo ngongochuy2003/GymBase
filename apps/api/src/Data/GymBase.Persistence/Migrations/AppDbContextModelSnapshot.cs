@@ -1771,6 +1771,8 @@ namespace GymBase.Persistence.Migrations
                     b.HasIndex("nguoi_gui_id", "ma_tin_nhan_client")
                         .IsUnique();
 
+                    b.HasIndex("nguoi_gui_id", "ngay_gui");
+
                     b.ToTable("tin_nhan", null, t =>
                         {
                             t.HasCheckConstraint("CK_tin_nhan_loai_tin_nhan", "`loai_tin_nhan` IN ('van_ban', 'tep_tin', 'hon_hop')");
