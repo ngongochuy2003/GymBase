@@ -23,60 +23,104 @@ public sealed class ThongBaoDayService(
 
     /// <summary>Xử lý một lượt cả hai luồng (chat rồi nhắc lịch); trả tổng số dòng đã giành và xử lý.</summary>
     public async Task<int> BLDayThongBaoChoGuiAsync(CancellationToken ct = default) =>
-        await BLDayThongBaoChoGuiAsync(chiTinNhan: true, ct) + await BLDayThongBaoChoGuiAsync(chiTinNhan: false, ct);
+        await BLDayThongBaoChoGuiAsync(LuongThongBao.Chat, ct) + await BLDayThongBaoChoGuiAsync(LuongThongBao.Khac, ct);
 
     /// <summary>
-    /// Xử lý một lượt các dòng đến hạn của một luồng: <paramref name="chiTinNhan"/> là luồng chat, ngược lại là luồng các loại còn lại
+    /// Xử lý một lượt các dòng đến hạn của một luồng: <paramref name="luong"/> là chat hoặc các loại còn lại
     /// (nhắc lịch...). Hai luồng chạy bằng hai worker riêng nên chat dồn không làm trễ nhắc. Trả số dòng đã giành và xử lý
     /// (kể cả khi kết quả là lỗi hoặc thử lại).
+    /// Lỗi giữa chừng (DB, hủy) không để dòng kẹt <c>dang_gui</c>: dòng chưa ghi kết quả được trả về <c>cho_gui</c>.
     /// </summary>
-    public async Task<int> BLDayThongBaoChoGuiAsync(bool chiTinNhan, CancellationToken ct = default)
+    public async Task<int> BLDayThongBaoChoGuiAsync(LuongThongBao luong, CancellationToken ct = default)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var cacDong = await thongBaos.DLFindDueAsync(now, now.AddMinutes(-_options.ReclaimMinutes), chiTinNhan, _options.BatchSize, ct);
+        var cacDong = await thongBaos.DLFindDueAsync(now, now.AddMinutes(-_options.ReclaimMinutes), luong, _options.BatchSize, ct);
 
         // Đọc và ghi DB tuần tự (một DbContext không dùng song song được); chỉ các lần gọi FCM chạy song song.
         var thongKe = new ThongKe();
         var viecs = new List<ViecDay>();
-        foreach (var dong in cacDong)
+        // Dòng đã giành mà chưa ghi kết quả: lỗi giữa chừng thì trả về cho_gui, không để kẹt tới hết ReclaimMinutes.
+        var chuaGhi = new List<thong_bao>();
+        try
         {
-            if (!await thongBaos.DLTryClaimAsync(dong, now, ct))
+            foreach (var dong in cacDong)
             {
-                continue;
+                if (!await thongBaos.DLTryClaimAsync(dong, now, ct))
+                {
+                    continue;
+                }
+
+                chuaGhi.Add(dong);
+                thongKe.Dong++;
+                // Đọc lại sau khi giành dòng để lấy đúng trạng thái mới nhất.
+                var moi = await thongBaos.DLGetByIdAsync(dong.Id, ct);
+                if (moi == null)
+                {
+                    chuaGhi.Remove(dong);
+                    continue;
+                }
+
+                chuaGhi[^1] = moi;
+                var thietBiList = await thietBis.DLFindActiveWithTokenAsync(moi.tai_khoan_id, ct);
+                // Mặc định LoiTam (không phải ThanhCong) để ô chưa có kết quả không bị tính là gửi thành công.
+                viecs.Add(new ViecDay(moi, thietBiList, Enumerable.Repeat(KetQuaDay.LoiTam, thietBiList.Count).ToArray()));
             }
 
-            thongKe.Dong++;
-            // Đọc lại sau khi giành dòng để lấy đúng trạng thái mới nhất.
-            var moi = await thongBaos.DLGetByIdAsync(dong.Id, ct);
-            if (moi == null)
-            {
-                continue;
-            }
+            var luot = viecs.SelectMany(v => v.ThietBis.Select((tb, i) => (Viec: v, ThietBi: tb, Chi: i))).ToList();
+            await Parallel.ForEachAsync(
+                luot,
+                new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, _options.MaxParallelSends), CancellationToken = ct },
+                async (l, token) => l.Viec.KetQuas[l.Chi] = await GuiMotThietBiAsync(l.Viec.Dong, l.ThietBi, token));
 
-            var thietBiList = await thietBis.DLFindActiveWithTokenAsync(moi.tai_khoan_id, ct);
-            viecs.Add(new ViecDay(moi, thietBiList, new KetQuaDay[thietBiList.Count]));
+            foreach (var viec in viecs)
+            {
+                try
+                {
+                    await GhiKetQuaAsync(viec, timeProvider.GetUtcNow().UtcDateTime, thongKe, ct);
+                    chuaGhi.Remove(viec.Dong);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // Dòng này ở lại chuaGhi để được trả về cho_gui; các dòng khác vẫn được ghi.
+                    logger.LogError(ex, "Ghi kết quả push lỗi, thong_bao={ThongBaoId}; trả dòng về cho_gui.", viec.Dong.Id);
+                }
+            }
         }
-
-        var luot = viecs.SelectMany(v => v.ThietBis.Select((tb, i) => (Viec: v, ThietBi: tb, Chi: i))).ToList();
-        await Parallel.ForEachAsync(
-            luot,
-            new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, _options.MaxParallelSends), CancellationToken = ct },
-            async (l, token) => l.Viec.KetQuas[l.Chi] = await GuiMotThietBiAsync(l.Viec.Dong, l.ThietBi, token));
-
-        foreach (var viec in viecs)
+        finally
         {
-            await GhiKetQuaAsync(viec, now, thongKe, ct);
+            await TraVeChoGuiAsync(chuaGhi);
         }
 
         if (thongKe.Dong > 0)
         {
             logger.LogInformation(
                 "Đẩy thông báo ({Luong}): dong={Dong} da_gui={DaGui} thu_lai={ThuLai} loi={Loi} huy={Huy} tin_thanh_cong={TinOk} token_chet={TokenChet}",
-                chiTinNhan ? "chat" : "khac", thongKe.Dong, thongKe.DaGui, thongKe.ThuLai, thongKe.Loi, thongKe.Huy, thongKe.TinThanhCong,
+                luong, thongKe.Dong, thongKe.DaGui, thongKe.ThuLai, thongKe.Loi, thongKe.Huy, thongKe.TinThanhCong,
                 thongKe.TokenChet);
         }
 
         return thongKe.Dong;
+    }
+
+    /// <summary>
+    /// Trả dòng chưa ghi kết quả về <c>cho_gui</c> (không tính một lần thử). Cố gắng hết sức: dùng token riêng để vẫn chạy khi đang
+    /// tắt app, lỗi từng dòng chỉ ghi log (dòng đó sẽ được giành lại sau ReclaimMinutes).
+    /// </summary>
+    private async Task TraVeChoGuiAsync(List<thong_bao> dongs)
+    {
+        foreach (var dong in dongs)
+        {
+            try
+            {
+                dong.trang_thai_gui = TrangThaiGui.cho_gui;
+                dong.thoi_diem_nhan = null;
+                await thongBaos.DLUpdateAsync(dong, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Không trả được dòng về cho_gui, thong_bao={ThongBaoId}; chờ giành lại sau hạn.", dong.Id);
+            }
+        }
     }
 
     private async Task GhiKetQuaAsync(ViecDay viec, DateTime now, ThongKe thongKe, CancellationToken ct)

@@ -8,11 +8,11 @@ namespace GymBase.DLThongBao.MySql;
 
 public sealed class ThongBaoRepository(AppDbContext db) : BaseRepository<thong_bao>(db), IThongBaoRepository
 {
-    public async Task<IReadOnlyList<thong_bao>> DLFindDueAsync(DateTime now, DateTime nhanTruoc, bool chiTinNhan, int soLuong, CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<thong_bao>> DLFindDueAsync(DateTime now, DateTime nhanTruoc, LuongThongBao luong, int soLuong, CancellationToken ct = default) =>
         await Set
             .AsNoTracking()
             .Where(t => t.kenh == KenhThongBao.push
-                && (t.loai_thong_bao == LoaiThongBao.tin_nhan) == chiTinNhan
+                && (t.loai_thong_bao == LoaiThongBao.tin_nhan) == (luong == LuongThongBao.Chat)
                 && ((t.trang_thai_gui == TrangThaiGui.cho_gui && t.thoi_diem_du_kien <= now && (t.thoi_diem_thu_lai == null || t.thoi_diem_thu_lai <= now))
                     || (t.trang_thai_gui == TrangThaiGui.dang_gui && t.thoi_diem_nhan < nhanTruoc)))
             .OrderBy(t => t.thoi_diem_du_kien)
