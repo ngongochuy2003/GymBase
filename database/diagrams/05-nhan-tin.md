@@ -19,6 +19,7 @@ erDiagram
         guid nguoi_khoi_tao_id FK "NULL"
         datetime ngay_chap_nhan
         datetime ngay_tao
+        bigint thu_tu_cuoi
         datetime ngay_cap_nhat
     }
     thanh_vien_cuoc_tro_chuyen {
@@ -36,6 +37,8 @@ erDiagram
         string loai_tin_nhan "van_ban, tep_tin, hon_hop"
         text noi_dung
         guid tra_loi_tin_nhan_id FK
+        bigint thu_tu
+        bigint thu_tu_thay_doi
         datetime ngay_gui
         datetime ngay_xoa "NULL, lúc ẩn hoặc xóa theo nghiệp vụ; service lọc"
     }
@@ -54,3 +57,5 @@ erDiagram
 - Người gửi phải là thành viên của cuộc trò chuyện và không bị chặn (`chan_tai_khoan`), do service kiểm tra.
 - `thanh_vien_cuoc_tro_chuyen` có khóa chính kép. Index đề xuất: `(tai_khoan_id, ngay_tham_gia DESC)`,
   `tin_nhan(cuoc_tro_chuyen_id, ngay_gui DESC)`.
+- `thu_tu` là số liên tục theo hội thoại, cấp từ `cuoc_tro_chuyen.thu_tu_cuoi` trong transaction khóa dòng hội thoại;
+  `UNIQUE(cuoc_tro_chuyen_id, thu_tu)` và index `(cuoc_tro_chuyen_id, thu_tu_thay_doi)` phục vụ phân trang và tải bù.

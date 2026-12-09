@@ -35,6 +35,15 @@ public interface ICuocTroChuyenRepository : IBaseRepository<cuoc_tro_chuyen>
         Guid taiKhoanId,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Khóa dòng hội thoại đến hết transaction hiện tại (SELECT ... FOR UPDATE) và trả <c>thu_tu_cuoi</c> mới nhất.
+    /// Phải gọi trong <c>IGiaoDich</c>; người gửi cùng hội thoại chờ nhau ở đây.
+    /// </summary>
+    Task<long> DLKhoaLayThuTuCuoiAsync(Guid cuocTroChuyenId, CancellationToken cancellationToken);
+
+    /// <summary>Ghi bộ đếm; chỉ gọi sau <see cref="DLKhoaLayThuTuCuoiAsync"/> trong cùng transaction.</summary>
+    Task DLGhiThuTuCuoiAsync(Guid cuocTroChuyenId, long thuTuCuoi, CancellationToken cancellationToken);
+
     Task DLCapNhatNgayDocDenAsync(
         Guid cuocTroChuyenId,
         Guid taiKhoanId,

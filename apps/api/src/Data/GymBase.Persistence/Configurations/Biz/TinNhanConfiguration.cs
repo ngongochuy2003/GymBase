@@ -18,6 +18,8 @@ public sealed class TinNhanConfiguration : IEntityTypeConfiguration<tin_nhan>
         builder.Property(e => e.noi_dung).AsText();
 
         builder.HasIndex(e => new { e.cuoc_tro_chuyen_id, e.ngay_gui }).IsDescending(false, true);
+        builder.HasIndex(e => new { e.cuoc_tro_chuyen_id, e.thu_tu }).IsUnique();
+        builder.HasIndex(e => new { e.cuoc_tro_chuyen_id, e.thu_tu_thay_doi });
         builder.HasIndex(e => new { e.nguoi_gui_id, e.ma_tin_nhan_client }).IsUnique();
 
         builder.HasRestrictForeignKey(typeof(cuoc_tro_chuyen), e => e.cuoc_tro_chuyen_id);

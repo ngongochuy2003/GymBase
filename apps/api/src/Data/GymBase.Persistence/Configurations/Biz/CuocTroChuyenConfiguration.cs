@@ -2,6 +2,7 @@ using GymBase.Entities.Auth;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace GymBase.Persistence.Configurations.Biz;
@@ -28,6 +29,9 @@ public sealed class CuocTroChuyenConfiguration : IEntityTypeConfiguration<cuoc_t
         builder.Property(e => e.ten_nhom).HasMaxLength(120);
         builder.Property(e => e.trang_thai_hoi_thoai).AsEnumString(20)
             .HasDefaultValue(TrangThaiHoiThoai.da_chap_nhan).HasSentinel(TrangThaiHoiThoai.da_chap_nhan);
+
+        builder.Property(e => e.thu_tu_cuoi)
+            .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
 
         builder.HasIndex(e => e.ma_hoi_thoai_doi).IsUnique();
 

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using GymBase.Base.Exceptions;
 using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
@@ -41,6 +42,19 @@ public sealed class InMemoryCuocTroChuyenRepository(
         string maHoiThoaiDoi,
         CancellationToken cancellationToken) =>
         Task.FromResult(Store.All().FirstOrDefault(c => c.ma_hoi_thoai_doi == maHoiThoaiDoi));
+
+    public override Task<bool> DLUpdateAsync(cuoc_tro_chuyen entity, CancellationToken cancellationToken)
+    {
+        // Giống EF: thu_tu_cuoi không được ghi qua Update.
+        var current = Store.Find(entity.Id);
+        if (current is null)
+        {
+            return Task.FromResult(false);
+        }
+
+        entity.thu_tu_cuoi = current.thu_tu_cuoi;
+        return Task.FromResult(Store.TryReplace(entity));
+    }
 
     public int SoLanTruyVan { get; private set; }
 
@@ -103,6 +117,17 @@ public sealed class InMemoryCuocTroChuyenRepository(
         CancellationToken cancellationToken) =>
         Task.FromResult(thanhVienStore.Find(cuocTroChuyenId, taiKhoanId));
 
+    public Task<long> DLKhoaLayThuTuCuoiAsync(Guid cuocTroChuyenId, CancellationToken cancellationToken) =>
+        Task.FromResult(Store.Find(cuocTroChuyenId)?.thu_tu_cuoi ?? throw new InvalidOperationException());
+
+    public Task DLGhiThuTuCuoiAsync(Guid cuocTroChuyenId, long thuTuCuoi, CancellationToken cancellationToken)
+    {
+        var hoiThoai = Store.Find(cuocTroChuyenId)!;
+        hoiThoai.thu_tu_cuoi = thuTuCuoi;
+        Store.TryReplace(hoiThoai);
+        return Task.CompletedTask;
+    }
+
     public Task DLCapNhatNgayDocDenAsync(
         Guid cuocTroChuyenId,
         Guid taiKhoanId,
@@ -129,23 +154,55 @@ public sealed class InMemoryTinNhanRepository(
     public Task<IReadOnlyList<tin_nhan>> DLGetTheoCuocTroChuyenAsync(
         Guid cuocTroChuyenId,
         int limit,
-        DateTime? truocNgay,
+        long? truocThuTu,
         CancellationToken cancellationToken)
     {
         var query = Store.All()
             .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.ngay_xoa == null);
-        if (truocNgay.HasValue)
+        if (truocThuTu.HasValue)
         {
-            query = query.Where(t => t.ngay_gui < truocNgay.Value);
+            query = query.Where(t => t.thu_tu < truocThuTu.Value);
         }
 
         var rows = query
-            .OrderByDescending(t => t.ngay_gui)
+            .OrderByDescending(t => t.thu_tu)
             .Take(Math.Clamp(limit, 1, 100))
             .ToList();
         rows.Reverse();
         IReadOnlyList<tin_nhan> result = rows;
         return Task.FromResult(result);
+    }
+
+    /// <summary>Giống unique index của MySQL: trùng (người gửi, mã client) hoặc (hội thoại, thu_tu) là ConflictException.</summary>
+    public override Task DLInsertAsync(tin_nhan entity, CancellationToken cancellationToken)
+    {
+        lock (_insertLock)
+        {
+            if (Store.All().Any(t =>
+                    (t.nguoi_gui_id == entity.nguoi_gui_id && t.ma_tin_nhan_client == entity.ma_tin_nhan_client)
+                    || (t.cuoc_tro_chuyen_id == entity.cuoc_tro_chuyen_id && t.thu_tu == entity.thu_tu)))
+            {
+                throw new ConflictException();
+            }
+
+            return base.DLInsertAsync(entity, cancellationToken);
+        }
+    }
+
+    private readonly object _insertLock = new();
+
+    public Task<IReadOnlyList<tin_nhan>> DLGetThayDoiAsync(
+        Guid cuocTroChuyenId,
+        long sau,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<tin_nhan> rows = Store.All()
+            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.thu_tu_thay_doi > sau)
+            .OrderBy(t => t.thu_tu_thay_doi)
+            .Take(Math.Max(limit, 1))
+            .ToList();
+        return Task.FromResult(rows);
     }
 
     public int SoLanTruyVan { get; private set; }
@@ -158,7 +215,7 @@ public sealed class InMemoryTinNhanRepository(
         IReadOnlyDictionary<Guid, tin_nhan> result = Store.All()
             .Where(t => cuocTroChuyenIds.Contains(t.cuoc_tro_chuyen_id) && t.ngay_xoa == null)
             .GroupBy(t => t.cuoc_tro_chuyen_id)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(t => t.ngay_gui).ThenByDescending(t => t.Id).First());
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(t => t.thu_tu).First());
         return Task.FromResult(result);
     }
 
@@ -189,7 +246,7 @@ public sealed class InMemoryTinNhanRepository(
     public Task<tin_nhan?> DLFindTinCuoiAsync(Guid cuocTroChuyenId, CancellationToken cancellationToken) =>
         Task.FromResult(Store.All()
             .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.ngay_xoa == null)
-            .OrderByDescending(t => t.ngay_gui)
+            .OrderByDescending(t => t.thu_tu)
             .FirstOrDefault());
 
     public Task<int> DLCountCuaNguoiGuiAsync(

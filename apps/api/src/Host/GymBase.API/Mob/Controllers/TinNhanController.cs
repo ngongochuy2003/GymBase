@@ -35,10 +35,18 @@ public sealed class TinNhanController(NhanTinService nhanTinService) : BaseApiCo
     [HttpGet("hoi-thoai/{id:guid}/tin-nhan")]
     public async Task<ActionResult<IReadOnlyList<TinNhanDto>>> LayTinNhan(
         Guid id,
-        [FromQuery] int limit = 30,
-        [FromQuery] DateTime? truoc_ngay = null,
+        [FromQuery] int limit = 0,
+        [FromQuery] long? truoc_thu_tu = null,
         CancellationToken cancellationToken = default) =>
-        Ok(await nhanTinService.BLLayTinNhanAsync(id, limit, truoc_ngay, cancellationToken));
+        Ok(await nhanTinService.BLLayTinNhanAsync(id, limit, truoc_thu_tu, cancellationToken));
+
+    [HttpGet("hoi-thoai/{id:guid}/thay-doi")]
+    public async Task<ActionResult<ThayDoiTinNhanDto>> TaiBu(
+        Guid id,
+        [FromQuery] long sau = 0,
+        [FromQuery] int gioi_han = 0,
+        CancellationToken cancellationToken = default) =>
+        Ok(await nhanTinService.BLTaiBuTinNhanAsync(id, sau, gioi_han, cancellationToken));
 
     [HttpPost("gui")]
     public async Task<ActionResult<TinNhanDto>> GuiTinNhan(

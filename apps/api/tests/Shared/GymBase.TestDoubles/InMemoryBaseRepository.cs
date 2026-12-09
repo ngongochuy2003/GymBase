@@ -55,12 +55,12 @@ public abstract class InMemoryBaseRepository<TEntity>(InMemoryStore<TEntity> sto
         return Task.FromResult(entity);
     }
 
-    public Task DLInsertAsync(TEntity entity, CancellationToken cancellationToken) =>
+    public virtual Task DLInsertAsync(TEntity entity, CancellationToken cancellationToken) =>
         Store.TryAdd(entity)
             ? Task.CompletedTask
             : throw new InvalidOperationException($"Đã tồn tại {typeof(TEntity).Name} với Id {entity.Id}.");
 
-    public Task<bool> DLUpdateAsync(TEntity entity, CancellationToken cancellationToken)
+    public virtual Task<bool> DLUpdateAsync(TEntity entity, CancellationToken cancellationToken)
     {
         var current = Store.Find(entity.Id);
         return Task.FromResult(current is not null && Store.TryReplace(entity));

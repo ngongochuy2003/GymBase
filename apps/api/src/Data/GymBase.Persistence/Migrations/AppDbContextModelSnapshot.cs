@@ -549,6 +549,9 @@ namespace GymBase.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("varchar(120)");
 
+                    b.Property<long>("thu_tu_cuoi")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("trang_thai_hoi_thoai")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1743,6 +1746,12 @@ namespace GymBase.Persistence.Migrations
                     b.Property<string>("noi_dung")
                         .HasColumnType("text");
 
+                    b.Property<long>("thu_tu")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("thu_tu_thay_doi")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("tra_loi_tin_nhan_id")
                         .HasMaxLength(36)
                         .HasColumnType("varchar(36)");
@@ -1753,6 +1762,11 @@ namespace GymBase.Persistence.Migrations
 
                     b.HasIndex("cuoc_tro_chuyen_id", "ngay_gui")
                         .IsDescending(false, true);
+
+                    b.HasIndex("cuoc_tro_chuyen_id", "thu_tu")
+                        .IsUnique();
+
+                    b.HasIndex("cuoc_tro_chuyen_id", "thu_tu_thay_doi");
 
                     b.HasIndex("nguoi_gui_id", "ma_tin_nhan_client")
                         .IsUnique();

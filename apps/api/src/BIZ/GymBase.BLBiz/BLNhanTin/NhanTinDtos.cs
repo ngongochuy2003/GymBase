@@ -16,7 +16,13 @@ public sealed record TinNhanDto(
     LoaiTinNhan loai_tin_nhan,
     string? noi_dung,
     DateTime ngay_gui,
-    bool la_cua_toi);
+    bool la_cua_toi,
+    long thu_tu,
+    long thu_tu_thay_doi,
+    bool da_xoa = false);
+
+/// <summary>Kết quả tải bù: các tin đổi sau mốc, tăng dần theo <c>thu_tu_thay_doi</c>; <c>con_nua</c> là còn trang sau.</summary>
+public sealed record ThayDoiTinNhanDto(IReadOnlyList<TinNhanDto> tin_nhan, bool con_nua);
 
 public sealed record CuocTroChuyenDto(
     Guid id,
@@ -31,4 +37,5 @@ public sealed record CuocTroChuyenDto(
     DateTime ngay_cap_nhat,
     int so_chua_doc,
     bool bi_chan,
-    bool la_ban_be);
+    bool la_ban_be,
+    long thu_tu_cuoi);

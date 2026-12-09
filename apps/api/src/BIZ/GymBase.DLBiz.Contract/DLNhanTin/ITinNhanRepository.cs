@@ -10,10 +10,21 @@ public interface ITinNhanRepository : IBaseRepository<tin_nhan>
         Guid maTinNhanClient,
         CancellationToken cancellationToken);
 
+    /// <summary>Một trang lịch sử (chưa xóa), tăng dần theo thu_tu; <paramref name="truocThuTu"/> là mốc phân trang.</summary>
     Task<IReadOnlyList<tin_nhan>> DLGetTheoCuocTroChuyenAsync(
         Guid cuocTroChuyenId,
         int limit,
-        DateTime? truocNgay,
+        long? truocThuTu,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Các tin (kể cả đã xóa) có thu_tu_thay_doi lớn hơn <paramref name="sau"/>, tăng dần theo thu_tu_thay_doi,
+    /// tối đa <paramref name="limit"/> dòng.
+    /// </summary>
+    Task<IReadOnlyList<tin_nhan>> DLGetThayDoiAsync(
+        Guid cuocTroChuyenId,
+        long sau,
+        int limit,
         CancellationToken cancellationToken);
 
     Task<tin_nhan?> DLFindTinCuoiAsync(Guid cuocTroChuyenId, CancellationToken cancellationToken);

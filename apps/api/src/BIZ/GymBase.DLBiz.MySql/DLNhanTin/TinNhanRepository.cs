@@ -19,19 +19,19 @@ public sealed class TinNhanRepository(AppDbContext db) : BaseRepository<tin_nhan
     public async Task<IReadOnlyList<tin_nhan>> DLGetTheoCuocTroChuyenAsync(
         Guid cuocTroChuyenId,
         int limit,
-        DateTime? truocNgay,
+        long? truocThuTu,
         CancellationToken cancellationToken)
     {
         var query = Set.AsNoTracking()
             .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.ngay_xoa == null);
 
-        if (truocNgay.HasValue)
+        if (truocThuTu.HasValue)
         {
-            query = query.Where(t => t.ngay_gui < truocNgay.Value);
+            query = query.Where(t => t.thu_tu < truocThuTu.Value);
         }
 
         var rows = await query
-            .OrderByDescending(t => t.ngay_gui)
+            .OrderByDescending(t => t.thu_tu)
             .Take(Math.Clamp(limit, 1, 100))
             .ToListAsync(cancellationToken);
 
@@ -39,10 +39,21 @@ public sealed class TinNhanRepository(AppDbContext db) : BaseRepository<tin_nhan
         return rows;
     }
 
+    public async Task<IReadOnlyList<tin_nhan>> DLGetThayDoiAsync(
+        Guid cuocTroChuyenId,
+        long sau,
+        int limit,
+        CancellationToken cancellationToken) =>
+        await Set.AsNoTracking()
+            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.thu_tu_thay_doi > sau)
+            .OrderBy(t => t.thu_tu_thay_doi)
+            .Take(Math.Max(limit, 1))
+            .ToListAsync(cancellationToken);
+
     public Task<tin_nhan?> DLFindTinCuoiAsync(Guid cuocTroChuyenId, CancellationToken cancellationToken) =>
         Set.AsNoTracking()
             .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.ngay_xoa == null)
-            .OrderByDescending(t => t.ngay_gui)
+            .OrderByDescending(t => t.thu_tu)
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyDictionary<Guid, tin_nhan>> DLGetTinCuoiNhieuAsync(
@@ -56,16 +67,14 @@ public sealed class TinNhanRepository(AppDbContext db) : BaseRepository<tin_nhan
 
         var chuaXoa = Set.Where(t => cuocTroChuyenIds.Contains(t.cuoc_tro_chuyen_id) && t.ngay_xoa == null);
         var rows = await chuaXoa
-            .Where(t => t.ngay_gui == chuaXoa
+            .Where(t => t.thu_tu == chuaXoa
                 .Where(x => x.cuoc_tro_chuyen_id == t.cuoc_tro_chuyen_id)
-                .Max(x => x.ngay_gui))
+                .Max(x => x.thu_tu))
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
-        // Trùng mốc ngay_gui thì lấy tin có Id lớn nhất (UUIDv7 tăng dần).
-        return rows
-            .GroupBy(t => t.cuoc_tro_chuyen_id)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(t => t.Id).First());
+        // thu_tu unique theo hội thoại nên mỗi hội thoại đúng một dòng.
+        return rows.ToDictionary(t => t.cuoc_tro_chuyen_id);
     }
 
     public async Task<IReadOnlyDictionary<Guid, int>> DLCountChuaDocNhieuAsync(

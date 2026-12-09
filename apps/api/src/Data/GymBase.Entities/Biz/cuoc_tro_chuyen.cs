@@ -26,6 +26,12 @@ public sealed class cuoc_tro_chuyen : BaseEntity
     /// <summary>Lúc chấp nhận tin nhắn chờ (UTC).</summary>
     public DateTime? ngay_chap_nhan { get; set; }
 
+    /// <summary>
+    /// Bộ đếm số thứ tự tin của hội thoại: số của tin mới nhất (0 là chưa có tin). Chỉ tăng trong transaction đã khóa
+    /// dòng hội thoại; <c>DLUpdateAsync</c> không ghi cột này để bản ghi cũ không ghi đè bộ đếm.
+    /// </summary>
+    public long thu_tu_cuoi { get; set; }
+
     public DateTime ngay_tao { get; set; }
 
     /// <summary>Lúc có hoạt động gần nhất (UTC).</summary>
