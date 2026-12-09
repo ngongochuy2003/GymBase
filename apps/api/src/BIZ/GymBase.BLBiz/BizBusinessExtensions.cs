@@ -32,7 +32,10 @@ public static class BizBusinessExtensions
         services.AddScoped<TruyCapService>();
         services.AddScoped<HoSoService>();
         services.AddScoped<KetNoiService>();
-        services.Configure<NhanTinOptions>(configuration.GetSection(NhanTinOptions.SectionName));
+        services.AddOptions<NhanTinOptions>()
+            .Bind(configuration.GetSection(NhanTinOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.AddScoped<NhanTinService>();
         services.AddScoped<PtService>();
         services.AddScoped<KetBanService>();

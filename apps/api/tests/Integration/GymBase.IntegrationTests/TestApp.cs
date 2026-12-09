@@ -196,6 +196,9 @@ namespace GymBase.IntegrationTests.Controllers
         [HttpGet("rule")]
         public IActionResult Rule() => throw new BusinessRuleException("Gói tập đã hết hạn.", "MEMBERSHIP_EXPIRED");
 
+        [HttpGet("limit")]
+        public IActionResult Limit() => throw new TooManyRequestsException("Gửi quá nhanh.", "MESSAGE_RATE_LIMITED", 60);
+
         [HttpGet("boom")]
         public IActionResult Boom() => throw new InvalidOperationException("Chuỗi kết nối bí mật");
     }

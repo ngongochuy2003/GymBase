@@ -31,6 +31,9 @@ public static class ErrorCodes
     /// <summary>422: dữ liệu đúng định dạng nhưng vi phạm quy tắc nghiệp vụ.</summary>
     public const string BusinessRule = "BUSINESS_RULE";
 
+    /// <summary>429: vượt giới hạn số lần thao tác trong một khoảng thời gian.</summary>
+    public const string TooManyRequests = "TOO_MANY_REQUESTS";
+
     /// <summary>500: lỗi không lường trước.</summary>
     public const string InternalError = "INTERNAL_ERROR";
 }

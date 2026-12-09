@@ -531,9 +531,10 @@ public sealed class NhanTinService(
         var tuNgay = UtcNow.AddSeconds(-cauHinh.CuaSoGiay);
         if (await tinNhanRepository.DLCountGuiTuAsync(userId, tuNgay, cancellationToken) >= cauHinh.GioiHanTinMoiCuaSo)
         {
-            throw new BusinessRuleException(
+            throw new TooManyRequestsException(
                 "Bạn gửi tin quá nhanh. Vui lòng thử lại sau ít phút.",
-                BizErrorCodes.MessageRateLimited);
+                BizErrorCodes.MessageRateLimited,
+                cauHinh.CuaSoGiay);
         }
     }
 

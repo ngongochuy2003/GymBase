@@ -63,7 +63,7 @@ public static class BizErrorCodes
     /// <summary>422: chỉ được gửi một tin nhắn văn bản vào tin nhắn chờ trước khi được chấp nhận.</summary>
     public const string MessageRequestLimitReached = "MESSAGE_REQUEST_LIMIT_REACHED";
 
-    /// <summary>422: gửi tin quá nhanh, vượt giới hạn số tin trong một cửa sổ thời gian theo tài khoản.</summary>
+    /// <summary>429: gửi tin quá nhanh, vượt giới hạn số tin trong một cửa sổ thời gian theo tài khoản.</summary>
     public const string MessageRateLimited = "MESSAGE_RATE_LIMITED";
 
     /// <summary>422: không được gửi ảnh, video hoặc tệp đính kèm khi hội thoại chưa được chấp nhận.</summary>

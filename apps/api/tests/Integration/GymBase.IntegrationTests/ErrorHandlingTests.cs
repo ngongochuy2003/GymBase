@@ -96,6 +96,16 @@ public sealed class ErrorHandlingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Too_many_requests_returns_429_with_code_and_retry_after()
+    {
+        var response = await _client.GetAsync("/api/v1/web/errortest/limit");
+
+        var problem = await ReadProblemAsync(response, HttpStatusCode.TooManyRequests);
+        Assert.Equal("MESSAGE_RATE_LIMITED", problem.GetProperty("code").GetString());
+        Assert.Equal("60", response.Headers.GetValues("Retry-After").Single());
+    }
+
+    [Fact]
     public async Task Unexpected_exception_returns_500_without_internal_details()
     {
         var response = await _client.GetAsync("/api/v1/web/errortest/boom");
@@ -136,6 +146,7 @@ public sealed class ErrorHandlingTests : IAsyncLifetime
     [InlineData(BusinessErrorKind.NotFound, 404)]
     [InlineData(BusinessErrorKind.Conflict, 409)]
     [InlineData(BusinessErrorKind.BusinessRule, 422)]
+    [InlineData(BusinessErrorKind.TooManyRequests, 429)]
     public void Each_error_kind_maps_to_its_status_code(BusinessErrorKind kind, int status) =>
         Assert.Equal(status, AppExceptionHandler.ToStatusCode(kind));
 

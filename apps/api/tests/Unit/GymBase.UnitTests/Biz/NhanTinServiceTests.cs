@@ -344,8 +344,9 @@ public sealed class NhanTinServiceTests
             await GuiAsync(f, hoiThoai.id, "Tin " + i);
         }
 
-        var loi = await Assert.ThrowsAsync<BusinessRuleException>(() => GuiAsync(f, hoiThoai.id, "Tin thừa"));
+        var loi = await Assert.ThrowsAsync<TooManyRequestsException>(() => GuiAsync(f, hoiThoai.id, "Tin thừa"));
         Assert.Equal(BizErrorCodes.MessageRateLimited, loi.Code);
+        Assert.Equal(60, loi.RetryAfterSeconds);
         Assert.Equal(3, f.TinNhanStore.All().Count());
 
         // Người khác không bị ảnh hưởng.
