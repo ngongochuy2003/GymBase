@@ -5,9 +5,26 @@ server_tokens off;
 # khởi động lại nginx, và vẫn lên được khi api chưa sẵn sàng.
 resolver 127.0.0.11 valid=10s;
 
+# WebSocket (SignalR): chỉ gửi "Connection: upgrade" khi client xin nâng cấp giao thức.
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+# Hub nhận JWT qua query access_token (WebSocket không gửi được header), nên dòng log không được chứa giá trị đó.
+map $request $request_an_toan {
+    ~^(?<truoc>.*[?&]access_token=)[^&\s]*(?<sau>.*)$ "${truoc}[da-an]${sau}";
+    default $request;
+}
+
+log_format gymbase '$remote_addr - $remote_user [$time_local] "$request_an_toan" $status $body_bytes_sent '
+                   '"$http_referer" "$http_user_agent"';
+
 server {
     listen 80;
     server_name ${API_DOMAIN};
+
+    access_log /var/log/nginx/access.log gymbase;
 
     # Thử thách HTTP-01 của Let's Encrypt.
     location /.well-known/acme-challenge/ {
@@ -24,6 +41,9 @@ server {
     http2 on;
     server_name ${API_DOMAIN};
 
+    # Đặt trong server để thay (không cộng thêm) access_log mặc định của nginx.conf, vốn ghi nguyên query.
+    access_log /var/log/nginx/access.log gymbase;
+
     ssl_certificate     /etc/letsencrypt/live/${API_DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${API_DOMAIN}/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
@@ -35,6 +55,23 @@ server {
 
     # MaxUploadBytes của API là 10 MB; chừa thêm cho phần bao multipart.
     client_max_body_size 12m;
+
+    # Hub realtime: giữ kết nối WebSocket sống lâu. Heartbeat của hub là 15 giây nên 1 giờ chỉ là mức chặn kết nối treo.
+    location /hubs/ {
+        set $api_upstream http://api:8080;
+        proxy_pass $api_upstream;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
 
     location / {
         set $api_upstream http://api:8080;

@@ -1,6 +1,7 @@
 using GymBase.API;
 using GymBase.Base.Hosting;
 using GymBase.Base.Hosting.Logging;
+using GymBase.API.Realtime;
 using GymBase.BLAuth;
 using GymBase.BLAuth.BLTaiKhoan;
 using GymBase.BLBiz;
@@ -58,9 +59,13 @@ builder.Services.AddThongBaoData();
 builder.Services.AddDIBusiness();
 builder.Services.AddDIData();
 
+// Realtime: hub SignalR đẩy sự kiện theo tài khoản (docs/architecture/nhan-tin-goi-dien.md, mục 2.7)
+builder.Services.AddAppRealtime();
+
 var app = builder.Build();
 
 app.UseAppApi();
+app.MapAppRealtime();
 
 app.Run();
 return 0;

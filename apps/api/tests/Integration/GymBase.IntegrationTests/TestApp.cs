@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using GymBase.API.Realtime;
 using GymBase.Base.Auth;
 using GymBase.Base.Crud;
 using GymBase.Base.Exceptions;
@@ -93,6 +94,7 @@ namespace GymBase.IntegrationTests
             builder.Services.AddSingleton<FakeGoogleIdTokenVerifier>();
             builder.Services.AddSingleton<IGoogleIdTokenVerifier>(services => services.GetRequiredService<FakeGoogleIdTokenVerifier>());
             builder.Services.AddBizBusiness();
+            builder.Services.AddAppRealtime();
             builder.Services.AddSingleton<GiaLapSuCo>();
             builder.Services.AddSingleton<DongHoThu>();
             builder.Services.AddSingleton<TimeProvider>(services => services.GetRequiredService<DongHoThu>());
@@ -129,6 +131,7 @@ namespace GymBase.IntegrationTests
 
             var app = builder.Build();
             app.UseAppApi();
+            app.MapAppRealtime();
             await app.StartAsync();
             return app;
         }
