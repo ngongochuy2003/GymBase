@@ -6,8 +6,8 @@ using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using GymBase.ModuleContracts.Realtime;
 using GymBase.ModuleContracts.ThongBao;
-using Microsoft.Extensions.Logging.Abstractions;
 using GymBase.TestDoubles;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace GymBase.UnitTests.Biz;
@@ -30,9 +30,15 @@ public sealed class NhanTinServiceTests
     private sealed class FakeThongBaoTao : IThongBaoTao
     {
         public List<TaoThongBaoRequest> Requests { get; } = [];
+        public bool NemLoi { get; set; }
 
         public Task<Guid> BLTaoAsync(TaoThongBaoRequest request, CancellationToken ct = default)
         {
+            if (NemLoi)
+            {
+                throw new InvalidOperationException("Không tạo được thông báo.");
+            }
+
             Requests.Add(request);
             return Task.FromResult(Guid.CreateVersion7());
         }
@@ -451,7 +457,7 @@ public sealed class NhanTinServiceTests
         Assert.All(daPhat, p =>
         {
             Assert.Equal(b, p.TaiKhoanId);
-            Assert.Equal("TinNhanMoi", p.SuKien);
+            Assert.Equal(SuKienRealtime.TinNhanMoi, p.SuKien);
         });
         var goi = daPhat.Select(p => Assert.IsType<TinNhanDto>(p.DuLieu)).ToList();
         Assert.Equal([tin2.id, tin3.id], goi.Select(t => t.id));
@@ -487,6 +493,20 @@ public sealed class NhanTinServiceTests
 
         Assert.Equal(2, tin2.thu_tu);
         Assert.Equal(2, (await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None)).thu_tu_cuoi);
+    }
+
+    [Fact]
+    public async Task GuiTin_TaoThongBaoNemLoi_SuKienVanDuocPhat()
+    {
+        var (f, _, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        f.Realtime.Xoa();
+        f.ThongBao.NemLoi = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => GuiAsync(f, hoiThoaiId, "Tin 2"));
+
+        var p = Assert.Single(f.Realtime.DaPhat);
+        Assert.Equal(b, p.TaiKhoanId);
+        Assert.Equal(SuKienRealtime.TinNhanMoi, p.SuKien);
     }
 
     [Fact]
