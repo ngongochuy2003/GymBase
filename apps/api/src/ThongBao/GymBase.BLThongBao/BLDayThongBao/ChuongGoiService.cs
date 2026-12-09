@@ -8,7 +8,8 @@ namespace GymBase.BLThongBao.BLDayThongBao;
 /// <summary>
 /// Hiện thực <see cref="IChuongGoi"/>: gửi FCM data ưu tiên cao ngay trong luồng cuộc gọi (không qua <c>thong_bao</c> và worker,
 /// nên chuông không chờ tới lượt quét). Gửi song song tới mọi thiết bị của người nhận; lỗi từng thiết bị chỉ ghi log, token chết
-/// thì gỡ khỏi thiết bị. Gộp theo <c>cuoc_goi_id</c> nên tin tắt chuông thay tin đổ chuông chưa kịp hiện.
+/// thì gỡ khỏi thiết bị. Gọi nhóm gửi nhiều người một lúc (<c>...NhieuAsync</c>): một truy vấn thiết bị, gửi song song tối đa
+/// <see cref="SoGuiSongSongToiDa"/> tin cùng lúc. Gộp theo <c>cuoc_goi_id</c> nên tin tắt chuông thay tin đổ chuông chưa kịp hiện.
 /// </summary>
 public sealed class ChuongGoiService(
     IThietBiRepository thietBis,
@@ -22,69 +23,102 @@ public sealed class ChuongGoiService(
     private static readonly TimeSpan TtlToiThieu = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan TtlTatChuong = TimeSpan.FromSeconds(30);
 
-    public Task BLDoChuongAsync(ChuongGoiDen chuong, CancellationToken ct = default)
+    /// <summary>Số tin FCM gửi cùng lúc tối đa khi đổ chuông hoặc tắt chuông nhiều người.</summary>
+    public const int SoGuiSongSongToiDa = 16;
+
+    private sealed record ViecGui(Guid NguoiNhanId, string TieuDe, TimeSpan Ttl, Dictionary<string, string> DuLieu);
+
+    public Task BLDoChuongAsync(ChuongGoiDen chuong, CancellationToken ct = default) =>
+        BLDoChuongNhieuAsync([chuong], ct);
+
+    public Task BLDoChuongNhieuAsync(IReadOnlyList<ChuongGoiDen> chuongs, CancellationToken ct = default)
     {
-        var ttl = chuong.HetHanLuc - timeProvider.GetUtcNow().UtcDateTime;
-        if (ttl < TtlToiThieu)
+        if (chuongs.Count == 0)
         {
-            ttl = TtlToiThieu;
+            return Task.CompletedTask;
         }
 
-        var duLieu = new Dictionary<string, string>
+        var cuocGoiId = chuongs[0].CuocGoiId;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var viecs = chuongs.Select(chuong =>
         {
-            ["cuoc_goi_id"] = chuong.CuocGoiId.ToString(),
-            ["nguoi_goi_id"] = chuong.NguoiGoiId.ToString(),
-            ["ten_nguoi_goi"] = chuong.TenNguoiGoi,
-            ["loai"] = chuong.Loai,
-            ["het_han"] = new DateTimeOffset(DateTime.SpecifyKind(chuong.HetHanLuc, DateTimeKind.Utc)).ToUnixTimeSeconds().ToString(),
-        };
-        return GuiMoiThietBiAsync(chuong.NguoiNhanId, chuong.CuocGoiId, LoaiChuong, chuong.TenNguoiGoi, ttl, duLieu, ct);
+            var ttl = chuong.HetHanLuc - now;
+            if (ttl < TtlToiThieu)
+            {
+                ttl = TtlToiThieu;
+            }
+
+            var duLieu = new Dictionary<string, string>
+            {
+                ["cuoc_goi_id"] = chuong.CuocGoiId.ToString(),
+                ["nguoi_goi_id"] = chuong.NguoiGoiId.ToString(),
+                ["ten_nguoi_goi"] = chuong.TenNguoiGoi,
+                ["loai"] = chuong.Loai,
+                ["het_han"] = new DateTimeOffset(DateTime.SpecifyKind(chuong.HetHanLuc, DateTimeKind.Utc)).ToUnixTimeSeconds().ToString(),
+            };
+            return new ViecGui(chuong.NguoiNhanId, chuong.TenNguoiGoi, ttl, duLieu);
+        }).ToList();
+        return GuiAsync(cuocGoiId, LoaiChuong, viecs, ct);
     }
 
-    public Task BLTatChuongAsync(Guid nguoiNhanId, Guid cuocGoiId, string trangThai, string? ketQua, CancellationToken ct = default)
-    {
-        var duLieu = new Dictionary<string, string>
-        {
-            ["cuoc_goi_id"] = cuocGoiId.ToString(),
-            ["trang_thai"] = trangThai,
-        };
-        if (ketQua != null)
-        {
-            duLieu["ket_qua"] = ketQua;
-        }
+    public Task BLTatChuongAsync(Guid nguoiNhanId, Guid cuocGoiId, string trangThai, string? ketQua, CancellationToken ct = default) =>
+        BLTatChuongNhieuAsync([nguoiNhanId], cuocGoiId, trangThai, ketQua, ct);
 
-        return GuiMoiThietBiAsync(nguoiNhanId, cuocGoiId, LoaiTatChuong, "Cuộc gọi", TtlTatChuong, duLieu, ct);
-    }
-
-    private async Task GuiMoiThietBiAsync(
-        Guid taiKhoanId,
+    public Task BLTatChuongNhieuAsync(
+        IReadOnlyCollection<Guid> nguoiNhanIds,
         Guid cuocGoiId,
-        string loai,
-        string tieuDe,
-        TimeSpan ttl,
-        Dictionary<string, string> duLieu,
-        CancellationToken ct)
+        string trangThai,
+        string? ketQua,
+        CancellationToken ct = default)
     {
-        var danhSach = await thietBis.DLFindActiveWithTokenAsync(taiKhoanId, ct);
+        var viecs = nguoiNhanIds.Select(nguoi =>
+        {
+            var duLieu = new Dictionary<string, string>
+            {
+                ["cuoc_goi_id"] = cuocGoiId.ToString(),
+                ["trang_thai"] = trangThai,
+            };
+            if (ketQua != null)
+            {
+                duLieu["ket_qua"] = ketQua;
+            }
+
+            return new ViecGui(nguoi, "Cuộc gọi", TtlTatChuong, duLieu);
+        }).ToList();
+        return GuiAsync(cuocGoiId, LoaiTatChuong, viecs, ct);
+    }
+
+    private async Task GuiAsync(Guid cuocGoiId, string loai, IReadOnlyList<ViecGui> viecs, CancellationToken ct)
+    {
+        if (viecs.Count == 0)
+        {
+            return;
+        }
+
+        var theoNguoi = viecs.ToDictionary(v => v.NguoiNhanId);
+        var danhSach = await thietBis.DLFindActiveWithTokenAsync([.. theoNguoi.Keys], ct);
         if (danhSach.Count == 0)
         {
             return;
         }
 
+        using var gioiHan = new SemaphoreSlim(SoGuiSongSongToiDa);
         var ketQuas = await Task.WhenAll(danhSach.Select(async tb =>
         {
+            var viec = theoNguoi[tb.tai_khoan_id];
             var tin = new TinPush(
                 tb.push_token!,
                 cuocGoiId,
                 loai,
                 "cuoc_goi",
                 cuocGoiId,
-                tieuDe,
+                viec.TieuDe,
                 UuTienPush.Cao,
-                ttl,
+                viec.Ttl,
                 NhomGop: $"cuoc_goi:{cuocGoiId}",
                 ChiDuLieu: true,
-                DuLieuThem: duLieu);
+                DuLieuThem: viec.DuLieu);
+            await gioiHan.WaitAsync(ct);
             try
             {
                 var kq = await sender.GuiAsync(tin, ct);
@@ -100,6 +134,10 @@ public sealed class ChuongGoiService(
             {
                 logger.LogWarning(ex, "Push {Loai} cuoc_goi={CuocGoiId} thiet_bi={ThietBiId} ném lỗi.", loai, cuocGoiId, tb.Id);
                 return KetQuaDay.LoiTam;
+            }
+            finally
+            {
+                gioiHan.Release();
             }
         }));
 

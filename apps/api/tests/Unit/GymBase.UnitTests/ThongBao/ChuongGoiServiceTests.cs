@@ -118,4 +118,61 @@ public sealed class ChuongGoiServiceTests
             Assert.Equal("huy", tin.DuLieuThem["ket_qua"]);
         }
     }
+
+    [Fact]
+    public async Task DoChuongNhieu_MoiNguoiNhanDungThietBiCuaMinh_GuiSongSongCoGioiHan()
+    {
+        var kit = new ThongBaoKit();
+        var cuocGoiId = Guid.CreateVersion7();
+        var nguoi = Enumerable.Range(0, 40).Select(_ => Guid.CreateVersion7()).ToList();
+        foreach (var n in nguoi)
+        {
+            await kit.ThemThietBiAsync(n, $"tok-{n}");
+        }
+
+        await kit.ThemThietBiAsync(Guid.CreateVersion7(), "tok-nguoi-ngoai");
+        var het = ThongBaoKit.Now.AddSeconds(30);
+        kit.Sender.KetQuaAsync = async _ =>
+        {
+            await Task.Delay(20);
+            return new KetQuaPush(KetQuaDay.ThanhCong, "m");
+        };
+
+        await Tao(kit).BLDoChuongNhieuAsync(
+            [.. nguoi.Select(n => new ChuongGoiDen(n, cuocGoiId, Guid.CreateVersion7(), "An", "thoai", het))]);
+
+        Assert.Equal(nguoi.Select(n => $"tok-{n}").Order(), kit.Sender.DaGui.Select(t => t.PushToken).Order());
+        Assert.All(kit.Sender.DaGui, t => Assert.Equal($"cuoc_goi:{cuocGoiId}", t.NhomGop));
+        Assert.True(kit.Sender.SongSongToiDa > 1, "Phải gửi song song.");
+        Assert.True(kit.Sender.SongSongToiDa <= ChuongGoiService.SoGuiSongSongToiDa, $"Song song {kit.Sender.SongSongToiDa}.");
+    }
+
+    [Fact]
+    public async Task TatChuongNhieu_GuiMoiThietBiCuaCacNguoiDuocChon_GoTokenChet()
+    {
+        var kit = new ThongBaoKit();
+        var cuocGoiId = Guid.CreateVersion7();
+        var a = Guid.CreateVersion7();
+        var b = Guid.CreateVersion7();
+        await kit.ThemThietBiAsync(a, "tok-a");
+        var chet = await kit.ThemThietBiAsync(b, "tok-b-chet");
+        await kit.ThemThietBiAsync(Guid.CreateVersion7(), "tok-khac");
+        kit.Sender.KetQua = tin => new KetQuaPush(tin.PushToken == "tok-b-chet" ? KetQuaDay.TokenChet : KetQuaDay.ThanhCong);
+
+        await Tao(kit).BLTatChuongNhieuAsync([a, b], cuocGoiId, "dang_goi", null);
+
+        Assert.Equal(["tok-a", "tok-b-chet"], kit.Sender.DaGui.Select(t => t.PushToken).Order());
+        Assert.All(kit.Sender.DaGui, t => Assert.Equal("dang_goi", t.DuLieuThem!["trang_thai"]));
+        Assert.Null((await kit.ThietBis.DLGetByIdAsync(chet.Id, default))!.push_token);
+    }
+
+    [Fact]
+    public async Task DoChuongNhieu_DanhSachRong_KhongLamGi()
+    {
+        var kit = new ThongBaoKit();
+
+        await Tao(kit).BLDoChuongNhieuAsync([]);
+
+        Assert.Empty(kit.Sender.DaGui);
+    }
 }

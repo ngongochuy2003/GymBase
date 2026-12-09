@@ -38,6 +38,7 @@ public sealed class ThietBiRaceTests
         public Task<bool> DLDeleteAsync(Guid id, CancellationToken ct) => inner.DLDeleteAsync(id, ct);
         public Task<thiet_bi?> DLFindByMaThietBiAsync(Guid taiKhoanId, string maThietBi, CancellationToken ct = default) => inner.DLFindByMaThietBiAsync(taiKhoanId, maThietBi, ct);
         public Task<IReadOnlyList<thiet_bi>> DLFindActiveWithTokenAsync(Guid taiKhoanId, CancellationToken ct = default) => inner.DLFindActiveWithTokenAsync(taiKhoanId, ct);
+        public Task<IReadOnlyList<thiet_bi>> DLFindActiveWithTokenAsync(IReadOnlyCollection<Guid> taiKhoanIds, CancellationToken ct = default) => inner.DLFindActiveWithTokenAsync(taiKhoanIds, ct);
         public Task DLClearPushTokenAsync(Guid thietBiId, CancellationToken ct = default) => inner.DLClearPushTokenAsync(thietBiId, ct);
         public Task DLReleasePushTokenAsync(string pushToken, Guid tru, CancellationToken ct = default) => inner.DLReleasePushTokenAsync(pushToken, tru, ct);
     }

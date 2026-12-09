@@ -15,6 +15,20 @@ public interface IChuongGoi
     /// app phải bỏ qua khi cuộc gọi đã là của mình.
     /// </summary>
     Task BLTatChuongAsync(Guid nguoiNhanId, Guid cuocGoiId, string trangThai, string? ketQua, CancellationToken ct = default);
+
+    /// <summary>
+    /// Đổ chuông nhiều người một lúc (gọi nhóm): đọc thiết bị bằng một truy vấn rồi gửi song song có giới hạn, nên không tốn thời gian
+    /// theo từng người. Lỗi từng thiết bị chỉ ghi log. Hủy <paramref name="ct"/> thì dừng chờ (chuông là cố gắng tối đa).
+    /// </summary>
+    Task BLDoChuongNhieuAsync(IReadOnlyList<ChuongGoiDen> chuongs, CancellationToken ct = default);
+
+    /// <summary>Tắt chuông của nhiều người một lúc, cùng cách làm với <see cref="BLDoChuongNhieuAsync"/>.</summary>
+    Task BLTatChuongNhieuAsync(
+        IReadOnlyCollection<Guid> nguoiNhanIds,
+        Guid cuocGoiId,
+        string trangThai,
+        string? ketQua,
+        CancellationToken ct = default);
 }
 
 /// <param name="NguoiNhanId">Người sẽ đổ chuông (<c>tai_khoan_id</c>).</param>

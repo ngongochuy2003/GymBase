@@ -37,6 +37,27 @@ public sealed class FakeChuongGoi : IChuongGoi
         _tatChuong.Enqueue(new TatChuongDaGui(nguoiNhanId, cuocGoiId, trangThai, ketQua));
         return Task.CompletedTask;
     }
+
+    public async Task BLDoChuongNhieuAsync(IReadOnlyList<ChuongGoiDen> chuongs, CancellationToken ct = default)
+    {
+        foreach (var chuong in chuongs)
+        {
+            await BLDoChuongAsync(chuong, ct);
+        }
+    }
+
+    public async Task BLTatChuongNhieuAsync(
+        IReadOnlyCollection<Guid> nguoiNhanIds,
+        Guid cuocGoiId,
+        string trangThai,
+        string? ketQua,
+        CancellationToken ct = default)
+    {
+        foreach (var nguoi in nguoiNhanIds)
+        {
+            await BLTatChuongAsync(nguoi, cuocGoiId, trangThai, ketQua, ct);
+        }
+    }
 }
 
 public sealed record TatChuongDaGui(Guid NguoiNhanId, Guid CuocGoiId, string TrangThai, string? KetQua);
