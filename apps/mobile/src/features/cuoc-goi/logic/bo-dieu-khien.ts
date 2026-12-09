@@ -26,11 +26,13 @@ export type PhaCuocGoi =
   /** Vừa kết thúc: màn gọi hiện kết quả một lúc rồi về `khong`. */
   | 'ket_thuc';
 
-export type LoiCuocGoi = 'thieu_quyen' | 'khong_goi_duoc';
+export type LoiCuocGoi = 'thieu_quyen' | 'khong_goi_duoc' | 'day_nguoi';
 
 export type TrangThaiCuocGoiApp = {
   pha: PhaCuocGoi;
   maCuocGoi?: string;
+  /** Hội thoại của cuộc gọi (nhóm hay 1-1), để màn gọi lấy tên nhóm và danh sách thành viên. */
+  cuocTroChuyenId?: string;
   loai?: LoaiCuocGoi;
   tenDoiPhuong?: string;
   mic: boolean;
@@ -44,6 +46,7 @@ export type TrangThaiCuocGoiApp = {
 /** Thông tin một cuộc gọi đến, đủ để hệ thống dựng màn gọi đến. `maCuocGoi` là id cuộc gọi trên server. */
 export type ThongTinCuocDen = {
   maCuocGoi: string;
+  cuocTroChuyenId?: string;
   ten: string;
   coVideo: boolean;
   idNguoiGoi: string;
@@ -95,6 +98,16 @@ export type Deps = {
 
 const MAN_KET_THUC_MS = 2_500;
 
+/** Lỗi API cho biết cuộc gọi nhóm đã đủ người (`409 CALL_FULL`). */
+const laDayNguoi = (loi: unknown): boolean =>
+  typeof loi === 'object' && loi !== null && (loi as { code?: unknown }).code === 'CALL_FULL';
+
+/** Lỗi API cho biết mình không còn thuộc cuộc trò chuyện (bị loại khỏi nhóm, bị chặn) hoặc cuộc gọi không còn. */
+const laMatQuyenXem = (loi: unknown): boolean => {
+  const status = typeof loi === 'object' && loi !== null ? (loi as { status?: unknown }).status : undefined;
+  return status === 403 || status === 404;
+};
+
 const TRANG_THAI_RANH: TrangThaiCuocGoiApp = { pha: 'khong', mic: true, camera: false };
 
 export function taoBoDieuKhienCuocGoi(deps: Deps) {
@@ -139,11 +152,19 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
       if (phong !== moi) return;
       void (async () => {
         const ma = trangThai.maCuocGoi;
+        // Bị loại khỏi nhóm hoặc bị chặn thì server đuổi khỏi phòng: hỏi lại để thoát êm thay vì báo lỗi.
+        let ketQua: KetQuaCuocGoi = 'loi';
         if (ma) {
+          try {
+            const cuoc = await api.xem(ma);
+            if (cuoc.trang_thai === 'ket_thuc') ketQua = cuoc.ket_qua ?? 'hoan_thanh';
+          } catch (e) {
+            if (laMatQuyenXem(e)) ketQua = 'hoan_thanh';
+          }
           await api.ketThuc(ma).catch(() => undefined);
           await heThong.ketThuc(ma, 'toi').catch(() => undefined);
         }
-        await ketThucCucBo('loi', true);
+        await ketThucCucBo(ketQua, true);
       })();
     });
     phong = moi;
@@ -161,6 +182,7 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
     doi({
       pha: 'do_chuong_den',
       maCuocGoi: thongTin.maCuocGoi,
+      cuocTroChuyenId: thongTin.cuocTroChuyenId,
       loai: thongTin.coVideo ? 'video' : 'thoai',
       tenDoiPhuong: thongTin.ten,
       mic: true,
@@ -199,6 +221,7 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
       doi({
         ...TRANG_THAI_RANH,
         pha: 'dang_goi_di',
+        cuocTroChuyenId: yeuCau.cuocTroChuyenId,
         loai: yeuCau.loai,
         tenDoiPhuong: yeuCau.tenDoiPhuong,
         camera: coVideo,
@@ -215,8 +238,8 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
           ma_client: deps.taoMa(),
           loai: yeuCau.loai,
         });
-      } catch {
-        veRanh('khong_goi_duoc');
+      } catch (loi) {
+        veRanh(laDayNguoi(loi) ? 'day_nguoi' : 'khong_goi_duoc');
         return true;
       }
       doi({ maCuocGoi: cuoc.id });
@@ -253,6 +276,7 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
         if (trangThai.pha !== 'khong') return;
         const thongTin = {
           maCuocGoi: d.cuoc_goi_id,
+          cuocTroChuyenId: d.cuoc_tro_chuyen_id,
           ten: d.ten_nguoi_goi,
           coVideo: d.loai === 'video',
           idNguoiGoi: d.nguoi_goi_id,
@@ -296,6 +320,7 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
           throw new Error('Thiếu quyền micro hoặc camera.');
         }
         const cuoc = await api.nghe(thongTin.maCuocGoi, await deps.maThietBi());
+        doi({ cuocTroChuyenId: cuoc.cuoc_tro_chuyen_id });
         await vaoPhong(cuoc, coVideo);
       } catch (loi) {
         if (trangThai.maCuocGoi === thongTin.maCuocGoi) veRanh();
@@ -303,6 +328,54 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
         throw loi;
       }
       doi({ pha: 'dang_noi', noiTuLuc: now() });
+    },
+
+    /**
+     * "Tham gia" cuộc gọi nhóm đang diễn ra mà mình chưa vào (lỡ chuông, tắt chuông, đã rời). Không có màn gọi đến của hệ
+     * điều hành, nên đăng ký như cuộc gọi đi để hệ thống giữ tiến trình và âm thanh. `false` là đang bận cuộc khác.
+     */
+    async thamGia(yeuCau: {
+      maCuocGoi: string;
+      cuocTroChuyenId: string;
+      ten: string;
+      loai: LoaiCuocGoi;
+    }): Promise<boolean> {
+      if (trangThai.pha !== 'khong') return false;
+      const coVideo = yeuCau.loai === 'video';
+      doi({
+        ...TRANG_THAI_RANH,
+        pha: 'dang_nghe',
+        maCuocGoi: yeuCau.maCuocGoi,
+        cuocTroChuyenId: yeuCau.cuocTroChuyenId,
+        loai: yeuCau.loai,
+        tenDoiPhuong: yeuCau.ten,
+        camera: coVideo,
+      });
+      if (!(await deps.xinQuyen({ video: coVideo }))) {
+        veRanh('thieu_quyen');
+        return true;
+      }
+      let cuoc: CuocGoi;
+      try {
+        cuoc = await api.nghe(yeuCau.maCuocGoi, await deps.maThietBi());
+      } catch (loi) {
+        veRanh(laDayNguoi(loi) ? 'day_nguoi' : 'khong_goi_duoc');
+        return true;
+      }
+      await heThong
+        .batDauDi({ maCuocGoi: cuoc.id, ten: yeuCau.ten, coVideo })
+        .catch(() => undefined);
+      try {
+        await vaoPhong(cuoc, coVideo);
+      } catch {
+        await api.ketThuc(cuoc.id).catch(() => undefined);
+        await heThong.ketThuc(cuoc.id, 'toi').catch(() => undefined);
+        veRanh('khong_goi_duoc');
+        return true;
+      }
+      doi({ pha: 'dang_noi', noiTuLuc: now() });
+      await heThong.daKetNoi(cuoc.id).catch(() => undefined);
+      return true;
     },
 
     /** Từ chối khi còn đổ chuông (nút trong app). */

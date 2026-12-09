@@ -1,3 +1,4 @@
+import type { LoaiCuocGoi, CuocGoi } from '../types';
 import type { TrangThaiCuocGoiApp } from './bo-dieu-khien';
 
 /** `mm:ss`, hoặc `h:mm:ss` khi quá một giờ. */
@@ -54,4 +55,60 @@ export function kieuDongCuocGoi(noiDung: string | null): {
     icon: /^Cuộc gọi video /.test(chu) ? 'videocam' : 'call',
     loi: chu !== '' && !thanhCong,
   };
+}
+
+/**
+ * Nút "Tham gia" trong khung chat nhóm: có khi nhóm còn cuộc gọi diễn ra (`GET cuoc-goi/dang-dien-ra`) và mình chưa ở trong
+ * một cuộc gọi nào. Trả `null` là không hiện.
+ */
+export function layThongTinThamGia(
+  cuoc: Pick<CuocGoi, 'id' | 'loai' | 'trang_thai'> | null | undefined,
+  trangThai: Pick<TrangThaiCuocGoiApp, 'pha' | 'maCuocGoi'>,
+): { maCuocGoi: string; loai: LoaiCuocGoi; nhan: string } | null {
+  if (!cuoc || cuoc.trang_thai === 'ket_thuc' || trangThai.pha !== 'khong') return null;
+  return {
+    maCuocGoi: cuoc.id,
+    loai: cuoc.loai,
+    nhan: cuoc.loai === 'video' ? 'Nhóm đang gọi video' : 'Nhóm đang gọi thoại',
+  };
+}
+
+/** Một người trong phòng gọi nhóm, đã gộp thông tin từ LiveKit và danh sách thành viên. */
+export type NguoiPhong = {
+  id: string;
+  ten: string;
+  laToi: boolean;
+  mic: boolean;
+  coHinh: boolean;
+  dangNoi: boolean;
+};
+
+/**
+ * Chia lưới gọi nhóm: một ô lớn và các ô nhỏ. Ô lớn là người được ghim (còn trong phòng), không thì người đang nói, người khác
+ * đang có hình, người khác đầu tiên, cuối cùng là mình. Ô nhỏ là phần còn lại, mình xếp cuối.
+ */
+export function chiaLuoi(
+  nguoi: readonly NguoiPhong[],
+  ghimId?: string,
+): { chinh?: NguoiPhong; phu: NguoiPhong[] } {
+  const khac = nguoi.filter((n) => !n.laToi);
+  const chinh =
+    nguoi.find((n) => n.id === ghimId) ??
+    khac.find((n) => n.dangNoi) ??
+    khac.find((n) => n.coHinh) ??
+    khac[0] ??
+    nguoi[0];
+  const con = nguoi.filter((n) => n !== chinh);
+  return { chinh, phu: [...con.filter((n) => !n.laToi), ...con.filter((n) => n.laToi)] };
+}
+
+/** Tên hiện trên ô: mình là "Bạn", người đã rời nhóm (không còn trong danh sách) là "Thành viên cũ". */
+export function tenNguoiTrongPhong(
+  id: string,
+  laToi: boolean,
+  thanhVien: readonly { tai_khoan_id: string; ten_hien_thi: string }[] | undefined,
+): string {
+  if (laToi) return 'Bạn';
+  if (!thanhVien) return 'Thành viên';
+  return thanhVien.find((t) => t.tai_khoan_id === id)?.ten_hien_thi ?? 'Thành viên cũ';
 }
