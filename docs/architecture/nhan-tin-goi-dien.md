@@ -1,6 +1,6 @@
 # Nhắn tin và gọi điện trong GymBase
 
-> **Ngày viết:** 08/12/2026 · **Cập nhật:** 10/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); Gọi 1-1 phần backend (#73: bắt đầu, nghe, từ chối, hủy, kết thúc, cuộc gọi nhỡ, báo bận, giới hạn gọi; xem mục 2.10); chưa làm webhook LiveKit, chuông (sự kiện và push), app gọi, gọi nhóm · **Đối chiếu code:** 7b09ef8
+> **Ngày viết:** 08/12/2026 · **Cập nhật:** 10/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); Gọi 1-1 phần backend (#73: bắt đầu, nghe, từ chối, hủy, kết thúc, cuộc gọi nhỡ, báo bận, giới hạn gọi; #74: webhook LiveKit, mất kết nối, đối chiếu phòng, chặn; xem mục 2.10); chưa làm chuông (sự kiện và push), app gọi, gọi nhóm; chưa thử với LiveKit thật (#64) · **Đối chiếu code:** 7eb59a1
 
 Tài liệu trả lời hai câu hỏi: **người dùng làm được gì** (phần 1) và **hệ thống chạy ra sao** (phần 2).
 Đọc phần 1 không cần biết lập trình.
@@ -418,7 +418,7 @@ App gọi khi mở hội thoại, kết nối lại, quay lại foreground, th�
 | `POST cuoc-goi` | Bắt đầu (hoặc vào cuộc nhóm đang có) | 1-1 đã làm (#73): `{cuoc_tro_chuyen_id, ma_client, loai}` |
 | `POST cuoc-goi/{id}/nghe`, `tu-choi`, `tham-gia`, `ket-thuc` | Điều khiển | `nghe`, `tu-choi`, `ket-thuc` đã làm (1-1); `tham-gia` chưa (gọi nhóm) |
 | `GET cuoc-goi/{id}` | Trạng thái, dùng khi mở từ push | đã làm (không cấp token) |
-| `POST /webhooks/livekit` | Webhook, xác thực chữ ký, không đi qua JWT người dùng | mới |
+| `POST /webhooks/livekit` | Webhook, xác thực chữ ký, không đi qua JWT người dùng | đã làm (#74) |
 
 ## 2.10. Cuộc gọi
 
@@ -470,7 +470,17 @@ sequenceDiagram
 - Kết thúc ghi một dòng `tin_nhan` loại `cuoc_goi` (`TinNhanCuocGoiService` trong `BLNhanTin`, cùng transaction), ví dụ "Cuộc gọi video 5 phút", "Cuộc gọi nhỡ", "Máy bận"; sau COMMIT phát `TinNhanMoi` cho hai người và đóng phòng. Dòng cuộc gọi không thu hồi được. Các trường enum của `CuocGoiDto` là chuỗi snake_case.
 - Giới hạn bắt đầu gọi: 5 cuộc trong 60 giây theo tài khoản (`CuocGoi:GioiHanGoiMoiCuaSo`, `CuaSoGiay`), vượt thì `429 CALL_RATE_LIMITED`.
 - Phòng gọi nằm sau `IPhongGoi` (`GymBase.ModuleContracts`), test dùng `FakePhongGoi`. Hiện thực `LiveKitPhongGoi` ký token JWT HS256 tại chỗ (chỉ `roomJoin` đúng một phòng, hạn `CuocGoi:HanTokenGiay` = 300 giây) và gọi `DeleteRoom` khi kết thúc; chưa cấu hình mục `LiveKit` thì dùng `PhongGoiTam` (token rỗng). Chưa thử với LiveKit thật (#64): `TODO(CALL)`.
-- **Chưa làm:** sự kiện `CuocGoiDen`, `CuocGoiThayDoi` và push chuông (#75), webhook LiveKit, mất kết nối quá 30 giây và đối chiếu phòng (#74), gọi nhóm (#79).
+- **Chưa làm:** sự kiện `CuocGoiDen`, `CuocGoiThayDoi` và push chuông (#75), gọi nhóm (#79).
+
+### Đã làm cho webhook, mất kết nối, đối chiếu phòng và chặn (backend, #74)
+
+- `POST /webhooks/livekit` (`AllowAnonymous`, ngoài tiền tố `/api/v1`): `LiveKitWebhook.XacThuc` kiểm JWT HS256 ở header `Authorization` (khóa API, hạn, băm `sha256` của thân); sai hoặc chưa cấu hình `LiveKit` thì 401. Sự kiện không liên quan hoặc phòng không phải Guid thì bỏ qua và trả 200.
+- `LiveKitWebhookService` xử lý theo trạng thái hiện tại trong MySQL: `participant_left` chỉ ghi `mat_ket_noi_luc` (giữ mốc đầu khi gửi trùng, chỉ khi cuộc còn `dang_goi` và người đó còn `da_vao`); `participant_joined` xóa mốc; `room_finished` kết thúc cuộc (`hoan_thanh`, hoặc `huy` nếu còn đổ chuông). Cuộc đã kết thúc thì mọi sự kiện bị bỏ qua nên gửi trùng, đảo thứ tự không tạo dòng chat thứ hai.
+- `CuocGoiDoiChieuService.BLXuLyMatKetNoiAsync`: mốc mất kết nối quá `CuocGoi:MatKetNoiToiDaGiay` (30) thì kết thúc `hoan_thanh`; trước đó hỏi LiveKit người đó có đang ở phòng không (phòng ngừa `participant_left` cũ đến sau lần nối lại) và nếu có thì chỉ xóa mốc.
+- `BLDoiChieuPhongAsync`, mỗi `CuocGoi:ChuKyDoiChieuGiay` (30) giây: cuộc `dang_goi` không còn phòng ở LiveKit (sau `ChoPhongXuatHienGiay` = 60 giây kể từ lúc bắt đầu nói, vì LiveKit chỉ tạo phòng khi người đầu vào) thì kết thúc; phòng của cuộc đã kết thúc thì `DeleteRoom`; phòng không phải của cuộc nào thì bỏ qua. Chạy trong `CuocGoiWorker`; bản `PhongGoiTam` (`DoiChieuDuoc = false`) không đối chiếu.
+- LiveKit không trả lời `SoLanLoiLiveKitDongCuocGoi` (3) lần đối chiếu liên tiếp thì mọi cuộc `dang_goi` kết thúc với `ket_qua = loi` (dòng "Cuộc gọi bị lỗi"). Chat không đi qua LiveKit nên không ảnh hưởng.
+- Chặn tài khoản: `KetNoiService.BLChanTaiKhoanAsync` gọi `ICuocGoiDongKhiChan` sau COMMIT; cuộc gọi sống giữa hai người bị đuổi người bị chặn (`RemoveParticipant`) rồi kết thúc. Lỗi ở bước này chỉ ghi log.
+- `IPhongGoi` có thêm `LayDanhSachPhongAsync`, `LayNguoiTrongPhongAsync`, `DuoiKhoiPhongAsync` (Twirp `ListRooms`, `ListParticipants`, `RemoveParticipant`). Chưa thử với LiveKit thật (#64): `TODO(CALL)`.
 
 ### Token và phòng
 

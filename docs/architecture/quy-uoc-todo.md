@@ -37,5 +37,5 @@ viết cùng lúc với code. Extension Todo Tree (cấu hình ở `.vscode/sett
 | `CHISO` | Mục tiêu tăng hoặc giảm mới chỉ có `can_nang`; thêm các chỉ số khác (tỷ lệ mỡ, vòng eo…) và cho chọn chỉ số khi tạo lộ trình |
 | `FILE` | Tin nhắn có file đính kèm: không trả file của tin đã thu hồi |
 | `THONGBAO` | Thông báo: mã thử (endpoint `thu-nghiem`, nút nhắc thử, màn chẩn đoán) chờ gỡ sau khi thử trên máy thật; bấm push mở đúng màn hình. Xem [thong-bao.md](thong-bao.md) |
-| `CALL` | Cuộc gọi: cổng phòng gọi tạm khi chưa có LiveKit thật (`PhongGoiTam`), chưa tạo phòng tường minh, chưa phát sự kiện và push chuông (#74, #75, #81) |
+| `CALL` | Cuộc gọi: cổng phòng gọi tạm khi chưa có LiveKit thật (`PhongGoiTam`), chưa tạo phòng tường minh, chưa thử webhook và API phòng với LiveKit thật, chưa phát sự kiện và push chuông (#64, #75, #81) |
 | `CHAT` | Nhóm chat: đồng bộ thành viên lộ trình chưa chung transaction với việc ghi thành viên lộ trình (`NhomChatDongBoService`) |
