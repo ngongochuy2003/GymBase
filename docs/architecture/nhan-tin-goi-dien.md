@@ -1,6 +1,6 @@
 # Nhắn tin và gọi điện trong GymBase
 
-> **Ngày viết:** 08/12/2026 · **Cập nhật:** 10/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); Gọi 1-1 phần backend (#73: bắt đầu, nghe, từ chối, hủy, kết thúc, cuộc gọi nhỡ, báo bận, giới hạn gọi; #74: webhook LiveKit, mất kết nối, đối chiếu phòng, chặn; xem mục 2.10); chuông cuộc gọi (#75: sự kiện và push ưu tiên cao, nhiều máy; xem mục 2.11); Gọi nhóm phần backend (#79; xem mục 2.10); chưa làm app gọi; chưa thử với LiveKit thật và chưa thử chuông khi tắt app trên máy thật (#64) · **Đối chiếu code:** 2f1ae5d
+> **Ngày viết:** 08/12/2026 · **Cập nhật:** 10/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); Gọi 1-1 phần backend (#73: bắt đầu, nghe, từ chối, hủy, kết thúc, cuộc gọi nhỡ, báo bận, giới hạn gọi; #74: webhook LiveKit, mất kết nối, đối chiếu phòng, chặn; xem mục 2.10); chuông cuộc gọi (#75: sự kiện và push ưu tiên cao, nhiều máy; xem mục 2.11); Gọi nhóm phần backend (#79; xem mục 2.10); chưa làm app gọi; đã kiểm trên MySQL 8.4 thật (migration, truy vấn, tranh chấp của chat và gọi, xem mục 2.15); chưa thử với LiveKit thật và chưa thử chuông khi tắt app trên máy thật (#64) · **Đối chiếu code:** 2aed48d
 
 Tài liệu trả lời hai câu hỏi: **người dùng làm được gì** (phần 1) và **hệ thống chạy ra sao** (phần 2).
 Đọc phần 1 không cần biết lập trình.
@@ -580,7 +580,8 @@ Không mã hóa đầu cuối: làm E2EE cho chat kéo theo quản lý khóa, đ
 
 | Kiểm thử | Nội dung |
 | --- | --- |
-| Unit, integration | Cấp số đồng thời, gửi trùng, máy trạng thái, quyền nhóm |
+| Unit, integration | Cấp số đồng thời, gửi trùng, máy trạng thái, quyền nhóm (repository trong bộ nhớ, chạy mặc định) |
+| MySQL 8.4 thật | `tests/Integration/.../MySql/`, đánh dấu `MySqlFact` và `Trait("Category","MySql")`; bị bỏ qua khi không có biến môi trường `GYMBASE_TEST_MYSQL` (chuỗi kết nối tới một DB dùng một lần, tự áp migration). Chạy: `docker run -d -e MYSQL_ROOT_PASSWORD=<mk> -e MYSQL_DATABASE=gymbase_test -p 127.0.0.1:3307:3306 mysql:8.4`, đặt `GYMBASE_TEST_MYSQL="Server=127.0.0.1;Port=3307;Database=gymbase_test;User=root;Password=<mk>"`, rồi `dotnet test tests/Integration/GymBase.IntegrationTests --filter Category=MySql` |
 | Tải chat | 1.000 kết nối, 50 tin/giây trong 30 phút; khởi động lại API giữa chừng, đối chiếu không mất tin |
 | Tải gọi | `lk load-test` theo kịch bản hỗn hợp ở 2.2, chạy từ máy khác |
 | Máy thật | 4G và Wi-Fi, đổi mạng giữa cuộc, app đã tắt, Xiaomi hoặc Oppo |
@@ -594,6 +595,14 @@ Không mã hóa đầu cuối: làm E2EE cho chat kéo theo quản lý khóa, đ
 | 3 | Gọi 1-1 | Đủ tình huống mục 1.7 |
 | 4 | Chat nhóm | Thành viên đổi theo lộ trình (backend đã làm, #77; app đã làm, #78) |
 | 5 | Gọi nhóm | 8 người video, đạt bài tải gọi |
+
+**Đã kiểm trên MySQL 8.4 thật (10/12/2026, container `mysql:8.4`)**, chưa có số đo tải:
+
+- Migration: áp toàn bộ lên DB trống (21 migration); `Down` rồi `Up` lại `ThemCuocGoi` và `ThemNhomChatLoTrinh` đều chạy; cột sinh `tai_khoan_dang_noi`, `cuoc_tro_chuyen_song` (VIRTUAL) cùng unique index và FK đúng như thiết kế. Phần backfill của `ThemNhomChatLoTrinh` thử với dữ liệu lộ trình nhóm (tên dài hơn 120 ký tự bị cắt, học viên `cho_chap_nhan` không vào nhóm); `Down` xóa nhóm cùng thành viên. MySQL không rollback DDL: migration hỏng giữa chừng để lại cột đã thêm, phải dọn tay trước khi chạy lại.
+- Truy vấn: `DLSetMatKetNoiAsync` (`Set.Any(...)` trong `ExecuteUpdate`) dịch được và giữ mốc đầu; các `UPDATE` có điều kiện của cuộc gọi trả đúng số dòng; lọc `thu_tu_vao` khi đếm chưa đọc của Nhóm chat đúng.
+- Tranh chấp (HTTP song song, mỗi tình huống lặp 8 vòng): hai máy cùng nghe thì một thắng, máy kia 409 `CALL_STATE_CONFLICT`; nghe và từ chối cùng lúc chỉ một bên thắng; hai người gọi nhau cùng lúc thành một cuộc; hai cuộc gọi song song của một người thì một cuộc `CALL_BUSY` và giao dịch bên thua rollback sạch; gọi nhóm cùng lúc chỉ một cuộc một nhóm; nghe khi đã ở cuộc khác rollback cả bước sang `dang_goi`; chat: hai người nhắn đầu tiên cùng lúc, gửi trùng mã song song.
+- Lỗi tìm thấy và đã sửa: hai tin đầu tiên khác mã gửi cùng lúc khi chưa có hội thoại đôi làm một request nhận 409 (nay chạy lại một lần, commit 2aed48d).
+- Chưa kiểm trên MySQL thật: worker và đối chiếu phòng chạy nền, push outbox dưới tải, webhook LiveKit qua HTTP (vẫn cần LiveKit thật, #64), tải.
 
 Rủi ro: chuông không ổn định theo hãng máy; thư viện màn gọi; TURN; băng thông và lưu lượng VPS vượt gói.
 
