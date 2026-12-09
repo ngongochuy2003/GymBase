@@ -2,11 +2,14 @@ import {
   apThayDoi,
   biNhaySo,
   gopTin,
+  laNhomChat,
+  nguoiDaXemTin,
+  tenNguoiGui,
   thuTuThayDoiCuoi,
   tinDaXemCuoi,
 } from '../src/features/tin-nhan/logic/dong-bo-tin';
 import { taoKhoDangGui } from '../src/features/tin-nhan/logic/kho-dang-gui';
-import type { TinNhan } from '../src/features/tin-nhan/types';
+import type { ThanhVienNhom, TinNhan } from '../src/features/tin-nhan/types';
 
 const tin = (thuTu: number, khac: Partial<TinNhan> = {}): TinNhan => ({
   id: `t${thuTu}`,
@@ -135,5 +138,43 @@ describe('kho đang gửi', () => {
     kho.dua('moi:u9', { ma_tin_nhan_client: 'b', noi_dung: '2', nguoi_nhan_id: 'u9' });
     await new Promise((r) => setTimeout(r, 20));
     expect(guiVao).toEqual(['nguoi:u9', 'moi-tao']);
+  });
+});
+
+describe('Nhóm chat', () => {
+  const tv = (id: string, docDen: string | null, khac: Partial<ThanhVienNhom> = {}): ThanhVienNhom => ({
+    tai_khoan_id: id,
+    ten_hien_thi: `Tên ${id}`,
+    anh_dai_dien_tep_tin_id: null,
+    la_toi: false,
+    la_pt: false,
+    ngay_doc_den: docDen,
+    ...khac,
+  });
+
+  it('laNhomChat: theo loai_cuoc_tro_chuyen, thiếu thì là chat 1-1', () => {
+    expect(laNhomChat({ loai_cuoc_tro_chuyen: 'nhom' })).toBe(true);
+    expect(laNhomChat({ loai_cuoc_tro_chuyen: 'truc_tiep' })).toBe(false);
+    expect(laNhomChat({})).toBe(false);
+    expect(laNhomChat(undefined)).toBe(false);
+  });
+
+  it('nguoiDaXemTin: người đã đọc tới sau lúc gửi, trừ người gửi và tôi', () => {
+    const t = tin(2, { nguoi_gui_id: 'a', ngay_gui: '2026-12-09T08:02:00Z' });
+    const ds = [
+      tv('a', '2026-12-09T09:00:00Z'),
+      tv('b', '2026-12-09T08:02:00Z'),
+      tv('c', '2026-12-09T08:01:00Z'),
+      tv('d', null),
+      tv('me', '2026-12-09T09:00:00Z', { la_toi: true }),
+    ];
+    expect(nguoiDaXemTin(ds, t).map((x) => x.tai_khoan_id)).toEqual(['b']);
+  });
+
+  it('tenNguoiGui: thấy trong danh sách thì dùng tên, người đã rời thì tên chung', () => {
+    const ds = [tv('a', null)];
+    expect(tenNguoiGui(ds, 'a')).toBe('Tên a');
+    expect(tenNguoiGui(ds, 'x')).toBe('Thành viên cũ');
+    expect(tenNguoiGui(undefined, 'a')).toBe('Thành viên cũ');
   });
 });

@@ -4,14 +4,19 @@ export type LoaiTinNhan = 'van_ban' | 'tep_tin' | 'hon_hop';
 
 export type NhomHoiThoai = 'chinh' | 'cho';
 
+export type LoaiCuocTroChuyen = 'truc_tiep' | 'nhom';
+
 export type CuocTroChuyen = {
   id: string;
+  /** Mặc định `truc_tiep` khi server cũ chưa trả trường này. */
+  loai_cuoc_tro_chuyen?: LoaiCuocTroChuyen;
   trang_thai_hoi_thoai: TrangThaiHoiThoai;
   la_nguoi_khoi_tao: boolean;
-  doi_phuong_id: string;
-  doi_phuong_ten: string;
+  /** Các trường `doi_phuong_*` là null với Nhóm chat. */
+  doi_phuong_id: string | null;
+  doi_phuong_ten: string | null;
   doi_phuong_username: string | null;
-  doi_phuong_vai_tro: 'hoc_vien' | 'pt' | 'ca_hai';
+  doi_phuong_vai_tro: 'hoc_vien' | 'pt' | 'ca_hai' | null;
   doi_phuong_anh_id: string | null;
   tin_nhan_cuoi: string | null;
   ngay_cap_nhat: string;
@@ -23,6 +28,27 @@ export type CuocTroChuyen = {
   /** Mốc đối phương đã xem đến (ISO); tin của tôi gửi trước mốc này là "đã xem". */
   doi_phuong_doc_den: string | null;
   tat_thong_bao: boolean;
+  /** Chỉ có với Nhóm chat: tên nhóm, lộ trình gắn với nhóm, số người, và nhóm chỉ đọc (lộ trình đã đóng). */
+  ten_nhom?: string | null;
+  lo_trinh_id?: string | null;
+  so_thanh_vien?: number;
+  chi_doc?: boolean;
+};
+
+/** Một thành viên Nhóm chat và mốc người đó đã xem đến (null: chưa xem gì). */
+export type ThanhVienNhom = {
+  tai_khoan_id: string;
+  ten_hien_thi: string;
+  anh_dai_dien_tep_tin_id: string | null;
+  la_toi: boolean;
+  la_pt: boolean;
+  ngay_doc_den: string | null;
+};
+
+/** Dữ liệu sự kiện `HoiThoaiThayDoi`: hiện chỉ có `thanh_vien` (nhóm có thêm người). */
+export type SuKienHoiThoaiThayDoi = {
+  cuoc_tro_chuyen_id: string;
+  loai_thay_doi: string;
 };
 
 export type TinNhan = {

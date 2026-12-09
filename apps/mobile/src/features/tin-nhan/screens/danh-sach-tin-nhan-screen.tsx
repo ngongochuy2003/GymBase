@@ -12,9 +12,10 @@ import { useHeaderActions } from '@/shared/navigation';
 import { useTheme } from '@/shared/theme/theme';
 import { AppHeader } from '@/shared/ui-kit';
 import { useDanhSachHoiThoai } from '../hooks/use-tin-nhan';
+import { laNhomChat } from '../logic/dong-bo-tin';
 import type { CuocTroChuyen } from '../types';
 
-type FilterTinNhan = 'tat_ca' | 'pt' | 'hoc_vien' | 'cong_dong' | 'cho';
+type FilterTinNhan = 'tat_ca' | 'pt' | 'hoc_vien' | 'nhom' | 'cho';
 
 type NoteMau = {
   id: string;
@@ -62,25 +63,37 @@ function DongHoiThoai({
   item: CuocTroChuyen;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const laNhom = laNhomChat(item);
+  const ten = (laNhom ? item.ten_nhom : item.doi_phuong_ten) ?? 'Cuộc trò chuyện';
   return (
     <Pressable
       onPress={onPress}
       className="flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3.5"
     >
-      <View className="relative">
-        <UserAvatar
-          fileId={item.doi_phuong_anh_id}
-          ten={item.doi_phuong_ten}
-          sizeClassName="h-12 w-12"
-        />
-        <View className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-card bg-primary" />
-      </View>
+      {laNhom ? (
+        <View className="h-12 w-12 items-center justify-center rounded-full bg-secondary">
+          <Ionicons name="people" size={22} color={colors.primary} />
+        </View>
+      ) : (
+        <View className="relative">
+          <UserAvatar
+            fileId={item.doi_phuong_anh_id}
+            ten={item.doi_phuong_ten}
+            sizeClassName="h-12 w-12"
+          />
+          <View className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-card bg-primary" />
+        </View>
+      )}
 
       <View className="flex-1 gap-1">
         <View className="flex-row items-center justify-between gap-2">
           <Text className="flex-1 text-sm font-bold text-card-foreground" numberOfLines={1}>
-            {item.doi_phuong_ten}
+            {ten}
           </Text>
+          {item.tat_thong_bao ? (
+            <Ionicons name="notifications-off-outline" size={13} color={colors.muted} />
+          ) : null}
           <Text className="text-[11px] text-muted-foreground">
             {formatThoiGianNgan(item.ngay_cap_nhat)}
           </Text>
@@ -123,14 +136,14 @@ export function DanhSachTinNhanScreen() {
   const soTinChoNhan = (hoiThoaiCho ?? []).filter((x) => !x.la_nguoi_khoi_tao).length;
 
   const notesHienThi = useMemo<NoteMau[]>(() => {
-    const chinh = hoiThoaiChinh ?? [];
+    const chinh = (hoiThoaiChinh ?? []).filter((h) => !laNhomChat(h));
     if (chinh.length > 0) {
       return chinh.slice(0, 6).map((h, idx) => ({
         id: h.id,
-        ten: h.doi_phuong_ten.split(' ').slice(-2).join(' '),
+        ten: (h.doi_phuong_ten ?? '').split(' ').slice(-2).join(' '),
         note: NOTES_MAC_DINH[idx % NOTES_MAC_DINH.length]?.note ?? 'Đang online',
         fileId: h.doi_phuong_anh_id,
-        taiKhoanId: h.doi_phuong_id,
+        taiKhoanId: h.doi_phuong_id ?? undefined,
       }));
     }
     return NOTES_MAC_DINH;
@@ -141,19 +154,20 @@ export function DanhSachTinNhanScreen() {
     const q = search.trim().toLowerCase();
 
     return nguon.filter((item) => {
-      if (filter === 'pt') {
+      const laNhom = laNhomChat(item);
+      if (filter === 'nhom') {
+        if (!laNhom) return false;
+      } else if (filter === 'pt') {
         const laPt = item.doi_phuong_vai_tro === 'pt' || item.doi_phuong_vai_tro === 'ca_hai';
         if (!laPt) return false;
       } else if (filter === 'hoc_vien') {
         if (item.doi_phuong_vai_tro !== 'hoc_vien') return false;
-      } else if (filter === 'cong_dong') {
-        // TODO(NHOM_CHAT): lọc nhóm cộng đồng khi backend hỗ trợ hội thoại nhóm.
-        return false;
       }
 
       if (!q) return true;
       return (
-        item.doi_phuong_ten.toLowerCase().includes(q) ||
+        (item.doi_phuong_ten ?? '').toLowerCase().includes(q) ||
+        (item.ten_nhom ?? '').toLowerCase().includes(q) ||
         (item.doi_phuong_username ?? '').toLowerCase().includes(q) ||
         (item.tin_nhan_cuoi ?? '').toLowerCase().includes(q)
       );
@@ -173,7 +187,7 @@ export function DanhSachTinNhanScreen() {
     { key: 'tat_ca', label: 'Tất cả' },
     { key: 'pt', label: 'PT của tôi', icon: 'barbell-outline' },
     { key: 'hoc_vien', label: 'Học viên', icon: 'person-outline' },
-    { key: 'cong_dong', label: 'Cộng đồng', icon: 'people-outline' },
+    { key: 'nhom', label: 'Nhóm', icon: 'people-outline' },
     {
       key: 'cho',
       label: 'Tin nhắn chờ',
@@ -271,7 +285,7 @@ export function DanhSachTinNhanScreen() {
             ))}
           </ScrollView>
 
-          {/* Thanh filter: Tất cả | PT của tôi | Học viên | Cộng đồng | Tin nhắn chờ */}
+          {/* Thanh filter: Tất cả | PT của tôi | Học viên | Nhóm | Tin nhắn chờ */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -356,8 +370,8 @@ export function DanhSachTinNhanScreen() {
                 message={
                   filter === 'cho'
                     ? 'Không có tin nhắn chờ nào.'
-                    : filter === 'cong_dong'
-                      ? 'Chưa có nhóm cộng đồng nào.'
+                    : filter === 'nhom'
+                      ? 'Chưa có nhóm chat nào.'
                       : 'Chưa có cuộc trò chuyện nào.'
                 }
               />

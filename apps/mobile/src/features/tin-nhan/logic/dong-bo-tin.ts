@@ -1,4 +1,4 @@
-import type { SuKienTinNhanThayDoi, TinNhan } from '../types';
+import type { CuocTroChuyen, SuKienTinNhanThayDoi, ThanhVienNhom, TinNhan } from '../types';
 
 /** Số thứ tự lớn nhất đang có; 0 khi chưa có tin. */
 export function thuTuCuoi(tins: readonly TinNhan[]): number {
@@ -51,4 +51,29 @@ export function tinDaXemCuoi(
   return [...tins]
     .reverse()
     .find((t) => t.la_cua_toi && !t.da_xoa && new Date(t.ngay_gui).getTime() <= moc);
+}
+
+/** Hội thoại là Nhóm chat (thiếu trường loại thì coi là chat 1-1). */
+export function laNhomChat(h: Pick<CuocTroChuyen, 'loai_cuoc_tro_chuyen'> | undefined): boolean {
+  return h?.loai_cuoc_tro_chuyen === 'nhom';
+}
+
+/** Những thành viên (trừ người gửi và tôi) đã xem đến sau lúc tin được gửi. */
+export function nguoiDaXemTin(thanhViens: readonly ThanhVienNhom[], tin: TinNhan): ThanhVienNhom[] {
+  const gui = new Date(tin.ngay_gui).getTime();
+  return thanhViens.filter(
+    (tv) =>
+      !tv.la_toi &&
+      tv.tai_khoan_id !== tin.nguoi_gui_id &&
+      tv.ngay_doc_den !== null &&
+      new Date(tv.ngay_doc_den).getTime() >= gui,
+  );
+}
+
+export const TEN_THANH_VIEN_CU = 'Thành viên cũ';
+
+/** Tên hiện trên tin của người khác trong nhóm; người đã rời không còn trong danh sách thành viên. */
+export function tenNguoiGui(thanhViens: readonly ThanhVienNhom[] | undefined, id: string): string {
+  const ten = thanhViens?.find((t) => t.tai_khoan_id === id)?.ten_hien_thi;
+  return ten || TEN_THANH_VIEN_CU;
 }

@@ -4,6 +4,7 @@ import type {
   GuiTinNhanInput,
   KetQuaTaiBu,
   NhomHoiThoai,
+  ThanhVienNhom,
   TinNhan,
 } from '../types';
 
@@ -67,6 +68,16 @@ export const tinNhanApi = {
       `/tin-nhan/hoi-thoai/${id}/tu-choi`,
     );
     return data;
+  },
+
+  /** Thành viên Nhóm chat kèm mốc đã xem của từng người. */
+  async layThanhVienNhom(id: string): Promise<ThanhVienNhom[]> {
+    const { data } = await getMobClient().get<ThanhVienNhom[]>(`/tin-nhan/hoi-thoai/${id}/thanh-vien`);
+    return data;
+  },
+
+  async datTatThongBao(id: string, tat: boolean): Promise<void> {
+    await getMobClient().post(`/tin-nhan/hoi-thoai/${id}/${tat ? 'tat-thong-bao' : 'bat-thong-bao'}`);
   },
 
   async danhDauDaDoc(id: string): Promise<void> {

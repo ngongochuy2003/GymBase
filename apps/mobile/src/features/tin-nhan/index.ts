@@ -11,6 +11,7 @@ export { ChiTietChatScreen } from './screens/chi-tiet-chat-screen';
 export { DanhSachTinNhanScreen } from './screens/danh-sach-tin-nhan-screen';
 export type {
   CuocTroChuyen,
+  ThanhVienNhom,
   GuiTinNhanInput,
   LoaiTinNhan,
   NhomHoiThoai,

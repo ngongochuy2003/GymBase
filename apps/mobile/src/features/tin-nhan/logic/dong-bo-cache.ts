@@ -1,7 +1,14 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { tinNhanApi } from '../api/tin-nhan-api';
-import type { CuocTroChuyen, SuKienDaDoc, SuKienTinNhanThayDoi, TinNhan } from '../types';
-import { apThayDoi, biNhaySo, gopTin, thuTuThayDoiCuoi } from './dong-bo-tin';
+import type {
+  CuocTroChuyen,
+  SuKienDaDoc,
+  SuKienHoiThoaiThayDoi,
+  SuKienTinNhanThayDoi,
+  ThanhVienNhom,
+  TinNhan,
+} from '../types';
+import { apThayDoi, biNhaySo, gopTin, laNhomChat, thuTuThayDoiCuoi } from './dong-bo-tin';
 
 export const tinNhanKeys = {
   all: ['tin-nhan'] as const,
@@ -9,6 +16,8 @@ export const tinNhanKeys = {
   hoiThoais: (nhom: string) => [...tinNhanKeys.hoiThoaiAll(), nhom] as const,
   hoiThoai: (id: string) => [...tinNhanKeys.all, 'chi-tiet', id] as const,
   tinNhans: (id: string) => [...tinNhanKeys.all, 'tin-nhan', id] as const,
+  thanhVienAll: () => [...tinNhanKeys.all, 'thanh-vien'] as const,
+  thanhViens: (id: string) => [...tinNhanKeys.thanhVienAll(), id] as const,
 };
 
 export const SO_TIN_MOT_TRANG = 30;
@@ -134,14 +143,35 @@ export function apTinNhanThayDoi(client: QueryClient, suKien: SuKienTinNhanThayD
   void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoaiAll() });
 }
 
-/** Sự kiện `DaDoc`: đối phương đã xem đến một mốc; mốc chỉ tiến lên. */
+/**
+ * Sự kiện `DaDoc`: chat 1-1 thì đối phương đã xem đến một mốc; nhóm thì mốc của đúng thành viên đó trong danh sách
+ * thành viên. Mốc chỉ tiến lên.
+ */
 export function apDaDoc(client: QueryClient, suKien: SuKienDaDoc) {
-  vaHoiThoai(client, suKien.cuoc_tro_chuyen_id, (h) =>
-    !h.doi_phuong_doc_den ||
-    new Date(suKien.ngay_doc_den).getTime() > new Date(h.doi_phuong_doc_den).getTime()
-      ? { ...h, doi_phuong_doc_den: suKien.ngay_doc_den }
-      : h,
+  const tienLen = (cu: string | null | undefined) =>
+    !cu || new Date(suKien.ngay_doc_den).getTime() > new Date(cu).getTime();
+  client.setQueryData<ThanhVienNhom[]>(tinNhanKeys.thanhViens(suKien.cuoc_tro_chuyen_id), (ds) =>
+    ds?.map((tv) =>
+      tv.tai_khoan_id === suKien.tai_khoan_id && tienLen(tv.ngay_doc_den)
+        ? { ...tv, ngay_doc_den: suKien.ngay_doc_den }
+        : tv,
+    ),
   );
+  vaHoiThoai(client, suKien.cuoc_tro_chuyen_id, (h) =>
+    !laNhomChat(h) && tienLen(h.doi_phuong_doc_den) ? { ...h, doi_phuong_doc_den: suKien.ngay_doc_den } : h,
+  );
+}
+
+/** Sự kiện `HoiThoaiThayDoi` (nhóm có thêm người, hoặc nhóm mới): tải lại hội thoại và danh sách thành viên. */
+export function apHoiThoaiThayDoi(client: QueryClient, suKien: SuKienHoiThoaiThayDoi) {
+  void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoaiAll() });
+  void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoai(suKien.cuoc_tro_chuyen_id) });
+  void client.invalidateQueries({ queryKey: tinNhanKeys.thanhViens(suKien.cuoc_tro_chuyen_id) });
+}
+
+/** Bật hoặc tắt chuông của hội thoại: áp ngay vào danh sách và chi tiết, không đợi server. */
+export function apTatThongBao(client: QueryClient, id: string, tat: boolean) {
+  vaHoiThoai(client, id, (h) => (h.tat_thong_bao === tat ? h : { ...h, tat_thong_bao: tat }));
 }
 
 /** Mình vừa xem hội thoại: số chưa đọc về 0 ngay, không đợi server. */
@@ -167,6 +197,7 @@ export function apTinDaGui(client: QueryClient, tin: TinNhan) {
 /** Nối lại được hoặc quay lại foreground: danh sách hội thoại và mọi cuộc trò chuyện đã tải về đều bù lại. */
 export function dongBoSauKhiNoiLai(client: QueryClient) {
   void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoaiAll() });
+  void client.invalidateQueries({ queryKey: tinNhanKeys.thanhVienAll() });
   for (const [key] of client.getQueriesData<TinNhan[]>({ queryKey: [...tinNhanKeys.all, 'tin-nhan'] })) {
     const id = key[2];
     if (typeof id === 'string') void taiBuHoiThoai(client, id).catch(() => undefined);

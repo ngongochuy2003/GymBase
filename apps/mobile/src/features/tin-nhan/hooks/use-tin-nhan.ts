@@ -5,6 +5,7 @@ import { tinNhanApi } from '../api/tin-nhan-api';
 import { gopTin } from '../logic/dong-bo-tin';
 import {
   apDaXem,
+  apTatThongBao,
   apTinDaGui,
   datHoiThoaiDangMo,
   SO_TIN_MOT_TRANG,
@@ -45,6 +46,25 @@ export function useHoiThoai(id?: string) {
     queryKey: tinNhanKeys.hoiThoai(id ?? ''),
     queryFn: () => tinNhanApi.layHoiThoai(id!),
     enabled: Boolean(id),
+  });
+}
+
+/** Thành viên và mốc đã xem của Nhóm chat; chỉ tải khi `bat` (hội thoại là nhóm). */
+export function useThanhVienNhom(id: string | undefined, bat: boolean) {
+  return useQuery({
+    queryKey: tinNhanKeys.thanhViens(id ?? ''),
+    queryFn: () => tinNhanApi.layThanhVienNhom(id!),
+    enabled: Boolean(id) && bat,
+  });
+}
+
+/** Bật hoặc tắt chuông của một hội thoại; áp ngay, lỗi thì trả về như cũ. */
+export function useDatChuong() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, tat }: { id: string; tat: boolean }) => tinNhanApi.datTatThongBao(id, tat),
+    onMutate: ({ id, tat }) => apTatThongBao(client, id, tat),
+    onError: (_loi, { id, tat }) => apTatThongBao(client, id, !tat),
   });
 }
 

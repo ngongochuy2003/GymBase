@@ -2,6 +2,8 @@ import { QueryClient } from '@tanstack/react-query';
 import { tinNhanApi } from '../src/features/tin-nhan/api/tin-nhan-api';
 import {
   apDaDoc,
+  apHoiThoaiThayDoi,
+  apTatThongBao,
   apTinNhanMoi,
   apTinNhanThayDoi,
   datHoiThoaiDangMo,
@@ -9,7 +11,7 @@ import {
   tinNhanKeys,
   xoaMocTaiBu,
 } from '../src/features/tin-nhan/logic/dong-bo-cache';
-import type { CuocTroChuyen, TinNhan } from '../src/features/tin-nhan/types';
+import type { CuocTroChuyen, ThanhVienNhom, TinNhan } from '../src/features/tin-nhan/types';
 
 jest.mock('../src/features/tin-nhan/api/tin-nhan-api', () => ({
   tinNhanApi: { layTinNhan: jest.fn(), taiBu: jest.fn() },
@@ -153,5 +155,64 @@ describe('thu hồi tin cũ ngoài cửa sổ đã tải', () => {
     expect(ds.map((t) => t.thu_tu)).toEqual([10, 11]);
     await taiBuHoiThoai(c, 'c9');
     expect(api.taiBu).toHaveBeenLastCalledWith('c9', 12);
+  });
+});
+
+describe('Nhóm chat', () => {
+  const thanhVien = (id: string, docDen: string | null): ThanhVienNhom => ({
+    tai_khoan_id: id,
+    ten_hien_thi: id,
+    anh_dai_dien_tep_tin_id: null,
+    la_toi: id === 'me',
+    la_pt: id === 'pt',
+    ngay_doc_den: docDen,
+  });
+  const nhom = () =>
+    hoiThoai({
+      loai_cuoc_tro_chuyen: 'nhom',
+      doi_phuong_id: null,
+      doi_phuong_ten: null,
+      doi_phuong_vai_tro: null,
+      ten_nhom: 'Nhóm A',
+      so_thanh_vien: 3,
+    });
+  const taoNhom = () => {
+    const c = taoClient();
+    c.setQueryData(tinNhanKeys.hoiThoais('chinh'), [nhom()]);
+    c.setQueryData(tinNhanKeys.hoiThoai('c1'), nhom());
+    c.setQueryData(tinNhanKeys.thanhViens('c1'), [
+      thanhVien('pt', null),
+      thanhVien('me', null),
+      thanhVien('hv', '2026-12-09T08:00:00Z'),
+    ]);
+    return c;
+  };
+  const thanhVienTrongCache = (c: QueryClient) =>
+    c.getQueryData<ThanhVienNhom[]>(tinNhanKeys.thanhViens('c1'))!;
+
+  it('DaDoc cập nhật mốc của đúng thành viên, chỉ tiến lên, không đụng doi_phuong_doc_den', () => {
+    const c = taoNhom();
+    apDaDoc(c, { cuoc_tro_chuyen_id: 'c1', tai_khoan_id: 'pt', ngay_doc_den: '2026-12-09T09:00:00Z' });
+    apDaDoc(c, { cuoc_tro_chuyen_id: 'c1', tai_khoan_id: 'pt', ngay_doc_den: '2026-12-09T08:30:00Z' });
+    expect(thanhVienTrongCache(c).find((t) => t.tai_khoan_id === 'pt')!.ngay_doc_den).toBe('2026-12-09T09:00:00Z');
+    expect(thanhVienTrongCache(c).find((t) => t.tai_khoan_id === 'me')!.ngay_doc_den).toBeNull();
+    expect(hoiThoaiTrongCache(c).doi_phuong_doc_den).toBeNull();
+  });
+
+  it('HoiThoaiThayDoi làm mới hội thoại và danh sách thành viên', () => {
+    const c = taoNhom();
+    apHoiThoaiThayDoi(c, { cuoc_tro_chuyen_id: 'c1', loai_thay_doi: 'thanh_vien' });
+    expect(c.getQueryState(tinNhanKeys.thanhViens('c1'))!.isInvalidated).toBe(true);
+    expect(c.getQueryState(tinNhanKeys.hoiThoai('c1'))!.isInvalidated).toBe(true);
+    expect(c.getQueryState(tinNhanKeys.hoiThoais('chinh'))!.isInvalidated).toBe(true);
+  });
+
+  it('tắt chuông áp ngay vào danh sách và chi tiết', () => {
+    const c = taoNhom();
+    apTatThongBao(c, 'c1', true);
+    expect(hoiThoaiTrongCache(c).tat_thong_bao).toBe(true);
+    expect(c.getQueryData<CuocTroChuyen>(tinNhanKeys.hoiThoai('c1'))!.tat_thong_bao).toBe(true);
+    apTatThongBao(c, 'c1', false);
+    expect(hoiThoaiTrongCache(c).tat_thong_bao).toBe(false);
   });
 });

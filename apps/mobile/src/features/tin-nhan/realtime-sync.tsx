@@ -6,6 +6,7 @@ import { resolveApiOrigin } from '@/core/config/api-origin';
 import { taoKetNoiRealtime } from '@/core/realtime/ket-noi-realtime';
 import {
   apDaDoc,
+  apHoiThoaiThayDoi,
   apTinNhanMoi,
   apTinNhanThayDoi,
   dongBoSauKhiNoiLai,
@@ -13,7 +14,7 @@ import {
 } from './logic/dong-bo-cache';
 import { datHuyHieuTab } from '@/shared/navigation';
 import { useTongChuaDoc, xoaTinDangGui } from './hooks/use-tin-nhan';
-import type { SuKienDaDoc, SuKienTinNhanThayDoi, TinNhan } from './types';
+import type { SuKienDaDoc, SuKienHoiThoaiThayDoi, SuKienTinNhanThayDoi, TinNhan } from './types';
 
 /**
  * Giữ kết nối realtime khi đã đăng nhập và app ở foreground; không vẽ gì. Chuyển nền thì đóng (nhờ push báo tin), quay
@@ -38,6 +39,7 @@ export function TinNhanRealtimeSync() {
         TinNhanMoi: (d) => apTinNhanMoi(client, d as TinNhan),
         TinNhanThayDoi: (d) => apTinNhanThayDoi(client, d as SuKienTinNhanThayDoi),
         DaDoc: (d) => apDaDoc(client, d as SuKienDaDoc),
+        HoiThoaiThayDoi: (d) => apHoiThoaiThayDoi(client, d as SuKienHoiThoaiThayDoi),
       },
       khiDaNoi: () => dongBoSauKhiNoiLai(client),
     });
