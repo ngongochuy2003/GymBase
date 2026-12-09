@@ -1,6 +1,6 @@
 # Nhắn tin và gọi điện trong GymBase
 
-> **Ngày viết:** 08/12/2026 · **Cập nhật:** 10/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); Gọi 1-1 phần backend (#73: bắt đầu, nghe, từ chối, hủy, kết thúc, cuộc gọi nhỡ, báo bận, giới hạn gọi; #74: webhook LiveKit, mất kết nối, đối chiếu phòng, chặn; xem mục 2.10); chuông cuộc gọi (#75: sự kiện và push ưu tiên cao, nhiều máy; xem mục 2.11); Gọi nhóm phần backend (#79; xem mục 2.10); chưa làm app gọi; chưa thử với LiveKit thật và chưa thử chuông khi tắt app trên máy thật (#64) · **Đối chiếu code:** 0f6526a
+> **Ngày viết:** 08/12/2026 · **Cập nhật:** 10/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); Gọi 1-1 phần backend (#73: bắt đầu, nghe, từ chối, hủy, kết thúc, cuộc gọi nhỡ, báo bận, giới hạn gọi; #74: webhook LiveKit, mất kết nối, đối chiếu phòng, chặn; xem mục 2.10); chuông cuộc gọi (#75: sự kiện và push ưu tiên cao, nhiều máy; xem mục 2.11); Gọi nhóm phần backend (#79; xem mục 2.10); chưa làm app gọi; chưa thử với LiveKit thật và chưa thử chuông khi tắt app trên máy thật (#64) · **Đối chiếu code:** 2f1ae5d
 
 Tài liệu trả lời hai câu hỏi: **người dùng làm được gì** (phần 1) và **hệ thống chạy ra sao** (phần 2).
 Đọc phần 1 không cần biết lập trình.
