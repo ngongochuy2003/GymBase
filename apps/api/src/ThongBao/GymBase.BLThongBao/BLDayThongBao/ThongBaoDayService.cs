@@ -21,13 +21,23 @@ public sealed class ThongBaoDayService(
 {
     private readonly ThongBaoOptions _options = options.Value;
 
-    /// <summary>Xử lý một lượt các dòng đến hạn; trả số dòng đã giành và xử lý (kể cả khi kết quả là lỗi hoặc thử lại).</summary>
-    public async Task<int> BLDayThongBaoChoGuiAsync(CancellationToken ct = default)
+    /// <summary>Xử lý một lượt cả hai luồng (chat rồi nhắc lịch); trả tổng số dòng đã giành và xử lý.</summary>
+    public async Task<int> BLDayThongBaoChoGuiAsync(CancellationToken ct = default) =>
+        await BLDayThongBaoChoGuiAsync(chiTinNhan: true, ct) + await BLDayThongBaoChoGuiAsync(chiTinNhan: false, ct);
+
+    /// <summary>
+    /// Xử lý một lượt các dòng đến hạn của một luồng: <paramref name="chiTinNhan"/> là luồng chat, ngược lại là luồng các loại còn lại
+    /// (nhắc lịch...). Hai luồng chạy bằng hai worker riêng nên chat dồn không làm trễ nhắc. Trả số dòng đã giành và xử lý
+    /// (kể cả khi kết quả là lỗi hoặc thử lại).
+    /// </summary>
+    public async Task<int> BLDayThongBaoChoGuiAsync(bool chiTinNhan, CancellationToken ct = default)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var cacDong = await thongBaos.DLFindDueAsync(now, now.AddMinutes(-_options.ReclaimMinutes), _options.BatchSize, ct);
+        var cacDong = await thongBaos.DLFindDueAsync(now, now.AddMinutes(-_options.ReclaimMinutes), chiTinNhan, _options.BatchSize, ct);
 
+        // Đọc và ghi DB tuần tự (một DbContext không dùng song song được); chỉ các lần gọi FCM chạy song song.
         var thongKe = new ThongKe();
+        var viecs = new List<ViecDay>();
         foreach (var dong in cacDong)
         {
             if (!await thongBaos.DLTryClaimAsync(dong, now, ct))
@@ -35,43 +45,53 @@ public sealed class ThongBaoDayService(
                 continue;
             }
 
-            await DayMotDongAsync(dong.Id, now, thongKe, ct);
             thongKe.Dong++;
+            // Đọc lại sau khi giành dòng để lấy đúng trạng thái mới nhất.
+            var moi = await thongBaos.DLGetByIdAsync(dong.Id, ct);
+            if (moi == null)
+            {
+                continue;
+            }
+
+            var thietBiList = await thietBis.DLFindActiveWithTokenAsync(moi.tai_khoan_id, ct);
+            viecs.Add(new ViecDay(moi, thietBiList, new KetQuaDay[thietBiList.Count]));
+        }
+
+        var luot = viecs.SelectMany(v => v.ThietBis.Select((tb, i) => (Viec: v, ThietBi: tb, Chi: i))).ToList();
+        await Parallel.ForEachAsync(
+            luot,
+            new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, _options.MaxParallelSends), CancellationToken = ct },
+            async (l, token) => l.Viec.KetQuas[l.Chi] = await GuiMotThietBiAsync(l.Viec.Dong, l.ThietBi, token));
+
+        foreach (var viec in viecs)
+        {
+            await GhiKetQuaAsync(viec, now, thongKe, ct);
         }
 
         if (thongKe.Dong > 0)
         {
             logger.LogInformation(
-                "Đẩy thông báo: dong={Dong} da_gui={DaGui} thu_lai={ThuLai} loi={Loi} huy={Huy} tin_thanh_cong={TinOk} token_chet={TokenChet}",
-                thongKe.Dong, thongKe.DaGui, thongKe.ThuLai, thongKe.Loi, thongKe.Huy, thongKe.TinThanhCong, thongKe.TokenChet);
+                "Đẩy thông báo ({Luong}): dong={Dong} da_gui={DaGui} thu_lai={ThuLai} loi={Loi} huy={Huy} tin_thanh_cong={TinOk} token_chet={TokenChet}",
+                chiTinNhan ? "chat" : "khac", thongKe.Dong, thongKe.DaGui, thongKe.ThuLai, thongKe.Loi, thongKe.Huy, thongKe.TinThanhCong,
+                thongKe.TokenChet);
         }
 
         return thongKe.Dong;
     }
 
-    private async Task DayMotDongAsync(Guid id, DateTime now, ThongKe thongKe, CancellationToken ct)
+    private async Task GhiKetQuaAsync(ViecDay viec, DateTime now, ThongKe thongKe, CancellationToken ct)
     {
-        // Đọc lại sau khi giành dòng để lấy đúng trạng thái mới nhất.
-        var dong = await thongBaos.DLGetByIdAsync(id, ct);
-        if (dong == null)
+        var dong = viec.Dong;
+        for (var i = 0; i < viec.ThietBis.Count; i++)
         {
-            return;
-        }
-
-        var thietBiList = await thietBis.DLFindActiveWithTokenAsync(dong.tai_khoan_id, ct);
-        var ketQuas = new List<KetQuaDay>();
-        foreach (var thietBi in thietBiList)
-        {
-            var ket = await GuiMotThietBiAsync(dong, thietBi, ct);
-            ketQuas.Add(ket);
-            switch (ket)
+            switch (viec.KetQuas[i])
             {
                 case KetQuaDay.ThanhCong:
                     thongKe.TinThanhCong++;
                     break;
                 case KetQuaDay.TokenChet:
                     thongKe.TokenChet++;
-                    await thietBis.DLClearPushTokenAsync(thietBi.Id, ct);
+                    await thietBis.DLClearPushTokenAsync(viec.ThietBis[i].Id, ct);
                     break;
                 case KetQuaDay.LoiCauHinh:
                     // Thường là cấu hình Firebase sai, ảnh hưởng mọi thiết bị: ghi mức lỗi để cảnh báo.
@@ -80,7 +100,7 @@ public sealed class ThongBaoDayService(
             }
         }
 
-        KetThuc(dong, ketQuas, now, thongKe);
+        KetThuc(dong, [.. viec.KetQuas], now, thongKe);
         await thongBaos.DLUpdateAsync(dong, ct);
     }
 
@@ -163,6 +183,8 @@ public sealed class ThongBaoDayService(
         var giay = _options.BackoffSeconds * Math.Pow(2, Math.Min(soLanDaThu - 1, 20));
         return TimeSpan.FromSeconds(Math.Min(giay, _options.MaxBackoffSeconds));
     }
+
+    private sealed record ViecDay(thong_bao Dong, IReadOnlyList<thiet_bi> ThietBis, KetQuaDay[] KetQuas);
 
     private sealed class ThongKe
     {

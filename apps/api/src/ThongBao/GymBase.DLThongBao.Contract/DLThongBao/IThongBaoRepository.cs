@@ -8,8 +8,9 @@ public interface IThongBaoRepository : IBaseRepository<thong_bao>
     /// <summary>
     /// Dòng push cần gửi: <c>cho_gui</c> đã tới <c>thoi_diem_du_kien</c> và hết thời gian chờ thử lại, hoặc <c>dang_gui</c> mà worker
     /// nhận từ trước <paramref name="nhanTruoc"/> (worker đã chết). Cũ nhất trước, tối đa <paramref name="soLuong"/> dòng.
+    /// <paramref name="chiTinNhan"/> chia hai lượt xử lý: <c>true</c> chỉ lấy loại <c>tin_nhan</c>, <c>false</c> lấy mọi loại còn lại.
     /// </summary>
-    Task<IReadOnlyList<thong_bao>> DLFindDueAsync(DateTime now, DateTime nhanTruoc, int soLuong, CancellationToken ct = default);
+    Task<IReadOnlyList<thong_bao>> DLFindDueAsync(DateTime now, DateTime nhanTruoc, bool chiTinNhan, int soLuong, CancellationToken ct = default);
 
     /// <summary>
     /// Giành một dòng: chỉ thành công khi dòng vẫn đúng trạng thái và mốc nhận như <paramref name="daThay"/>, nên nhiều worker

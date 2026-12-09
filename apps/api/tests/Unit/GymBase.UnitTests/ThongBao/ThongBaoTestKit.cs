@@ -20,10 +20,33 @@ internal sealed class FakePushSender : IPushSender
 
     public Func<TinPush, KetQuaPush> KetQua { get; set; } = _ => new KetQuaPush(KetQuaDay.ThanhCong, "msg-1");
 
-    public Task<KetQuaPush> GuiAsync(TinPush tin, CancellationToken ct = default)
+    /// <summary>Nếu đặt thì chạy thay <see cref="KetQua"/>, cho phép chặn hoặc làm chậm lần gửi.</summary>
+    public Func<TinPush, Task<KetQuaPush>>? KetQuaAsync { get; set; }
+
+    private readonly object _khoa = new();
+    private int _dangGui;
+
+    public int SongSongToiDa { get; private set; }
+
+    public async Task<KetQuaPush> GuiAsync(TinPush tin, CancellationToken ct = default)
     {
-        DaGui.Add(tin);
-        return Task.FromResult(KetQua(tin));
+        lock (_khoa)
+        {
+            DaGui.Add(tin);
+            SongSongToiDa = Math.Max(SongSongToiDa, ++_dangGui);
+        }
+
+        try
+        {
+            return KetQuaAsync != null ? await KetQuaAsync(tin) : KetQua(tin);
+        }
+        finally
+        {
+            lock (_khoa)
+            {
+                _dangGui--;
+            }
+        }
     }
 }
 

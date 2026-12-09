@@ -5,13 +5,19 @@ using Microsoft.Extensions.Options;
 
 namespace GymBase.BLThongBao.BLDayThongBao;
 
-/// <summary>Quét và đẩy thông báo chờ gửi định kỳ trong host API. Còn việc thì làm tiếp ngay, hết việc mới chờ lượt sau.</summary>
+/// <summary>
+/// Quét và đẩy thông báo chờ gửi định kỳ trong host API. Chạy hai luồng độc lập, chat và các loại còn lại (nhắc lịch...), để chat
+/// dồn không làm trễ nhắc. Còn việc thì làm tiếp ngay, hết việc mới chờ lượt sau.
+/// </summary>
 public sealed class ThongBaoDayWorker(
     IServiceScopeFactory scopeFactory,
     IOptions<ThongBaoOptions> options,
     ILogger<ThongBaoDayWorker> logger) : BackgroundService
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.WhenAll(ChayLuongAsync(chiTinNhan: true, stoppingToken), ChayLuongAsync(chiTinNhan: false, stoppingToken));
+
+    private async Task ChayLuongAsync(bool chiTinNhan, CancellationToken stoppingToken)
     {
         var interval = TimeSpan.FromSeconds(Math.Max(1, options.Value.IntervalSeconds));
         using var timer = new PeriodicTimer(interval);
@@ -23,13 +29,13 @@ public sealed class ThongBaoDayWorker(
                 do
                 {
                     await using var scope = scopeFactory.CreateAsyncScope();
-                    daXuLy = await scope.ServiceProvider.GetRequiredService<ThongBaoDayService>().BLDayThongBaoChoGuiAsync(stoppingToken);
+                    daXuLy = await scope.ServiceProvider.GetRequiredService<ThongBaoDayService>().BLDayThongBaoChoGuiAsync(chiTinNhan, stoppingToken);
                 }
                 while (daXuLy > 0 && !stoppingToken.IsCancellationRequested);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogError(ex, "Lượt đẩy thông báo lỗi; thử lại ở lượt sau.");
+                logger.LogError(ex, "Lượt đẩy thông báo ({Luong}) lỗi; thử lại ở lượt sau.", chiTinNhan ? "chat" : "khac");
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));

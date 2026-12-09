@@ -194,6 +194,76 @@ public sealed class ThongBaoDayServiceTests
     }
 
     [Fact]
+    public async Task Sends_RunInParallel_UpToTheLimit()
+    {
+        _kit.Options.MaxParallelSends = 5;
+        var tks = Enumerable.Range(0, 12).Select(_ => Guid.NewGuid()).ToList();
+        foreach (var tk in tks)
+        {
+            await _kit.ThemThietBiAsync(tk, "t-" + tk);
+            await _kit.ThemThongBaoAsync(tk);
+        }
+
+        _kit.Sender.KetQuaAsync = async _ =>
+        {
+            await Task.Delay(50);
+            return new KetQuaPush(KetQuaDay.ThanhCong);
+        };
+
+        Assert.Equal(12, await _kit.DayService().BLDayThongBaoChoGuiAsync(chiTinNhan: true));
+
+        Assert.Equal(12, _kit.Sender.DaGui.Count);
+        Assert.InRange(_kit.Sender.SongSongToiDa, 2, 5);
+    }
+
+    [Fact]
+    public async Task ChatBacklog_DoesNotDelayReminders()
+    {
+        var cong = new TaskCompletionSource();
+        for (var i = 0; i < 50; i++)
+        {
+            var tk = Guid.NewGuid();
+            await _kit.ThemThietBiAsync(tk, "chat-" + i);
+            await _kit.ThemThongBaoAsync(tk, LoaiThongBao.tin_nhan);
+        }
+
+        await _kit.ThemThietBiAsync(_tk, "nhac");
+        var nhac = await _kit.ThemThongBaoAsync(_tk, LoaiThongBao.danh_gia);
+
+        // FCM giả: tin chat kẹt tới khi mở cổng, nhắc đi ngay.
+        _kit.Sender.KetQuaAsync = async tin =>
+        {
+            if (tin.LoaiThongBao == "tin_nhan")
+            {
+                await cong.Task;
+            }
+
+            return new KetQuaPush(KetQuaDay.ThanhCong);
+        };
+
+        var luongChat = _kit.DayService().BLDayThongBaoChoGuiAsync(chiTinNhan: true);
+        var khac = await _kit.DayService().BLDayThongBaoChoGuiAsync(chiTinNhan: false);
+
+        Assert.Equal(1, khac);
+        Assert.False(luongChat.IsCompleted);
+        Assert.Equal(TrangThaiGui.da_gui, (await _kit.LayAsync(nhac)).trang_thai_gui);
+
+        cong.SetResult();
+        Assert.Equal(50, await luongChat);
+    }
+
+    [Fact]
+    public async Task Lanes_OnlyTakeTheirOwnRows()
+    {
+        await _kit.ThemThietBiAsync(_tk, "token-a");
+        await _kit.ThemThongBaoAsync(_tk, LoaiThongBao.tin_nhan);
+        await _kit.ThemThongBaoAsync(_tk, LoaiThongBao.danh_gia);
+
+        Assert.Equal(1, await _kit.DayService().BLDayThongBaoChoGuiAsync(chiTinNhan: true));
+        Assert.Equal(["tin_nhan"], _kit.Sender.DaGui.Select(t => t.LoaiThongBao));
+    }
+
+    [Fact]
     public async Task AccountWithoutDevices_CancelsTheRow_ButKeepsItInTheInbox()
     {
         var tb = await _kit.ThemThongBaoAsync(_tk);
@@ -210,7 +280,7 @@ public sealed class ThongBaoDayServiceTests
     public async Task TwoWorkers_CannotClaimTheSameRow()
     {
         var tb = await _kit.ThemThongBaoAsync(_tk);
-        var daThay = (await _kit.ThongBaos.DLFindDueAsync(Now, Now.AddMinutes(-5), 10, default)).Single();
+        var daThay = (await _kit.ThongBaos.DLFindDueAsync(Now, Now.AddMinutes(-5), true, 10, default)).Single();
 
         Assert.True(await _kit.ThongBaos.DLTryClaimAsync(daThay, Now, default));
         Assert.False(await _kit.ThongBaos.DLTryClaimAsync(daThay, Now, default));
