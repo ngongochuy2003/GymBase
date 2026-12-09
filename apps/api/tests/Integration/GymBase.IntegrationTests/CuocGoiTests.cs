@@ -52,10 +52,14 @@ public sealed class CuocGoiTests : IAsyncLifetime
         var id = goi.GetProperty("id").GetGuid();
         Assert.Equal("do_chuong", goi.GetProperty("trang_thai").GetString());
         Assert.False(string.IsNullOrEmpty(goi.GetProperty("phong").GetProperty("token").GetString()));
+        var chuong = _app.Services.GetRequiredService<FakeChuongGoi>();
+        var doChuong = Assert.Single(chuong.DaDoChuong);
+        Assert.Equal((_b, id, _a, "A", "video"), (doChuong.NguoiNhanId, doChuong.CuocGoiId, doChuong.NguoiGoiId, doChuong.TenNguoiGoi, doChuong.Loai));
 
         var nghe = await Client(_b).PostAsJsonAsync($"{CuocGoi}/{id}/nghe", new { });
         Assert.Equal(HttpStatusCode.OK, nghe.StatusCode);
         Assert.Equal("dang_goi", (await nghe.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("trang_thai").GetString());
+        Assert.Equal(new TatChuongDaGui(_b, id, "dang_goi", null), Assert.Single(chuong.DaTatChuong));
 
         // Máy thứ hai của người nhận bấm nghe muộn: 409 với mã riêng.
         var thua = await Client(_b).PostAsJsonAsync($"{CuocGoi}/{id}/nghe", new { });

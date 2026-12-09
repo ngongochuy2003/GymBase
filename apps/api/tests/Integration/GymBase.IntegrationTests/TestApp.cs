@@ -127,6 +127,8 @@ namespace GymBase.IntegrationTests
             });
             builder.Services.AddSingleton<FakePhongGoi>();
             builder.Services.AddSingleton<GymBase.ModuleContracts.CuocGoi.IPhongGoi>(sp => sp.GetRequiredService<FakePhongGoi>());
+            builder.Services.AddSingleton<FakeChuongGoi>();
+            builder.Services.AddSingleton<GymBase.ModuleContracts.CuocGoi.IChuongGoi>(sp => sp.GetRequiredService<FakeChuongGoi>());
             builder.Services.AddScoped<IThongBaoRepository, InMemoryThongBaoRepository>();
             builder.Services.AddScoped<ICaiDatThongBaoRepository, InMemoryCaiDatThongBaoRepository>();
             builder.Services.AddScoped<ThongBaoService>();

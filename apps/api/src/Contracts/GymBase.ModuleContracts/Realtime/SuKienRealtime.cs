@@ -17,4 +17,16 @@ public static class SuKienRealtime
     /// app tải lại hội thoại. Không gửi cho người đã rời.
     /// </summary>
     public const string HoiThoaiThayDoi = "HoiThoaiThayDoi";
+
+    /// <summary>
+    /// Có cuộc gọi đến: kèm <c>cuoc_goi_id</c>, <c>cuoc_tro_chuyen_id</c>, <c>nguoi_goi_id</c>, <c>ten_nguoi_goi</c>, <c>loai</c> và
+    /// <c>ngay_het_han</c>. Chỉ gửi người nhận; app hiện màn gọi đến sau khi <c>GET cuoc-goi/{id}</c> xác nhận còn đổ chuông.
+    /// </summary>
+    public const string CuocGoiDen = "CuocGoiDen";
+
+    /// <summary>
+    /// Cuộc gọi đổi trạng thái (có máy nghe, từ chối, hủy, hết hạn, kết thúc): kèm <c>cuoc_goi_id</c>, <c>trang_thai</c>, <c>ket_qua</c>.
+    /// Gửi cả hai bên; các máy khác của người nhận dùng nó để tắt chuông.
+    /// </summary>
+    public const string CuocGoiThayDoi = "CuocGoiThayDoi";
 }

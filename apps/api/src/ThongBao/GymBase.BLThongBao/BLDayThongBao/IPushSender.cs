@@ -27,7 +27,8 @@ public sealed record KetQuaPush(KetQuaDay Ket, string? MaTin = null, string? Loi
 /// Tin push gửi tới một thiết bị. Mặc định chỉ có mã và tiêu đề ngắn, không có nội dung: dữ liệu sức khỏe nhạy cảm, tiêu đề hiện
 /// trên màn hình khóa và đi qua máy chủ Google, Apple. Chi tiết app tự lấy qua API hộp thư. Ngoại lệ duy nhất là tin nhắn
 /// (ADR-6): <paramref name="NoiDung"/> là nội dung đã cắt ngắn, <paramref name="NhomGop"/> là khóa để các thông báo cùng hội thoại gộp
-/// thành một.
+/// thành một. Chuông cuộc gọi là tin <paramref name="ChiDuLieu"/> (không có <c>notification</c>, app tự dựng màn gọi đến) kèm
+/// <paramref name="DuLieuThem"/>.
 /// </summary>
 public sealed record TinPush(
     string PushToken,
@@ -39,7 +40,9 @@ public sealed record TinPush(
     UuTienPush UuTien,
     TimeSpan Ttl,
     string? NoiDung = null,
-    string? NhomGop = null);
+    string? NhomGop = null,
+    bool ChiDuLieu = false,
+    IReadOnlyDictionary<string, string>? DuLieuThem = null);
 
 /// <summary>
 /// Cổng ra tới dịch vụ push (seam, quyết định 11 của ADR-2). Bản thật gọi FCM; bản log dùng khi dev chưa có Firebase; test dùng bản giả.

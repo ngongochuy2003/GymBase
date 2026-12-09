@@ -6,6 +6,7 @@ using GymBase.BLBiz.BLCuocGoi;
 using GymBase.BLBiz.BLNhanTin;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
+using GymBase.ModuleContracts.CuocGoi;
 using GymBase.ModuleContracts.Realtime;
 using GymBase.TestDoubles;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -60,6 +61,8 @@ public sealed class CuocGoiServiceTests
         public NguoiDung User { get; } = new();
         public FakePhongGoi Phong { get; } = new();
         public FakeRealtimePublisher Realtime { get; } = new();
+        public FakeChuongGoi Chuong { get; } = new();
+        public InMemoryHoSoNguoiDungStore HoSoStore { get; } = new();
         public InMemoryStore<cuoc_tro_chuyen> HoiThoaiStore { get; } = new();
         public InMemoryThanhVienHoiThoaiStore ThanhVienHoiThoaiStore { get; } = new();
         public InMemoryStore<tin_nhan> TinNhanStore { get; } = new();
@@ -77,6 +80,9 @@ public sealed class CuocGoiServiceTests
                 hoiThoai,
                 new InMemoryChanTaiKhoanRepository(ChanStore),
                 Phong,
+                Chuong,
+                Realtime,
+                new InMemoryHoSoNguoiDungRepository(HoSoStore, new InMemoryChiSoCoTheStore()),
                 new TinNhanCuocGoiService(hoiThoai, tinNhan, Realtime, NullLogger<TinNhanCuocGoiService>.Instance),
                 new GiaoDichHoanTac(CuocGoiStore),
                 User,
@@ -465,6 +471,194 @@ public sealed class CuocGoiServiceTests
 
         f.Time.Now = f.Time.Now.AddSeconds(61);
         Assert.Equal(nameof(TrangThaiCuocGoi.do_chuong), (await f.Goi(a, hoiThoai)).trang_thai);
+    }
+
+    private static IEnumerable<SuKienDaPhat> Loc(Fixture f, string suKien, Guid nguoi) =>
+        f.Realtime.DaPhat.Where(e => e.SuKien == suKien && e.TaiKhoanId == nguoi);
+
+    [Fact]
+    public async Task BatDau_DoChuongNguoiNhan_PhatSuKienVaPushUuTienCaoMotLan()
+    {
+        var f = new Fixture();
+        var (a, b, hoiThoai) = f.SeedChat();
+        f.HoSoStore.Set(new ho_so_nguoi_dung { tai_khoan_id = a, ten_hien_thi = "An", loai_nguoi_dung = LoaiNguoiDung.hoc_vien });
+
+        var goi = await f.Goi(a, hoiThoai, LoaiCuocGoi.video);
+
+        var den = Assert.IsType<CuocGoiDenDto>(Assert.Single(Loc(f, SuKienRealtime.CuocGoiDen, b)).DuLieu);
+        Assert.Equal((goi.id, a, "An", "video", goi.ngay_het_han), (den.cuoc_goi_id, den.nguoi_goi_id, den.ten_nguoi_goi, den.loai, den.ngay_het_han));
+        Assert.Empty(Loc(f, SuKienRealtime.CuocGoiDen, a));
+        var push = Assert.Single(f.Chuong.DaDoChuong);
+        Assert.Equal(new ChuongGoiDen(b, goi.id, a, "An", "video", goi.ngay_het_han), push);
+    }
+
+    [Fact]
+    public async Task BatDau_BamGoiLaiCungMa_KhongDoChuongLanHai()
+    {
+        var f = new Fixture();
+        var (a, _, hoiThoai) = f.SeedChat();
+        f.User.UserId = a;
+        var dto = new BatDauCuocGoiDto(hoiThoai, Guid.CreateVersion7(), nameof(LoaiCuocGoi.thoai));
+
+        await f.Service.BLBatDauAsync(dto, CancellationToken.None);
+        await f.Service.BLBatDauAsync(dto, CancellationToken.None);
+
+        Assert.Single(f.Chuong.DaDoChuong);
+    }
+
+    [Fact]
+    public async Task BatDau_NguoiNhanBan_KhongDoChuong()
+    {
+        var f = new Fixture();
+        var (a, b, hoiThoai) = f.SeedChat();
+        var c = Guid.CreateVersion7();
+        var (_, _, hoiThoaiKhac) = f.SeedChatGiua(c, b);
+        await f.Goi(c, hoiThoaiKhac);
+        var truoc = f.Chuong.DaDoChuong.Count;
+
+        var ban = await f.Goi(a, hoiThoai);
+
+        Assert.Equal(nameof(KetQuaCuocGoi.ban), ban.ket_qua);
+        Assert.Equal(truoc, f.Chuong.DaDoChuong.Count);
+        Assert.DoesNotContain(Loc(f, SuKienRealtime.CuocGoiDen, b), e => ((CuocGoiDenDto)e.DuLieu).cuoc_goi_id == ban.id);
+    }
+
+    [Fact]
+    public async Task BatDau_FcmHong_VanTaoCuocGoiVaPhatSuKien()
+    {
+        var f = new Fixture();
+        var (a, b, hoiThoai) = f.SeedChat();
+        f.Chuong.Hong = true;
+
+        var goi = await f.Goi(a, hoiThoai);
+
+        Assert.Equal(nameof(TrangThaiCuocGoi.do_chuong), goi.trang_thai);
+        Assert.Single(Loc(f, SuKienRealtime.CuocGoiDen, b));
+    }
+
+    [Fact]
+    public async Task Nghe_PhatThayDoiChoCaHaiVaTatChuongCacMayNguoiNhan()
+    {
+        var f = new Fixture();
+        var (a, b, hoiThoai) = f.SeedChat();
+        var goi = await f.Goi(a, hoiThoai);
+
+        await f.Nghe(b, goi.id);
+
+        foreach (var nguoi in new[] { a, b })
+        {
+            var tc = Assert.IsType<CuocGoiThayDoiDto>(Assert.Single(Loc(f, SuKienRealtime.CuocGoiThayDoi, nguoi)).DuLieu);
+            Assert.Equal((goi.id, nameof(TrangThaiCuocGoi.dang_goi), null), (tc.cuoc_goi_id, tc.trang_thai, tc.ket_qua));
+        }
+
+        Assert.Equal(new TatChuongDaGui(b, goi.id, nameof(TrangThaiCuocGoi.dang_goi), null), Assert.Single(f.Chuong.DaTatChuong));
+    }
+
+    [Fact]
+    public async Task NgheThua_KhongPhatThayDoiThem()
+    {
+        var f = new Fixture();
+        var (a, b, hoiThoai) = f.SeedChat();
+        var goi = await f.Goi(a, hoiThoai);
+        await f.Nghe(b, goi.id);
+
+        await Assert.ThrowsAsync<ConflictException>(() => f.Nghe(b, goi.id, Guid.CreateVersion7()));
+
+        Assert.Single(Loc(f, SuKienRealtime.CuocGoiThayDoi, b));
+        Assert.Single(f.Chuong.DaTatChuong);
+    }
+
+    [Fact]
+    public async Task TuChoiVaHuy_TatChuongVoiKetQuaTuongUng()
+    {
+        var f = new Fixture();
+        var (a, b, hoiThoai) = f.SeedChat();
+        var goi1 = await f.Goi(a, hoiThoai);
+        await f.TuChoi(b, goi1.id);
+        var goi2 = await f.Goi(a, hoiThoai);
+        await f.KetThuc(a, goi2.id);
+
+        Assert.Equal(
+            [new TatChuongDaGui(b, goi1.id, nameof(TrangThaiCuocGoi.ket_thuc), nameof(KetQuaCuocGoi.tu_choi)),
+             new TatChuongDaGui(b, goi2.id, nameof(TrangThaiCuocGoi.ket_thuc), nameof(KetQuaCuocGoi.huy))],
+            f.Chuong.DaTatChuong);
+        Assert.Equal(2, Loc(f, SuKienRealtime.CuocGoiThayDoi, a).Count());
+    }
+
+    [Fact]
+    public async Task XuLyQuaHan_TatChuongVoiKetQuaNho()
+    {
+        var f = new Fixture();
+        var (a, b, hoiThoai) = f.SeedChat();
+        var goi = await f.Goi(a, hoiThoai);
+        f.Time.Now = f.Time.Now.AddSeconds(30);
+
+        await f.Service.BLXuLyQuaHanAsync(CancellationToken.None);
+
+        Assert.Equal(new TatChuongDaGui(b, goi.id, nameof(TrangThaiCuocGoi.ket_thuc), nameof(KetQuaCuocGoi.nho)), Assert.Single(f.Chuong.DaTatChuong));
+        Assert.Single(Loc(f, SuKienRealtime.CuocGoiThayDoi, a));
+    }
+
+    [Fact]
+    public async Task BatDau_CuocCuQuaHanChuaDong_BaoNhoChoCuocCu()
+    {
+        var f = new Fixture();
+        var (a, b, hoiThoai) = f.SeedChat();
+        var cu = await f.Goi(a, hoiThoai);
+        f.Time.Now = f.Time.Now.AddSeconds(31);
+
+        var moi = await f.Goi(b, hoiThoai);
+
+        Assert.Contains(f.Chuong.DaTatChuong, t => t.CuocGoiId == cu.id && t.KetQua == nameof(KetQuaCuocGoi.nho));
+        Assert.Contains(f.Chuong.DaDoChuong, c => c.CuocGoiId == moi.id && c.NguoiNhanId == a);
+    }
+
+    [Fact]
+    public async Task BatDau_GopVaoCuocBenKiaDangGoi_BaoDangGoiKhongDoChuongThem()
+    {
+        var f = new Fixture();
+        var (a, b, hoiThoai) = f.SeedChat();
+        var goiCuaA = await f.Goi(a, hoiThoai);
+        var truoc = f.Chuong.DaDoChuong.Count;
+
+        var goiCuaB = await f.Goi(b, hoiThoai);
+
+        Assert.Equal(goiCuaA.id, goiCuaB.id);
+        Assert.Equal(truoc, f.Chuong.DaDoChuong.Count);
+        Assert.Contains(f.Chuong.DaTatChuong, t => t.NguoiNhanId == b && t.TrangThai == nameof(TrangThaiCuocGoi.dang_goi));
+        Assert.Single(Loc(f, SuKienRealtime.CuocGoiThayDoi, a));
+    }
+
+    [Fact]
+    public async Task KetThucHeThong_TatChuongNguoiNhan()
+    {
+        var f = new Fixture();
+        var (a, b, hoiThoai) = f.SeedChat();
+        var goi = await f.Goi(a, hoiThoai);
+
+        await f.Service.BLKetThucHeThongAsync(goi.id, KetQuaCuocGoi.hoan_thanh, CancellationToken.None);
+
+        Assert.Equal(new TatChuongDaGui(b, goi.id, nameof(TrangThaiCuocGoi.ket_thuc), nameof(KetQuaCuocGoi.huy)), Assert.Single(f.Chuong.DaTatChuong));
+    }
+
+    [Fact]
+    public async Task Xem_TraTrangThaiHienTaiChoCaHaiBenVaChanNguoiLa()
+    {
+        var f = new Fixture();
+        var (a, b, hoiThoai) = f.SeedChat();
+        var goi = await f.Goi(a, hoiThoai);
+
+        f.User.UserId = b;
+        var dangChuong = await f.Service.BLXemAsync(goi.id, CancellationToken.None);
+        Assert.Equal(nameof(TrangThaiCuocGoi.do_chuong), dangChuong.trang_thai);
+        Assert.Null(dangChuong.phong);
+
+        await f.KetThuc(a, goi.id);
+        f.User.UserId = b;
+        Assert.Equal(nameof(KetQuaCuocGoi.huy), (await f.Service.BLXemAsync(goi.id, CancellationToken.None)).ket_qua);
+
+        f.User.UserId = Guid.CreateVersion7();
+        await Assert.ThrowsAsync<ForbiddenException>(() => f.Service.BLXemAsync(goi.id, CancellationToken.None));
     }
 
     private static async Task<(CuocGoiDto? Dto, Exception? Loi)> Thu(Func<Task<CuocGoiDto>> viec)

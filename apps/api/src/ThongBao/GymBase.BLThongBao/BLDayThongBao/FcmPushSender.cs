@@ -75,7 +75,20 @@ public sealed class FcmPushSender(
             data["doi_tuong_id"] = tin.DoiTuongId.Value.ToString();
         }
 
+        if (tin.DuLieuThem != null)
+        {
+            foreach (var (khoa, giaTri) in tin.DuLieuThem)
+            {
+                data[khoa] = giaTri;
+            }
+        }
+
         var hetHan = new DateTimeOffset(timeProvider.GetUtcNow().UtcDateTime + tin.Ttl).ToUnixTimeSeconds();
+        if (tin.ChiDuLieu)
+        {
+            return DungTinChiDuLieu(tin, data, cao, hetHan);
+        }
+
         return new
         {
             message = new Dictionary<string, object>
@@ -97,6 +110,47 @@ public sealed class FcmPushSender(
                         ["aps"] = Aps(tin),
                     },
                 },
+            },
+        };
+    }
+
+    /// <summary>
+    /// Tin chỉ có <c>data</c> (chuông cuộc gọi): Android ưu tiên cao và có TTL để app dựng màn gọi đến; không có <c>notification</c>
+    /// nên không có kênh hay âm mặc định. Phía iOS gửi dạng nền (<c>content-available</c>).
+    /// </summary>
+    // TODO(CALL): iOS đổ chuông khi tắt app cần PushKit/CallKit (VoIP push) chứ không phải FCM data thường; làm khi có máy thật (#64).
+    private static object DungTinChiDuLieu(TinPush tin, Dictionary<string, string> data, bool cao, long hetHan)
+    {
+        var apns = new Dictionary<string, object>
+        {
+            ["headers"] = new Dictionary<string, string>
+            {
+                ["apns-priority"] = "5",
+                ["apns-push-type"] = "background",
+                ["apns-expiration"] = hetHan.ToString(),
+            },
+            ["payload"] = new Dictionary<string, object>
+            {
+                ["aps"] = new Dictionary<string, object> { ["content-available"] = 1 },
+            },
+        };
+        if (tin.NhomGop != null)
+        {
+            ((Dictionary<string, string>)apns["headers"])["apns-collapse-id"] = tin.NhomGop;
+        }
+
+        return new
+        {
+            message = new Dictionary<string, object>
+            {
+                ["token"] = tin.PushToken,
+                ["data"] = data,
+                ["android"] = new Dictionary<string, object>
+                {
+                    ["priority"] = cao ? "HIGH" : "NORMAL",
+                    ["ttl"] = $"{(long)tin.Ttl.TotalSeconds}s",
+                },
+                ["apns"] = apns,
             },
         };
     }

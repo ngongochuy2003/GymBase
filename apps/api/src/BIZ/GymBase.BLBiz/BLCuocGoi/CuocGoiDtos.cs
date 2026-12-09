@@ -30,3 +30,15 @@ public sealed record CuocGoiDto(
     DateTime? ngay_ket_thuc,
     bool la_nguoi_goi,
     PhongCuocGoiDto? phong);
+
+/// <summary>Dữ liệu sự kiện <c>CuocGoiDen</c> gửi người nhận: đủ để dựng màn gọi đến, còn trạng thái thật app hỏi <c>GET cuoc-goi/{id}</c>.</summary>
+public sealed record CuocGoiDenDto(
+    Guid cuoc_goi_id,
+    Guid cuoc_tro_chuyen_id,
+    Guid nguoi_goi_id,
+    string ten_nguoi_goi,
+    string loai,
+    DateTime ngay_het_han);
+
+/// <summary>Dữ liệu sự kiện <c>CuocGoiThayDoi</c> gửi cả hai bên; <c>ket_qua</c> chỉ có khi <c>trang_thai = ket_thuc</c>.</summary>
+public sealed record CuocGoiThayDoiDto(Guid cuoc_goi_id, string trang_thai, string? ket_qua);

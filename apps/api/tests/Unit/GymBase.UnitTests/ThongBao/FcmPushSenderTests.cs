@@ -82,6 +82,34 @@ public sealed class FcmPushSenderTests
     }
 
     [Fact]
+    public async Task ChuongCuocGoi_ChiCoData_UuTienCaoCoTtlVaDuLieuThem()
+    {
+        var (sender, handler) = Tao(_ => Task.FromResult(Json(HttpStatusCode.OK, """{"name":"projects/p/messages/1"}""")));
+        var tin = Tin(loai: "cuoc_goi", ttl: TimeSpan.FromSeconds(30)) with
+        {
+            ChiDuLieu = true,
+            NhomGop = "cuoc_goi:abc",
+            DuLieuThem = new Dictionary<string, string> { ["cuoc_goi_id"] = "abc", ["ten_nguoi_goi"] = "An" },
+        };
+
+        await sender.GuiAsync(tin);
+
+        var message = Message(handler);
+        Assert.False(message.TryGetProperty("notification", out _));
+        var data = message.GetProperty("data");
+        Assert.Equal("abc", data.GetProperty("cuoc_goi_id").GetString());
+        Assert.Equal("An", data.GetProperty("ten_nguoi_goi").GetString());
+        Assert.Equal("cuoc_goi", data.GetProperty("loai_thong_bao").GetString());
+        var android = message.GetProperty("android");
+        Assert.Equal("HIGH", android.GetProperty("priority").GetString());
+        Assert.Equal("30s", android.GetProperty("ttl").GetString());
+        Assert.False(android.TryGetProperty("notification", out _));
+        var apns = message.GetProperty("apns");
+        Assert.Equal("background", apns.GetProperty("headers").GetProperty("apns-push-type").GetString());
+        Assert.Equal("cuoc_goi:abc", apns.GetProperty("headers").GetProperty("apns-collapse-id").GetString());
+    }
+
+    [Fact]
     public async Task ChatPush_CarriesBody_AndCollapsesByConversation()
     {
         var (sender, handler) = Tao(_ => Task.FromResult(Json(HttpStatusCode.OK, """{"name":"projects/p/messages/1"}""")));
