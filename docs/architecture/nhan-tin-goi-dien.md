@@ -1,6 +1,6 @@
 # Nhắn tin và gọi điện trong GymBase
 
-> **Ngày viết:** 08/12/2026 · **Cập nhật:** 10/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); Gọi 1-1 phần backend (#73: bắt đầu, nghe, từ chối, hủy, kết thúc, cuộc gọi nhỡ, báo bận, giới hạn gọi; #74: webhook LiveKit, mất kết nối, đối chiếu phòng, chặn; xem mục 2.10); chuông cuộc gọi (#75: sự kiện và push ưu tiên cao, nhiều máy; xem mục 2.11); chưa làm app gọi, gọi nhóm; chưa thử với LiveKit thật và chưa thử chuông khi tắt app trên máy thật (#64) · **Đối chiếu code:** 8a11a5e
+> **Ngày viết:** 08/12/2026 · **Cập nhật:** 10/12/2026 · **Trạng thái:** thiết kế đã chốt (phần 3 còn chờ xác nhận); đã triển khai một phần, phần nào đã làm ghi ở từng mục: chat 1-1 realtime, Nhóm chat theo Lộ trình nhóm (backend, #77) và Nhóm chat trên app (#78); Gọi 1-1 phần backend (#73: bắt đầu, nghe, từ chối, hủy, kết thúc, cuộc gọi nhỡ, báo bận, giới hạn gọi; #74: webhook LiveKit, mất kết nối, đối chiếu phòng, chặn; xem mục 2.10); chuông cuộc gọi (#75: sự kiện và push ưu tiên cao, nhiều máy; xem mục 2.11); Gọi nhóm phần backend (#79; xem mục 2.10); chưa làm app gọi; chưa thử với LiveKit thật và chưa thử chuông khi tắt app trên máy thật (#64) · **Đối chiếu code:** 0f6526a
 
 Tài liệu trả lời hai câu hỏi: **người dùng làm được gì** (phần 1) và **hệ thống chạy ra sao** (phần 2).
 Đọc phần 1 không cần biết lập trình.
@@ -90,7 +90,8 @@ Gọi được khi hai người đã trò chuyện bình thường (không phả
 - Mỗi nhóm chỉ có **một cuộc gọi một lúc**. Người bấm gọi sau sẽ vào luôn cuộc đang diễn ra.
 - Mọi người đổ chuông, trừ ai đã tắt chuông nhóm.
 - Lỡ cuộc gọi vẫn bấm **"Tham gia"** được khi nó còn diễn ra.
-- Gọi video tối đa **8 người**.
+- Gọi video tối đa **8 người**; gọi thoại nhóm tối đa **20 người** (đề xuất, chưa được xác nhận, cấu hình `CuocGoi:NguoiToiDaGoiThoaiNhom`).
+- Không ai vào thì chuông dừng sau 30 giây và cuộc gọi tự kết thúc. Bị loại khỏi nhóm hoặc bị chặn giữa cuộc thì bị đuổi khỏi cuộc gọi. Nhóm chỉ đọc không gọi được.
 
 ---
 
@@ -416,7 +417,9 @@ App gọi khi mở hội thoại, kết nối lại, quay lại foreground, th�
 | `POST tin-nhan/hoi-thoai/{id}/da-doc` | Đã xem | sửa |
 | `POST tin-nhan/hoi-thoai/{id}/tat-thong-bao`, `bat-thong-bao` | Chuông (lưu ở `thanh_vien_cuoc_tro_chuyen.tat_chuong`, trả `tat_thong_bao` trong hội thoại) | đã làm |
 | `POST cuoc-goi` | Bắt đầu (hoặc vào cuộc nhóm đang có) | 1-1 đã làm (#73): `{cuoc_tro_chuyen_id, ma_client, loai}` |
-| `POST cuoc-goi/{id}/nghe`, `tu-choi`, `tham-gia`, `ket-thuc` | Điều khiển | `nghe`, `tu-choi`, `ket-thuc` đã làm (1-1); `tham-gia` chưa (gọi nhóm) |
+| `POST cuoc-goi` (nhóm) | Cùng route, `cuoc_tro_chuyen_id` là Nhóm chat | đã làm (#79): nhóm đang có cuộc gọi thì vào luôn cuộc đó |
+| `POST cuoc-goi/{id}/nghe`, `tu-choi`, `ket-thuc` | Điều khiển; `nghe` cũng là "Tham gia" ở gọi nhóm (không có route `tham-gia` riêng) | đã làm (1-1 và nhóm) |
+| `GET cuoc-goi/dang-dien-ra?cuoc_tro_chuyen_id=` | Cuộc gọi đang diễn ra của hội thoại, để Tham gia khi lỡ chuông hoặc tắt chuông; 204 là không có | đã làm (#79) |
 | `GET cuoc-goi/{id}` | Trạng thái, dùng khi mở từ push | đã làm (không cấp token) |
 | `POST /webhooks/livekit` | Webhook, xác thực chữ ký, không đi qua JWT người dùng | đã làm (#74) |
 
@@ -470,7 +473,19 @@ sequenceDiagram
 - Kết thúc ghi một dòng `tin_nhan` loại `cuoc_goi` (`TinNhanCuocGoiService` trong `BLNhanTin`, cùng transaction), ví dụ "Cuộc gọi video 5 phút", "Cuộc gọi nhỡ", "Máy bận"; sau COMMIT phát `TinNhanMoi` cho hai người và đóng phòng. Dòng cuộc gọi không thu hồi được. Các trường enum của `CuocGoiDto` là chuỗi snake_case.
 - Giới hạn bắt đầu gọi: 5 cuộc trong 60 giây theo tài khoản (`CuocGoi:GioiHanGoiMoiCuaSo`, `CuaSoGiay`), vượt thì `429 CALL_RATE_LIMITED`.
 - Phòng gọi nằm sau `IPhongGoi` (`GymBase.ModuleContracts`), test dùng `FakePhongGoi`. Hiện thực `LiveKitPhongGoi` ký token JWT HS256 tại chỗ (chỉ `roomJoin` đúng một phòng, hạn `CuocGoi:HanTokenGiay` = 300 giây) và gọi `DeleteRoom` khi kết thúc; chưa cấu hình mục `LiveKit` thì dùng `PhongGoiTam` (token rỗng). Chưa thử với LiveKit thật (#64): `TODO(CALL)`.
-- Chuông (sự kiện và push) đã làm ở #75, xem mục 2.11. **Chưa làm:** gọi nhóm (#79).
+- Chuông (sự kiện và push) đã làm ở #75, xem mục 2.11. Gọi nhóm đã làm ở #79, xem bên dưới.
+
+### Đã làm cho gọi nhóm (backend, #79)
+
+- Cùng `CuocGoiService` (`CuocGoiService.Nhom.cs`) và cùng unique index "một cuộc gọi sống mỗi hội thoại". `POST cuoc-goi` với hội thoại nhóm: nhóm chưa có cuộc gọi thì tạo (`do_chuong`); đang có thì người bấm vào luôn cuộc đó (cuộc cũ hết hạn đổ chuông mà worker chưa đóng thì đóng thành nhỡ rồi gọi mới). Nhóm đã đóng (lộ trình kết thúc) thì `422 GROUP_CHAT_READ_ONLY`; không phải thành viên thì `403`.
+- Chỉ người được đổ chuông có dòng `cuoc_goi_thanh_vien` lúc bắt đầu: mọi thành viên trừ người gọi, người tắt chuông nhóm (`tat_chuong`) và người đang ở (da_vao) cuộc gọi khác. Người có dòng nhận `CuocGoiDen` và FCM data ưu tiên cao (một truy vấn thiết bị, gửi song song tối đa 16 tin). Request chỉ chờ tối đa `CuocGoi:ChoPhatChuongToiDaGiay` (5) giây cho FCM, hết giờ thì bỏ phần chưa gửi.
+- `nghe` là Tham gia: mọi thành viên nhóm vào được khi cuộc gọi còn diễn ra, kể cả người đã nhỡ, từ chối, tắt chuông (chưa có dòng, dòng được tạo lúc vào) hoặc đã rời. Người đầu tiên khác người gọi vào thì cuộc gọi sang `dang_goi`, chuông dừng (người còn đổ chuông thành `nho`, nhận tin tắt chuông). Máy khác của cùng người vào thì cấp lại token (LiveKit đẩy máy cũ ra).
+- Số người tối đa kiểm tra trong transaction đã khóa dòng hội thoại: video 8 (`CuocGoi:NguoiToiDaGoiVideoNhom`), thoại 20 (`NguoiToiDaGoiThoaiNhom`, chưa được xác nhận); đủ người thì `409 CALL_FULL`. Người đã ở trong bấm lại thì chỉ cấp lại token.
+- `tu-choi` chỉ làm người đó thôi đổ chuông (`tu_choi`), cuộc gọi vẫn tiếp tục. `ket-thuc`: người gọi khi còn đổ chuông là hủy (cuộc gọi `huy`); khi đang nói là rời cuộc gọi, người cuối rời thì cuộc gọi kết thúc `hoan_thanh` (một dòng chat "Cuộc gọi thoại 5 phút"). Không ai vào sau 30 giây thì worker chuyển `nho` như gọi 1-1.
+- Mất kết nối quá 30 giây (`BLXuLyMatKetNoiAsync`): gọi nhóm chỉ cho người đó rời, không kết thúc cả cuộc. `room_finished` và đối chiếu phòng vẫn kết thúc cả cuộc.
+- Bị loại khỏi nhóm (chấm dứt khỏi lộ trình) hoặc chặn PT: `NhomChatService` và `KetNoiService` gọi `ICuocGoiDongKhiChan.BLDuoiKhiRoiNhomAsync` sau COMMIT: `RemoveParticipant`, người đó rời cuộc gọi (người cuối rời thì cuộc gọi kết thúc), nhận tin tắt chuông. Hai học viên chặn nhau vẫn ở chung nhóm và cuộc gọi nhóm, nên chặn 1-1 (`BLDongKhiChanAsync`) chỉ đóng cuộc gọi 1-1.
+- `CuocGoiThayDoi` gửi cho mọi thành viên nhóm (cả người không được đổ chuông) và mọi người trong cuộc gọi; FCM tắt chuông chỉ gửi tới người đã được đổ chuông, và bỏ qua khi cuộc gọi đã nói chuyện rồi mới kết thúc (chuông đã tắt từ lúc có người nghe).
+- Chưa làm: `TODO(CALL)` tin thông báo thường "nhóm đang gọi" cho người tắt chuông hoặc đang ở cuộc gọi khác (mục 3, hiện họ thấy cuộc gọi qua `GET cuoc-goi/dang-dien-ra`); `TODO(CALL)` tắt chuông ở máy khác của người vừa từ chối. Chưa thử LiveKit thật (#64).
 
 ### Đã làm cho webhook, mất kết nối, đối chiếu phòng và chặn (backend, #74)
 
