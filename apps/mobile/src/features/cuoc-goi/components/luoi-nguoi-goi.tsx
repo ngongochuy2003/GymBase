@@ -113,6 +113,7 @@ function O({ nguoi, lon, onPress }: { nguoi: NguoiCoHinh; lon?: boolean; onPress
  * hình camera hoặc chữ cái đầu, tên và biểu tượng tắt mic; viền nổi bật cho người đang nói. Dùng cho cả gọi thoại lẫn video:
  * thoại thì các ô là danh sách người trong phòng.
  */
+// TODO(CALL): thử trên máy thật nhiều máy cùng phòng (tối đa 8 video): lưới, người đang nói, tải CPU và băng thông khi nhiều ô cùng bật hình; chưa chạy ngoài Jest.
 export function LuoiNguoiGoi({
   room,
   thanhVien,
