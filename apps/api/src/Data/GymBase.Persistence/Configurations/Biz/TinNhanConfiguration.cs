@@ -24,7 +24,11 @@ public sealed class TinNhanConfiguration : IEntityTypeConfiguration<tin_nhan>
         builder.HasIndex(e => new { e.cuoc_tro_chuyen_id, e.thu_tu_thay_doi });
         builder.HasIndex(e => new { e.nguoi_gui_id, e.ma_tin_nhan_client }).IsUnique();
 
+        // Mỗi cuộc gọi có tối đa một dòng trong khung chat; tin thường để NULL.
+        builder.HasIndex(e => e.cuoc_goi_id).IsUnique();
+
         builder.HasRestrictForeignKey(typeof(cuoc_tro_chuyen), e => e.cuoc_tro_chuyen_id);
+        builder.HasRestrictForeignKey(typeof(cuoc_goi), e => e.cuoc_goi_id);
         builder.HasRestrictForeignKey(typeof(tai_khoan), e => e.nguoi_gui_id);
         builder.HasRestrictForeignKey(typeof(tin_nhan), e => e.tra_loi_tin_nhan_id);
     }

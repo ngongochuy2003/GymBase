@@ -28,6 +28,9 @@ public sealed class tin_nhan : BaseEntity
     /// <summary>Số của lần đổi cuối (lúc tạo bằng thu_tu); tải bù lấy các tin có số lớn hơn mốc của app.</summary>
     public long thu_tu_thay_doi { get; set; }
 
+    /// <summary>Cuộc gọi mà dòng này ghi lại (loại <c>cuoc_goi</c>); null ở tin thường. Unique.</summary>
+    public Guid? cuoc_goi_id { get; set; }
+
     /// <summary>Lúc server ghi nhận (UTC).</summary>
     public DateTime ngay_gui { get; set; }
 
