@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GymBase.API.Mob.Controllers;
 
-/// <summary>API cuộc gọi 1-1: <c>/api/v1/mob/cuoc-goi</c> (docs/architecture/nhan-tin-goi-dien.md, mục 2.9).</summary>
+/// <summary>API cuộc gọi 1-1 và gọi nhóm: <c>/api/v1/mob/cuoc-goi</c> (docs/architecture/nhan-tin-goi-dien.md, mục 2.9).</summary>
 [Authorize]
 [Route("cuoc-goi")]
 public sealed class CuocGoiController(CuocGoiService cuocGoiService) : BaseApiController
@@ -16,6 +16,16 @@ public sealed class CuocGoiController(CuocGoiService cuocGoiService) : BaseApiCo
         [FromBody] BatDauCuocGoiDto dto,
         CancellationToken cancellationToken) =>
         Ok(await cuocGoiService.BLBatDauAsync(dto, cancellationToken));
+
+    /// <summary>Cuộc gọi đang diễn ra của một hội thoại (để Tham gia khi đã lỡ chuông); 204 là không có.</summary>
+    [HttpGet("dang-dien-ra")]
+    public async Task<ActionResult<CuocGoiDto>> XemDangDienRa(
+        [FromQuery(Name = "cuoc_tro_chuyen_id")] Guid cuocTroChuyenId,
+        CancellationToken cancellationToken)
+    {
+        var cuocGoi = await cuocGoiService.BLXemDangDienRaAsync(cuocTroChuyenId, cancellationToken);
+        return cuocGoi is null ? NoContent() : Ok(cuocGoi);
+    }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<CuocGoiDto>> Xem(Guid id, CancellationToken cancellationToken) =>

@@ -48,4 +48,19 @@ public sealed class CuocGoiOptions
     /// <summary>Số lần đối chiếu liên tiếp không hỏi được LiveKit thì đóng mọi cuộc đang nói với kết quả lỗi.</summary>
     [Range(1, int.MaxValue)]
     public int SoLanLoiLiveKitDongCuocGoi { get; set; } = 3;
+
+    /// <summary>Số người tối đa trong một cuộc gọi thoại nhóm. Chưa được xác nhận (mục 3 của tài liệu thiết kế), đề xuất 20.</summary>
+    [Range(2, int.MaxValue)]
+    public int NguoiToiDaGoiThoaiNhom { get; set; } = 20;
+
+    /// <summary>Số người tối đa trong một cuộc gọi video nhóm.</summary>
+    [Range(2, int.MaxValue)]
+    public int NguoiToiDaGoiVideoNhom { get; set; } = 8;
+
+    /// <summary>
+    /// Request bắt đầu gọi chờ gửi chuông FCM tối đa chừng này giây (gọi nhóm gửi tới nhiều người); hết giờ thì bỏ phần chưa gửi
+    /// thay vì giữ người gọi chờ.
+    /// </summary>
+    [Range(1, int.MaxValue)]
+    public int ChoPhatChuongToiDaGiay { get; set; } = 5;
 }

@@ -5,6 +5,7 @@ using GymBase.BLBiz.BLNhanTin;
 using GymBase.DLBiz.Contract.DLChanTaiKhoan;
 using GymBase.DLBiz.Contract.DLCuocGoi;
 using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
+using GymBase.DLBiz.Contract.DLLoTrinh;
 using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
@@ -16,14 +17,15 @@ using Microsoft.Extensions.Options;
 namespace GymBase.BLBiz.BLCuocGoi;
 
 /// <summary>
-/// Cuộc gọi 1-1 (docs/architecture/nhan-tin-goi-dien.md, mục 1.7 và 2.10). Máy trạng thái đổ chuông, đang gọi, kết thúc; mỗi
+/// Cuộc gọi 1-1 và cuộc gọi nhóm (docs/architecture/nhan-tin-goi-dien.md, mục 1.7, 1.8 và 2.10). Máy trạng thái đổ chuông, đang gọi, kết thúc (cuộc gọi nhóm ở <c>CuocGoiService.Nhom.cs</c>); mỗi
 /// chuyển trạng thái là một câu UPDATE có điều kiện nên hai bên cùng thao tác thì chỉ một bên thắng. Mọi thay đổi trạng thái
 /// khóa dòng hội thoại trước (cùng khóa với việc gửi tin), nên hai người gọi nhau cùng lúc thành một cuộc và dòng ghi vào
 /// khung chat không tranh số thứ tự.
 /// </summary>
-public sealed class CuocGoiService(
+public sealed partial class CuocGoiService(
     ICuocGoiRepository cuocGoiRepository,
     ICuocTroChuyenRepository cuocTroChuyenRepository,
+    ILoTrinhRepository loTrinhRepository,
     IChanTaiKhoanRepository chanRepository,
     IPhongGoi phongGoi,
     IChuongGoi chuongGoi,
@@ -54,7 +56,8 @@ public sealed class CuocGoiService(
             throw new ValidationFailedException("loai", "Loại cuộc gọi phải là thoai hoặc video.");
         }
 
-        if (await cuocGoiRepository.DLFindByClientKeyAsync(userId, dto.ma_client, cancellationToken) is { } daCo)
+        if (await cuocGoiRepository.DLFindByClientKeyAsync(userId, dto.ma_client, cancellationToken) is { } daCo
+            && await VanConODuocAsync(userId, daCo, cancellationToken))
         {
             return await DungDtoChoNguoiGoiAsync(userId, daCo, cancellationToken);
         }
@@ -65,6 +68,11 @@ public sealed class CuocGoiService(
         if (thanhViens.All(tv => tv.tai_khoan_id != userId))
         {
             throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
+        }
+
+        if (hoiThoai.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.nhom)
+        {
+            return await BatDauNhomAsync(userId, dto, loai, hoiThoai, thanhViens, cancellationToken);
         }
 
         if (hoiThoai.loai_cuoc_tro_chuyen != LoaiCuocTroChuyen.truc_tiep
@@ -230,13 +238,18 @@ public sealed class CuocGoiService(
     public async Task<CuocGoiDto> BLNgheAsync(Guid cuocGoiId, NgheCuocGoiDto? dto, CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
-        var (cuocGoi, toi) = await LayCuocGoiCuaToiAsync(cuocGoiId, userId, cancellationToken);
+        var (cuocGoi, toi, hoiThoai) = await LayCuocGoiCuaToiAsync(cuocGoiId, userId, cancellationToken);
+        var thietBiId = dto?.thiet_bi_id;
+        if (hoiThoai.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.nhom)
+        {
+            return await NgheNhomAsync(userId, cuocGoi, toi, thietBiId, cancellationToken);
+        }
+
         if (cuocGoi.nguoi_goi_id == userId)
         {
             throw new BusinessRuleException("Người gọi không tự nghe máy được.", BizErrorCodes.CallNotAllowed);
         }
 
-        var thietBiId = dto?.thiet_bi_id;
         if (cuocGoi.trang_thai == TrangThaiCuocGoi.dang_goi
             && toi is { trang_thai: TrangThaiThanhVienCuocGoi.da_vao }
             && thietBiId is not null
@@ -270,10 +283,15 @@ public sealed class CuocGoiService(
     public async Task<CuocGoiDto> BLTuChoiAsync(Guid cuocGoiId, CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
-        var (cuocGoi, _) = await LayCuocGoiCuaToiAsync(cuocGoiId, userId, cancellationToken);
+        var (cuocGoi, _, hoiThoai) = await LayCuocGoiCuaToiAsync(cuocGoiId, userId, cancellationToken);
         if (cuocGoi.nguoi_goi_id == userId)
         {
             throw new BusinessRuleException("Người gọi dùng thao tác hủy, không từ chối được.", BizErrorCodes.CallNotAllowed);
+        }
+
+        if (hoiThoai.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.nhom)
+        {
+            return await TuChoiNhomAsync(userId, cuocGoi, cancellationToken);
         }
 
         return await KetThucAsync(userId, cuocGoi, TrangThaiCuocGoi.do_chuong, KetQuaCuocGoi.tu_choi, cancellationToken);
@@ -286,7 +304,7 @@ public sealed class CuocGoiService(
     public async Task<CuocGoiDto> BLKetThucAsync(Guid cuocGoiId, CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
-        var (cuocGoi, _) = await LayCuocGoiCuaToiAsync(cuocGoiId, userId, cancellationToken);
+        var (cuocGoi, _, hoiThoai) = await LayCuocGoiCuaToiAsync(cuocGoiId, userId, cancellationToken);
         switch (cuocGoi.trang_thai)
         {
             case TrangThaiCuocGoi.ket_thuc:
@@ -295,6 +313,10 @@ public sealed class CuocGoiService(
                 throw new BusinessRuleException("Người nhận dùng thao tác từ chối khi còn đổ chuông.", BizErrorCodes.CallNotAllowed);
             case TrangThaiCuocGoi.do_chuong:
                 return await KetThucAsync(userId, cuocGoi, TrangThaiCuocGoi.do_chuong, KetQuaCuocGoi.huy, cancellationToken);
+            case TrangThaiCuocGoi.dang_goi when hoiThoai.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.nhom:
+                // Gọi nhóm: tắt máy là rời cuộc gọi; cuộc gọi chỉ kết thúc khi không còn ai ở trong.
+                await RoiKhoiCuocNhomAsync(cuocGoi, userId, cancellationToken);
+                return ToDto(userId, await cuocGoiRepository.DLGetByIdAsync(cuocGoi.Id, cancellationToken) ?? cuocGoi, null);
             default:
                 return await KetThucAsync(userId, cuocGoi, TrangThaiCuocGoi.dang_goi, KetQuaCuocGoi.hoan_thanh, cancellationToken);
         }
@@ -304,7 +326,7 @@ public sealed class CuocGoiService(
     public async Task<CuocGoiDto> BLXemAsync(Guid cuocGoiId, CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
-        var (cuocGoi, _) = await LayCuocGoiCuaToiAsync(cuocGoiId, userId, cancellationToken);
+        var (cuocGoi, _, _) = await LayCuocGoiCuaToiAsync(cuocGoiId, userId, cancellationToken);
         return ToDto(userId, cuocGoi, null);
     }
 
@@ -362,22 +384,27 @@ public sealed class CuocGoiService(
     {
         try
         {
-            var cuocGoi = await cuocGoiRepository.DLFindSongGiuaAsync(nguoiChanId, nguoiBiChanId, cancellationToken);
-            if (cuocGoi is null)
+            foreach (var cuocGoi in await cuocGoiRepository.DLGetSongGiuaAsync(nguoiChanId, nguoiBiChanId, cancellationToken))
             {
-                return;
-            }
+                // Cuộc gọi nhóm hai người cùng ở trong không đóng vì chặn: học viên chặn nhau vẫn ở chung nhóm. Chặn PT thì người bị
+                // chặn rời nhóm và bị đuổi qua BLDuoiKhiRoiNhomAsync.
+                var hoiThoai = await cuocTroChuyenRepository.DLGetByIdAsync(cuocGoi.cuoc_tro_chuyen_id, cancellationToken);
+                if (hoiThoai is not { loai_cuoc_tro_chuyen: LoaiCuocTroChuyen.truc_tiep })
+                {
+                    continue;
+                }
 
-            try
-            {
-                await phongGoi.DuoiKhoiPhongAsync(cuocGoi.Id, nguoiBiChanId, cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning(ex, "Không đuổi được tài khoản {TaiKhoanId} khỏi phòng gọi {CuocGoiId}.", nguoiBiChanId, cuocGoi.Id);
-            }
+                try
+                {
+                    await phongGoi.DuoiKhoiPhongAsync(cuocGoi.Id, nguoiBiChanId, cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogWarning(ex, "Không đuổi được tài khoản {TaiKhoanId} khỏi phòng gọi {CuocGoiId}.", nguoiBiChanId, cuocGoi.Id);
+                }
 
-            await BLKetThucHeThongAsync(cuocGoi.Id, KetQuaCuocGoi.hoan_thanh, cancellationToken);
+                await BLKetThucHeThongAsync(cuocGoi.Id, KetQuaCuocGoi.hoan_thanh, cancellationToken);
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -419,25 +446,11 @@ public sealed class CuocGoiService(
         CancellationToken cancellationToken)
     {
         var now = UtcNow;
-        var nguoiChuaVao = ketQua switch
-        {
-            KetQuaCuocGoi.tu_choi => TrangThaiThanhVienCuocGoi.tu_choi,
-            KetQuaCuocGoi.nho => TrangThaiThanhVienCuocGoi.nho,
-            _ => TrangThaiThanhVienCuocGoi.da_roi,
-        };
-
         var dongChat = await giaoDich.ExecuteAsync(
             async ct =>
             {
                 await cuocTroChuyenRepository.DLCapSoThuTuAsync(cuocGoi.cuoc_tro_chuyen_id, 0, ct);
-                if (!await cuocGoiRepository.DLKetThucAsync(cuocGoi.Id, tu, ketQua, now, ct))
-                {
-                    return null;
-                }
-
-                await cuocGoiRepository.DLKetThucThanhVienAsync(cuocGoi.Id, nguoiChuaVao, now, ct);
-                var daKetThuc = await cuocGoiRepository.DLGetByIdAsync(cuocGoi.Id, ct) ?? cuocGoi;
-                return await tinNhanCuocGoiService.BLGhiDongCuocGoiAsync(daKetThuc, now, ct);
+                return await KetThucTrongGiaoDichAsync(cuocGoi, tu, ketQua, now, ct);
             },
             cancellationToken);
         if (dongChat is null)
@@ -445,6 +458,40 @@ public sealed class CuocGoiService(
             return false;
         }
 
+        await SauKetThucAsync(cuocGoi, dongChat, cancellationToken);
+        return true;
+    }
+
+    /// <summary>
+    /// Phần của việc kết thúc chạy trong transaction (đã khóa dòng hội thoại): UPDATE có điều kiện, cập nhật thành viên, ghi dòng
+    /// chat. Null là cuộc gọi không còn ở <paramref name="tu"/>.
+    /// </summary>
+    private async Task<tin_nhan?> KetThucTrongGiaoDichAsync(
+        cuoc_goi cuocGoi,
+        TrangThaiCuocGoi tu,
+        KetQuaCuocGoi ketQua,
+        DateTime now,
+        CancellationToken ct)
+    {
+        var nguoiChuaVao = ketQua switch
+        {
+            KetQuaCuocGoi.tu_choi => TrangThaiThanhVienCuocGoi.tu_choi,
+            KetQuaCuocGoi.nho => TrangThaiThanhVienCuocGoi.nho,
+            _ => TrangThaiThanhVienCuocGoi.da_roi,
+        };
+        if (!await cuocGoiRepository.DLKetThucAsync(cuocGoi.Id, tu, ketQua, now, ct))
+        {
+            return null;
+        }
+
+        await cuocGoiRepository.DLKetThucThanhVienAsync(cuocGoi.Id, nguoiChuaVao, now, ct);
+        var daKetThuc = await cuocGoiRepository.DLGetByIdAsync(cuocGoi.Id, ct) ?? cuocGoi;
+        return await tinNhanCuocGoiService.BLGhiDongCuocGoiAsync(daKetThuc, now, ct);
+    }
+
+    /// <summary>Sau COMMIT của việc kết thúc: phát dòng chat và thay đổi trạng thái, rồi đóng phòng.</summary>
+    private async Task SauKetThucAsync(cuoc_goi cuocGoi, tin_nhan dongChat, CancellationToken cancellationToken)
+    {
         await tinNhanCuocGoiService.BLPhatDongCuocGoiAsync(dongChat, cancellationToken);
         await PhatThayDoiAsync(
             await cuocGoiRepository.DLGetByIdAsync(cuocGoi.Id, cancellationToken) ?? cuocGoi, cancellationToken);
@@ -457,8 +504,6 @@ public sealed class CuocGoiService(
             // Phòng trống sẽ tự đóng sau empty_timeout; không làm hỏng việc kết thúc đã COMMIT.
             logger.LogWarning(ex, "Không đóng được phòng gọi {CuocGoiId}.", cuocGoi.Id);
         }
-
-        return true;
     }
 
     /// <summary>
@@ -503,31 +548,32 @@ public sealed class CuocGoiService(
 
     /// <summary>
     /// Đổ chuông người nhận sau COMMIT: sự kiện <c>CuocGoiDen</c> tới máy đang mở app và FCM data ưu tiên cao tới mọi máy. Hai
-    /// đường độc lập, lỗi một đường chỉ ghi log (người nhận vẫn có đường kia, và <c>GET cuoc-goi/{id}</c>).
+    /// đường độc lập, lỗi một đường chỉ ghi log (người nhận vẫn có đường kia, và <c>GET cuoc-goi/{id}</c>). Gửi song song và chờ
+    /// tối đa <see cref="CuocGoiOptions.ChoPhatChuongToiDaGiay"/> giây: gọi nhóm có tới 49 người nên không để request người gọi chờ
+    /// FCM chậm; hết giờ thì bỏ dở phần chưa gửi (chuông là cố gắng tối đa).
     /// </summary>
     private async Task PhatDoChuongAsync(Guid nguoiGoiId, cuoc_goi cuocGoi, CancellationToken ct)
     {
         try
         {
-            var tenNguoiGoi = (await hoSoRepository.DLFindByTaiKhoanIdAsync(nguoiGoiId, ct))?.ten_hien_thi ?? "Một người dùng";
-            foreach (var nguoiNhanId in await NguoiNhanAsync(cuocGoi, ct))
+            var nguoiNhans = await NguoiDangDoChuongAsync(cuocGoi, ct);
+            if (nguoiNhans.Count == 0)
             {
-                var loai = cuocGoi.loai.ToString();
-                await PhatKhongNemAsync(
-                    nguoiNhanId,
-                    SuKienRealtime.CuocGoiDen,
-                    new CuocGoiDenDto(cuocGoi.Id, cuocGoi.cuoc_tro_chuyen_id, nguoiGoiId, tenNguoiGoi, loai, cuocGoi.ngay_het_han),
-                    ct);
-                try
-                {
-                    await chuongGoi.BLDoChuongAsync(
-                        new ChuongGoiDen(nguoiNhanId, cuocGoi.Id, nguoiGoiId, tenNguoiGoi, loai, cuocGoi.ngay_het_han), ct);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    logger.LogWarning(ex, "Không đổ chuông được cuộc gọi {CuocGoiId} tới tài khoản {TaiKhoanId}.", cuocGoi.Id, nguoiNhanId);
-                }
+                return;
             }
+
+            var tenNguoiGoi = (await hoSoRepository.DLFindByTaiKhoanIdAsync(nguoiGoiId, ct))?.ten_hien_thi ?? "Một người dùng";
+            var loai = cuocGoi.loai.ToString();
+            await Task.WhenAll(nguoiNhans.Select(nguoiNhanId => PhatKhongNemAsync(
+                nguoiNhanId,
+                SuKienRealtime.CuocGoiDen,
+                new CuocGoiDenDto(cuocGoi.Id, cuocGoi.cuoc_tro_chuyen_id, nguoiGoiId, tenNguoiGoi, loai, cuocGoi.ngay_het_han),
+                ct)));
+            var chuongs = nguoiNhans
+                .Select(nguoiNhanId => new ChuongGoiDen(nguoiNhanId, cuocGoi.Id, nguoiGoiId, tenNguoiGoi, loai, cuocGoi.ngay_het_han))
+                .ToList();
+            await GuiChuongCoGioiHanAsync(
+                token => chuongGoi.BLDoChuongNhieuAsync(chuongs, token), "đổ chuông", cuocGoi.Id, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -536,8 +582,9 @@ public sealed class CuocGoiService(
     }
 
     /// <summary>
-    /// Báo đổi trạng thái sau COMMIT: <c>CuocGoiThayDoi</c> cho cả hai bên, và FCM tắt chuông tới mọi máy của người nhận (máy đã
-    /// tắt app không có kết nối realtime). Lỗi chỉ ghi log.
+    /// Báo đổi trạng thái sau COMMIT: <c>CuocGoiThayDoi</c> cho mọi người trong cuộc gọi và (cuộc nhóm) mọi thành viên nhóm, và FCM
+    /// tắt chuông tới mọi máy của người đã được đổ chuông (máy đã tắt app không có kết nối realtime). Cuộc đã nói chuyện rồi kết
+    /// thúc thì bỏ qua FCM vì chuông đã tắt từ lúc có người nghe. Lỗi chỉ ghi log.
     /// </summary>
     private async Task PhatThayDoiAsync(cuoc_goi cuocGoi, CancellationToken ct)
     {
@@ -545,22 +592,26 @@ public sealed class CuocGoiService(
         {
             var dto = new CuocGoiThayDoiDto(cuocGoi.Id, cuocGoi.trang_thai.ToString(), cuocGoi.ket_qua?.ToString());
             var thanhViens = await cuocGoiRepository.DLGetThanhVienAsync(cuocGoi.Id, ct);
-            foreach (var tv in thanhViens)
-            {
-                await PhatKhongNemAsync(tv.tai_khoan_id, SuKienRealtime.CuocGoiThayDoi, dto, ct);
-                if (tv.tai_khoan_id == cuocGoi.nguoi_goi_id)
-                {
-                    continue;
-                }
+            var thanhVienNhom = await cuocTroChuyenRepository.DLGetThanhVienAsync(cuocGoi.cuoc_tro_chuyen_id, ct);
+            var nguoiBaoRealtime = thanhViens.Select(tv => tv.tai_khoan_id)
+                .Union(thanhVienNhom.Select(tv => tv.tai_khoan_id))
+                .ToList();
+            await Task.WhenAll(nguoiBaoRealtime.Select(
+                taiKhoanId => PhatKhongNemAsync(taiKhoanId, SuKienRealtime.CuocGoiThayDoi, dto, ct)));
 
-                try
-                {
-                    await chuongGoi.BLTatChuongAsync(tv.tai_khoan_id, cuocGoi.Id, dto.trang_thai, dto.ket_qua, ct);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    logger.LogWarning(ex, "Không tắt được chuông cuộc gọi {CuocGoiId} ở tài khoản {TaiKhoanId}.", cuocGoi.Id, tv.tai_khoan_id);
-                }
+            if (cuocGoi.ngay_bat_dau is not null && cuocGoi.trang_thai == TrangThaiCuocGoi.ket_thuc)
+            {
+                return;
+            }
+
+            var nguoiNhans = thanhViens.Where(tv => tv.tai_khoan_id != cuocGoi.nguoi_goi_id).Select(tv => tv.tai_khoan_id).ToList();
+            if (nguoiNhans.Count > 0)
+            {
+                await GuiChuongCoGioiHanAsync(
+                    token => chuongGoi.BLTatChuongNhieuAsync(nguoiNhans, cuocGoi.Id, dto.trang_thai, dto.ket_qua, token),
+                    "tắt chuông",
+                    cuocGoi.Id,
+                    ct);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -569,9 +620,29 @@ public sealed class CuocGoiService(
         }
     }
 
-    private async Task<IReadOnlyList<Guid>> NguoiNhanAsync(cuoc_goi cuocGoi, CancellationToken ct) =>
+    /// <summary>Chạy việc gửi FCM với giới hạn thời gian; hết giờ hoặc lỗi chỉ ghi log. Hủy từ bên ngoài thì ném tiếp.</summary>
+    private async Task GuiChuongCoGioiHanAsync(Func<CancellationToken, Task> viec, string tenViec, Guid cuocGoiId, CancellationToken ct)
+    {
+        using var heGio = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        heGio.CancelAfter(TimeSpan.FromSeconds(options.Value.ChoPhatChuongToiDaGiay));
+        try
+        {
+            await viec(heGio.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Quá {Giay} giây mà chưa {Viec} xong cuộc gọi {CuocGoiId}, bỏ phần chưa gửi.", options.Value.ChoPhatChuongToiDaGiay, tenViec, cuocGoiId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Không {Viec} được cuộc gọi {CuocGoiId}.", tenViec, cuocGoiId);
+        }
+    }
+
+    /// <summary>Người được đổ chuông và chưa trả lời (không tính người gọi).</summary>
+    private async Task<IReadOnlyList<Guid>> NguoiDangDoChuongAsync(cuoc_goi cuocGoi, CancellationToken ct) =>
         [.. (await cuocGoiRepository.DLGetThanhVienAsync(cuocGoi.Id, ct))
-            .Where(tv => tv.tai_khoan_id != cuocGoi.nguoi_goi_id)
+            .Where(tv => tv.tai_khoan_id != cuocGoi.nguoi_goi_id && tv.trang_thai == TrangThaiThanhVienCuocGoi.dang_do_chuong)
             .Select(tv => tv.tai_khoan_id)];
 
     private async Task PhatKhongNemAsync(Guid taiKhoanId, string suKien, object duLieu, CancellationToken ct)
@@ -595,16 +666,29 @@ public sealed class CuocGoiService(
         return ToDto(userId, cuocGoi, phong);
     }
 
-    private async Task<(cuoc_goi CuocGoi, cuoc_goi_thanh_vien? Toi)> LayCuocGoiCuaToiAsync(
+    /// <summary>
+    /// Cuộc gọi của người đang gọi API. Cuộc gọi 1-1: phải là một trong hai người. Cuộc gọi nhóm: phải còn là thành viên Nhóm chat
+    /// (người tắt chuông nhóm hay vào muộn chưa có dòng thành viên cuộc gọi vẫn xem và tham gia được).
+    /// </summary>
+    private async Task<(cuoc_goi CuocGoi, cuoc_goi_thanh_vien? Toi, cuoc_tro_chuyen HoiThoai)> LayCuocGoiCuaToiAsync(
         Guid cuocGoiId,
         Guid userId,
         CancellationToken ct)
     {
         var cuocGoi = await cuocGoiRepository.DLGetByIdAsync(cuocGoiId, ct)
             ?? throw new NotFoundException("Không tìm thấy cuộc gọi.");
-        var toi = (await cuocGoiRepository.DLGetThanhVienAsync(cuocGoiId, ct)).FirstOrDefault(tv => tv.tai_khoan_id == userId)
-            ?? throw new ForbiddenException("Bạn không thuộc cuộc gọi này.");
-        return (cuocGoi, toi);
+        var toi = (await cuocGoiRepository.DLGetThanhVienAsync(cuocGoiId, ct)).FirstOrDefault(tv => tv.tai_khoan_id == userId);
+        var hoiThoai = await cuocTroChuyenRepository.DLGetByIdAsync(cuocGoi.cuoc_tro_chuyen_id, ct)
+            ?? throw new NotFoundException("Không tìm thấy cuộc trò chuyện.");
+        var duocPhep = hoiThoai.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.nhom
+            ? await cuocTroChuyenRepository.DLFindThanhVienAsync(hoiThoai.Id, userId, ct) is not null
+            : toi is not null;
+        if (!duocPhep)
+        {
+            throw new ForbiddenException("Bạn không thuộc cuộc gọi này.");
+        }
+
+        return (cuocGoi, toi, hoiThoai);
     }
 
     private async Task<PhongCuocGoiDto> CapPhongAsync(Guid cuocGoiId, Guid userId, CancellationToken ct)

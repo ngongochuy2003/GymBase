@@ -150,4 +150,61 @@ public sealed class CuocGoiTests : IAsyncLifetime
         Assert.Equal("ket_thuc", xong.GetProperty("trang_thai").GetString());
         Assert.Contains((id, _b), _app.Services.GetRequiredService<FakePhongGoi>().DaDuoi);
     }
+
+    [Fact]
+    public async Task GoiNhom_MotCuocMotNhom_NguoiVaoSauThamGiaDuoc_NguoiNgoaiBiChan_RoiHetThiKetThuc()
+    {
+        var c = Guid.CreateVersion7();
+        var loTrinh = new lo_trinh
+        {
+            Id = Guid.CreateVersion7(), pt_id = _a, nguoi_tao_id = _a, loai_lo_trinh = LoaiLoTrinh.nhom,
+            ten_lo_trinh = "Nhóm A", trang_thai = TrangThaiLoTrinh.dang_hoat_dong,
+        };
+        _app.Services.GetRequiredService<InMemoryStore<lo_trinh>>().TryAdd(loTrinh);
+        var nhom = new cuoc_tro_chuyen
+        {
+            Id = Guid.CreateVersion7(), loai_cuoc_tro_chuyen = LoaiCuocTroChuyen.nhom, ten_nhom = "Nhóm A",
+            lo_trinh_id = loTrinh.Id, trang_thai_hoi_thoai = TrangThaiHoiThoai.da_chap_nhan,
+        };
+        _app.Services.GetRequiredService<InMemoryStore<cuoc_tro_chuyen>>().TryAdd(nhom);
+        var thanhVien = _app.Services.GetRequiredService<InMemoryThanhVienHoiThoaiStore>();
+        foreach (var id in new[] { _a, _b, c })
+        {
+            thanhVien.Add(new thanh_vien_cuoc_tro_chuyen { cuoc_tro_chuyen_id = nhom.Id, tai_khoan_id = id });
+        }
+
+        var batDau = await Client(_a).PostAsJsonAsync(
+            CuocGoi, new { cuoc_tro_chuyen_id = nhom.Id, ma_client = Guid.CreateVersion7(), loai = "video" });
+        Assert.True(batDau.IsSuccessStatusCode, await batDau.Content.ReadAsStringAsync());
+        var goi = await batDau.Content.ReadFromJsonAsync<JsonElement>();
+        var id1 = goi.GetProperty("id").GetGuid();
+        Assert.Equal(2, _app.Services.GetRequiredService<FakeChuongGoi>().DaDoChuong.Count);
+
+        // Người bấm gọi sau vào luôn cuộc đang diễn ra.
+        var sau = await Client(_b).PostAsJsonAsync(
+            CuocGoi, new { cuoc_tro_chuyen_id = nhom.Id, ma_client = Guid.CreateVersion7(), loai = "video" });
+        var sauJson = await sau.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(id1, sauJson.GetProperty("id").GetGuid());
+        Assert.Equal("dang_goi", sauJson.GetProperty("trang_thai").GetString());
+
+        // C lỡ chuông nhưng thấy cuộc gọi đang diễn ra và Tham gia được; người ngoài nhóm thì không.
+        var dangDienRa = await Client(c).GetFromJsonAsync<JsonElement>($"{CuocGoi}/dang-dien-ra?cuoc_tro_chuyen_id={nhom.Id}");
+        Assert.Equal(id1, dangDienRa.GetProperty("id").GetGuid());
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await Client(Guid.CreateVersion7()).GetAsync($"{CuocGoi}/dang-dien-ra?cuoc_tro_chuyen_id={nhom.Id}")).StatusCode);
+        var thamGia = await Client(c).PostAsJsonAsync($"{CuocGoi}/{id1}/nghe", new { });
+        Assert.Equal(HttpStatusCode.OK, thamGia.StatusCode);
+
+        foreach (var nguoi in new[] { _a, _b, c })
+        {
+            Assert.Equal(HttpStatusCode.OK, (await Client(nguoi).PostAsync($"{CuocGoi}/{id1}/ket-thuc", null)).StatusCode);
+        }
+
+        var xong = await Client(_a).GetFromJsonAsync<JsonElement>($"{CuocGoi}/{id1}");
+        Assert.Equal(("ket_thuc", "hoan_thanh"), (xong.GetProperty("trang_thai").GetString(), xong.GetProperty("ket_qua").GetString()));
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await Client(c).GetAsync($"{CuocGoi}/dang-dien-ra?cuoc_tro_chuyen_id={nhom.Id}")).StatusCode);
+    }
 }

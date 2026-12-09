@@ -10,6 +10,17 @@ public sealed class GhiNhanCuocGoiChan : ICuocGoiDongKhiChan
 
     public IReadOnlyList<(Guid NguoiChanId, Guid NguoiBiChanId)> DaGoi => [.. _daGoi];
 
+    private readonly ConcurrentQueue<(Guid CuocTroChuyenId, Guid TaiKhoanId)> _daDuoi = new();
+
+    /// <summary>Những người đã được báo là rời Nhóm chat.</summary>
+    public IReadOnlyList<(Guid CuocTroChuyenId, Guid TaiKhoanId)> DaDuoiKhiRoiNhom => [.. _daDuoi];
+
+    public Task BLDuoiKhiRoiNhomAsync(Guid cuocTroChuyenId, Guid taiKhoanId, CancellationToken cancellationToken)
+    {
+        _daDuoi.Enqueue((cuocTroChuyenId, taiKhoanId));
+        return Task.CompletedTask;
+    }
+
     public Task BLDongKhiChanAsync(Guid nguoiChanId, Guid nguoiBiChanId, CancellationToken cancellationToken)
     {
         _daGoi.Enqueue((nguoiChanId, nguoiBiChanId));

@@ -282,6 +282,7 @@ public sealed class KetNoiService(
             ?? throw new NotFoundException("Không tìm thấy hồ sơ người dùng.", BizErrorCodes.ProfileNotFound);
 
         var now = UtcNow;
+        IReadOnlyList<ThanhVienVuaRoi> nguoiVuaRoiNhom = [];
         await giaoDich.ExecuteAsync(
             async ct =>
             {
@@ -314,6 +315,7 @@ public sealed class KetNoiService(
 
                 // Bị chấm dứt khỏi lộ trình thì cũng mất Nhóm chat của lộ trình đó: không xem, không nhắn, không nhận push.
                 var daRoi = await cuocTroChuyenRepository.DLRoiNhomGiuaHaiTaiKhoanAsync(userId, mucTieuId, now, ct);
+                nguoiVuaRoiNhom = daRoi;
                 foreach (var nguoi in daRoi)
                 {
                     await thongBaoTao.BLHuyChoGuiTheoDoiTuongAsync(nguoi.TaiKhoanId, "tin_nhan", nguoi.CuocTroChuyenId, ct);
@@ -323,6 +325,11 @@ public sealed class KetNoiService(
 
         // Sau COMMIT: cuộc gọi đang có giữa hai người bị đóng, người bị chặn bị đuổi khỏi phòng.
         await cuocGoiDongKhiChan.BLDongKhiChanAsync(userId, mucTieuId, cancellationToken);
+        foreach (var nguoi in nguoiVuaRoiNhom)
+        {
+            await cuocGoiDongKhiChan.BLDuoiKhiRoiNhomAsync(nguoi.CuocTroChuyenId, nguoi.TaiKhoanId, cancellationToken);
+        }
+
         return await LayTrangThaiGiuaHaiNguoiAsync(userId, mucTieuId, cancellationToken);
     }
 

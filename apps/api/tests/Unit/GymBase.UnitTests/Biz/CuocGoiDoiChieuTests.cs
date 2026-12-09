@@ -58,6 +58,9 @@ public sealed class CuocGoiDoiChieuTests
             Service = new CuocGoiService(
                 repo,
                 hoiThoai,
+                new InMemoryLoTrinhRepository(
+                    new InMemoryStore<lo_trinh>(), new InMemoryStore<lich_nhiem_vu>(), new InMemoryStore<lo_trinh_thanh_vien>(), new InMemoryStore<nhat_ky_hoat_dong>(),
+                    new InMemoryStore<lo_trinh_nhap>(), new GiaLapSuCo()),
                 new InMemoryChanTaiKhoanRepository(new InMemoryChanTaiKhoanStore()),
                 Phong,
                 new FakeChuongGoi(),

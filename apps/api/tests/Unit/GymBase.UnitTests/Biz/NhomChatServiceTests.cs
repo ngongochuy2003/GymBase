@@ -42,6 +42,7 @@ public sealed class NhomChatServiceTests
         public InMemoryThanhVienHoiThoaiStore NhomThanhViens { get; } = new();
         public FakeRealtimePublisher Realtime { get; } = new();
         public ThongBaoGhiLai ThongBao { get; } = new();
+        public GhiNhanCuocGoiChan CuocGoiChan { get; } = new();
         public NhomChatService Service { get; }
         public Guid Pt { get; } = Guid.CreateVersion7();
         public lo_trinh LoTrinh { get; }
@@ -56,6 +57,7 @@ public sealed class NhomChatServiceTests
                 cuoc,
                 ThongBao,
                 Realtime,
+                CuocGoiChan,
                 new NoOpGiaoDich(),
                 new FixedTimeProvider(new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero)),
                 NullLogger<NhomChatService>.Instance);
@@ -172,6 +174,8 @@ public sealed class NhomChatServiceTests
 
         Assert.Equal(new[] { f.Pt, b }.OrderBy(i => i), f.NguoiTrongNhom.OrderBy(i => i));
         Assert.Equal((a, "tin_nhan", f.Nhom.Id), Assert.Single(f.ThongBao.DaHuy));
+        // Nhóm đang gọi thì người vừa rời bị đuổi khỏi phòng gọi.
+        Assert.Equal((f.Nhom.Id, a), Assert.Single(f.CuocGoiChan.DaDuoiKhiRoiNhom));
         // Chấm dứt không thêm người nên không phát gì; người đã rời không bao giờ nhận.
         Assert.Empty(f.Realtime.DaPhat);
     }

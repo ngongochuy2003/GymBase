@@ -4,6 +4,7 @@ using GymBase.DLBiz.Contract.DLLoTrinh;
 using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
+using GymBase.ModuleContracts.CuocGoi;
 using GymBase.ModuleContracts.NhanTin;
 using GymBase.ModuleContracts.Realtime;
 using GymBase.ModuleContracts.ThongBao;
@@ -20,6 +21,7 @@ public sealed class NhomChatService(
     ICuocTroChuyenRepository cuocTroChuyenRepository,
     IThongBaoTao thongBaoTao,
     IRealtimePublisher realtimePublisher,
+    ICuocGoiDongKhiChan cuocGoiDongKhiChan,
     IGiaoDich giaoDich,
     TimeProvider timeProvider,
     ILogger<NhomChatService> logger) : INhomChatLoTrinh
@@ -29,7 +31,7 @@ public sealed class NhomChatService(
 
     private const string LoaiThayDoiThanhVien = "thanh_vien";
 
-    private sealed record KetQuaDongBo(Guid CuocTroChuyenId, bool CoNguoiVao, IReadOnlyList<Guid> NguoiConLai);
+    private sealed record KetQuaDongBo(Guid CuocTroChuyenId, bool CoNguoiVao, IReadOnlyList<Guid> NguoiConLai, IReadOnlyList<Guid> NguoiVuaRoi);
 
     private DateTime UtcNow => timeProvider.GetUtcNow().UtcDateTime;
 
@@ -59,6 +61,12 @@ public sealed class NhomChatService(
         {
             // Hai lời mời được chấp nhận cùng lúc: request kia vừa tạo nhóm (unique lo_trinh_id). Làm lại, lần này thấy nhóm đó.
             ketQua = await giaoDich.ExecuteAsync(c => DongBoAsync(loTrinh, ptId, canCo, c), ct);
+        }
+
+        // Người vừa rời nhóm mà nhóm đang gọi thì bị đuổi khỏi phòng gọi (lỗi chỉ ghi log bên trong).
+        foreach (var taiKhoanId in ketQua.NguoiVuaRoi)
+        {
+            await cuocGoiDongKhiChan.BLDuoiKhiRoiNhomAsync(ketQua.CuocTroChuyenId, taiKhoanId, ct);
         }
 
         if (!ketQua.CoNguoiVao)
@@ -113,10 +121,12 @@ public sealed class NhomChatService(
         var canCoSet = canCo.ToHashSet();
 
         var nguoiRoi = tatCa.Where(t => t.ngay_roi is null && !canCoSet.Contains(t.tai_khoan_id)).ToList();
+        var nguoiVuaRoi = new List<Guid>();
         foreach (var tv in nguoiRoi)
         {
             if (await cuocTroChuyenRepository.DLRoiAsync(nhom.Id, tv.tai_khoan_id, now, ct))
             {
+                nguoiVuaRoi.Add(tv.tai_khoan_id);
                 // Push chưa gửi của người vừa rời bị hủy: không báo tin của nhóm mà họ không còn xem được.
                 await thongBaoTao.BLHuyChoGuiTheoDoiTuongAsync(tv.tai_khoan_id, "tin_nhan", nhom.Id, ct);
             }
@@ -149,6 +159,6 @@ public sealed class NhomChatService(
         }
 
         var conLai = (await cuocTroChuyenRepository.DLGetThanhVienAsync(nhom.Id, ct)).Select(t => t.tai_khoan_id).ToList();
-        return new KetQuaDongBo(nhom.Id, coNguoiVao, conLai);
+        return new KetQuaDongBo(nhom.Id, coNguoiVao, conLai, nguoiVuaRoi);
     }
 }

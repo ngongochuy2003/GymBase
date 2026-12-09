@@ -67,6 +67,7 @@ public sealed class CuocGoiServiceTests
         public InMemoryThanhVienHoiThoaiStore ThanhVienHoiThoaiStore { get; } = new();
         public InMemoryStore<tin_nhan> TinNhanStore { get; } = new();
         public InMemoryStore<cuoc_goi> CuocGoiStore { get; } = new();
+        public InMemoryStore<lo_trinh> LoTrinhStore { get; } = new();
         public InMemoryCuocGoiThanhVienStore CuocGoiThanhVienStore { get; } = new();
         public InMemoryChanTaiKhoanStore ChanStore { get; } = new();
         public CuocGoiService Service { get; }
@@ -78,6 +79,9 @@ public sealed class CuocGoiServiceTests
             Service = new CuocGoiService(
                 new InMemoryCuocGoiRepository(CuocGoiStore, CuocGoiThanhVienStore),
                 hoiThoai,
+                new InMemoryLoTrinhRepository(
+                    LoTrinhStore, new InMemoryStore<lich_nhiem_vu>(), new InMemoryStore<lo_trinh_thanh_vien>(), new InMemoryStore<nhat_ky_hoat_dong>(),
+                    new InMemoryStore<lo_trinh_nhap>(), new GiaLapSuCo()),
                 new InMemoryChanTaiKhoanRepository(ChanStore),
                 Phong,
                 Chuong,

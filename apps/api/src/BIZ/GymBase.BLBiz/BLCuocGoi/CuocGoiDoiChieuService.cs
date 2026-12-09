@@ -37,7 +37,8 @@ public sealed class CuocGoiDoiChieuService(
     private DateTime UtcNow => timeProvider.GetUtcNow().UtcDateTime;
 
     /// <summary>
-    /// Người đang nói mất kết nối quá <see cref="CuocGoiOptions.MatKetNoiToiDaGiay"/> thì cuộc gọi kết thúc (<c>hoan_thanh</c>).
+    /// Người đang nói mất kết nối quá <see cref="CuocGoiOptions.MatKetNoiToiDaGiay"/> thì cuộc gọi 1-1 kết thúc (<c>hoan_thanh</c>); cuộc
+    /// gọi nhóm chỉ cho người đó rời, kết thúc khi không còn ai.
     /// Webhook <c>participant_left</c> có thể đến muộn hơn lần nối lại, nên trước khi kết thúc hỏi LiveKit xem người đó có đang ở
     /// phòng không; có thì chỉ xóa mốc mất kết nối. Trả số cuộc đã kết thúc.
     /// </summary>
@@ -61,7 +62,7 @@ public sealed class CuocGoiDoiChieuService(
                 {
                     await cuocGoiRepository.DLClearMatKetNoiAsync(thanhVien.cuoc_goi_id, thanhVien.tai_khoan_id, cancellationToken);
                 }
-                else if (await cuocGoiService.BLKetThucHeThongAsync(thanhVien.cuoc_goi_id, KetQuaCuocGoi.hoan_thanh, cancellationToken))
+                else if (await cuocGoiService.BLXuLyMatKetNoiAsync(thanhVien.cuoc_goi_id, thanhVien.tai_khoan_id, cancellationToken))
                 {
                     soKetThuc++;
                 }

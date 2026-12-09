@@ -95,4 +95,7 @@ public static class BizErrorCodes
 
     /// <summary>429: bắt đầu gọi quá nhiều lần trong một cửa sổ thời gian theo tài khoản.</summary>
     public const string CallRateLimited = "CALL_RATE_LIMITED";
+
+    /// <summary>409: cuộc gọi nhóm đã đủ số người tối đa (video 8, thoại theo cấu hình).</summary>
+    public const string CallFull = "CALL_FULL";
 }
