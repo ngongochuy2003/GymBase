@@ -13,6 +13,7 @@ using GymBase.BLBiz.BLQuyenHan;
 using GymBase.BLBiz.BLTienDo;
 using GymBase.BLBiz.BLTruyCap;
 using GymBase.ModuleContracts.TepTin;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -22,7 +23,7 @@ namespace GymBase.BLBiz;
 public static class BizBusinessExtensions
 {
     /// <summary>Đăng ký nghiệp vụ của nhóm Biz. Repository của DL.Biz.MySql đăng ký bằng <c>AddBizData</c>.</summary>
-    public static IServiceCollection AddBizBusiness(this IServiceCollection services)
+    public static IServiceCollection AddBizBusiness(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<BaiVietService>();
         services.AddScoped<IFileTruyCapPolicy, BaiVietFileTruyCapPolicy>();
@@ -31,6 +32,7 @@ public static class BizBusinessExtensions
         services.AddScoped<TruyCapService>();
         services.AddScoped<HoSoService>();
         services.AddScoped<KetNoiService>();
+        services.Configure<NhanTinOptions>(configuration.GetSection(NhanTinOptions.SectionName));
         services.AddScoped<NhanTinService>();
         services.AddScoped<PtService>();
         services.AddScoped<KetBanService>();

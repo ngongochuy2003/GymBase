@@ -43,7 +43,7 @@ builder.Services.AddAuthData();
 
 // Biz: mạng xã hội (bài viết, tương tác thích/bình luận), hồ sơ, quyền theo hồ sơ và quyền trên dữ liệu học viên
 // (phân quyền: docs/api/phan-quyen.md)
-builder.Services.AddBizBusiness();
+builder.Services.AddBizBusiness(builder.Configuration);
 builder.Services.AddBizData();
 builder.Services.AddBizWorkers();
 

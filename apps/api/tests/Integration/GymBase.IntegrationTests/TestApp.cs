@@ -68,7 +68,7 @@ namespace GymBase.IntegrationTests
                 .AddApplicationPart(typeof(GymBase.API.Controllers.AuthController).Assembly);
             builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, GymBase.API.ProfileRequiredResultHandler>();
             builder.Services.AddAuthBusiness();
-            builder.Services.AddBizBusiness();
+            builder.Services.AddBizBusiness(builder.Configuration);
             builder.Services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1_000);
             builder.Services.AddSingleton(typeof(InMemoryStore<>));
             builder.Services.AddSingleton<RecordingAuditLogWriter>();
@@ -93,7 +93,7 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<IDangNhapNgoaiRepository, InMemoryDangNhapNgoaiRepository>();
             builder.Services.AddSingleton<FakeGoogleIdTokenVerifier>();
             builder.Services.AddSingleton<IGoogleIdTokenVerifier>(services => services.GetRequiredService<FakeGoogleIdTokenVerifier>());
-            builder.Services.AddBizBusiness();
+            builder.Services.AddBizBusiness(builder.Configuration);
             builder.Services.AddAppRealtime();
             builder.Services.AddSingleton<GiaLapSuCo>();
             builder.Services.AddSingleton<DongHoThu>();

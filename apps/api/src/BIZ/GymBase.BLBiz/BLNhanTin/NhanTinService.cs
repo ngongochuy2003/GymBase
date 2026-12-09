@@ -13,6 +13,7 @@ using GymBase.ModuleContracts.Realtime;
 using GymBase.ModuleContracts.TepTin;
 using GymBase.ModuleContracts.ThongBao;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace GymBase.BLBiz.BLNhanTin;
 
@@ -32,6 +33,7 @@ public sealed class NhanTinService(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IValidator<GuiTinNhanDto> guiTinNhanValidator,
+    IOptions<NhanTinOptions> options,
     ILogger<NhanTinService> logger)
 {
     private DateTime UtcNow => timeProvider.GetUtcNow().UtcDateTime;
@@ -233,6 +235,8 @@ public sealed class NhanTinService(
         {
             return ToTinNhanDto(daTonTai, userId);
         }
+
+        await KiemTraTocDoGuiAsync(userId, cancellationToken);
 
         cuoc_tro_chuyen? hoiThoai;
         Guid doiPhuongId;
@@ -515,6 +519,22 @@ public sealed class NhanTinService(
             ?? throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
 
         await cuocTroChuyenRepository.DLCapNhatNgayDocDenAsync(cuocTroChuyenId, userId, UtcNow, cancellationToken);
+    }
+
+    /// <summary>
+    /// Từ chối khi tài khoản đã gửi đủ số tin tối đa trong cửa sổ trượt (tính cả tin đã xóa, nên xóa rồi gửi lại không né được).
+    /// Gửi lại cùng mã client được trả tin cũ trước bước này nên không bị tính thêm.
+    /// </summary>
+    private async Task KiemTraTocDoGuiAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var cauHinh = options.Value;
+        var tuNgay = UtcNow.AddSeconds(-cauHinh.CuaSoGiay);
+        if (await tinNhanRepository.DLCountGuiTuAsync(userId, tuNgay, cancellationToken) >= cauHinh.GioiHanTinMoiCuaSo)
+        {
+            throw new BusinessRuleException(
+                "Bạn gửi tin quá nhanh. Vui lòng thử lại sau ít phút.",
+                BizErrorCodes.MessageRateLimited);
+        }
     }
 
     private async Task<bool> LaBanBeAsync(Guid userA, Guid userB, CancellationToken cancellationToken)

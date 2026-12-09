@@ -253,6 +253,9 @@ public sealed class InMemoryTinNhanRepository(
         Task.FromResult(Store.All().Count(
             t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.nguoi_gui_id == nguoiGuiId && t.ngay_xoa == null));
 
+    public Task<int> DLCountGuiTuAsync(Guid nguoiGuiId, DateTime tuNgay, CancellationToken cancellationToken) =>
+        Task.FromResult(Store.All().Count(t => t.nguoi_gui_id == nguoiGuiId && t.ngay_gui >= tuNgay));
+
     public Task<int> DLCountChuaDocAsync(
         Guid cuocTroChuyenId,
         Guid taiKhoanId,

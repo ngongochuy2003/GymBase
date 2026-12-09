@@ -112,6 +112,9 @@ public sealed class TinNhanRepository(AppDbContext db) : BaseRepository<tin_nhan
                 t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.nguoi_gui_id == nguoiGuiId && t.ngay_xoa == null,
                 cancellationToken);
 
+    public Task<int> DLCountGuiTuAsync(Guid nguoiGuiId, DateTime tuNgay, CancellationToken cancellationToken) =>
+        Set.AsNoTracking().CountAsync(t => t.nguoi_gui_id == nguoiGuiId && t.ngay_gui >= tuNgay, cancellationToken);
+
     public Task<int> DLCountChuaDocAsync(
         Guid cuocTroChuyenId,
         Guid taiKhoanId,

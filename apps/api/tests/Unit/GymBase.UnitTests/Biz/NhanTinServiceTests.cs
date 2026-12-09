@@ -10,6 +10,7 @@ using GymBase.ModuleContracts.TepTin;
 using GymBase.ModuleContracts.ThongBao;
 using GymBase.TestDoubles;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace GymBase.UnitTests.Biz;
@@ -106,7 +107,7 @@ public sealed class NhanTinServiceTests
         public InMemoryCuocTroChuyenRepository HoiThoaiRepo { get; }
         public NhanTinService Service { get; }
 
-        public Fixture(bool giaLapGiaoDichThat = false)
+        public Fixture(bool giaLapGiaoDichThat = false, int gioiHanTin = 1000)
         {
             BoPhat = new BoPhatCoTheLoi(Realtime);
             HoiThoaiRepo = new InMemoryCuocTroChuyenRepository(HoiThoaiStore, ThanhVienStore);
@@ -131,6 +132,7 @@ public sealed class NhanTinServiceTests
                 CurrentUser,
                 Time,
                 new GuiTinNhanValidator(),
+                Options.Create(new NhanTinOptions { GioiHanTinMoiCuaSo = gioiHanTin, CuaSoGiay = 60 }),
                 NullLogger<NhanTinService>.Instance);
         }
 
@@ -328,6 +330,49 @@ public sealed class NhanTinServiceTests
         Assert.All(loi, e => Assert.Equal(BizErrorCodes.MessageRequestLimitReached, e.Code));
         Assert.Single(f.TinNhanStore.All());
         Assert.Equal(1, (await f.Service.BLXemHoiThoaiAsync(hoiThoai.id, CancellationToken.None)).thu_tu_cuoi);
+    }
+
+    [Fact]
+    public async Task GuiQuaNhanh_BiTuChoiRoiGuiDuocLaiKhiHetCuaSo()
+    {
+        var f = new Fixture(gioiHanTin: 3);
+        var (a, b) = f.SeedHaiNguoi(banBe: true);
+        f.CurrentUser.UserId = a;
+        var hoiThoai = await f.Service.BLMoHoiThoaiVoiNguoiAsync(b, CancellationToken.None);
+        for (var i = 0; i < 3; i++)
+        {
+            await GuiAsync(f, hoiThoai.id, "Tin " + i);
+        }
+
+        var loi = await Assert.ThrowsAsync<BusinessRuleException>(() => GuiAsync(f, hoiThoai.id, "Tin thừa"));
+        Assert.Equal(BizErrorCodes.MessageRateLimited, loi.Code);
+        Assert.Equal(3, f.TinNhanStore.All().Count());
+
+        // Người khác không bị ảnh hưởng.
+        f.CurrentUser.UserId = b;
+        await GuiAsync(f, hoiThoai.id, "B trả lời");
+
+        f.Time.Now = f.Time.Now.AddSeconds(61);
+        f.CurrentUser.UserId = a;
+        await GuiAsync(f, hoiThoai.id, "Sau khi hết cửa sổ");
+    }
+
+    [Fact]
+    public async Task GuiLaiCungMaClient_KhongBiTinhVaoGioiHan()
+    {
+        var f = new Fixture(gioiHanTin: 3);
+        var (a, b) = f.SeedHaiNguoi(banBe: true);
+        f.CurrentUser.UserId = a;
+        var ma = Guid.CreateVersion7();
+        var dto = new GuiTinNhanDto(null, b, ma, "Tin");
+        var tin = await f.Service.BLGuiTinNhanAsync(dto, CancellationToken.None);
+        for (var i = 0; i < 2; i++)
+        {
+            await GuiAsync(f, tin.cuoc_tro_chuyen_id, "Tin " + i);
+        }
+
+        var lai = await f.Service.BLGuiTinNhanAsync(dto, CancellationToken.None);
+        Assert.Equal(tin.id, lai.id);
     }
 
     [Fact]

@@ -45,6 +45,9 @@ public interface ITinNhanRepository : IBaseRepository<tin_nhan>
         Guid nguoiGuiId,
         CancellationToken cancellationToken);
 
+    /// <summary>Số tin (kể cả đã xóa) người gửi đã gửi từ mốc <paramref name="tuNgay"/> trở đi, ở mọi hội thoại.</summary>
+    Task<int> DLCountGuiTuAsync(Guid nguoiGuiId, DateTime tuNgay, CancellationToken cancellationToken);
+
     Task<int> DLCountChuaDocAsync(
         Guid cuocTroChuyenId,
         Guid taiKhoanId,
