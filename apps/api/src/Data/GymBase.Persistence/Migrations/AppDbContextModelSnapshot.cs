@@ -523,6 +523,10 @@ namespace GymBase.Persistence.Migrations
                         .HasMaxLength(36)
                         .HasColumnType("varchar(36)");
 
+                    b.Property<string>("lo_trinh_id")
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
                     b.Property<string>("loai_cuoc_tro_chuyen")
                         .IsRequired()
                         .HasMaxLength(12)
@@ -560,6 +564,9 @@ namespace GymBase.Persistence.Migrations
                         .HasDefaultValue("da_chap_nhan");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("lo_trinh_id")
+                        .IsUnique();
 
                     b.HasIndex("ma_hoi_thoai_doi")
                         .IsUnique();
@@ -1525,6 +1532,9 @@ namespace GymBase.Persistence.Migrations
                     b.Property<bool>("tat_chuong")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<long>("thu_tu_vao")
+                        .HasColumnType("bigint");
+
                     b.HasKey("cuoc_tro_chuyen_id", "tai_khoan_id");
 
                     b.HasIndex("tai_khoan_id", "ngay_tham_gia")
@@ -2075,6 +2085,11 @@ namespace GymBase.Persistence.Migrations
 
             modelBuilder.Entity("GymBase.Entities.Biz.cuoc_tro_chuyen", b =>
                 {
+                    b.HasOne("GymBase.Entities.Biz.lo_trinh", null)
+                        .WithMany()
+                        .HasForeignKey("lo_trinh_id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GymBase.Entities.Auth.tai_khoan", null)
                         .WithMany()
                         .HasForeignKey("nguoi_khoi_tao_id")

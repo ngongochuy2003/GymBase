@@ -14,8 +14,17 @@ public sealed class thanh_vien_cuoc_tro_chuyen
     /// <summary>Mốc đã xem, dùng tính số tin chưa đọc.</summary>
     public DateTime? ngay_doc_den { get; set; }
 
-    /// <summary>Dùng khi có chat nhóm.</summary>
+    /// <summary>
+    /// Lúc rời hoặc bị đưa khỏi hội thoại (UTC); null là còn ở trong. Người đã rời mất quyền xem, nhắn và không nhận sự kiện,
+    /// push của hội thoại.
+    /// </summary>
     public DateTime? ngay_roi { get; set; }
+
+    /// <summary>
+    /// <c>thu_tu_cuoi</c> của hội thoại lúc người này vào: chỉ thấy tin có <c>thu_tu</c> lớn hơn số này. Luôn 0 ở chat 1-1 và
+    /// với PT tạo nhóm.
+    /// </summary>
+    public long thu_tu_vao { get; set; }
 
     /// <summary>Thành viên đã tắt chuông hội thoại này: tin mới không tạo dòng push cho họ.</summary>
     public bool tat_chuong { get; set; }

@@ -35,6 +35,10 @@ public sealed class CuocTroChuyenConfiguration : IEntityTypeConfiguration<cuoc_t
 
         builder.HasIndex(e => e.ma_hoi_thoai_doi).IsUnique();
 
+        // Một lộ trình chỉ có một Nhóm chat; chat 1-1 để NULL (MySQL cho phép nhiều NULL).
+        builder.HasIndex(e => e.lo_trinh_id).IsUnique();
+        builder.HasRestrictForeignKey(typeof(lo_trinh), e => e.lo_trinh_id);
+
         builder.HasRestrictForeignKey(typeof(tai_khoan), e => e.nguoi_khoi_tao_id);
     }
 }
