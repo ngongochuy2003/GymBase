@@ -7,6 +7,7 @@ import {
   datHoiThoaiDangMo,
   taiBuHoiThoai,
   tinNhanKeys,
+  xoaMocTaiBu,
 } from '../src/features/tin-nhan/logic/dong-bo-cache';
 import type { CuocTroChuyen, TinNhan } from '../src/features/tin-nhan/types';
 
@@ -62,6 +63,7 @@ const hoiThoaiTrongCache = (c: QueryClient) =>
 beforeEach(() => {
   jest.resetAllMocks();
   datHoiThoaiDangMo(null);
+  xoaMocTaiBu();
 });
 
 describe('sự kiện TinNhanMoi', () => {
@@ -133,5 +135,23 @@ describe('taiBuHoiThoai', () => {
     expect(api.taiBu).toHaveBeenNthCalledWith(1, 'c1', 2);
     expect(api.taiBu).toHaveBeenNthCalledWith(2, 'c1', 3);
     expect(api.taiBu).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('thu hồi tin cũ ngoài cửa sổ đã tải', () => {
+  it('không chèn tin cũ vào danh sách và không tải bù lặp lại', async () => {
+    const c = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    c.setQueryData(tinNhanKeys.tinNhans('c9'), [
+      tin(10, { cuoc_tro_chuyen_id: 'c9' }),
+      tin(11, { cuoc_tro_chuyen_id: 'c9' }),
+    ]);
+    api.taiBu.mockResolvedValue({
+      tin_nhan: [tin(2, { cuoc_tro_chuyen_id: 'c9', da_xoa: true, noi_dung: null, thu_tu_thay_doi: 12 })],
+      con_nua: false,
+    });
+    const ds = await taiBuHoiThoai(c, 'c9');
+    expect(ds.map((t) => t.thu_tu)).toEqual([10, 11]);
+    await taiBuHoiThoai(c, 'c9');
+    expect(api.taiBu).toHaveBeenLastCalledWith('c9', 12);
   });
 });

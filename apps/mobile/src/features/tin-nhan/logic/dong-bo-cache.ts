@@ -22,6 +22,27 @@ export function datHoiThoaiDangMo(id: string | null) {
 const dangTaiBu = new Map<string, Promise<TinNhan[]>>();
 
 /**
+ * Mốc tải bù của từng hội thoại: số thay đổi lớn nhất đã biết. Lưu riêng vì danh sách chỉ giữ một cửa sổ tin; thu hồi
+ * một tin cũ nằm ngoài cửa sổ vẫn phải đẩy mốc lên, nếu không sẽ tải bù lặp lại.
+ */
+const mocThayDoi = new Map<string, number>();
+/** Quên mốc đã nhớ (đăng xuất, hoặc test). */
+export function xoaMocTaiBu() {
+  mocThayDoi.clear();
+}
+function mocCua(id: string, tins: readonly TinNhan[]): number {
+  return Math.max(thuTuThayDoiCuoi(tins), mocThayDoi.get(id) ?? 0);
+}
+function ghiNhanMoc(id: string, soThayDoi: number) {
+  if (soThayDoi > (mocThayDoi.get(id) ?? 0)) mocThayDoi.set(id, soThayDoi);
+}
+/** Tin cũ hơn cửa sổ đang giữ không chèn vào (sẽ tạo lỗ hổng); lần cuộn lên sau lấy đủ từ server. */
+function trongCuaSo(hienCo: readonly TinNhan[], tins: readonly TinNhan[]): TinNhan[] {
+  const cuNhat = hienCo[0]?.thu_tu;
+  return cuNhat === undefined ? [...tins] : tins.filter((t) => t.thu_tu >= cuNhat);
+}
+
+/**
  * Đưa danh sách tin của hội thoại về đúng trạng thái server. Chưa có trong cache thì lấy trang mới nhất; đã có thì tải
  * các thay đổi sau mốc đang có (lặp tới hết). Nhiều nơi gọi cùng lúc (sự kiện nhảy số, nối lại, mở màn) dùng chung một lần tải.
  */
@@ -34,13 +55,16 @@ export function taiBuHoiThoai(client: QueryClient, id: string): Promise<TinNhan[
     if (!hienCo || hienCo.length === 0) {
       const trang = await tinNhanApi.layTinNhan(id, SO_TIN_MOT_TRANG);
       const ds = gopTin(client.getQueryData<TinNhan[]>(key) ?? [], trang);
+      ghiNhanMoc(id, thuTuThayDoiCuoi(ds));
       client.setQueryData(key, ds);
       return ds;
     }
     let ds = hienCo;
     for (;;) {
-      const kq = await tinNhanApi.taiBu(id, thuTuThayDoiCuoi(ds));
-      ds = gopTin(client.getQueryData<TinNhan[]>(key) ?? ds, kq.tin_nhan);
+      const kq = await tinNhanApi.taiBu(id, mocCua(id, ds));
+      const dangCo = client.getQueryData<TinNhan[]>(key) ?? ds;
+      ds = gopTin(dangCo, trongCuaSo(dangCo, kq.tin_nhan));
+      ghiNhanMoc(id, thuTuThayDoiCuoi(kq.tin_nhan));
       client.setQueryData(key, ds);
       if (!kq.con_nua || kq.tin_nhan.length === 0) return ds;
     }
@@ -70,9 +94,10 @@ export function apTinNhanMoi(client: QueryClient, tin: TinNhan) {
   const key = tinNhanKeys.tinNhans(tin.cuoc_tro_chuyen_id);
   const hienCo = client.getQueryData<TinNhan[]>(key);
   if (hienCo?.length) {
-    if (biNhaySo(thuTuThayDoiCuoi(hienCo), tin.thu_tu_thay_doi)) {
+    if (biNhaySo(mocCua(tin.cuoc_tro_chuyen_id, hienCo), tin.thu_tu_thay_doi)) {
       void taiBuHoiThoai(client, tin.cuoc_tro_chuyen_id).catch(() => undefined);
     } else {
+      ghiNhanMoc(tin.cuoc_tro_chuyen_id, tin.thu_tu_thay_doi);
       client.setQueryData(key, gopTin(hienCo, [tin]));
     }
   }
@@ -98,9 +123,10 @@ export function apTinNhanThayDoi(client: QueryClient, suKien: SuKienTinNhanThayD
   const key = tinNhanKeys.tinNhans(suKien.cuoc_tro_chuyen_id);
   const hienCo = client.getQueryData<TinNhan[]>(key);
   if (hienCo?.length) {
-    if (biNhaySo(thuTuThayDoiCuoi(hienCo), suKien.thu_tu_thay_doi)) {
+    if (biNhaySo(mocCua(suKien.cuoc_tro_chuyen_id, hienCo), suKien.thu_tu_thay_doi)) {
       void taiBuHoiThoai(client, suKien.cuoc_tro_chuyen_id).catch(() => undefined);
     } else {
+      ghiNhanMoc(suKien.cuoc_tro_chuyen_id, suKien.thu_tu_thay_doi);
       client.setQueryData(key, apThayDoi(hienCo, suKien));
     }
   }

@@ -9,6 +9,7 @@ import {
   apTinNhanMoi,
   apTinNhanThayDoi,
   dongBoSauKhiNoiLai,
+  xoaMocTaiBu,
 } from './logic/dong-bo-cache';
 import { datHuyHieuTab } from '@/shared/navigation';
 import { useTongChuaDoc, xoaTinDangGui } from './hooks/use-tin-nhan';
@@ -41,7 +42,8 @@ export function TinNhanRealtimeSync() {
       khiDaNoi: () => dongBoSauKhiNoiLai(client),
     });
     const theoTrangThai = (trangThai: string) =>
-      trangThai === 'active' ? ketNoi.batDau() : ketNoi.dung();
+      // `inactive` (iOS: kéo thanh thông báo, chuyển app) chưa phải nền: giữ kết nối.
+      trangThai === 'background' ? ketNoi.dung() : ketNoi.batDau();
     theoTrangThai(AppState.currentState ?? 'active');
     const dangKy = AppState.addEventListener('change', theoTrangThai);
     return () => {
@@ -49,6 +51,7 @@ export function TinNhanRealtimeSync() {
       ketNoi.dung();
       // Layout đã đăng nhập gỡ ra (đăng xuất): tin chưa gửi không được sang phiên sau.
       xoaTinDangGui();
+      xoaMocTaiBu();
     };
   }, [client]);
 

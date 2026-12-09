@@ -48,6 +48,9 @@ export function taoKhoDangGui({ gui, khiDaGui, now = () => new Date() }: Deps) {
             ma_tin_nhan_client: tin.ma_tin_nhan_client,
             noi_dung: tin.noi_dung,
           });
+          // Đưa tin thật vào danh sách trước rồi mới gỡ bong bóng "đang gửi", để không có nhịp tin biến mất.
+          khiDaGui(daGui);
+          idTheoKhoa.set(khoa, daGui.cuoc_tro_chuyen_id);
           // Tin đầu của hội thoại mới tạo ra hội thoại: các tin sau gửi vào hội thoại đó.
           capNhat(
             khoa,
@@ -59,9 +62,6 @@ export function taoKhoDangGui({ gui, khiDaGui, now = () => new Date() }: Deps) {
                   : { ...t, cuoc_tro_chuyen_id: daGui.cuoc_tro_chuyen_id, nguoi_nhan_id: undefined },
               ),
           );
-          idTheoKhoa.set(khoa, daGui.cuoc_tro_chuyen_id);
-          phat();
-          khiDaGui(daGui);
         } catch {
           capNhat(
             khoa,
