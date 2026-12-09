@@ -1,5 +1,6 @@
 using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.Entities.Biz;
+using GymBase.Entities.Biz.Enums;
 using GymBase.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,26 +15,48 @@ public sealed class CuocTroChuyenRepository(AppDbContext db)
         Set.AsNoTracking()
             .FirstOrDefaultAsync(c => c.ma_hoi_thoai_doi == maHoiThoaiDoi, cancellationToken);
 
-    public async Task<IReadOnlyList<cuoc_tro_chuyen>> DLGetHoiThoaiCuaTaiKhoanAsync(
+    public async Task<IReadOnlyList<cuoc_tro_chuyen>> DLGetHoiThoaiTrucTiepAsync(
         Guid taiKhoanId,
+        TrangThaiHoiThoai? trangThai,
+        int limit,
+        DateTime? truocNgayCapNhat,
         CancellationToken cancellationToken)
     {
-        var ids = await Db.Set<thanh_vien_cuoc_tro_chuyen>()
-            .AsNoTracking()
+        var cuaToi = Db.Set<thanh_vien_cuoc_tro_chuyen>()
             .Where(tv => tv.tai_khoan_id == taiKhoanId && tv.ngay_roi == null)
-            .Select(tv => tv.cuoc_tro_chuyen_id)
-            .ToListAsync(cancellationToken);
+            .Select(tv => tv.cuoc_tro_chuyen_id);
 
-        if (ids.Count == 0)
+        var query = Set.AsNoTracking()
+            .Where(c => cuaToi.Contains(c.Id)
+                && c.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.truc_tiep
+                && !(c.trang_thai_hoi_thoai == TrangThaiHoiThoai.tu_choi && c.nguoi_khoi_tao_id != taiKhoanId));
+
+        if (trangThai.HasValue)
         {
-            return [];
+            query = query.Where(c => c.trang_thai_hoi_thoai == trangThai.Value);
         }
 
-        return await Set.AsNoTracking()
-            .Where(c => ids.Contains(c.Id))
+        if (truocNgayCapNhat.HasValue)
+        {
+            query = query.Where(c => c.ngay_cap_nhat < truocNgayCapNhat.Value);
+        }
+
+        return await query
             .OrderByDescending(c => c.ngay_cap_nhat)
+            .ThenByDescending(c => c.Id)
+            .Take(Math.Clamp(limit, 1, 100))
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<thanh_vien_cuoc_tro_chuyen>> DLGetThanhVienNhieuAsync(
+        IReadOnlyCollection<Guid> cuocTroChuyenIds,
+        CancellationToken cancellationToken) =>
+        cuocTroChuyenIds.Count == 0
+            ? []
+            : await Db.Set<thanh_vien_cuoc_tro_chuyen>()
+                .AsNoTracking()
+                .Where(tv => cuocTroChuyenIds.Contains(tv.cuoc_tro_chuyen_id) && tv.ngay_roi == null)
+                .ToListAsync(cancellationToken);
 
     public async Task DLThemThanhVienAsync(thanh_vien_cuoc_tro_chuyen thanhVien, CancellationToken cancellationToken)
     {

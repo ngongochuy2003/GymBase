@@ -32,48 +32,76 @@ public sealed class NhanTinService(
 
     private Guid TaiKhoanIdHienTai() => currentUser.UserId ?? throw new UnauthorizedException();
 
+    private const int SoHoiThoaiMacDinh = 50;
+
     public async Task<IReadOnlyList<CuocTroChuyenDto>> BLLayDanhSachHoiThoaiAsync(
         string? nhom,
+        int limit,
+        DateTime? truocNgay,
         CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
-        var tatCa = await cuocTroChuyenRepository.DLGetHoiThoaiCuaTaiKhoanAsync(userId, cancellationToken);
-        if (tatCa.Count == 0)
+        var filter = nhom?.Trim().ToLowerInvariant();
+        TrangThaiHoiThoai? trangThai = filter switch
+        {
+            "chinh" => TrangThaiHoiThoai.da_chap_nhan,
+            "cho" => TrangThaiHoiThoai.dang_cho,
+            _ => null,
+        };
+
+        var trang = await cuocTroChuyenRepository.DLGetHoiThoaiTrucTiepAsync(
+            userId,
+            trangThai,
+            limit <= 0 ? SoHoiThoaiMacDinh : limit,
+            truocNgay,
+            cancellationToken);
+        if (trang.Count == 0)
         {
             return [];
         }
 
-        var filter = nhom?.Trim().ToLowerInvariant();
+        // Số truy vấn cố định, không tăng theo số hội thoại trong trang.
+        var ids = trang.Select(h => h.Id).ToList();
+        var thanhViens = (await cuocTroChuyenRepository.DLGetThanhVienNhieuAsync(ids, cancellationToken))
+            .GroupBy(tv => tv.cuoc_tro_chuyen_id)
+            .ToDictionary(g => g.Key, g => g.ToList());
+        var doiPhuongIds = thanhViens.Values
+            .SelectMany(v => v)
+            .Where(tv => tv.tai_khoan_id != userId)
+            .Select(tv => tv.tai_khoan_id)
+            .Distinct()
+            .ToList();
+
+        var hoSos = (await hoSoRepository.DLFindByTaiKhoanIdsAsync(doiPhuongIds, cancellationToken))
+            .ToDictionary(h => h.tai_khoan_id);
+        var tinCuois = await tinNhanRepository.DLGetTinCuoiNhieuAsync(ids, cancellationToken);
+        var chuaDocs = await tinNhanRepository.DLCountChuaDocNhieuAsync(userId, ids, cancellationToken);
+        var biChans = await chanRepository.DLGetBiChanTrongAsync(userId, doiPhuongIds, cancellationToken);
         var banBeIds = (await ketBanRepository.DLGetBanBeIdsAsync(userId, cancellationToken)).ToHashSet();
 
-        var ketQua = new List<CuocTroChuyenDto>();
-        foreach (var hoiThoai in tatCa)
+        var ketQua = new List<CuocTroChuyenDto>(trang.Count);
+        foreach (var hoiThoai in trang)
         {
-            if (hoiThoai.loai_cuoc_tro_chuyen != LoaiCuocTroChuyen.truc_tiep)
+            var doiPhuong = thanhViens.GetValueOrDefault(hoiThoai.Id)?.FirstOrDefault(tv => tv.tai_khoan_id != userId);
+            if (doiPhuong is null || !hoSos.TryGetValue(doiPhuong.tai_khoan_id, out var hoSo))
             {
                 continue;
             }
 
-            if (filter == "chinh" && hoiThoai.trang_thai_hoi_thoai != TrangThaiHoiThoai.da_chap_nhan)
-            {
-                continue;
-            }
-
-            if (filter == "cho" && hoiThoai.trang_thai_hoi_thoai != TrangThaiHoiThoai.dang_cho)
-            {
-                continue;
-            }
-
-            if (hoiThoai.trang_thai_hoi_thoai == TrangThaiHoiThoai.tu_choi && hoiThoai.nguoi_khoi_tao_id != userId)
-            {
-                continue;
-            }
-
-            var dto = await DungCuocTroChuyenDtoAsync(userId, hoiThoai, banBeIds, cancellationToken);
-            if (dto is not null)
-            {
-                ketQua.Add(dto);
-            }
+            ketQua.Add(new CuocTroChuyenDto(
+                hoiThoai.Id,
+                hoiThoai.trang_thai_hoi_thoai,
+                hoiThoai.nguoi_khoi_tao_id == userId,
+                doiPhuong.tai_khoan_id,
+                hoSo.ten_hien_thi,
+                hoSo.ten_nguoi_dung,
+                hoSo.loai_nguoi_dung,
+                hoSo.anh_dai_dien_tep_tin_id,
+                tinCuois.GetValueOrDefault(hoiThoai.Id)?.noi_dung,
+                hoiThoai.ngay_cap_nhat,
+                chuaDocs.GetValueOrDefault(hoiThoai.Id),
+                biChans.Contains(doiPhuong.tai_khoan_id),
+                banBeIds.Contains(doiPhuong.tai_khoan_id)));
         }
 
         return ketQua;

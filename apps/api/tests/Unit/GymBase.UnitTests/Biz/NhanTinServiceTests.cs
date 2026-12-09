@@ -47,13 +47,17 @@ public sealed class NhanTinServiceTests
         public InMemoryThanhVienHoiThoaiStore ThanhVienStore { get; } = new();
         public InMemoryStore<tin_nhan> TinNhanStore { get; } = new();
         public FakeThongBaoTao ThongBao { get; } = new();
+        public InMemoryTinNhanRepository TinNhanRepo { get; }
+        public InMemoryCuocTroChuyenRepository HoiThoaiRepo { get; }
         public NhanTinService Service { get; }
 
         public Fixture()
         {
+            HoiThoaiRepo = new InMemoryCuocTroChuyenRepository(HoiThoaiStore, ThanhVienStore);
+            TinNhanRepo = new InMemoryTinNhanRepository(TinNhanStore, ThanhVienStore);
             Service = new NhanTinService(
-                new InMemoryCuocTroChuyenRepository(HoiThoaiStore, ThanhVienStore),
-                new InMemoryTinNhanRepository(TinNhanStore),
+                HoiThoaiRepo,
+                TinNhanRepo,
                 new InMemoryKetBanRepository(KetBanStore),
                 new InMemoryChanTaiKhoanRepository(ChanStore),
                 new InMemoryHoSoNguoiDungRepository(HoSoStore, ChiSoStore),
@@ -183,5 +187,60 @@ public sealed class NhanTinServiceTests
         var hoiThoai = await f.Service.BLXemHoiThoaiAsync(tin1.cuoc_tro_chuyen_id, CancellationToken.None);
         Assert.Equal(TrangThaiHoiThoai.da_chap_nhan, hoiThoai.trang_thai_hoi_thoai);
         Assert.Equal("Tin 2", tin2.noi_dung);
+    }
+
+    private static async Task<List<Guid>> TaoHoiThoaiAsync(Fixture f, Guid toi, int soLuong)
+    {
+        var ids = new List<Guid>();
+        for (var i = 0; i < soLuong; i++)
+        {
+            var khac = f.SeedHoSo($"Ban {i}");
+            f.SeedBanBe(toi, khac);
+            f.CurrentUser.UserId = khac;
+            var tin = await f.Service.BLGuiTinNhanAsync(
+                new GuiTinNhanDto(null, toi, Guid.CreateVersion7(), $"Tin {i}"),
+                CancellationToken.None);
+            ids.Add(tin.cuoc_tro_chuyen_id);
+            f.Time.Now = f.Time.Now.AddMinutes(1);
+        }
+
+        f.CurrentUser.UserId = toi;
+        return ids;
+    }
+
+    [Fact]
+    public async Task DanhSachHoiThoai_SoTruyVanKhongTangTheoSoHoiThoai()
+    {
+        var f = new Fixture();
+        var toi = f.SeedHoSo("Toi");
+        await TaoHoiThoaiAsync(f, toi, 3);
+        var truoc = f.TinNhanRepo.SoLanTruyVan + f.HoiThoaiRepo.SoLanTruyVan;
+        await f.Service.BLLayDanhSachHoiThoaiAsync(null, 50, null, CancellationToken.None);
+        var soTruyVan3 = f.TinNhanRepo.SoLanTruyVan + f.HoiThoaiRepo.SoLanTruyVan - truoc;
+
+        await TaoHoiThoaiAsync(f, toi, 20);
+        truoc = f.TinNhanRepo.SoLanTruyVan + f.HoiThoaiRepo.SoLanTruyVan;
+        var ds = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 50, null, CancellationToken.None);
+        var soTruyVan23 = f.TinNhanRepo.SoLanTruyVan + f.HoiThoaiRepo.SoLanTruyVan - truoc;
+
+        Assert.Equal(23, ds.Count);
+        Assert.Equal(soTruyVan3, soTruyVan23);
+        Assert.All(ds, d => Assert.Equal(1, d.so_chua_doc));
+        Assert.Equal("Tin 19", ds[0].tin_nhan_cuoi);
+    }
+
+    [Fact]
+    public async Task DanhSachHoiThoai_PhanTrangTheoNgayCapNhat()
+    {
+        var f = new Fixture();
+        var toi = f.SeedHoSo("Toi");
+        await TaoHoiThoaiAsync(f, toi, 5);
+
+        var trang1 = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 2, null, CancellationToken.None);
+        var trang2 = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 2, trang1[^1].ngay_cap_nhat, CancellationToken.None);
+        var trang3 = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 2, trang2[^1].ngay_cap_nhat, CancellationToken.None);
+
+        Assert.Equal([2, 2, 1], [trang1.Count, trang2.Count, trang3.Count]);
+        Assert.Equal(5, trang1.Concat(trang2).Concat(trang3).Select(d => d.id).Distinct().Count());
     }
 }

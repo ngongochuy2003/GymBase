@@ -18,6 +18,17 @@ public interface ITinNhanRepository : IBaseRepository<tin_nhan>
 
     Task<tin_nhan?> DLFindTinCuoiAsync(Guid cuocTroChuyenId, CancellationToken cancellationToken);
 
+    /// <summary>Tin cuối (chưa xóa) của từng hội thoại; hội thoại chưa có tin thì vắng mặt.</summary>
+    Task<IReadOnlyDictionary<Guid, tin_nhan>> DLGetTinCuoiNhieuAsync(
+        IReadOnlyCollection<Guid> cuocTroChuyenIds,
+        CancellationToken cancellationToken);
+
+    /// <summary>Số tin chưa đọc của tài khoản theo từng hội thoại; hội thoại không có tin chưa đọc thì vắng mặt.</summary>
+    Task<IReadOnlyDictionary<Guid, int>> DLCountChuaDocNhieuAsync(
+        Guid taiKhoanId,
+        IReadOnlyCollection<Guid> cuocTroChuyenIds,
+        CancellationToken cancellationToken);
+
     Task<int> DLCountCuaNguoiGuiAsync(
         Guid cuocTroChuyenId,
         Guid nguoiGuiId,

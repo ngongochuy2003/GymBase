@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.Entities.Biz;
+using GymBase.Entities.Biz.Enums;
 
 namespace GymBase.TestDoubles;
 
@@ -41,14 +42,46 @@ public sealed class InMemoryCuocTroChuyenRepository(
         CancellationToken cancellationToken) =>
         Task.FromResult(Store.All().FirstOrDefault(c => c.ma_hoi_thoai_doi == maHoiThoaiDoi));
 
-    public Task<IReadOnlyList<cuoc_tro_chuyen>> DLGetHoiThoaiCuaTaiKhoanAsync(
+    public int SoLanTruyVan { get; private set; }
+
+    public Task<IReadOnlyList<cuoc_tro_chuyen>> DLGetHoiThoaiTrucTiepAsync(
         Guid taiKhoanId,
+        TrangThaiHoiThoai? trangThai,
+        int limit,
+        DateTime? truocNgayCapNhat,
         CancellationToken cancellationToken)
     {
+        SoLanTruyVan++;
         var ids = thanhVienStore.GetHoiThoaiIdsByUser(taiKhoanId).ToHashSet();
-        IReadOnlyList<cuoc_tro_chuyen> list = Store.All()
-            .Where(c => ids.Contains(c.Id))
+        var query = Store.All().Where(c =>
+            ids.Contains(c.Id)
+            && c.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.truc_tiep
+            && !(c.trang_thai_hoi_thoai == TrangThaiHoiThoai.tu_choi && c.nguoi_khoi_tao_id != taiKhoanId));
+        if (trangThai.HasValue)
+        {
+            query = query.Where(c => c.trang_thai_hoi_thoai == trangThai.Value);
+        }
+
+        if (truocNgayCapNhat.HasValue)
+        {
+            query = query.Where(c => c.ngay_cap_nhat < truocNgayCapNhat.Value);
+        }
+
+        IReadOnlyList<cuoc_tro_chuyen> list = query
             .OrderByDescending(c => c.ngay_cap_nhat)
+            .ThenByDescending(c => c.Id)
+            .Take(Math.Clamp(limit, 1, 100))
+            .ToList();
+        return Task.FromResult(list);
+    }
+
+    public Task<IReadOnlyList<thanh_vien_cuoc_tro_chuyen>> DLGetThanhVienNhieuAsync(
+        IReadOnlyCollection<Guid> cuocTroChuyenIds,
+        CancellationToken cancellationToken)
+    {
+        SoLanTruyVan++;
+        IReadOnlyList<thanh_vien_cuoc_tro_chuyen> list = cuocTroChuyenIds
+            .SelectMany(thanhVienStore.GetByHoiThoai)
             .ToList();
         return Task.FromResult(list);
     }
@@ -81,7 +114,9 @@ public sealed class InMemoryCuocTroChuyenRepository(
     }
 }
 
-public sealed class InMemoryTinNhanRepository(InMemoryStore<tin_nhan> store)
+public sealed class InMemoryTinNhanRepository(
+    InMemoryStore<tin_nhan> store,
+    InMemoryThanhVienHoiThoaiStore thanhVienStore)
     : InMemoryBaseRepository<tin_nhan>(store), ITinNhanRepository
 {
     public Task<tin_nhan?> DLFindByClientKeyAsync(
@@ -111,6 +146,44 @@ public sealed class InMemoryTinNhanRepository(InMemoryStore<tin_nhan> store)
         rows.Reverse();
         IReadOnlyList<tin_nhan> result = rows;
         return Task.FromResult(result);
+    }
+
+    public int SoLanTruyVan { get; private set; }
+
+    public Task<IReadOnlyDictionary<Guid, tin_nhan>> DLGetTinCuoiNhieuAsync(
+        IReadOnlyCollection<Guid> cuocTroChuyenIds,
+        CancellationToken cancellationToken)
+    {
+        SoLanTruyVan++;
+        IReadOnlyDictionary<Guid, tin_nhan> result = Store.All()
+            .Where(t => cuocTroChuyenIds.Contains(t.cuoc_tro_chuyen_id) && t.ngay_xoa == null)
+            .GroupBy(t => t.cuoc_tro_chuyen_id)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(t => t.ngay_gui).ThenByDescending(t => t.Id).First());
+        return Task.FromResult(result);
+    }
+
+    public Task<IReadOnlyDictionary<Guid, int>> DLCountChuaDocNhieuAsync(
+        Guid taiKhoanId,
+        IReadOnlyCollection<Guid> cuocTroChuyenIds,
+        CancellationToken cancellationToken)
+    {
+        SoLanTruyVan++;
+        var dict = new Dictionary<Guid, int>();
+        foreach (var id in cuocTroChuyenIds)
+        {
+            var ngayDocDen = thanhVienStore.Find(id, taiKhoanId)?.ngay_doc_den;
+            var so = Store.All().Count(t =>
+                t.cuoc_tro_chuyen_id == id
+                && t.nguoi_gui_id != taiKhoanId
+                && t.ngay_xoa == null
+                && (!ngayDocDen.HasValue || t.ngay_gui > ngayDocDen.Value));
+            if (so > 0)
+            {
+                dict[id] = so;
+            }
+        }
+
+        return Task.FromResult<IReadOnlyDictionary<Guid, int>>(dict);
     }
 
     public Task<tin_nhan?> DLFindTinCuoiAsync(Guid cuocTroChuyenId, CancellationToken cancellationToken) =>
