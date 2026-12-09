@@ -342,6 +342,22 @@ public sealed class CuocGoiNhomServiceTests
     }
 
     [Fact]
+    public async Task BatDau_CuocCuQuaHanDoChuongMaWorkerChuaDong_DongThanhNhoVaDongPhongRoiGoiMoi()
+    {
+        var f = new Fixture();
+        var (hoiThoai, nguoi, _) = f.SeedNhom(3);
+        var cu = await f.Goi(nguoi[0], hoiThoai);
+        f.Time.Now = f.Time.Now.AddSeconds(31);
+
+        var moi = await f.Goi(nguoi[1], hoiThoai);
+
+        Assert.NotEqual(cu.id, moi.id);
+        Assert.Equal(KetQuaCuocGoi.nho, f.CuocGoiStore.Find(cu.id)!.ket_qua);
+        Assert.Contains(cu.id, f.Phong.DaDong);
+        Assert.Equal("do_chuong", moi.trang_thai);
+    }
+
+    [Fact]
     public async Task NguoiGoiHuyKhiConDoChuong_CuocGoiKetThucHuy()
     {
         var f = new Fixture();

@@ -118,7 +118,16 @@ public sealed class ChuongGoiService(
                 NhomGop: $"cuoc_goi:{cuocGoiId}",
                 ChiDuLieu: true,
                 DuLieuThem: viec.DuLieu);
-            await gioiHan.WaitAsync(ct);
+            try
+            {
+                await gioiHan.WaitAsync(ct);
+            }
+            catch (OperationCanceledException)
+            {
+                // Hết giờ chờ trước khi tới lượt gửi: bỏ tin này, không làm hỏng việc gỡ token chết của các tin đã gửi.
+                return KetQuaDay.LoiTam;
+            }
+
             try
             {
                 var kq = await sender.GuiAsync(tin, ct);

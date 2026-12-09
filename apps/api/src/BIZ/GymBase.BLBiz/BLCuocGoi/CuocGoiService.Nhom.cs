@@ -231,6 +231,14 @@ public sealed partial class CuocGoiService
         foreach (var cu in daDongQuaHan)
         {
             await PhatThayDoiAsync(cu, cancellationToken);
+            try
+            {
+                await phongGoi.DongPhongAsync(cu.Id, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Không đóng được phòng gọi {CuocGoiId}.", cu.Id);
+            }
         }
 
         if (ketQua.trang_thai == TrangThaiCuocGoi.ket_thuc)
