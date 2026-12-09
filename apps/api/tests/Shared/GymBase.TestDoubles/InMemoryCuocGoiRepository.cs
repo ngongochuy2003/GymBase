@@ -128,11 +128,10 @@ public sealed class InMemoryCuocGoiRepository(
     public Task<cuoc_goi?> DLFindByClientKeyAsync(Guid nguoiGoiId, Guid maClient, CancellationToken cancellationToken) =>
         Task.FromResult(Store.All().FirstOrDefault(c => c.nguoi_goi_id == nguoiGoiId && c.ma_client == maClient));
 
-    public Task<bool> DLDangBanAsync(Guid taiKhoanId, Guid? boQuaCuocTroChuyenId, CancellationToken cancellationToken)
+    public Task<bool> DLExistsDangBanAsync(Guid taiKhoanId, CancellationToken cancellationToken)
     {
         var song = Store.All()
-            .Where(c => c.trang_thai != TrangThaiCuocGoi.ket_thuc
-                && (boQuaCuocTroChuyenId is null || c.cuoc_tro_chuyen_id != boQuaCuocTroChuyenId))
+            .Where(c => c.trang_thai != TrangThaiCuocGoi.ket_thuc)
             .Select(c => c.Id)
             .ToHashSet();
         var ban = thanhVienStore.GetByTaiKhoan(taiKhoanId).Any(tv =>

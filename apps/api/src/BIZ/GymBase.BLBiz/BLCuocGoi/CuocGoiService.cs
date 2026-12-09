@@ -83,7 +83,7 @@ public sealed class CuocGoiService(
 
         var now = UtcNow;
         var cauHinh = options.Value;
-        tin_nhan? dongChat = null;
+        var dongChats = new List<tin_nhan>();
         cuoc_goi ketQua;
         try
         {
@@ -98,17 +98,31 @@ public sealed class CuocGoiService(
                         return trung;
                     }
 
-                    if (await cuocGoiRepository.DLFindSongAsync(hoiThoai.Id, ct) is { } dangSong)
+                    var dangSong = await cuocGoiRepository.DLFindSongAsync(hoiThoai.Id, ct);
+                    if (dangSong is { trang_thai: TrangThaiCuocGoi.do_chuong } quaHan && quaHan.ngay_het_han <= now)
+                    {
+                        // Cuộc gọi cũ hết hạn đổ chuông mà worker chưa kịp đóng: đóng thành nhỡ ngay rồi gọi mới, không bắt người dùng chờ.
+                        if (await cuocGoiRepository.DLKetThucAsync(quaHan.Id, TrangThaiCuocGoi.do_chuong, KetQuaCuocGoi.nho, now, ct))
+                        {
+                            await cuocGoiRepository.DLKetThucThanhVienAsync(quaHan.Id, TrangThaiThanhVienCuocGoi.nho, now, ct);
+                            var daNho = await cuocGoiRepository.DLGetByIdAsync(quaHan.Id, ct) ?? quaHan;
+                            dongChats.Add(await tinNhanCuocGoiService.BLGhiDongCuocGoiAsync(daNho, now, ct));
+                        }
+
+                        dangSong = null;
+                    }
+
+                    if (dangSong is not null)
                     {
                         return await GopVaoCuocDangSongAsync(userId, dangSong, now, ct);
                     }
 
-                    if (await cuocGoiRepository.DLDangBanAsync(userId, null, ct))
+                    if (await cuocGoiRepository.DLExistsDangBanAsync(userId, ct))
                     {
                         throw new ConflictException("Bạn đang có cuộc gọi khác.", BizErrorCodes.CallBusy);
                     }
 
-                    var banRoi = await cuocGoiRepository.DLDangBanAsync(nguoiNhanId, null, ct);
+                    var banRoi = await cuocGoiRepository.DLExistsDangBanAsync(nguoiNhanId, ct);
                     var moi = new cuoc_goi
                     {
                         Id = Guid.CreateVersion7(),
@@ -144,7 +158,7 @@ public sealed class CuocGoiService(
                         ct);
                     if (banRoi)
                     {
-                        dongChat = await tinNhanCuocGoiService.BLGhiDongCuocGoiAsync(moi, now, ct);
+                        dongChats.Add(await tinNhanCuocGoiService.BLGhiDongCuocGoiAsync(moi, now, ct));
                     }
 
                     return moi;
@@ -157,15 +171,16 @@ public sealed class CuocGoiService(
             var daGhi = await cuocGoiRepository.DLFindByClientKeyAsync(userId, dto.ma_client, cancellationToken);
             if (daGhi is null)
             {
-                throw;
+                // Không phải trùng mã: người gọi vừa vào một cuộc gọi khác (unique index tai_khoan_dang_noi).
+                throw new ConflictException("Bạn đang có cuộc gọi khác.", BizErrorCodes.CallBusy);
             }
 
             return await DungDtoChoNguoiGoiAsync(userId, daGhi, cancellationToken);
         }
 
-        if (dongChat is not null)
+        foreach (var dong in dongChats)
         {
-            await tinNhanCuocGoiService.BLPhatDongCuocGoiAsync(dongChat, cancellationToken);
+            await tinNhanCuocGoiService.BLPhatDongCuocGoiAsync(dong, cancellationToken);
         }
 
         if (ketQua.trang_thai == TrangThaiCuocGoi.ket_thuc)

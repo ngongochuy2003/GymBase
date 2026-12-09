@@ -6,11 +6,11 @@ using Microsoft.Extensions.Options;
 
 namespace GymBase.BLBiz.BLCuocGoi;
 
+// TODO(CALL): tạo phòng tường minh với max_participants và empty_timeout (CreateRoom), và đổi sang gói .NET của LiveKit nếu #64 chốt dùng.
 /// <summary>
 /// <see cref="IPhongGoi"/> bằng LiveKit (ADR-5). Token ký tại chỗ (<see cref="LiveKitToken"/>); LiveKit tự tạo phòng khi người
 /// đầu tiên vào, còn đóng phòng gọi API Twirp <c>DeleteRoom</c>.
 /// </summary>
-// TODO(CALL): tạo phòng tường minh với max_participants và empty_timeout (CreateRoom), và đổi sang gói .NET của LiveKit nếu #64 chốt dùng.
 public sealed class LiveKitPhongGoi(HttpClient httpClient, IOptions<LiveKitOptions> options, TimeProvider timeProvider) : IPhongGoi
 {
     public Task<ThongTinVaoPhong> TaoThongTinVaoAsync(Guid phongId, Guid taiKhoanId, TimeSpan hanSong, CancellationToken ct = default)

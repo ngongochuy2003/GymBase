@@ -20,13 +20,12 @@ public sealed class CuocGoiRepository(AppDbContext db) : BaseRepository<cuoc_goi
             c => c.nguoi_goi_id == nguoiGoiId && c.ma_client == maClient,
             cancellationToken);
 
-    public Task<bool> DLDangBanAsync(Guid taiKhoanId, Guid? boQuaCuocTroChuyenId, CancellationToken cancellationToken) =>
+    public Task<bool> DLExistsDangBanAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
         (from tv in Db.Set<cuoc_goi_thanh_vien>()
          join c in Set on tv.cuoc_goi_id equals c.Id
          where tv.tai_khoan_id == taiKhoanId
              && c.trang_thai != TrangThaiCuocGoi.ket_thuc
              && (tv.trang_thai == TrangThaiThanhVienCuocGoi.da_vao || tv.trang_thai == TrangThaiThanhVienCuocGoi.dang_do_chuong)
-             && (boQuaCuocTroChuyenId == null || c.cuoc_tro_chuyen_id != boQuaCuocTroChuyenId)
          select tv.cuoc_goi_id)
         .AnyAsync(cancellationToken);
 

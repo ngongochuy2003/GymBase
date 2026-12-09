@@ -13,9 +13,8 @@ public interface ICuocGoiRepository : IBaseRepository<cuoc_goi>
 
     /// <summary>
     /// Tài khoản đang ở trong một cuộc gọi chưa kết thúc (đang nói hoặc đang được đổ chuông).
-    /// <paramref name="boQuaCuocTroChuyenId"/> khác null thì bỏ qua cuộc gọi của hội thoại đó.
     /// </summary>
-    Task<bool> DLDangBanAsync(Guid taiKhoanId, Guid? boQuaCuocTroChuyenId, CancellationToken cancellationToken);
+    Task<bool> DLExistsDangBanAsync(Guid taiKhoanId, CancellationToken cancellationToken);
 
     /// <summary>Số cuộc gọi tài khoản đã bắt đầu từ mốc <paramref name="tuNgay"/> trở đi (mọi kết quả).</summary>
     Task<int> DLCountBatDauTuAsync(Guid nguoiGoiId, DateTime tuNgay, CancellationToken cancellationToken);

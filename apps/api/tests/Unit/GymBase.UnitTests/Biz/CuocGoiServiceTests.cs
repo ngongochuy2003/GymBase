@@ -409,6 +409,21 @@ public sealed class CuocGoiServiceTests
     }
 
     [Fact]
+    public async Task BatDau_BenKiaDoChuongDaQuaHanMaWorkerChuaChay_DongThanhNhoRoiGoiMoi()
+    {
+        var f = new Fixture();
+        var (a, b, hoiThoai) = f.SeedChat();
+        var cu = await f.Goi(a, hoiThoai);
+        f.Time.Now = f.Time.Now.AddSeconds(31);
+
+        var moi = await f.Goi(b, hoiThoai);
+
+        Assert.NotEqual(cu.id, moi.id);
+        Assert.Equal(nameof(TrangThaiCuocGoi.do_chuong), moi.trang_thai);
+        Assert.Equal("Cuộc gọi nhỡ", Assert.Single(f.DongChat(hoiThoai)).noi_dung);
+    }
+
+    [Fact]
     public async Task XuLyQuaHan_CuocGoiDaDuocNghe_KhongBiDongLai()
     {
         var f = new Fixture();
