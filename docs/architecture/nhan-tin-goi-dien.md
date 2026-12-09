@@ -624,7 +624,7 @@ Rủi ro: chuông không ổn định theo hãng máy; thư viện màn gọi; T
 
 ## 2.17. App gọi 1-1 (#76)
 
-**Trạng thái:** đã viết và test phần logic (Jest, bản giả của API, hệ điều hành và LiveKit); **chưa chạy trên máy thật** nên chưa đạt tiêu chí "đủ tình huống mục 1.7 trên máy thật", "chuông khi tắt app" và "đổi Wi-Fi sang 4G". Mã nằm ở `apps/mobile/src/features/cuoc-goi`.
+**Trạng thái:** đã viết và test phần logic (Jest, bản giả của API, hệ điều hành và LiveKit); build được APK debug Android (`gradlew :app:assembleDebug`, arm64) nhưng **chưa chạy trên máy thật** nên chưa đạt tiêu chí "đủ tình huống mục 1.7 trên máy thật", "chuông khi tắt app" và "đổi Wi-Fi sang 4G". Mã nằm ở `apps/mobile/src/features/cuoc-goi`.
 
 ### Thư viện đã chọn và lý do
 
@@ -648,7 +648,7 @@ Rủi ro của lựa chọn: `expo-callkit-telecom` mới ra bản 1.0 (10/2026)
 
 ### Luồng
 
-- **Gọi đi:** xin quyền, `POST cuoc-goi`, vào phòng bằng token, báo hệ thống có cuộc gọi đi (giữ tiến trình sống), mở màn gọi. `CuocGoiThayDoi` `dang_goi` thì bắt đầu đếm giờ; `ket_thuc` thì hiện kết quả 2,5 giây ("Máy bận", "Không trả lời"...) rồi đóng. Người nhận bận: API trả cuộc đã kết thúc `ban`, không vào phòng. Không vào được phòng thì app hủy cuộc gọi.
+- **Gọi đi:** xin quyền, `POST cuoc-goi`, báo hệ thống có cuộc gọi đi (giữ tiến trình sống, trước khi mở micro, camera), vào phòng bằng token, mở màn gọi. `CuocGoiThayDoi` `dang_goi` thì bắt đầu đếm giờ; `ket_thuc` thì hiện kết quả 2,5 giây ("Máy bận", "Không trả lời"...) rồi đóng. Người nhận bận: API trả cuộc đã kết thúc `ban`, không vào phòng. Không vào được phòng thì app hủy cuộc gọi.
 - **Gọi đến:** hai đường tới cùng một chỗ. Khi tắt app hoặc nền, FCM data `incomingCall` được service native báo cho hệ điều hành, hiện màn gọi đến toàn màn hình; khi app đang mở, `CuocGoiDen` qua SignalR làm app hỏi `GET cuoc-goi/{id}` (chỉ hiện khi còn `do_chuong`) rồi nhờ hệ thống hiện cùng màn đó. Một cuộc gọi hiện một lần dù nhận cả hai đường (khử trùng theo `cuoc_goi_id`). Bấm **Nghe**: `POST nghe` kèm `ma_thiet_bi`, vào phòng, rồi báo hệ thống đã nối; lỗi (đã bị máy khác nghe, 409) thì hệ thống báo cuộc gọi không nối được. **Từ chối** và **kết thúc** trên màn hệ thống gọi `tu-choi` hoặc `ket-thuc`. Máy khác nghe, người gọi hủy, hết giờ: server gửi `callEnded` (native) và `CuocGoiThayDoi` (app đang mở) để tắt chuông.
 - Khi phiên hệ thống biến mất mà không ai bấm gì, và mỗi lần app quay lại foreground hoặc nối lại realtime, app hỏi lại `GET cuoc-goi/{id}` (sự kiện chỉ là cái chuông, có thể rớt).
 - **Phòng:** Opus (tiếng nói, DTX và RED bật), video bật simulcast (540p kèm 360p, 180p), adaptive stream, dynacast, mặc định 540p, camera trước. Mất kết nối ngoài ý muốn mà thư viện không nối lại được thì app kết thúc cuộc gọi (`ket_qua = loi`); nối lại trong thời gian ngắn do LiveKit lo, server chờ `MatKetNoiToiDaGiay`.

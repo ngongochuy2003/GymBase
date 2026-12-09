@@ -1,14 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import { useColorScheme } from 'nativewind';
 import { type Href, useRouter } from 'expo-router';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  useColorScheme,
-  View,
-} from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { FlatList } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -57,7 +51,7 @@ const TIN_THU_HOI = 'Tin nhắn đã được thu hồi';
 /** Dòng cuộc gọi (loại `cuoc_goi`): căn giữa, ghi lại kết quả như "Cuộc gọi video 5 phút" hoặc "Cuộc gọi nhỡ". */
 function DongCuocGoi({ tin }: { tin: TinNhan }) {
   const { icon, loi } = kieuDongCuocGoi(tin.noi_dung);
-  const mau = palette[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const mau = palette[useColorScheme().colorScheme === 'dark' ? 'dark' : 'light'];
   return (
     <View className="flex-row items-center gap-2 self-center rounded-full border border-border bg-card px-3.5 py-1.5">
       <Ionicons name={icon} size={14} color={loi ? mau.error : mau.muted} />

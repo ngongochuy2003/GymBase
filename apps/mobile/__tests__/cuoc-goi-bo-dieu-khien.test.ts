@@ -169,7 +169,7 @@ describe('bộ điều khiển cuộc gọi: gọi đi', () => {
     await bo.batDau({ cuocTroChuyenId: 'ct-1', tenDoiPhuong: 'Bình', loai: 'thoai' });
 
     expect(api.ketThuc).toHaveBeenCalledWith(ID);
-    expect(heThong.batDauDi).not.toHaveBeenCalled();
+    expect(heThong.ketThuc).toHaveBeenCalledWith(ID, 'toi');
     expect(bo.layTrangThai()).toMatchObject({ pha: 'khong', loi: 'khong_goi_duoc' });
   });
 

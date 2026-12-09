@@ -13,9 +13,10 @@ let daDangKyGlobals = false;
  */
 function dangKyGlobals(): void {
   if (daDangKyGlobals) return;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { registerGlobals } =
-    require('@livekit/react-native') as typeof import('@livekit/react-native');
+  const livekitRn: typeof import('@livekit/react-native') =
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('@livekit/react-native');
+  const { registerGlobals } = livekitRn;
   registerGlobals({ autoConfigureAudioSession: false });
   daDangKyGlobals = true;
 }

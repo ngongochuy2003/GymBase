@@ -226,16 +226,18 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
         return true;
       }
 
+      // Đăng ký cuộc gọi với hệ thống trước khi mở micro, camera: Core-Telecom cần cuộc gọi đang sống để giữ tiến trình và dịch vụ nền.
+      await heThong
+        .batDauDi({ maCuocGoi: cuoc.id, ten: yeuCau.tenDoiPhuong, coVideo })
+        .catch(() => undefined);
       try {
         await vaoPhong(cuoc, coVideo);
       } catch {
         await api.ketThuc(cuoc.id).catch(() => undefined);
+        await heThong.ketThuc(cuoc.id, 'toi').catch(() => undefined);
         veRanh('khong_goi_duoc');
         return true;
       }
-      await heThong
-        .batDauDi({ maCuocGoi: cuoc.id, ten: yeuCau.tenDoiPhuong, coVideo })
-        .catch(() => undefined);
       // Người nhận có thể đã nghe trong lúc ta vào phòng (sự kiện đến trước khi có `maCuocGoi`): hỏi lại một lần.
       if (cuoc.trang_thai === 'dang_goi') await chuyenSangDangNoi(cuoc.id);
       return true;

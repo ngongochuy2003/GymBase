@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
-import { Pressable, useColorScheme, View } from 'react-native';
+import { useColorScheme } from 'nativewind';
+import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/font-text';
 import { palette } from '@/shared/theme/palette';
@@ -24,7 +25,7 @@ function NutTron({
   dangBat?: boolean;
   nguyHiem?: boolean;
 }) {
-  const mau = palette[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const mau = palette[useColorScheme().colorScheme === 'dark' ? 'dark' : 'light'];
   return (
     <Pressable
       accessibilityRole="button"
