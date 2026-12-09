@@ -7,7 +7,7 @@ namespace GymBase.BLBiz.BLCuocGoi;
 /// <summary>Sự kiện webhook của LiveKit sau khi đã xác thực, chỉ giữ phần dùng đến. Id không phải Guid thì là null.</summary>
 public sealed record SuKienLiveKit(string Loai, Guid? PhongId, Guid? TaiKhoanId, DateTime? Luc);
 
-// TODO(CALL): chưa thử webhook với LiveKit thật (#64, #81): đối chiếu định dạng thân JSON, header Authorization và địa chỉ webhook khai ở LiveKit server.
+// TODO(CALL): định dạng thân JSON và header Authorization đã thử với LiveKit 1.13 thật trên máy dev (LiveKit/LiveKitWebhookTests); còn thử webhook qua mạng thật tới API trên VPS, khai webhook.urls ở LiveKit trên VPS (#81).
 /// <summary>
 /// Xác thực và đọc webhook của LiveKit. LiveKit ký thân request bằng JWT HS256 (cùng khóa API) đặt ở header
 /// <c>Authorization</c>, claim <c>sha256</c> là băm base64 của thân.

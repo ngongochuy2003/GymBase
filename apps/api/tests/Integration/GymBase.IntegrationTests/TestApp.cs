@@ -65,7 +65,8 @@ namespace GymBase.IntegrationTests
         /// Khác null: thay các repository trong bộ nhớ bằng repository EF thật trên MySQL (xem <c>MySqlFactAttribute</c>);
         /// phòng gọi, chuông và bộ phát realtime vẫn là bản giả.
         /// </param>
-        public static async Task<WebApplication> StartAsync(string? mySqlConnectionString = null)
+        /// <param name="cauHinhThem">Chạy sau cùng, để test thay hoặc chỉnh dịch vụ (ví dụ phòng gọi LiveKit thật).</param>
+        public static async Task<WebApplication> StartAsync(string? mySqlConnectionString = null, Action<IServiceCollection>? cauHinhThem = null)
         {
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
             builder.Logging.ClearProviders();
@@ -155,6 +156,7 @@ namespace GymBase.IntegrationTests
                 DungMySqlThat(builder.Services, mySqlConnectionString);
             }
 
+            cauHinhThem?.Invoke(builder.Services);
             var app = builder.Build();
             app.UseAppApi();
             app.MapAppRealtime();

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace GymBase.BLBiz.BLCuocGoi;
 
-// TODO(CALL): tạo phòng tường minh với max_participants và empty_timeout (CreateRoom), và đổi sang gói .NET của LiveKit nếu #64 chốt dùng.
+// TODO(CALL): tạo phòng tường minh với max_participants và empty_timeout (CreateRoom; thử với LiveKit thật cho thấy phòng tự tạo không giới hạn người, giới hạn nhóm hiện chỉ do API giữ), và đổi sang gói .NET của LiveKit nếu #64 chốt dùng.
 /// <summary>
 /// <see cref="IPhongGoi"/> bằng LiveKit (ADR-5). Token ký tại chỗ (<see cref="LiveKitToken"/>); LiveKit tự tạo phòng khi người
 /// đầu tiên vào, còn đóng phòng gọi API Twirp <c>DeleteRoom</c>.
