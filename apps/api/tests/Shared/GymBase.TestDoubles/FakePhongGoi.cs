@@ -23,12 +23,16 @@ public sealed class FakePhongGoi : IPhongGoi
     /// <summary>Bật lên thì mọi hàm hỏi LiveKit (danh sách phòng, người trong phòng) ném lỗi, như LiveKit đã chết.</summary>
     public bool LiveKitChet { get; set; }
 
+    /// <summary>Chạy mỗi khi cấp token (giả lập việc xảy ra giữa chừng lúc cấp phòng).</summary>
+    public Action? KhiCapToken { get; set; }
+
     public bool DoiChieuDuoc => true;
 
     public DateTimeOffset Gio { get; set; } = DateTimeOffset.UtcNow;
 
     public Task<ThongTinVaoPhong> TaoThongTinVaoAsync(Guid phongId, Guid taiKhoanId, TimeSpan hanSong, CancellationToken ct = default)
     {
+        KhiCapToken?.Invoke();
         var het = Gio.UtcDateTime + hanSong;
         _daCap.Enqueue(new TokenDaCap(phongId, taiKhoanId, hanSong));
         return Task.FromResult(new ThongTinVaoPhong("wss://fake.livekit.test", $"fake-token:{phongId}:{taiKhoanId}", het));

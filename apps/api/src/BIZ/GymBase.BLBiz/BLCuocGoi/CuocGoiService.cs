@@ -210,8 +210,14 @@ public sealed class CuocGoiService(
         }
         else if (moiDoChuong)
         {
-            // Sau khi người gọi đã có phòng: cuộc gọi lỗi ở bước cấp phòng thì không đổ chuông người nhận.
-            await PhatDoChuongAsync(userId, ketQua, cancellationToken);
+            // Sau khi người gọi đã có phòng: cuộc gọi lỗi ở bước cấp phòng thì không đổ chuông người nhận. Đọc lại trạng thái để
+            // không đổ chuông cuộc đã bị hủy hoặc từ chối trong lúc cấp phòng (tin tắt chuông đã đi trước). Dữ liệu đã COMMIT nên
+            // không để việc người gọi ngắt kết nối bỏ mất chuông.
+            var hienTai = await cuocGoiRepository.DLGetByIdAsync(ketQua.Id, CancellationToken.None);
+            if (hienTai is { trang_thai: TrangThaiCuocGoi.do_chuong })
+            {
+                await PhatDoChuongAsync(userId, hienTai, CancellationToken.None);
+            }
         }
 
         return ToDto(userId, ketQua, phong);

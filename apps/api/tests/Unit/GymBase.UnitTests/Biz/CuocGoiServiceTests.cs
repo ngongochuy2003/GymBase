@@ -661,6 +661,23 @@ public sealed class CuocGoiServiceTests
         await Assert.ThrowsAsync<ForbiddenException>(() => f.Service.BLXemAsync(goi.id, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task BatDau_BiHuyTrongLucCapPhong_KhongDoChuong()
+    {
+        var f = new Fixture();
+        var (a, _, hoiThoai) = f.SeedChat();
+        f.Phong.KhiCapToken = () =>
+        {
+            f.User.UserId = a;
+            var id = f.CuocGoiStore.All().Single().Id;
+            f.Service.BLKetThucAsync(id, CancellationToken.None).GetAwaiter().GetResult();
+        };
+
+        await f.Goi(a, hoiThoai);
+
+        Assert.Empty(f.Chuong.DaDoChuong);
+    }
+
     private static async Task<(CuocGoiDto? Dto, Exception? Loi)> Thu(Func<Task<CuocGoiDto>> viec)
     {
         try
