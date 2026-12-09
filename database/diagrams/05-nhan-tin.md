@@ -28,6 +28,7 @@ erDiagram
         datetime ngay_tham_gia
         datetime ngay_doc_den "mốc đã xem, dùng tính chưa đọc"
         datetime ngay_roi "dùng khi có chat nhóm"
+        bool tat_chuong "đã tắt chuông hội thoại: tin mới không tạo dòng push"
     }
     tin_nhan {
         guid Id PK

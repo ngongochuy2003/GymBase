@@ -24,8 +24,10 @@ public enum KetQuaDay
 public sealed record KetQuaPush(KetQuaDay Ket, string? MaTin = null, string? Loi = null);
 
 /// <summary>
-/// Tin push gửi tới một thiết bị. Cố ý chỉ có mã và tiêu đề ngắn, không có nội dung: dữ liệu sức khỏe nhạy cảm, tiêu đề hiện
-/// trên màn hình khóa và đi qua máy chủ Google, Apple. Chi tiết app tự lấy qua API hộp thư.
+/// Tin push gửi tới một thiết bị. Mặc định chỉ có mã và tiêu đề ngắn, không có nội dung: dữ liệu sức khỏe nhạy cảm, tiêu đề hiện
+/// trên màn hình khóa và đi qua máy chủ Google, Apple. Chi tiết app tự lấy qua API hộp thư. Ngoại lệ duy nhất là tin nhắn
+/// (ADR-6): <paramref name="NoiDung"/> là nội dung đã cắt ngắn, <paramref name="NhomGop"/> là khóa để các thông báo cùng hội thoại gộp
+/// thành một.
 /// </summary>
 public sealed record TinPush(
     string PushToken,
@@ -35,7 +37,9 @@ public sealed record TinPush(
     Guid? DoiTuongId,
     string TieuDe,
     UuTienPush UuTien,
-    TimeSpan Ttl);
+    TimeSpan Ttl,
+    string? NoiDung = null,
+    string? NhomGop = null);
 
 /// <summary>
 /// Cổng ra tới dịch vụ push (seam, quyết định 11 của ADR-2). Bản thật gọi FCM; bản log dùng khi dev chưa có Firebase; test dùng bản giả.

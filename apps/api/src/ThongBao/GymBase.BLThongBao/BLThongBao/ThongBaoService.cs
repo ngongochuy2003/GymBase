@@ -61,6 +61,9 @@ public sealed class ThongBaoService(
         return dong.Id;
     }
 
+    public Task<int> BLHuyChoGuiAsync(Guid taiKhoanId, string maChongTrung, CancellationToken ct = default) =>
+        thongBaos.DLHuyChoGuiAsync(taiKhoanId, maChongTrung, ct);
+
     /// <summary>
     /// Hộp thư của người dùng, mới nhất trước, chỉ gồm dòng đã tới giờ. Phân trang theo <paramref name="boQua"/>; app bỏ trùng theo Id
     /// nên dòng mới chen vào giữa các lần tải không gây hại.

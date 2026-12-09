@@ -48,6 +48,11 @@ public sealed class NhanTinService(
     private const int SoThayDoiMacDinh = 100;
     private const int SoThayDoiToiDa = 100;
 
+    private const int NoiDungPushToiDa = 200;
+    private const int TieuDePushToiDa = 160;
+    private const string NoiDungPushTinCho = "Đã gửi cho bạn một tin nhắn chờ.";
+    private const string NoiDungPushTepDinhKem = "Đã gửi một tệp đính kèm.";
+
     /// <summary>Nội dung hiện ở danh sách hội thoại khi tin cuối đã bị thu hồi (không lộ nội dung gốc).</summary>
     private const string NoiDungDaThuHoi = "Tin nhắn đã được thu hồi";
 
@@ -114,7 +119,8 @@ public sealed class NhanTinService(
                 chuaDocs.GetValueOrDefault(hoiThoai.Id),
                 biChans.Contains(doiPhuong.tai_khoan_id),
                 banBeIds.Contains(doiPhuong.tai_khoan_id),
-                doiPhuong.ngay_doc_den));
+                doiPhuong.ngay_doc_den,
+                thanhViens.GetValueOrDefault(hoiThoai.Id)?.Any(tv => tv.tai_khoan_id == userId && tv.tat_chuong) ?? false));
         }
 
         return ketQua;
@@ -327,6 +333,9 @@ public sealed class NhanTinService(
             }
         }
 
+        var hoSoGui = await hoSoRepository.DLFindByTaiKhoanIdAsync(userId, cancellationToken);
+        var tenGui = hoSoGui?.ten_hien_thi ?? "Một người dùng";
+
         tin_nhan tinMoi;
         try
         {
@@ -408,6 +417,9 @@ public sealed class NhanTinService(
                         ngay_gui = now,
                     };
                     await tinNhanRepository.DLInsertAsync(tin, ct);
+
+                    // Outbox: dòng push ghi cùng transaction với tin, nên không có tin mà mất push hay ngược lại.
+                    await TaoPushTinNhanAsync(tin, hoiThoai, doiPhuongId, tenGui, ct);
                     return tin;
                 },
                 cancellationToken);
@@ -424,7 +436,7 @@ public sealed class NhanTinService(
             return ToTinNhanDto(daCo, userId);
         }
 
-        // Phát ngay sau COMMIT, trước bước tạo thông báo (lỗi ở đó không được làm mất sự kiện); dữ liệu đã nằm trong DB nên lỗi phát chỉ ghi log (người nhận tải bù hoặc nhận push).
+        // Phát ngay sau COMMIT; dữ liệu đã nằm trong DB nên lỗi phát chỉ ghi log (người nhận tải bù hoặc nhận push).
         try
         {
             await realtimePublisher.PhatAsync(doiPhuongId, SuKienRealtime.TinNhanMoi, ToTinNhanDto(tinMoi, doiPhuongId), cancellationToken);
@@ -434,20 +446,69 @@ public sealed class NhanTinService(
             logger.LogWarning(ex, "Không phát được {SuKien} cho tài khoản {TaiKhoanId}.", SuKienRealtime.TinNhanMoi, doiPhuongId);
         }
 
-        var hoSoGui = await hoSoRepository.DLFindByTaiKhoanIdAsync(userId, cancellationToken);
-        var tenGui = hoSoGui?.ten_hien_thi ?? "Một người dùng";
+        return ToTinNhanDto(tinMoi, userId);
+    }
+
+    /// <summary>
+    /// Ghi dòng push cho người nhận (ADR-6): tên người gửi làm tiêu đề, nội dung cắt ngắn làm thân; tin chờ chưa được chấp nhận
+    /// thì không lộ nội dung; người nhận đã tắt chuông hội thoại thì không ghi dòng nào.
+    /// </summary>
+    private async Task TaoPushTinNhanAsync(
+        tin_nhan tin,
+        cuoc_tro_chuyen hoiThoai,
+        Guid nguoiNhanId,
+        string tenGui,
+        CancellationToken ct)
+    {
+        var nguoiNhan = await cuocTroChuyenRepository.DLFindThanhVienAsync(hoiThoai.Id, nguoiNhanId, ct);
+        if (nguoiNhan is { tat_chuong: true })
+        {
+            return;
+        }
+
+        var noiDung = hoiThoai.trang_thai_hoi_thoai == TrangThaiHoiThoai.da_chap_nhan
+            ? CatNoiDungPush(tin.noi_dung)
+            : NoiDungPushTinCho;
         await thongBaoTao.BLTaoAsync(
             new TaoThongBaoRequest(
-                doiPhuongId,
+                nguoiNhanId,
                 nameof(LoaiThongBao.tin_nhan),
-                "Tin nhắn mới",
-                $"{tenGui} đã gửi một tin nhắn cho bạn.",
+                tenGui.Length > TieuDePushToiDa ? tenGui[..TieuDePushToiDa] : tenGui,
+                noiDung,
                 "tin_nhan",
-                tinMoi.cuoc_tro_chuyen_id,
-                $"tin_nhan:{tinMoi.Id}"),
-            cancellationToken);
+                hoiThoai.Id,
+                MaChongTrungPush(tin.Id)),
+            ct);
+    }
 
-        return ToTinNhanDto(tinMoi, userId);
+    private static string MaChongTrungPush(Guid tinId) => $"tin_nhan:{tinId}";
+
+    private static string CatNoiDungPush(string? noiDung)
+    {
+        var nd = noiDung?.Trim();
+        if (string.IsNullOrEmpty(nd))
+        {
+            return NoiDungPushTepDinhKem;
+        }
+
+        if (nd.Length <= NoiDungPushToiDa)
+        {
+            return nd;
+        }
+
+        // Không cắt giữa cặp surrogate (emoji).
+        var cat = char.IsHighSurrogate(nd[NoiDungPushToiDa - 1]) ? NoiDungPushToiDa - 1 : NoiDungPushToiDa;
+        return nd[..cat] + "…";
+    }
+
+    /// <summary>Bật hoặc tắt chuông của hội thoại cho người dùng hiện tại; gọi lại với cùng giá trị là an toàn.</summary>
+    public async Task BLDatTatThongBaoAsync(Guid cuocTroChuyenId, bool tat, CancellationToken cancellationToken)
+    {
+        var userId = TaiKhoanIdHienTai();
+        if (!await cuocTroChuyenRepository.DLDatTatChuongAsync(cuocTroChuyenId, userId, tat, cancellationToken))
+        {
+            throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
+        }
     }
 
     public async Task<CuocTroChuyenDto> BLChapNhanHoiThoaiAsync(Guid cuocTroChuyenId, CancellationToken cancellationToken)
@@ -581,6 +642,14 @@ public sealed class NhanTinService(
                     hienTai.ngay_xoa = UtcNow;
                     hienTai.thu_tu_thay_doi = thuTuMoi;
                     await tinNhanRepository.DLUpdateAsync(hienTai, ct);
+
+                    // Hủy push chưa gửi cùng transaction; push worker đã giành hoặc đã gửi thì không gỡ được (ADR-6).
+                    var thanhViens = await cuocTroChuyenRepository.DLGetThanhVienAsync(hienTai.cuoc_tro_chuyen_id, ct);
+                    foreach (var tv in thanhViens.Where(tv => tv.tai_khoan_id != userId))
+                    {
+                        await thongBaoTao.BLHuyChoGuiAsync(tv.tai_khoan_id, MaChongTrungPush(tinNhanId), ct);
+                    }
+
                     return hienTai;
                 },
                 cancellationToken);
@@ -596,7 +665,6 @@ public sealed class NhanTinService(
             return ToTinNhanDto(daThuHoi, userId);
         }
 
-        // TODO(PUSH): hủy dòng push chưa gửi của tin vừa thu hồi; chưa có outbox push nên làm cùng ticket #71.
         await PhatChoThanhVienAsync(
             tin.cuoc_tro_chuyen_id,
             _ => true,
@@ -704,7 +772,8 @@ public sealed class NhanTinService(
             soChuaDoc,
             biChan,
             banBeIds.Contains(doiPhuong.tai_khoan_id),
-            doiPhuong.ngay_doc_den);
+            doiPhuong.ngay_doc_den,
+            toi?.tat_chuong ?? false);
     }
 
     private static CuocTroChuyenDto ToCuocTroChuyenDto(
@@ -716,7 +785,8 @@ public sealed class NhanTinService(
         int soChuaDoc,
         bool biChan,
         bool laBanBe,
-        DateTime? doiPhuongDocDen) =>
+        DateTime? doiPhuongDocDen,
+        bool tatThongBao) =>
         new(
             hoiThoai.Id,
             hoiThoai.trang_thai_hoi_thoai,
@@ -732,7 +802,8 @@ public sealed class NhanTinService(
             biChan,
             laBanBe,
             hoiThoai.thu_tu_cuoi,
-            doiPhuongDocDen);
+            doiPhuongDocDen,
+            tatThongBao);
 
     // TODO(FILE): khi TinNhanDto có trường file đính kèm, không trả file của tin đã thu hồi (ngay_xoa != null).
     private static TinNhanDto ToTinNhanDto(tin_nhan tin, Guid userId) =>

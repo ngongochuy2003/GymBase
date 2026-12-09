@@ -81,33 +81,78 @@ public sealed class FcmPushSender(
             message = new Dictionary<string, object>
             {
                 ["token"] = tin.PushToken,
-                ["notification"] = new Dictionary<string, string> { ["title"] = tin.TieuDe },
+                ["notification"] = ThongBaoHienThi(tin),
                 ["data"] = data,
                 ["android"] = new Dictionary<string, object>
                 {
                     ["priority"] = cao ? "HIGH" : "NORMAL",
                     ["ttl"] = $"{(long)tin.Ttl.TotalSeconds}s",
-                    ["notification"] = new Dictionary<string, string>
-                    {
-                        ["channel_id"] = tin.LoaiThongBao,
-                        ["visibility"] = "PUBLIC",
-                    },
+                    ["notification"] = AndroidHienThi(tin),
                 },
                 ["apns"] = new Dictionary<string, object>
                 {
-                    ["headers"] = new Dictionary<string, string>
-                    {
-                        ["apns-priority"] = cao ? "10" : "5",
-                        ["apns-push-type"] = "alert",
-                        ["apns-expiration"] = hetHan.ToString(),
-                    },
+                    ["headers"] = ApnsHeaders(tin, cao, hetHan),
                     ["payload"] = new Dictionary<string, object>
                     {
-                        ["aps"] = new Dictionary<string, object> { ["sound"] = "default" },
+                        ["aps"] = Aps(tin),
                     },
                 },
             },
         };
+    }
+
+    private static Dictionary<string, string> ThongBaoHienThi(TinPush tin)
+    {
+        var d = new Dictionary<string, string> { ["title"] = tin.TieuDe };
+        if (tin.NoiDung != null)
+        {
+            d["body"] = tin.NoiDung;
+        }
+
+        return d;
+    }
+
+    private static Dictionary<string, string> AndroidHienThi(TinPush tin)
+    {
+        var d = new Dictionary<string, string>
+        {
+            ["channel_id"] = tin.LoaiThongBao,
+            ["visibility"] = "PUBLIC",
+        };
+        if (tin.NhomGop != null)
+        {
+            // Cùng tag thì thông báo mới thay thông báo cũ của hội thoại đó.
+            d["tag"] = tin.NhomGop;
+        }
+
+        return d;
+    }
+
+    private static Dictionary<string, string> ApnsHeaders(TinPush tin, bool cao, long hetHan)
+    {
+        var d = new Dictionary<string, string>
+        {
+            ["apns-priority"] = cao ? "10" : "5",
+            ["apns-push-type"] = "alert",
+            ["apns-expiration"] = hetHan.ToString(),
+        };
+        if (tin.NhomGop != null)
+        {
+            d["apns-collapse-id"] = tin.NhomGop;
+        }
+
+        return d;
+    }
+
+    private static Dictionary<string, object> Aps(TinPush tin)
+    {
+        var d = new Dictionary<string, object> { ["sound"] = "default" };
+        if (tin.NhomGop != null)
+        {
+            d["thread-id"] = tin.NhomGop;
+        }
+
+        return d;
     }
 
     private static KetQuaPush DocThanhCong(string body)

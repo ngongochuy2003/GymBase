@@ -15,7 +15,7 @@ public sealed class ThongBaoServiceTests
 
     private ThongBaoService Service() => new(_kit.ThongBaos, _kit.CaiDats, _kit.Time);
 
-    private static TaoThongBaoRequest Req(Guid tk, string loai = "tin_nhan", string ma = "tin_nhan:1", DateTime? duKien = null) =>
+    private static TaoThongBaoRequest Req(Guid tk, string loai = "danh_gia", string ma = "tin_nhan:1", DateTime? duKien = null) =>
         new(tk, loai, "Bạn có tin nhắn mới", "chi tiết", "tin_nhan", Guid.NewGuid(), ma, duKien);
 
     private async Task<thong_bao> LayAsync(Guid id) => (await _kit.ThongBaos.DLGetByIdAsync(id, default))!;
@@ -45,7 +45,7 @@ public sealed class ThongBaoServiceTests
     [Fact]
     public async Task Create_WithADisabledChannel_StillWritesTheRow_ButWithoutABell()
     {
-        await _kit.CaiDats.DLInsertAsync(new cai_dat_thong_bao { tai_khoan_id = _tk, loai_thong_bao = LoaiThongBao.tin_nhan, bat = false, ngay_tao = Now }, default);
+        await _kit.CaiDats.DLInsertAsync(new cai_dat_thong_bao { tai_khoan_id = _tk, loai_thong_bao = LoaiThongBao.danh_gia, bat = false, ngay_tao = Now }, default);
 
         var id = await Service().BLTaoAsync(Req(_tk));
 
@@ -96,6 +96,36 @@ public sealed class ThongBaoServiceTests
 
         Assert.Equal([moi, cu], hopThu.Data.Select(t => t.Id));
         Assert.False(hopThu.ConNua);
+    }
+
+    [Fact]
+    public async Task Inbox_ExcludesChatMessages_FromListUnreadCountAndMarkAll()
+    {
+        await _kit.ThemThongBaoAsync(_tk, LoaiThongBao.tin_nhan);
+        var khac = await _kit.ThemThongBaoAsync(_tk, LoaiThongBao.danh_gia);
+
+        var hopThu = await Service().BLLayHopThuAsync(_tk, false, 0, 20);
+
+        Assert.Equal([khac.Id], hopThu.Data.Select(t => t.Id));
+        Assert.Equal(1, await Service().BLDemChuaDocAsync(_tk));
+        Assert.Equal(1, await Service().BLDanhDauTatCaDaDocAsync(_tk));
+    }
+
+    [Fact]
+    public async Task CancelPending_CancelsOnlyRowsStillWaiting()
+    {
+        var id = await Service().BLTaoAsync(Req(_tk, ma: "tin_nhan:a"));
+        var daGui = await Service().BLTaoAsync(Req(_tk, ma: "tin_nhan:b"));
+        var dong = await LayAsync(daGui);
+        dong.trang_thai_gui = TrangThaiGui.da_gui;
+        await _kit.ThongBaos.DLUpdateAsync(dong, default);
+
+        Assert.Equal(1, await Service().BLHuyChoGuiAsync(_tk, "tin_nhan:a"));
+        Assert.Equal(0, await Service().BLHuyChoGuiAsync(_tk, "tin_nhan:b"));
+        Assert.Equal(0, await Service().BLHuyChoGuiAsync(_tk, "tin_nhan:a"));
+
+        Assert.Equal(TrangThaiGui.huy, (await LayAsync(id)).trang_thai_gui);
+        Assert.Equal(TrangThaiGui.da_gui, (await LayAsync(daGui)).trang_thai_gui);
     }
 
     [Fact]
@@ -170,7 +200,7 @@ public sealed class ThongBaoServiceTests
 
         var item = (await Service().BLLayHopThuAsync(_tk, false, 0, 20)).Data.Single();
 
-        Assert.Equal("tin_nhan", item.LoaiThongBao);
+        Assert.Equal("danh_gia", item.LoaiThongBao);
         Assert.Equal("chi tiết", item.NoiDung);
         Assert.False(item.DaDoc);
         Assert.Null(typeof(ThongBaoDto).GetProperty("SoLanThu"));

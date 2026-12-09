@@ -82,6 +82,23 @@ public sealed class FcmPushSenderTests
     }
 
     [Fact]
+    public async Task ChatPush_CarriesBody_AndCollapsesByConversation()
+    {
+        var (sender, handler) = Tao(_ => Task.FromResult(Json(HttpStatusCode.OK, """{"name":"projects/p/messages/1"}""")));
+        var tin = Tin() with { NoiDung = "Xin chào", NhomGop = "tin_nhan:abc" };
+
+        await sender.GuiAsync(tin);
+
+        var message = Message(handler);
+        var notification = message.GetProperty("notification");
+        Assert.Equal("Xin chào", notification.GetProperty("body").GetString());
+        Assert.Equal("tin_nhan:abc", message.GetProperty("android").GetProperty("notification").GetProperty("tag").GetString());
+        var apns = message.GetProperty("apns");
+        Assert.Equal("tin_nhan:abc", apns.GetProperty("headers").GetProperty("apns-collapse-id").GetString());
+        Assert.Equal("tin_nhan:abc", apns.GetProperty("payload").GetProperty("aps").GetProperty("thread-id").GetString());
+    }
+
+    [Fact]
     public async Task Payload_IsNeutral_TitleOnly_AndDataValuesAreStrings()
     {
         var (sender, handler) = Tao(_ => Task.FromResult(Json(HttpStatusCode.OK, """{"name":"n"}""")));

@@ -33,7 +33,14 @@ public sealed class NhanTinServiceTests
     private sealed class FakeThongBaoTao : IThongBaoTao
     {
         public List<TaoThongBaoRequest> Requests { get; } = [];
+        public List<(Guid TaiKhoanId, string Ma)> DaHuy { get; } = [];
         public bool NemLoi { get; set; }
+
+        public Task<int> BLHuyChoGuiAsync(Guid taiKhoanId, string maChongTrung, CancellationToken ct = default)
+        {
+            DaHuy.Add((taiKhoanId, maChongTrung));
+            return Task.FromResult(1);
+        }
 
         public Task<Guid> BLTaoAsync(TaoThongBaoRequest request, CancellationToken ct = default)
         {
@@ -690,17 +697,133 @@ public sealed class NhanTinServiceTests
     }
 
     [Fact]
-    public async Task GuiTin_TaoThongBaoNemLoi_SuKienVanDuocPhat()
+    public async Task GuiTin_GhiDongPushLoi_HoanTacTin_VaKhongPhat()
     {
-        var (f, _, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        var (f, _, _, hoiThoaiId) = await TaoHoiThoaiBanBeAsync(giaLapGiaoDichThat: true);
         f.Realtime.Xoa();
         f.ThongBao.NemLoi = true;
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => GuiAsync(f, hoiThoaiId, "Tin 2"));
 
-        var p = Assert.Single(f.Realtime.DaPhat);
-        Assert.Equal(b, p.TaiKhoanId);
-        Assert.Equal(SuKienRealtime.TinNhanMoi, p.SuKien);
+        Assert.Single(f.TinNhanStore.All());
+        Assert.Empty(f.Realtime.DaPhat);
+    }
+
+    [Fact]
+    public async Task GuiTin_GhiDongPushTenVaNoiDungChoNguoiNhan()
+    {
+        var (f, _, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        f.ThongBao.Requests.Clear();
+
+        var tin = await GuiAsync(f, hoiThoaiId, "  Hôm nay tập chân  ");
+
+        var r = Assert.Single(f.ThongBao.Requests);
+        Assert.Equal(b, r.TaiKhoanId);
+        Assert.Equal("tin_nhan", r.LoaiThongBao);
+        Assert.Equal("Nguyen A", r.TieuDe);
+        Assert.Equal("Hôm nay tập chân", r.NoiDung);
+        Assert.Equal(hoiThoaiId, r.DoiTuongId);
+        Assert.Equal($"tin_nhan:{tin.id}", r.MaChongTrung);
+    }
+
+    [Fact]
+    public async Task GuiTin_NoiDungDai_CatKhoang200KyTu()
+    {
+        var (f, _, _, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        f.ThongBao.Requests.Clear();
+
+        await GuiAsync(f, hoiThoaiId, new string('a', 500));
+
+        var noiDung = Assert.Single(f.ThongBao.Requests).NoiDung!;
+        Assert.Equal(new string('a', 200) + "…", noiDung);
+    }
+
+    [Fact]
+    public async Task GuiTin_ChiCoTep_PushNoiTepDinhKem()
+    {
+        var (f, _, _, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        f.ThongBao.Requests.Clear();
+
+        await f.Service.BLGuiTinNhanAsync(
+            new GuiTinNhanDto(hoiThoaiId, null, Guid.CreateVersion7(), null, Guid.CreateVersion7()), CancellationToken.None);
+
+        Assert.Equal("Đã gửi một tệp đính kèm.", Assert.Single(f.ThongBao.Requests).NoiDung);
+    }
+
+    [Fact]
+    public async Task GuiTin_TinChoTuNguoiLa_PushKhongLoNoiDung()
+    {
+        var f = new Fixture();
+        var (a, b) = f.SeedHaiNguoi();
+        f.CurrentUser.UserId = a;
+
+        await GuiTinChoAsync(f, b, "Bí mật sức khỏe của tôi");
+
+        var r = Assert.Single(f.ThongBao.Requests);
+        Assert.Equal(b, r.TaiKhoanId);
+        Assert.Equal("Nguyen A", r.TieuDe);
+        Assert.DoesNotContain("Bí mật", r.NoiDung);
+    }
+
+    [Fact]
+    public async Task GuiTin_NguoiNhanTatChuong_KhongGhiDongPush_BatLaiThiCo()
+    {
+        var (f, a, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        f.ThongBao.Requests.Clear();
+        f.CurrentUser.UserId = b;
+        await f.Service.BLDatTatThongBaoAsync(hoiThoaiId, true, CancellationToken.None);
+        f.CurrentUser.UserId = a;
+
+        await GuiAsync(f, hoiThoaiId, "Tin khi tắt chuông");
+        Assert.Empty(f.ThongBao.Requests);
+
+        f.CurrentUser.UserId = b;
+        Assert.True((await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None)).tat_thong_bao);
+        await f.Service.BLDatTatThongBaoAsync(hoiThoaiId, false, CancellationToken.None);
+        Assert.False((await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None)).tat_thong_bao);
+        f.CurrentUser.UserId = a;
+        await GuiAsync(f, hoiThoaiId, "Tin khi bật lại");
+        Assert.Single(f.ThongBao.Requests);
+    }
+
+    [Fact]
+    public async Task TatChuong_ChiMotBenKhongAnhHuongBenKia()
+    {
+        var (f, a, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        f.CurrentUser.UserId = a;
+        await f.Service.BLDatTatThongBaoAsync(hoiThoaiId, true, CancellationToken.None);
+        f.ThongBao.Requests.Clear();
+
+        f.CurrentUser.UserId = b;
+        await GuiAsync(f, hoiThoaiId, "B gửi cho A");
+        Assert.Empty(f.ThongBao.Requests);
+
+        f.CurrentUser.UserId = a;
+        await GuiAsync(f, hoiThoaiId, "A gửi cho B");
+        Assert.Equal(b, Assert.Single(f.ThongBao.Requests).TaiKhoanId);
+    }
+
+    [Fact]
+    public async Task TatChuong_NguoiNgoai_BiTuChoi()
+    {
+        var (f, _, _, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        f.CurrentUser.UserId = f.SeedHoSo("Nguoi la");
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            f.Service.BLDatTatThongBaoAsync(hoiThoaiId, true, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ThuHoi_HuyDongPushChuaGuiCuaNguoiNhan()
+    {
+        var (f, _, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        var tin = await GuiAsync(f, hoiThoaiId, "Tin 2");
+
+        await f.Service.BLThuHoiTinNhanAsync(tin.id, CancellationToken.None);
+
+        var huy = Assert.Single(f.ThongBao.DaHuy);
+        Assert.Equal(b, huy.TaiKhoanId);
+        Assert.Equal($"tin_nhan:{tin.id}", huy.Ma);
     }
 
     [Fact]

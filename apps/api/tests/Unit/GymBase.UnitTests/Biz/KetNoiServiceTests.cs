@@ -20,6 +20,9 @@ public sealed class KetNoiServiceTests
             Requests.Add(request);
             return Task.FromResult(Guid.CreateVersion7());
         }
+
+        public Task<int> BLHuyChoGuiAsync(Guid taiKhoanId, string maChongTrung, CancellationToken ct = default) =>
+            Task.FromResult(0);
     }
 
     private sealed class TestCurrentUser : ICurrentUser

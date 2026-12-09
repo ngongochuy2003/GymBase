@@ -407,7 +407,7 @@ App gọi khi mở hội thoại, kết nối lại, quay lại foreground, th�
 | `POST tin-nhan/gui` | Gửi | sửa (gắn file) |
 | `POST tin-nhan/{id}/thu-hoi` | Thu hồi | đã làm |
 | `POST tin-nhan/hoi-thoai/{id}/da-doc` | Đã xem | sửa |
-| `POST tin-nhan/hoi-thoai/{id}/tat-thong-bao`, `bat-thong-bao` | Chuông | mới |
+| `POST tin-nhan/hoi-thoai/{id}/tat-thong-bao`, `bat-thong-bao` | Chuông (lưu ở `thanh_vien_cuoc_tro_chuyen.tat_chuong`, trả `tat_thong_bao` trong hội thoại) | đã làm |
 | `POST cuoc-goi` | Bắt đầu (hoặc vào cuộc nhóm đang có) | mới |
 | `POST cuoc-goi/{id}/nghe`, `tu-choi`, `tham-gia`, `ket-thuc` | Điều khiển | mới |
 | `GET cuoc-goi/{id}` | Trạng thái, dùng khi mở từ push | mới |

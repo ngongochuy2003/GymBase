@@ -1522,6 +1522,9 @@ namespace GymBase.Persistence.Migrations
                     b.Property<DateTime>("ngay_tham_gia")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<bool>("tat_chuong")
+                        .HasColumnType("tinyint(1)");
+
                     b.HasKey("cuoc_tro_chuyen_id", "tai_khoan_id");
 
                     b.HasIndex("tai_khoan_id", "ngay_tham_gia")

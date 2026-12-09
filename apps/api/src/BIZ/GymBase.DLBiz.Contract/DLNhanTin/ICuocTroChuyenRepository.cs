@@ -42,6 +42,13 @@ public interface ICuocTroChuyenRepository : IBaseRepository<cuoc_tro_chuyen>
     /// </summary>
     Task<long> DLCapSoThuTuAsync(Guid cuocTroChuyenId, int soLuong, CancellationToken cancellationToken);
 
+    /// <summary>Bật hoặc tắt chuông của một thành viên còn trong hội thoại. Trả false khi người đó không phải thành viên.</summary>
+    Task<bool> DLDatTatChuongAsync(
+        Guid cuocTroChuyenId,
+        Guid taiKhoanId,
+        bool tatChuong,
+        CancellationToken cancellationToken);
+
     /// <summary>Đặt mốc đã xem; chỉ tiến lên (mốc cũ lớn hơn hoặc bằng thì giữ nguyên). Trả true khi mốc thật sự tăng.</summary>
     Task<bool> DLCapNhatNgayDocDenAsync(
         Guid cuocTroChuyenId,

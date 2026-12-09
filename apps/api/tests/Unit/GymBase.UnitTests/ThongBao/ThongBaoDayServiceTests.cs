@@ -30,7 +30,25 @@ public sealed class ThongBaoDayServiceTests
     }
 
     [Fact]
-    public async Task Payload_IsNeutral_AndCarriesOnlyIdsAndTitle()
+    public async Task Payload_OfNonChatTypes_IsNeutral_AndCarriesOnlyIdsAndTitle()
+    {
+        await _kit.ThemThietBiAsync(_tk, "token-a");
+        var tb = await _kit.ThemThongBaoAsync(_tk, LoaiThongBao.danh_gia);
+
+        await _kit.DayService().BLDayThongBaoChoGuiAsync();
+
+        var tin = Assert.Single(_kit.Sender.DaGui);
+        Assert.Equal(tb.Id, tin.ThongBaoId);
+        Assert.Equal("danh_gia", tin.LoaiThongBao);
+        Assert.Equal("tin_nhan", tin.LoaiDoiTuong);
+        Assert.Equal(tb.doi_tuong_id, tin.DoiTuongId);
+        Assert.Equal(tb.tieu_de, tin.TieuDe);
+        Assert.Null(tin.NoiDung);
+        Assert.Null(tin.NhomGop);
+    }
+
+    [Fact]
+    public async Task ChatPayload_CarriesTheBody_AndGroupsByConversation()
     {
         await _kit.ThemThietBiAsync(_tk, "token-a");
         var tb = await _kit.ThemThongBaoAsync(_tk);
@@ -38,12 +56,8 @@ public sealed class ThongBaoDayServiceTests
         await _kit.DayService().BLDayThongBaoChoGuiAsync();
 
         var tin = Assert.Single(_kit.Sender.DaGui);
-        Assert.Equal(tb.Id, tin.ThongBaoId);
-        Assert.Equal("tin_nhan", tin.LoaiThongBao);
-        Assert.Equal("tin_nhan", tin.LoaiDoiTuong);
-        Assert.Equal(tb.doi_tuong_id, tin.DoiTuongId);
-        Assert.Equal(tb.tieu_de, tin.TieuDe);
-        Assert.Null(typeof(TinPush).GetProperty("NoiDung"));
+        Assert.Equal(tb.noi_dung, tin.NoiDung);
+        Assert.Equal($"tin_nhan:{tb.doi_tuong_id}", tin.NhomGop);
     }
 
     [Theory]
@@ -267,7 +281,7 @@ public sealed class ThongBaoDayServiceTests
     [Fact]
     public async Task AccountWithoutDevices_CancelsTheRow_ButKeepsItInTheInbox()
     {
-        var tb = await _kit.ThemThongBaoAsync(_tk);
+        var tb = await _kit.ThemThongBaoAsync(_tk, LoaiThongBao.danh_gia);
 
         await _kit.DayService().BLDayThongBaoChoGuiAsync();
 

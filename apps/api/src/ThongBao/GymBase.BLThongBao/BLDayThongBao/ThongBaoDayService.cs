@@ -151,6 +151,7 @@ public sealed class ThongBaoDayService(
     /// <summary>Lỗi bất ngờ của sender (mạng đứt, timeout) được coi là lỗi tạm để dòng không mất.</summary>
     private async Task<KetQuaDay> GuiMotThietBiAsync(thong_bao dong, thiet_bi thietBi, CancellationToken ct)
     {
+        var laTinNhan = dong.loai_thong_bao == LoaiThongBao.tin_nhan;
         var tin = new TinPush(
             thietBi.push_token!,
             dong.Id,
@@ -159,7 +160,9 @@ public sealed class ThongBaoDayService(
             dong.doi_tuong_id,
             dong.tieu_de,
             ThongBaoPolicy.UuTien(dong.loai_thong_bao),
-            ThongBaoPolicy.Ttl(dong.loai_thong_bao));
+            ThongBaoPolicy.Ttl(dong.loai_thong_bao),
+            laTinNhan ? dong.noi_dung : null,
+            laTinNhan ? $"tin_nhan:{dong.doi_tuong_id}" : null);
 
         try
         {

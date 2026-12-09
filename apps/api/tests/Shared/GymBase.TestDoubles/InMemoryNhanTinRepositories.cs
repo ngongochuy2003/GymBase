@@ -24,6 +24,17 @@ public sealed class InMemoryThanhVienHoiThoaiStore
     public thanh_vien_cuoc_tro_chuyen? Find(Guid cuocTroChuyenId, Guid taiKhoanId) =>
         _rows.TryGetValue((cuocTroChuyenId, taiKhoanId), out var tv) && tv.ngay_roi == null ? tv : null;
 
+    public bool DatTatChuong(Guid cuocTroChuyenId, Guid taiKhoanId, bool tatChuong)
+    {
+        if (Find(cuocTroChuyenId, taiKhoanId) is not { } tv)
+        {
+            return false;
+        }
+
+        tv.tat_chuong = tatChuong;
+        return true;
+    }
+
     public bool UpdateNgayDocDen(Guid cuocTroChuyenId, Guid taiKhoanId, DateTime ngayDocDen)
     {
         if (_rows.TryGetValue((cuocTroChuyenId, taiKhoanId), out var tv)
@@ -128,6 +139,13 @@ public sealed class InMemoryCuocTroChuyenRepository(
         Store.TryReplace(hoiThoai);
         return Task.FromResult(hoiThoai.thu_tu_cuoi);
     }
+
+    public Task<bool> DLDatTatChuongAsync(
+        Guid cuocTroChuyenId,
+        Guid taiKhoanId,
+        bool tatChuong,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(thanhVienStore.DatTatChuong(cuocTroChuyenId, taiKhoanId, tatChuong));
 
     public Task<bool> DLCapNhatNgayDocDenAsync(
         Guid cuocTroChuyenId,

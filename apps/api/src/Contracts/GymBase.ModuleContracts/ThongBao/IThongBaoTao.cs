@@ -12,12 +12,18 @@ public interface IThongBaoTao
     /// </summary>
     /// <exception cref="GymBase.Base.Exceptions.ValidationFailedException">Loại thông báo không hợp lệ, hoặc thiếu tiêu đề hay mã chống trùng.</exception>
     Task<Guid> BLTaoAsync(TaoThongBaoRequest request, CancellationToken ct = default);
+
+    /// <summary>
+    /// Hủy dòng push chưa gửi có mã chống trùng này của tài khoản (ví dụ thu hồi tin nhắn). Dòng worker đã giành hoặc đã gửi
+    /// thì giữ nguyên, push đã tới máy không gỡ được. Trả số dòng đã hủy; gọi lại là an toàn.
+    /// </summary>
+    Task<int> BLHuyChoGuiAsync(Guid taiKhoanId, string maChongTrung, CancellationToken ct = default);
 }
 
 /// <param name="TaiKhoanId">Người nhận.</param>
 /// <param name="LoaiThongBao">Tên <c>LoaiThongBao</c> (snake_case), xem enum đó.</param>
 /// <param name="TieuDe">Tiêu đề ngắn, hiện cả trên màn hình khóa nên giữ trung tính (không ghi dữ liệu sức khỏe).</param>
-/// <param name="NoiDung">Chi tiết cho hộp thư trong app; không đi qua push.</param>
+/// <param name="NoiDung">Chi tiết cho hộp thư trong app; không đi qua push, trừ loại <c>tin_nhan</c> (ADR-6): nội dung đã cắt ngắn, hiện trên thông báo.</param>
 /// <param name="LoaiDoiTuong">Nguồn phát sinh, ví dụ <c>tin_nhan</c>; cùng <paramref name="DoiTuongId"/> để app mở đúng màn hình.</param>
 /// <param name="MaChongTrung">Khóa chống lập, unique cùng tài khoản. Ví dụ <c>tin_nhan:{id}</c>.</param>
 /// <param name="ThoiDiemDuKien">Lúc cần gửi (UTC); null là ngay bây giờ.</param>

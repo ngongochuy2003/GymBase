@@ -16,4 +16,7 @@ public sealed class thanh_vien_cuoc_tro_chuyen
 
     /// <summary>Dùng khi có chat nhóm.</summary>
     public DateTime? ngay_roi { get; set; }
+
+    /// <summary>Thành viên đã tắt chuông hội thoại này: tin mới không tạo dòng push cho họ.</summary>
+    public bool tat_chuong { get; set; }
 }
