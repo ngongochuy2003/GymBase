@@ -821,6 +821,11 @@ public sealed class NhanTinService(
             throw new ForbiddenException("Chỉ thu hồi được tin nhắn của chính mình.");
         }
 
+        if (tin.loai_tin_nhan == LoaiTinNhan.cuoc_goi)
+        {
+            throw new BusinessRuleException("Không thu hồi được dòng cuộc gọi.", BizErrorCodes.MessageRequestInvalidState);
+        }
+
         if (tin.ngay_xoa is not null)
         {
             return ToTinNhanDto(tin, userId);
@@ -1058,7 +1063,7 @@ public sealed class NhanTinService(
             loTrinh is not { trang_thai: TrangThaiLoTrinh.dang_hoat_dong });
 
     // TODO(FILE): khi TinNhanDto có trường file đính kèm, không trả file của tin đã thu hồi (ngay_xoa != null).
-    private static TinNhanDto ToTinNhanDto(tin_nhan tin, Guid userId) =>
+    internal static TinNhanDto ToTinNhanDto(tin_nhan tin, Guid userId) =>
         new(
             tin.Id,
             tin.cuoc_tro_chuyen_id,
@@ -1069,5 +1074,6 @@ public sealed class NhanTinService(
             tin.nguoi_gui_id == userId,
             tin.thu_tu,
             tin.thu_tu_thay_doi,
-            tin.ngay_xoa is not null);
+            tin.ngay_xoa is not null,
+            tin.cuoc_goi_id);
 }
