@@ -147,6 +147,19 @@ public sealed class NhanTinServiceTests
             return id;
         }
 
+        /// <summary>Dựng hai người dùng A và B, tùy chọn đã là bạn bè.</summary>
+        public (Guid A, Guid B) SeedHaiNguoi(bool banBe = false)
+        {
+            var a = SeedHoSo("Nguyen A");
+            var b = SeedHoSo("Tran B");
+            if (banBe)
+            {
+                SeedBanBe(a, b);
+            }
+
+            return (a, b);
+        }
+
         public void SeedBanBe(Guid a, Guid b)
         {
             KetBanStore.TryAdd(new ket_ban
@@ -165,8 +178,7 @@ public sealed class NhanTinServiceTests
     public async Task NguoiChuaKetBan_ChiDuocGuiMotTinVanBanVaoTinNhanCho()
     {
         var f = new Fixture();
-        var a = f.SeedHoSo("Nguyen A");
-        var b = f.SeedHoSo("Tran B");
+        var (a, b) = f.SeedHaiNguoi();
         f.CurrentUser.UserId = a;
 
         var tin1 = await f.Service.BLGuiTinNhanAsync(
@@ -186,8 +198,7 @@ public sealed class NhanTinServiceTests
     public async Task NguoiChuaKetBan_KhongDuocGuiTepKhiDangCho()
     {
         var f = new Fixture();
-        var a = f.SeedHoSo("Nguyen A");
-        var b = f.SeedHoSo("Tran B");
+        var (a, b) = f.SeedHaiNguoi();
         f.CurrentUser.UserId = a;
 
         await Assert.ThrowsAsync<BusinessRuleException>(() =>
@@ -200,8 +211,7 @@ public sealed class NhanTinServiceTests
     public async Task ChapNhanTinNhanCho_ChoPhepNhanTinTrucTiep()
     {
         var f = new Fixture();
-        var a = f.SeedHoSo("Nguyen A");
-        var b = f.SeedHoSo("Tran B");
+        var (a, b) = f.SeedHaiNguoi();
 
         f.CurrentUser.UserId = a;
         var tin1 = await f.Service.BLGuiTinNhanAsync(
@@ -223,8 +233,7 @@ public sealed class NhanTinServiceTests
     public async Task TuChoi_NguoiGuiKhongNhanThemDuocTruKhiKetBan()
     {
         var f = new Fixture();
-        var a = f.SeedHoSo("Nguyen A");
-        var b = f.SeedHoSo("Tran B");
+        var (a, b) = f.SeedHaiNguoi();
         f.CurrentUser.UserId = a;
         var tin1 = await f.Service.BLGuiTinNhanAsync(
             new GuiTinNhanDto(null, b, Guid.CreateVersion7(), "Xin chào"), CancellationToken.None);
@@ -248,9 +257,7 @@ public sealed class NhanTinServiceTests
     public async Task Chan_CaHaiKhongNhanDuocNhungTinCuVanCon()
     {
         var f = new Fixture();
-        var a = f.SeedHoSo("Nguyen A");
-        var b = f.SeedHoSo("Tran B");
-        f.SeedBanBe(a, b);
+        var (a, b) = f.SeedHaiNguoi(banBe: true);
         f.CurrentUser.UserId = a;
         var tin1 = await f.Service.BLGuiTinNhanAsync(
             new GuiTinNhanDto(null, b, Guid.CreateVersion7(), "Tin cũ"), CancellationToken.None);
@@ -272,27 +279,62 @@ public sealed class NhanTinServiceTests
     public async Task HuyKetBanSauKhiChapNhan_VanNhanDuoc()
     {
         var f = new Fixture();
-        var a = f.SeedHoSo("Nguyen A");
-        var b = f.SeedHoSo("Tran B");
+        var (a, b) = f.SeedHaiNguoi(banBe: true);
         f.CurrentUser.UserId = a;
         var tin1 = await f.Service.BLGuiTinNhanAsync(
             new GuiTinNhanDto(null, b, Guid.CreateVersion7(), "Xin chào"), CancellationToken.None);
-        f.CurrentUser.UserId = b;
-        await f.Service.BLChapNhanHoiThoaiAsync(tin1.cuoc_tro_chuyen_id, CancellationToken.None);
+        Assert.Equal(
+            TrangThaiHoiThoai.da_chap_nhan,
+            (await f.Service.BLXemHoiThoaiAsync(tin1.cuoc_tro_chuyen_id, CancellationToken.None)).trang_thai_hoi_thoai);
 
-        // Hai người không còn là bạn (không có dòng ket_ban nào đang hiệu lực).
+        // Hủy kết bạn thật: xóa mọi dòng ket_ban giữa hai người, rồi gửi tiếp vào hội thoại đã chấp nhận.
+        foreach (var kb in f.KetBanStore.All())
+        {
+            f.KetBanStore.TryRemove(kb.Id);
+        }
+
+        Assert.Empty(f.KetBanStore.All());
+        f.CurrentUser.UserId = a;
         var tin2 = await f.Service.BLGuiTinNhanAsync(
             new GuiTinNhanDto(tin1.cuoc_tro_chuyen_id, null, Guid.CreateVersion7(), "Vẫn nhắn được"), CancellationToken.None);
         Assert.Equal(2, tin2.thu_tu);
     }
 
     [Fact]
+    public async Task TinNhanCho_DongThoiMaKhacNhau_ChiMotTinQua()
+    {
+        var f = new Fixture(giaLapGiaoDichThat: true);
+        var (a, b) = f.SeedHaiNguoi();
+        f.CurrentUser.UserId = a;
+        // Hội thoại chờ đã có nhưng chưa có tin nào, nên cả hai request đều qua bước kiểm tra ngoài giao dịch.
+        var hoiThoai = await f.Service.BLMoHoiThoaiVoiNguoiAsync(b, CancellationToken.None);
+
+        var ketQua = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ =>
+        {
+            try
+            {
+                await GuiAsync(f, hoiThoai.id, "Chào");
+                return null;
+            }
+            catch (BusinessRuleException ex)
+            {
+                return ex;
+            }
+        }));
+
+        Assert.Equal(1, ketQua.Count(e => e is null));
+        var loi = ketQua.OfType<BusinessRuleException>().ToList();
+        Assert.Equal(7, loi.Count);
+        Assert.All(loi, e => Assert.Equal(BizErrorCodes.MessageRequestLimitReached, e.Code));
+        Assert.Single(f.TinNhanStore.All());
+        Assert.Equal(1, (await f.Service.BLXemHoiThoaiAsync(hoiThoai.id, CancellationToken.None)).thu_tu_cuoi);
+    }
+
+    [Fact]
     public async Task GuiAnh_GanDungFileCuaNguoiGui()
     {
         var f = new Fixture();
-        var a = f.SeedHoSo("Nguyen A");
-        var b = f.SeedHoSo("Tran B");
-        f.SeedBanBe(a, b);
+        var (a, b) = f.SeedHaiNguoi(banBe: true);
         f.CurrentUser.UserId = a;
         var tepId = Guid.CreateVersion7();
 
@@ -311,9 +353,7 @@ public sealed class NhanTinServiceTests
     public async Task GuiAnh_FileKhongHopLe_KhongLuuTin()
     {
         var f = new Fixture(giaLapGiaoDichThat: true);
-        var a = f.SeedHoSo("Nguyen A");
-        var b = f.SeedHoSo("Tran B");
-        f.SeedBanBe(a, b);
+        var (a, b) = f.SeedHaiNguoi(banBe: true);
         f.CurrentUser.UserId = a;
         f.FileLienKet.Throw = new ValidationFailedException("tep_tin_id", "Tệp không hợp lệ.");
 
@@ -322,14 +362,15 @@ public sealed class NhanTinServiceTests
                 new GuiTinNhanDto(null, b, Guid.CreateVersion7(), "Ảnh", Guid.CreateVersion7()), CancellationToken.None));
 
         Assert.Empty(f.TinNhanStore.All());
+        Assert.Empty(f.Realtime.DaPhat);
+        Assert.Empty(f.ThongBao.Requests);
     }
 
     [Fact]
     public async Task NguoiBiChan_KhongDuocLienHe()
     {
         var f = new Fixture();
-        var a = f.SeedHoSo("Nguyen A");
-        var b = f.SeedHoSo("Tran B");
+        var (a, b) = f.SeedHaiNguoi();
         f.ChanStore.Add(b, a, f.Time.GetUtcNow().UtcDateTime);
 
         f.CurrentUser.UserId = a;
@@ -343,9 +384,7 @@ public sealed class NhanTinServiceTests
     public async Task BanBe_NhanTrucTiepKhongQuaTinNhanCho()
     {
         var f = new Fixture();
-        var a = f.SeedHoSo("Nguyen A");
-        var b = f.SeedHoSo("Tran B");
-        f.SeedBanBe(a, b);
+        var (a, b) = f.SeedHaiNguoi(banBe: true);
 
         f.CurrentUser.UserId = a;
         var tin1 = await f.Service.BLGuiTinNhanAsync(
@@ -622,8 +661,7 @@ public sealed class NhanTinServiceTests
     public async Task GuiTin_BiTuChoi_KhongPhat()
     {
         var f = new Fixture();
-        var a = f.SeedHoSo("Nguyen A");
-        var b = f.SeedHoSo("Tran B");
+        var (a, b) = f.SeedHaiNguoi();
         f.CurrentUser.UserId = a;
         await GuiTinChoAsync(f, b, "Tin 1");
         f.Realtime.Xoa();

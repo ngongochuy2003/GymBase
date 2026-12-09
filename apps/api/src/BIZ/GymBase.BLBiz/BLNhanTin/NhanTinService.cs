@@ -273,6 +273,7 @@ public sealed class NhanTinService(
 
         var laBan = await LaBanBeAsync(userId, doiPhuongId, cancellationToken);
         var now = UtcNow;
+        var kiemGioiHanTinCho = false;
 
         if (hoiThoai is not null)
         {
@@ -303,13 +304,8 @@ public sealed class NhanTinService(
                             BizErrorCodes.MessageMediaNotAllowed);
                     }
 
-                    var soTinDaGui = await tinNhanRepository.DLCountCuaNguoiGuiAsync(hoiThoai.Id, userId, cancellationToken);
-                    if (soTinDaGui >= 1)
-                    {
-                        throw new BusinessRuleException(
-                            "Bạn chỉ được gửi một tin nhắn văn bản vào tin nhắn chờ cho đến khi được chấp nhận.",
-                            BizErrorCodes.MessageRequestLimitReached);
-                    }
+                    // Đếm sau khi khóa dòng hội thoại (trong giao dịch) để hai request khác mã không cùng qua.
+                    kiemGioiHanTinCho = true;
                 }
             }
         }
@@ -339,6 +335,14 @@ public sealed class NhanTinService(
                         {
                             // Ném để rollback (trả lại số vừa cấp, không tạo khoảng trống); catch bên ngoài trả tin cũ.
                             throw new ConflictException();
+                        }
+
+                        if (kiemGioiHanTinCho
+                            && await tinNhanRepository.DLCountCuaNguoiGuiAsync(hoiThoai.Id, userId, ct) >= 1)
+                        {
+                            throw new BusinessRuleException(
+                                "Bạn chỉ được gửi một tin nhắn văn bản vào tin nhắn chờ cho đến khi được chấp nhận.",
+                                BizErrorCodes.MessageRequestLimitReached);
                         }
                     }
                     else
