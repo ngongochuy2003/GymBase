@@ -10,20 +10,25 @@ public interface ITinNhanRepository : IBaseRepository<tin_nhan>
         Guid maTinNhanClient,
         CancellationToken cancellationToken);
 
-    /// <summary>Một trang lịch sử (kể cả tin đã thu hồi, để app hiện dòng "đã thu hồi"), tăng dần theo thu_tu; <paramref name="truocThuTu"/> là mốc phân trang.</summary>
+    /// <summary>
+    /// Một trang lịch sử (kể cả tin đã thu hồi, để app hiện dòng "đã thu hồi"), tăng dần theo thu_tu; <paramref name="truocThuTu"/>
+    /// là mốc phân trang. Chỉ tin có <c>thu_tu</c> lớn hơn <paramref name="thuTuVao"/> (người vào nhóm muộn không thấy tin cũ).
+    /// </summary>
     Task<IReadOnlyList<tin_nhan>> DLGetTheoCuocTroChuyenAsync(
         Guid cuocTroChuyenId,
         int limit,
         long? truocThuTu,
+        long thuTuVao,
         CancellationToken cancellationToken);
 
     /// <summary>
     /// Các tin (kể cả đã xóa) có thu_tu_thay_doi lớn hơn <paramref name="sau"/>, tăng dần theo thu_tu_thay_doi,
-    /// tối đa <paramref name="limit"/> dòng.
+    /// tối đa <paramref name="limit"/> dòng; chỉ tin có <c>thu_tu</c> lớn hơn <paramref name="thuTuVao"/>.
     /// </summary>
     Task<IReadOnlyList<tin_nhan>> DLGetThayDoiAsync(
         Guid cuocTroChuyenId,
         long sau,
+        long thuTuVao,
         int limit,
         CancellationToken cancellationToken);
 
@@ -34,7 +39,10 @@ public interface ITinNhanRepository : IBaseRepository<tin_nhan>
         IReadOnlyCollection<Guid> cuocTroChuyenIds,
         CancellationToken cancellationToken);
 
-    /// <summary>Số tin chưa đọc của tài khoản theo từng hội thoại; hội thoại không có tin chưa đọc thì vắng mặt.</summary>
+    /// <summary>
+    /// Số tin chưa đọc của tài khoản theo từng hội thoại (không tính tin trước <c>thu_tu_vao</c> của người đó); hội thoại
+    /// không có tin chưa đọc thì vắng mặt.
+    /// </summary>
     Task<IReadOnlyDictionary<Guid, int>> DLCountChuaDocNhieuAsync(
         Guid taiKhoanId,
         IReadOnlyCollection<Guid> cuocTroChuyenIds,
@@ -52,5 +60,6 @@ public interface ITinNhanRepository : IBaseRepository<tin_nhan>
         Guid cuocTroChuyenId,
         Guid taiKhoanId,
         DateTime? ngayDocDen,
+        long thuTuVao,
         CancellationToken cancellationToken);
 }

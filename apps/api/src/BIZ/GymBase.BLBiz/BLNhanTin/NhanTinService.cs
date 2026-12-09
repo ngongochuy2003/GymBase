@@ -6,6 +6,7 @@ using GymBase.Base.Validation;
 using GymBase.DLBiz.Contract.DLChanTaiKhoan;
 using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
 using GymBase.DLBiz.Contract.DLKetBan;
+using GymBase.DLBiz.Contract.DLLoTrinh;
 using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
@@ -18,7 +19,7 @@ using Microsoft.Extensions.Options;
 namespace GymBase.BLBiz.BLNhanTin;
 
 /// <summary>
-/// Quản lý hội thoại trực tiếp, tin nhắn chờ và quyền liên hệ theo OD-03–06.
+/// Quản lý hội thoại trực tiếp, Nhóm chat của Lộ trình nhóm, tin nhắn chờ và quyền liên hệ theo OD-03–06.
 /// </summary>
 public sealed class NhanTinService(
     ICuocTroChuyenRepository cuocTroChuyenRepository,
@@ -26,6 +27,7 @@ public sealed class NhanTinService(
     IKetBanRepository ketBanRepository,
     IChanTaiKhoanRepository chanRepository,
     IHoSoNguoiDungRepository hoSoRepository,
+    ILoTrinhRepository loTrinhRepository,
     IThongBaoTao thongBaoTao,
     IFileLienKet fileLienKet,
     IRealtimePublisher realtimePublisher,
@@ -71,7 +73,7 @@ public sealed class NhanTinService(
             _ => null,
         };
 
-        var trang = await cuocTroChuyenRepository.DLGetHoiThoaiTrucTiepAsync(
+        var trang = await cuocTroChuyenRepository.DLGetHoiThoaiAsync(
             userId,
             trangThai,
             limit <= 0 ? SoHoiThoaiMacDinh : limit,
@@ -87,8 +89,9 @@ public sealed class NhanTinService(
         var thanhViens = (await cuocTroChuyenRepository.DLGetThanhVienNhieuAsync(ids, cancellationToken))
             .GroupBy(tv => tv.cuoc_tro_chuyen_id)
             .ToDictionary(g => g.Key, g => g.ToList());
-        var doiPhuongIds = thanhViens.Values
-            .SelectMany(v => v)
+        var trucTiep = trang.Where(h => h.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.truc_tiep).ToList();
+        var doiPhuongIds = trucTiep
+            .SelectMany(h => thanhViens.GetValueOrDefault(h.Id) ?? [])
             .Where(tv => tv.tai_khoan_id != userId)
             .Select(tv => tv.tai_khoan_id)
             .Distinct()
@@ -100,11 +103,30 @@ public sealed class NhanTinService(
         var chuaDocs = await tinNhanRepository.DLCountChuaDocNhieuAsync(userId, ids, cancellationToken);
         var biChans = await chanRepository.DLGetBiChanTrongAsync(userId, doiPhuongIds, cancellationToken);
         var banBeIds = (await ketBanRepository.DLGetBanBeIdsAsync(userId, cancellationToken)).ToHashSet();
+        var loTrinhs = (await loTrinhRepository.DLFindByIdsAsync(
+                trang.Select(h => h.lo_trinh_id).OfType<Guid>().ToList(), cancellationToken))
+            .ToDictionary(l => l.Id);
 
         var ketQua = new List<CuocTroChuyenDto>(trang.Count);
         foreach (var hoiThoai in trang)
         {
-            var doiPhuong = thanhViens.GetValueOrDefault(hoiThoai.Id)?.FirstOrDefault(tv => tv.tai_khoan_id != userId);
+            var thanhVienCua = thanhViens.GetValueOrDefault(hoiThoai.Id) ?? [];
+            var toi = thanhVienCua.FirstOrDefault(tv => tv.tai_khoan_id == userId);
+            var tinCuoi = TinCuoiHienThi(tinCuois.GetValueOrDefault(hoiThoai.Id), toi);
+            if (hoiThoai.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.nhom)
+            {
+                ketQua.Add(ToNhomDto(
+                    hoiThoai,
+                    userId,
+                    toi,
+                    thanhVienCua.Count,
+                    hoiThoai.lo_trinh_id is { } ltId ? loTrinhs.GetValueOrDefault(ltId) : null,
+                    NoiDungTinCuoi(tinCuoi),
+                    chuaDocs.GetValueOrDefault(hoiThoai.Id)));
+                continue;
+            }
+
+            var doiPhuong = thanhVienCua.FirstOrDefault(tv => tv.tai_khoan_id != userId);
             if (doiPhuong is null || !hoSos.TryGetValue(doiPhuong.tai_khoan_id, out var hoSo))
             {
                 continue;
@@ -115,12 +137,12 @@ public sealed class NhanTinService(
                 userId,
                 doiPhuong.tai_khoan_id,
                 hoSo,
-                NoiDungTinCuoi(tinCuois.GetValueOrDefault(hoiThoai.Id)),
+                NoiDungTinCuoi(tinCuoi),
                 chuaDocs.GetValueOrDefault(hoiThoai.Id),
                 biChans.Contains(doiPhuong.tai_khoan_id),
                 banBeIds.Contains(doiPhuong.tai_khoan_id),
                 doiPhuong.ngay_doc_den,
-                thanhViens.GetValueOrDefault(hoiThoai.Id)?.Any(tv => tv.tai_khoan_id == userId && tv.tat_chuong) ?? false));
+                toi?.tat_chuong ?? false));
         }
 
         return ketQua;
@@ -206,13 +228,14 @@ public sealed class NhanTinService(
         CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
-        _ = await cuocTroChuyenRepository.DLFindThanhVienAsync(cuocTroChuyenId, userId, cancellationToken)
+        var thanhVien = await cuocTroChuyenRepository.DLFindThanhVienAsync(cuocTroChuyenId, userId, cancellationToken)
             ?? throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
 
         var rows = await tinNhanRepository.DLGetTheoCuocTroChuyenAsync(
             cuocTroChuyenId,
             limit <= 0 ? SoTinMacDinh : limit,
             truocThuTu,
+            thanhVien.thu_tu_vao,
             cancellationToken);
 
         return rows.Select(t => ToTinNhanDto(t, userId)).ToList();
@@ -225,11 +248,12 @@ public sealed class NhanTinService(
         CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
-        _ = await cuocTroChuyenRepository.DLFindThanhVienAsync(cuocTroChuyenId, userId, cancellationToken)
+        var thanhVien = await cuocTroChuyenRepository.DLFindThanhVienAsync(cuocTroChuyenId, userId, cancellationToken)
             ?? throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
 
         var soTin = gioiHan <= 0 ? SoThayDoiMacDinh : Math.Min(gioiHan, SoThayDoiToiDa);
-        var rows = await tinNhanRepository.DLGetThayDoiAsync(cuocTroChuyenId, Math.Max(sau, 0), soTin + 1, cancellationToken);
+        var rows = await tinNhanRepository.DLGetThayDoiAsync(
+            cuocTroChuyenId, Math.Max(sau, 0), thanhVien.thu_tu_vao, soTin + 1, cancellationToken);
         return new ThayDoiTinNhanDto(
             rows.Take(soTin).Select(t => ToTinNhanDto(t, userId)).ToList(),
             rows.Count > soTin);
@@ -259,6 +283,11 @@ public sealed class NhanTinService(
             if (thanhViens.All(tv => tv.tai_khoan_id != userId))
             {
                 throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
+            }
+
+            if (hoiThoai.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.nhom)
+            {
+                return await GuiTinNhomAsync(userId, dto, hoiThoai, cancellationToken);
             }
 
             doiPhuongId = thanhViens.FirstOrDefault(tv => tv.tai_khoan_id != userId)?.tai_khoan_id
@@ -402,20 +431,7 @@ public sealed class NhanTinService(
                             userId, [tepId], nameof(LoaiDoiTuongTepTin.tin_nhan), tinId, [MucDichAnh], ct);
                     }
 
-                    var tin = new tin_nhan
-                    {
-                        Id = tinId,
-                        cuoc_tro_chuyen_id = hoiThoai.Id,
-                        nguoi_gui_id = userId,
-                        ma_tin_nhan_client = dto.ma_tin_nhan_client,
-                        loai_tin_nhan = dto.tep_tin_id.HasValue
-                            ? (string.IsNullOrWhiteSpace(dto.noi_dung) ? LoaiTinNhan.tep_tin : LoaiTinNhan.hon_hop)
-                            : LoaiTinNhan.van_ban,
-                        noi_dung = dto.noi_dung?.Trim(),
-                        thu_tu = thuTu,
-                        thu_tu_thay_doi = thuTu,
-                        ngay_gui = now,
-                    };
+                    var tin = DungTinMoi(tinId, hoiThoai.Id, userId, dto, thuTu, now);
                     await tinNhanRepository.DLInsertAsync(tin, ct);
 
                     // Outbox: dòng push ghi cùng transaction với tin, nên không có tin mà mất push hay ngược lại.
@@ -447,6 +463,139 @@ public sealed class NhanTinService(
         }
 
         return ToTinNhanDto(tinMoi, userId);
+    }
+
+    private static tin_nhan DungTinMoi(
+        Guid tinId,
+        Guid cuocTroChuyenId,
+        Guid nguoiGuiId,
+        GuiTinNhanDto dto,
+        long thuTu,
+        DateTime now) =>
+        new()
+        {
+            Id = tinId,
+            cuoc_tro_chuyen_id = cuocTroChuyenId,
+            nguoi_gui_id = nguoiGuiId,
+            ma_tin_nhan_client = dto.ma_tin_nhan_client,
+            loai_tin_nhan = dto.tep_tin_id.HasValue
+                ? (string.IsNullOrWhiteSpace(dto.noi_dung) ? LoaiTinNhan.tep_tin : LoaiTinNhan.hon_hop)
+                : LoaiTinNhan.van_ban,
+            noi_dung = dto.noi_dung?.Trim(),
+            thu_tu = thuTu,
+            thu_tu_thay_doi = thuTu,
+            ngay_gui = now,
+        };
+
+    /// <summary>
+    /// Gửi tin vào Nhóm chat. Không có tin chờ, bạn bè hay chặn giữa các thành viên (hai học viên chặn nhau vẫn ở chung nhóm
+    /// và thấy tin của nhau). Lộ trình đã đóng thì từ chối. Thành viên và trạng thái lộ trình được đọc lại sau khi khóa dòng
+    /// hội thoại, nên người vừa bị đưa khỏi nhóm không chen tin được.
+    /// </summary>
+    private async Task<TinNhanDto> GuiTinNhomAsync(
+        Guid userId,
+        GuiTinNhanDto dto,
+        cuoc_tro_chuyen hoiThoai,
+        CancellationToken cancellationToken)
+    {
+        await KiemTraNhomConGhiAsync(hoiThoai, cancellationToken);
+
+        var tenGui = (await hoSoRepository.DLFindByTaiKhoanIdAsync(userId, cancellationToken))?.ten_hien_thi ?? "Một người dùng";
+        var now = UtcNow;
+        IReadOnlyList<thanh_vien_cuoc_tro_chuyen> nguoiNhans;
+        tin_nhan tinMoi;
+        try
+        {
+            (tinMoi, nguoiNhans) = await giaoDich.ExecuteAsync(
+                async ct =>
+                {
+                    var thuTu = await cuocTroChuyenRepository.DLCapSoThuTuAsync(hoiThoai.Id, 1, ct);
+                    if (await tinNhanRepository.DLFindByClientKeyAsync(userId, dto.ma_tin_nhan_client, ct) is not null)
+                    {
+                        throw new ConflictException();
+                    }
+
+                    var thanhViens = await cuocTroChuyenRepository.DLGetThanhVienAsync(hoiThoai.Id, ct);
+                    if (thanhViens.All(tv => tv.tai_khoan_id != userId))
+                    {
+                        throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
+                    }
+
+                    await KiemTraNhomConGhiAsync(hoiThoai, ct);
+
+                    hoiThoai.ngay_cap_nhat = now;
+                    await cuocTroChuyenRepository.DLUpdateAsync(hoiThoai, ct);
+                    await cuocTroChuyenRepository.DLCapNhatNgayDocDenAsync(hoiThoai.Id, userId, now, ct);
+
+                    var tinId = Guid.CreateVersion7();
+                    if (dto.tep_tin_id is { } tepId)
+                    {
+                        await fileLienKet.BLGanAsync(
+                            userId, [tepId], nameof(LoaiDoiTuongTepTin.tin_nhan), tinId, [MucDichAnh], ct);
+                    }
+
+                    var tin = DungTinMoi(tinId, hoiThoai.Id, userId, dto, thuTu, now);
+                    await tinNhanRepository.DLInsertAsync(tin, ct);
+
+                    var nguoiNhan = thanhViens.Where(tv => tv.tai_khoan_id != userId).ToList();
+                    foreach (var tv in nguoiNhan.Where(tv => !tv.tat_chuong))
+                    {
+                        await TaoPushNhomAsync(tin, hoiThoai, tv.tai_khoan_id, tenGui, ct);
+                    }
+
+                    return (tin, (IReadOnlyList<thanh_vien_cuoc_tro_chuyen>)nguoiNhan);
+                },
+                cancellationToken);
+        }
+        catch (ConflictException)
+        {
+            var daCo = await tinNhanRepository.DLFindByClientKeyAsync(userId, dto.ma_tin_nhan_client, cancellationToken);
+            if (daCo is null)
+            {
+                throw;
+            }
+
+            return ToTinNhanDto(daCo, userId);
+        }
+
+        foreach (var tv in nguoiNhans)
+        {
+            await PhatSuKienAsync(tv.tai_khoan_id, SuKienRealtime.TinNhanMoi, ToTinNhanDto(tinMoi, tv.tai_khoan_id), cancellationToken);
+        }
+
+        return ToTinNhanDto(tinMoi, userId);
+    }
+
+    /// <summary>Push của Nhóm chat: tiêu đề là tên người gửi kèm tên nhóm, thân là nội dung cắt ngắn (ADR-6).</summary>
+    private async Task TaoPushNhomAsync(tin_nhan tin, cuoc_tro_chuyen hoiThoai, Guid nguoiNhanId, string tenGui, CancellationToken ct)
+    {
+        var tieuDe = string.IsNullOrWhiteSpace(hoiThoai.ten_nhom) ? tenGui : $"{tenGui} · {hoiThoai.ten_nhom}";
+        await thongBaoTao.BLTaoAsync(
+            new TaoThongBaoRequest(
+                nguoiNhanId,
+                nameof(LoaiThongBao.tin_nhan),
+                tieuDe.Length > TieuDePushToiDa ? tieuDe[..TieuDePushToiDa] : tieuDe,
+                CatNoiDungPush(tin.noi_dung),
+                "tin_nhan",
+                hoiThoai.Id,
+                MaChongTrungPush(tin.Id)),
+            ct);
+    }
+
+    /// <summary>Nhóm chat của lộ trình đã đóng (hoặc không còn lộ trình) thì chỉ đọc: từ chối gửi và thu hồi.</summary>
+    private async Task KiemTraNhomConGhiAsync(cuoc_tro_chuyen hoiThoai, CancellationToken ct)
+    {
+        if (hoiThoai.loai_cuoc_tro_chuyen != LoaiCuocTroChuyen.nhom)
+        {
+            return;
+        }
+
+        var loTrinh = hoiThoai.lo_trinh_id is { } id ? await loTrinhRepository.DLGetByIdAsync(id, ct) : null;
+        if (loTrinh is not { trang_thai: TrangThaiLoTrinh.dang_hoat_dong })
+        {
+            throw new BusinessRuleException(
+                "Lộ trình đã đóng nên Nhóm chat chỉ còn để đọc.", BizErrorCodes.GroupChatReadOnly);
+        }
     }
 
     /// <summary>
@@ -502,6 +651,46 @@ public sealed class NhanTinService(
         return nd[..cat] + "…";
     }
 
+    /// <summary>
+    /// Thành viên còn ở trong Nhóm chat kèm mốc mỗi người đã xem đến, để hiện tin đã tới những ai. Chỉ thành viên xem được.
+    /// </summary>
+    public async Task<IReadOnlyList<ThanhVienNhomDto>> BLLayThanhVienNhomAsync(
+        Guid cuocTroChuyenId,
+        CancellationToken cancellationToken)
+    {
+        var userId = TaiKhoanIdHienTai();
+        var hoiThoai = await cuocTroChuyenRepository.DLGetByIdAsync(cuocTroChuyenId, cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy cuộc trò chuyện.");
+        _ = await cuocTroChuyenRepository.DLFindThanhVienAsync(cuocTroChuyenId, userId, cancellationToken)
+            ?? throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
+        if (hoiThoai.loai_cuoc_tro_chuyen != LoaiCuocTroChuyen.nhom)
+        {
+            throw new BusinessRuleException("Chỉ Nhóm chat mới có danh sách thành viên.", BizErrorCodes.MessageRequestInvalidState);
+        }
+
+        var thanhViens = await cuocTroChuyenRepository.DLGetThanhVienAsync(cuocTroChuyenId, cancellationToken);
+        var hoSos = (await hoSoRepository.DLFindByTaiKhoanIdsAsync(thanhViens.Select(tv => tv.tai_khoan_id).ToList(), cancellationToken))
+            .ToDictionary(h => h.tai_khoan_id);
+        var ptId = hoiThoai.lo_trinh_id is { } ltId ? (await loTrinhRepository.DLGetByIdAsync(ltId, cancellationToken))?.pt_id : null;
+
+        return thanhViens
+            .OrderBy(tv => tv.tai_khoan_id == ptId ? 0 : 1)
+            .ThenBy(tv => tv.ngay_tham_gia)
+            .ThenBy(tv => tv.tai_khoan_id)
+            .Select(tv =>
+            {
+                hoSos.TryGetValue(tv.tai_khoan_id, out var hoSo);
+                return new ThanhVienNhomDto(
+                    tv.tai_khoan_id,
+                    hoSo?.ten_hien_thi ?? string.Empty,
+                    hoSo?.anh_dai_dien_tep_tin_id,
+                    tv.tai_khoan_id == userId,
+                    tv.tai_khoan_id == ptId,
+                    tv.ngay_doc_den);
+            })
+            .ToList();
+    }
+
     /// <summary>Bật hoặc tắt chuông của hội thoại cho người dùng hiện tại; gọi lại với cùng giá trị là an toàn.</summary>
     public async Task BLDatTatThongBaoAsync(Guid cuocTroChuyenId, bool tat, CancellationToken cancellationToken)
     {
@@ -509,6 +698,16 @@ public sealed class NhanTinService(
         if (!await cuocTroChuyenRepository.DLDatTatChuongAsync(cuocTroChuyenId, userId, tat, cancellationToken))
         {
             throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
+        }
+    }
+
+    /// <summary>Nhóm chat không có tin nhắn chờ để chấp nhận hay từ chối.</summary>
+    private static void KiemTraKhongPhaiNhom(cuoc_tro_chuyen hoiThoai)
+    {
+        if (hoiThoai.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.nhom)
+        {
+            throw new BusinessRuleException(
+                "Nhóm chat không có tin nhắn chờ.", BizErrorCodes.MessageRequestInvalidState);
         }
     }
 
@@ -524,6 +723,7 @@ public sealed class NhanTinService(
             throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
         }
 
+        KiemTraKhongPhaiNhom(hoiThoai);
         if (hoiThoai.nguoi_khoi_tao_id == userId)
         {
             throw new ForbiddenException("Chỉ người nhận tin nhắn chờ mới có quyền chấp nhận.");
@@ -561,6 +761,7 @@ public sealed class NhanTinService(
             throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
         }
 
+        KiemTraKhongPhaiNhom(hoiThoai);
         if (hoiThoai.nguoi_khoi_tao_id == userId)
         {
             throw new ForbiddenException("Chỉ người nhận tin nhắn chờ mới có quyền từ chối.");
@@ -624,6 +825,10 @@ public sealed class NhanTinService(
         {
             return ToTinNhanDto(tin, userId);
         }
+
+        var hoiThoaiCuaTin = await cuocTroChuyenRepository.DLGetByIdAsync(tin.cuoc_tro_chuyen_id, cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy cuộc trò chuyện.");
+        await KiemTraNhomConGhiAsync(hoiThoaiCuaTin, cancellationToken);
 
         try
         {
@@ -692,6 +897,10 @@ public sealed class NhanTinService(
         }
     }
 
+    /// <summary>Tin cuối mà thành viên được thấy: tin trước lúc người đó vào nhóm (<c>thu_tu_vao</c>) không tính.</summary>
+    private static tin_nhan? TinCuoiHienThi(tin_nhan? tin, thanh_vien_cuoc_tro_chuyen? thanhVien) =>
+        tin is not null && tin.thu_tu > (thanhVien?.thu_tu_vao ?? 0) ? tin : null;
+
     /// <summary>Tin cuối tính cả tin đã thu hồi; tin thu hồi không lộ nội dung gốc.</summary>
     private static string? NoiDungTinCuoi(tin_nhan? tin) =>
         tin is null ? null : tin.ngay_xoa is null ? tin.noi_dung : NoiDungDaThuHoi;
@@ -745,6 +954,15 @@ public sealed class NhanTinService(
     {
         var thanhViens = await cuocTroChuyenRepository.DLGetThanhVienAsync(hoiThoai.Id, cancellationToken);
         var toi = thanhViens.FirstOrDefault(tv => tv.tai_khoan_id == userId);
+        if (hoiThoai.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.nhom)
+        {
+            var loTrinh = hoiThoai.lo_trinh_id is { } ltId ? await loTrinhRepository.DLGetByIdAsync(ltId, cancellationToken) : null;
+            var tinCuoiNhom = TinCuoiHienThi(await tinNhanRepository.DLFindTinCuoiAsync(hoiThoai.Id, cancellationToken), toi);
+            var chuaDocNhom = await tinNhanRepository.DLCountChuaDocAsync(
+                hoiThoai.Id, userId, toi?.ngay_doc_den, toi?.thu_tu_vao ?? 0, cancellationToken);
+            return ToNhomDto(hoiThoai, userId, toi, thanhViens.Count, loTrinh, NoiDungTinCuoi(tinCuoiNhom), chuaDocNhom);
+        }
+
         var doiPhuong = thanhViens.FirstOrDefault(tv => tv.tai_khoan_id != userId);
         if (doiPhuong is null)
         {
@@ -762,6 +980,7 @@ public sealed class NhanTinService(
             hoiThoai.Id,
             userId,
             toi?.ngay_doc_den,
+            toi?.thu_tu_vao ?? 0,
             cancellationToken);
         var biChan = await chanRepository.DLExistsHaiChieuAsync(userId, doiPhuong.tai_khoan_id, cancellationToken);
 
@@ -806,6 +1025,37 @@ public sealed class NhanTinService(
             hoiThoai.thu_tu_cuoi,
             doiPhuongDocDen,
             tatThongBao);
+
+    private static CuocTroChuyenDto ToNhomDto(
+        cuoc_tro_chuyen hoiThoai,
+        Guid userId,
+        thanh_vien_cuoc_tro_chuyen? toi,
+        int soThanhVien,
+        lo_trinh? loTrinh,
+        string? tinNhanCuoi,
+        int soChuaDoc) =>
+        new(
+            hoiThoai.Id,
+            hoiThoai.trang_thai_hoi_thoai,
+            hoiThoai.nguoi_khoi_tao_id == userId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            tinNhanCuoi,
+            hoiThoai.ngay_cap_nhat,
+            soChuaDoc,
+            false,
+            false,
+            hoiThoai.thu_tu_cuoi,
+            null,
+            toi?.tat_chuong ?? false,
+            nameof(LoaiCuocTroChuyen.nhom),
+            loTrinh?.ten_lo_trinh ?? hoiThoai.ten_nhom,
+            hoiThoai.lo_trinh_id,
+            soThanhVien,
+            loTrinh is not { trang_thai: TrangThaiLoTrinh.dang_hoat_dong });
 
     // TODO(FILE): khi TinNhanDto có trường file đính kèm, không trả file của tin đã thu hồi (ngay_xoa != null).
     private static TinNhanDto ToTinNhanDto(tin_nhan tin, Guid userId) =>

@@ -12,6 +12,20 @@ public sealed class InMemoryThanhVienHoiThoaiStore
 
     public void Add(thanh_vien_cuoc_tro_chuyen tv) => _rows.TryAdd((tv.cuoc_tro_chuyen_id, tv.tai_khoan_id), tv);
 
+    public IReadOnlyList<thanh_vien_cuoc_tro_chuyen> GetTatCa(Guid cuocTroChuyenId) =>
+        _rows.Values.Where(x => x.cuoc_tro_chuyen_id == cuocTroChuyenId).ToList();
+
+    public bool Roi(Guid cuocTroChuyenId, Guid taiKhoanId, DateTime ngayRoi)
+    {
+        if (Find(cuocTroChuyenId, taiKhoanId) is not { } tv)
+        {
+            return false;
+        }
+
+        tv.ngay_roi = ngayRoi;
+        return true;
+    }
+
     public IReadOnlyList<thanh_vien_cuoc_tro_chuyen> GetByHoiThoai(Guid cuocTroChuyenId) =>
         _rows.Values.Where(x => x.cuoc_tro_chuyen_id == cuocTroChuyenId && x.ngay_roi == null).ToList();
 
@@ -50,9 +64,53 @@ public sealed class InMemoryThanhVienHoiThoaiStore
 
 public sealed class InMemoryCuocTroChuyenRepository(
     InMemoryStore<cuoc_tro_chuyen> store,
-    InMemoryThanhVienHoiThoaiStore thanhVienStore)
+    InMemoryThanhVienHoiThoaiStore thanhVienStore,
+    InMemoryStore<lo_trinh>? loTrinhStore = null)
     : InMemoryBaseRepository<cuoc_tro_chuyen>(store), ICuocTroChuyenRepository
 {
+    public Task<cuoc_tro_chuyen?> DLFindByLoTrinhIdAsync(Guid loTrinhId, CancellationToken cancellationToken) =>
+        Task.FromResult(Store.All().FirstOrDefault(c => c.lo_trinh_id == loTrinhId));
+
+    /// <summary>Giống unique index của MySQL: mỗi lộ trình tối đa một Nhóm chat.</summary>
+    public override Task DLInsertAsync(cuoc_tro_chuyen entity, CancellationToken cancellationToken)
+    {
+        if (entity.lo_trinh_id is { } loTrinhId && Store.All().Any(c => c.lo_trinh_id == loTrinhId))
+        {
+            throw new ConflictException();
+        }
+
+        return base.DLInsertAsync(entity, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<thanh_vien_cuoc_tro_chuyen>> DLGetTatCaThanhVienAsync(
+        Guid cuocTroChuyenId,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(thanhVienStore.GetTatCa(cuocTroChuyenId));
+
+    public Task<bool> DLRoiAsync(Guid cuocTroChuyenId, Guid taiKhoanId, DateTime ngayRoi, CancellationToken cancellationToken) =>
+        Task.FromResult(thanhVienStore.Roi(cuocTroChuyenId, taiKhoanId, ngayRoi));
+
+    public Task<IReadOnlyList<ThanhVienVuaRoi>> DLRoiNhomGiuaHaiTaiKhoanAsync(
+        Guid taiKhoanA,
+        Guid taiKhoanB,
+        DateTime ngayRoi,
+        CancellationToken cancellationToken)
+    {
+        var ptIds = (loTrinhStore?.All() ?? []).ToDictionary(l => l.Id, l => l.pt_id);
+        var daRoi = new List<ThanhVienVuaRoi>();
+        foreach (var nhom in Store.All().Where(c => c.lo_trinh_id is not null && ptIds.ContainsKey(c.lo_trinh_id.Value)))
+        {
+            var ptId = ptIds[nhom.lo_trinh_id!.Value];
+            var nguoiKia = ptId == taiKhoanA ? taiKhoanB : ptId == taiKhoanB ? taiKhoanA : (Guid?)null;
+            if (nguoiKia is { } id && thanhVienStore.Roi(nhom.Id, id, ngayRoi))
+            {
+                daRoi.Add(new ThanhVienVuaRoi(nhom.Id, id));
+            }
+        }
+
+        return Task.FromResult<IReadOnlyList<ThanhVienVuaRoi>>(daRoi);
+    }
+
     public Task<cuoc_tro_chuyen?> DLFindByMaHoiThoaiDoiAsync(
         string maHoiThoaiDoi,
         CancellationToken cancellationToken) =>
@@ -73,7 +131,7 @@ public sealed class InMemoryCuocTroChuyenRepository(
 
     public int SoLanTruyVan { get; private set; }
 
-    public Task<IReadOnlyList<cuoc_tro_chuyen>> DLGetHoiThoaiTrucTiepAsync(
+    public Task<IReadOnlyList<cuoc_tro_chuyen>> DLGetHoiThoaiAsync(
         Guid taiKhoanId,
         TrangThaiHoiThoai? trangThai,
         int limit,
@@ -84,7 +142,6 @@ public sealed class InMemoryCuocTroChuyenRepository(
         var ids = thanhVienStore.GetHoiThoaiIdsByUser(taiKhoanId).ToHashSet();
         var query = Store.All().Where(c =>
             ids.Contains(c.Id)
-            && c.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.truc_tiep
             && !(c.trang_thai_hoi_thoai == TrangThaiHoiThoai.tu_choi && c.nguoi_khoi_tao_id != taiKhoanId));
         if (trangThai.HasValue)
         {
@@ -173,10 +230,11 @@ public sealed class InMemoryTinNhanRepository(
         Guid cuocTroChuyenId,
         int limit,
         long? truocThuTu,
+        long thuTuVao,
         CancellationToken cancellationToken)
     {
         var query = Store.All()
-            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId);
+            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.thu_tu > thuTuVao);
         if (truocThuTu.HasValue)
         {
             query = query.Where(t => t.thu_tu < truocThuTu.Value);
@@ -212,11 +270,12 @@ public sealed class InMemoryTinNhanRepository(
     public Task<IReadOnlyList<tin_nhan>> DLGetThayDoiAsync(
         Guid cuocTroChuyenId,
         long sau,
+        long thuTuVao,
         int limit,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<tin_nhan> rows = Store.All()
-            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.thu_tu_thay_doi > sau)
+            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.thu_tu_thay_doi > sau && t.thu_tu > thuTuVao)
             .OrderBy(t => t.thu_tu_thay_doi)
             .Take(Math.Max(limit, 1))
             .ToList();
@@ -246,9 +305,12 @@ public sealed class InMemoryTinNhanRepository(
         var dict = new Dictionary<Guid, int>();
         foreach (var id in cuocTroChuyenIds)
         {
-            var ngayDocDen = thanhVienStore.Find(id, taiKhoanId)?.ngay_doc_den;
+            var thanhVien = thanhVienStore.Find(id, taiKhoanId);
+            var ngayDocDen = thanhVien?.ngay_doc_den;
+            var thuTuVao = thanhVien?.thu_tu_vao ?? 0;
             var so = Store.All().Count(t =>
                 t.cuoc_tro_chuyen_id == id
+                && t.thu_tu > thuTuVao
                 && t.nguoi_gui_id != taiKhoanId
                 && t.ngay_xoa == null
                 && (!ngayDocDen.HasValue || t.ngay_gui > ngayDocDen.Value));
@@ -281,10 +343,12 @@ public sealed class InMemoryTinNhanRepository(
         Guid cuocTroChuyenId,
         Guid taiKhoanId,
         DateTime? ngayDocDen,
+        long thuTuVao,
         CancellationToken cancellationToken)
     {
         var count = Store.All().Count(t =>
             t.cuoc_tro_chuyen_id == cuocTroChuyenId
+            && t.thu_tu > thuTuVao
             && t.nguoi_gui_id != taiKhoanId
             && t.ngay_xoa == null
             && (!ngayDocDen.HasValue || t.ngay_gui > ngayDocDen.Value));

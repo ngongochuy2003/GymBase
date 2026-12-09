@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace GymBase.API.Mob.Controllers;
 
 /// <summary>
-/// API nhắn tin trực tiếp và tin nhắn chờ: <c>/api/v1/mob/tin-nhan</c>.
+/// API nhắn tin trực tiếp, Nhóm chat và tin nhắn chờ: <c>/api/v1/mob/tin-nhan</c>.
 /// </summary>
 [Authorize]
 [Route("tin-nhan")]
@@ -25,6 +25,12 @@ public sealed class TinNhanController(NhanTinService nhanTinService) : BaseApiCo
         Guid id,
         CancellationToken cancellationToken) =>
         Ok(await nhanTinService.BLXemHoiThoaiAsync(id, cancellationToken));
+
+    [HttpGet("hoi-thoai/{id:guid}/thanh-vien")]
+    public async Task<ActionResult<IReadOnlyList<ThanhVienNhomDto>>> LayThanhVienNhom(
+        Guid id,
+        CancellationToken cancellationToken) =>
+        Ok(await nhanTinService.BLLayThanhVienNhomAsync(id, cancellationToken));
 
     [HttpPost("hoi-thoai/mo/{nguoiNhanId:guid}")]
     public async Task<ActionResult<CuocTroChuyenDto>> MoHoiThoai(

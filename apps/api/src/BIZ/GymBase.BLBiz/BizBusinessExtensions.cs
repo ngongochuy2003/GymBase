@@ -12,6 +12,7 @@ using GymBase.BLBiz.BLPt;
 using GymBase.BLBiz.BLQuyenHan;
 using GymBase.BLBiz.BLTienDo;
 using GymBase.BLBiz.BLTruyCap;
+using GymBase.ModuleContracts.NhanTin;
 using GymBase.ModuleContracts.TepTin;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,9 @@ public static class BizBusinessExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddScoped<NhanTinService>();
+        services.AddScoped<NhomChatService>();
+        services.AddScoped<INhomChatLoTrinh>(provider => provider.GetRequiredService<NhomChatService>());
+        services.AddScoped<NhomChatDongBo>();
         services.AddScoped<PtService>();
         services.AddScoped<KetBanService>();
         services.AddScoped<GoiDichVuService>();

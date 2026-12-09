@@ -11,6 +11,7 @@ namespace GymBase.BLBiz.BLLoTrinh;
 public sealed class LoiMoiService(
     ILoTrinhRepository loTrinhs,
     LoTrinhThongBaoService thongBao,
+    NhomChatDongBo nhomChat,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
 {
@@ -64,6 +65,12 @@ public sealed class LoiMoiService(
         if (!dangCho || !await loTrinhs.DLUpdatePhanHoiAsync(thanhVien, cancellationToken))
         {
             throw new ConcurrencyException("Lời mời này đã được trả lời.");
+        }
+
+        // Nhận lời thì vào Nhóm chat (chỉ thấy tin từ lúc vào); từ chối hoặc chưa trả lời thì chưa ở trong nhóm.
+        if (traLoi == TrangThaiThanhVien.tham_gia)
+        {
+            await nhomChat.BLDongBoAsync(loTrinh.Id);
         }
 
         await thongBao.BLBaoTraLoiAsync(loTrinh, thanhVien);

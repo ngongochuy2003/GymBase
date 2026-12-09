@@ -5,6 +5,7 @@ using GymBase.DLBiz.Contract.DLChanTaiKhoan;
 using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
 using GymBase.DLBiz.Contract.DLKetBan;
 using GymBase.DLBiz.Contract.DLLoTrinh;
+using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.DLBiz.Contract.DLTheoDoi;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
@@ -20,6 +21,7 @@ public sealed class KetNoiService(
     ITheoDoiRepository theoDoiRepository,
     IChanTaiKhoanRepository chanRepository,
     ILoTrinhThanhVienRepository loTrinhThanhVienRepository,
+    ICuocTroChuyenRepository cuocTroChuyenRepository,
     IHoSoNguoiDungRepository hoSoRepository,
     IThongBaoTao thongBaoTao,
     IGiaoDich giaoDich,
@@ -307,6 +309,13 @@ public sealed class KetNoiService(
                     now,
                     "Chặn tài khoản",
                     ct);
+
+                // Bị chấm dứt khỏi lộ trình thì cũng mất Nhóm chat của lộ trình đó: không xem, không nhắn, không nhận push.
+                var daRoi = await cuocTroChuyenRepository.DLRoiNhomGiuaHaiTaiKhoanAsync(userId, mucTieuId, now, ct);
+                foreach (var nguoi in daRoi)
+                {
+                    await thongBaoTao.BLHuyChoGuiTheoDoiTuongAsync(nguoi.TaiKhoanId, "tin_nhan", nguoi.CuocTroChuyenId, ct);
+                }
             },
             cancellationToken);
 

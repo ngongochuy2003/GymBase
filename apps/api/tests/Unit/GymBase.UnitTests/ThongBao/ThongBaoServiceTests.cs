@@ -157,6 +157,30 @@ public sealed class ThongBaoServiceTests
     }
 
     [Fact]
+    public async Task CancelPendingByObject_CancelsOnlyWaitingRowsOfThatAccountAndObject()
+    {
+        var hoiThoai = Guid.NewGuid();
+        var khac = Guid.NewGuid();
+        TaoThongBaoRequest Cua(Guid tk, Guid doiTuong, string ma) =>
+            new(tk, "tin_nhan", "Tên", "Nội dung", "tin_nhan", doiTuong, ma);
+        var cho = await Service().BLTaoAsync(Cua(_tk, hoiThoai, "tin_nhan:1"));
+        var chatKhac = await Service().BLTaoAsync(Cua(_tk, Guid.NewGuid(), "tin_nhan:2"));
+        var nguoiKhac = await Service().BLTaoAsync(Cua(khac, hoiThoai, "tin_nhan:1"));
+        var daGui = await Service().BLTaoAsync(Cua(_tk, hoiThoai, "tin_nhan:3"));
+        var dong = await LayAsync(daGui);
+        dong.trang_thai_gui = TrangThaiGui.da_gui;
+        await _kit.ThongBaos.DLUpdateAsync(dong, default);
+
+        Assert.Equal(1, await Service().BLHuyChoGuiTheoDoiTuongAsync(_tk, "tin_nhan", hoiThoai));
+        Assert.Equal(0, await Service().BLHuyChoGuiTheoDoiTuongAsync(_tk, "tin_nhan", hoiThoai));
+
+        Assert.Equal(TrangThaiGui.huy, (await LayAsync(cho)).trang_thai_gui);
+        Assert.Equal(TrangThaiGui.cho_gui, (await LayAsync(chatKhac)).trang_thai_gui);
+        Assert.Equal(TrangThaiGui.cho_gui, (await LayAsync(nguoiKhac)).trang_thai_gui);
+        Assert.Equal(TrangThaiGui.da_gui, (await LayAsync(daGui)).trang_thai_gui);
+    }
+
+    [Fact]
     public async Task Inbox_PagesWithOffset_AndTellsWhetherMoreRemain()
     {
         for (var i = 0; i < 5; i++)

@@ -4,15 +4,22 @@ using GymBase.Entities.Biz.Enums;
 
 namespace GymBase.DLBiz.Contract.DLNhanTin;
 
+/// <summary>Một thành viên vừa rời một hội thoại.</summary>
+public sealed record ThanhVienVuaRoi(Guid CuocTroChuyenId, Guid TaiKhoanId);
+
 public interface ICuocTroChuyenRepository : IBaseRepository<cuoc_tro_chuyen>
 {
     Task<cuoc_tro_chuyen?> DLFindByMaHoiThoaiDoiAsync(string maHoiThoaiDoi, CancellationToken cancellationToken);
 
+    /// <summary>Nhóm chat của lộ trình; null là lộ trình chưa có nhóm.</summary>
+    Task<cuoc_tro_chuyen?> DLFindByLoTrinhIdAsync(Guid loTrinhId, CancellationToken cancellationToken);
+
     /// <summary>
-    /// Một trang hội thoại trực tiếp của tài khoản, mới cập nhật trước. Tin nhắn chờ bị từ chối chỉ hiện với người
-    /// khởi tạo. <paramref name="trangThai"/> null là lấy mọi trạng thái; <paramref name="truocNgayCapNhat"/> là mốc phân trang.
+    /// Một trang hội thoại của tài khoản (chat 1-1 và Nhóm chat còn là thành viên), mới cập nhật trước. Tin nhắn chờ bị từ
+    /// chối chỉ hiện với người khởi tạo. <paramref name="trangThai"/> null là lấy mọi trạng thái (Nhóm chat luôn là
+    /// <c>da_chap_nhan</c>); <paramref name="truocNgayCapNhat"/> là mốc phân trang.
     /// </summary>
-    Task<IReadOnlyList<cuoc_tro_chuyen>> DLGetHoiThoaiTrucTiepAsync(
+    Task<IReadOnlyList<cuoc_tro_chuyen>> DLGetHoiThoaiAsync(
         Guid taiKhoanId,
         TrangThaiHoiThoai? trangThai,
         int limit,
@@ -25,6 +32,24 @@ public interface ICuocTroChuyenRepository : IBaseRepository<cuoc_tro_chuyen>
         CancellationToken cancellationToken);
 
     Task DLThemThanhVienAsync(thanh_vien_cuoc_tro_chuyen thanhVien, CancellationToken cancellationToken);
+
+    /// <summary>Mọi dòng thành viên của hội thoại, kể cả người đã rời (<c>ngay_roi</c> khác null).</summary>
+    Task<IReadOnlyList<thanh_vien_cuoc_tro_chuyen>> DLGetTatCaThanhVienAsync(
+        Guid cuocTroChuyenId,
+        CancellationToken cancellationToken);
+
+    /// <summary>Đặt <c>ngay_roi</c> cho một thành viên còn trong hội thoại. Trả false khi người đó không còn ở trong.</summary>
+    Task<bool> DLRoiAsync(Guid cuocTroChuyenId, Guid taiKhoanId, DateTime ngayRoi, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Cho rời mọi Nhóm chat mà một trong hai tài khoản là PT của lộ trình và người kia là thành viên còn ở trong (áp dụng
+    /// khi chặn). Chỉ người không phải PT rời. Trả những người vừa rời.
+    /// </summary>
+    Task<IReadOnlyList<ThanhVienVuaRoi>> DLRoiNhomGiuaHaiTaiKhoanAsync(
+        Guid taiKhoanA,
+        Guid taiKhoanB,
+        DateTime ngayRoi,
+        CancellationToken cancellationToken);
 
     Task<IReadOnlyList<thanh_vien_cuoc_tro_chuyen>> DLGetThanhVienAsync(
         Guid cuocTroChuyenId,

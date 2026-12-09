@@ -65,6 +65,20 @@ public sealed class InMemoryThongBaoRepository(InMemoryStore<thong_bao> store) :
         return Task.FromResult(dem);
     }
 
+    public Task<int> DLHuyChoGuiTheoDoiTuongAsync(Guid taiKhoanId, string loaiDoiTuong, Guid doiTuongId, CancellationToken ct = default)
+    {
+        var dem = 0;
+        foreach (var t in Store.All().Where(t => t.tai_khoan_id == taiKhoanId && t.loai_doi_tuong == loaiDoiTuong
+                     && t.doi_tuong_id == doiTuongId && t.trang_thai_gui == TrangThaiGui.cho_gui))
+        {
+            t.trang_thai_gui = TrangThaiGui.huy;
+            Store.TryReplace(t);
+            dem++;
+        }
+
+        return Task.FromResult(dem);
+    }
+
     public Task<int> DLMarkAllReadAsync(Guid taiKhoanId, DateTime now, CancellationToken ct = default)
     {
         var dem = 0;

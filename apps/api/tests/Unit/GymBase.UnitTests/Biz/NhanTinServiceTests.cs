@@ -44,6 +44,9 @@ public sealed class NhanTinServiceTests
             return Task.FromResult(taiKhoanIds.Count);
         }
 
+        public Task<int> BLHuyChoGuiTheoDoiTuongAsync(Guid taiKhoanId, string loaiDoiTuong, Guid doiTuongId, CancellationToken ct = default) =>
+            Task.FromResult(0);
+
         public Task<Guid> BLTaoAsync(TaoThongBaoRequest request, CancellationToken ct = default)
         {
             if (NemLoi)
@@ -110,6 +113,7 @@ public sealed class NhanTinServiceTests
         public InMemoryStore<cuoc_tro_chuyen> HoiThoaiStore { get; } = new();
         public InMemoryThanhVienHoiThoaiStore ThanhVienStore { get; } = new();
         public InMemoryStore<tin_nhan> TinNhanStore { get; } = new();
+        public InMemoryStore<lo_trinh> LoTrinhStore { get; } = new();
         public FakeThongBaoTao ThongBao { get; } = new();
         public FakeFileLienKet FileLienKet { get; } = new();
         public InMemoryTinNhanRepository TinNhanRepo { get; }
@@ -127,6 +131,9 @@ public sealed class NhanTinServiceTests
                 new InMemoryKetBanRepository(KetBanStore),
                 new InMemoryChanTaiKhoanRepository(ChanStore),
                 new InMemoryHoSoNguoiDungRepository(HoSoStore, ChiSoStore),
+                new InMemoryLoTrinhRepository(
+                    LoTrinhStore, new InMemoryStore<lich_nhiem_vu>(), new InMemoryStore<lo_trinh_thanh_vien>(),
+                    new InMemoryStore<nhat_ky_hoat_dong>(), new InMemoryStore<lo_trinh_nhap>(), new GiaLapSuCo()),
                 ThongBao,
                 FileLienKet,
                 BoPhat,
@@ -143,6 +150,30 @@ public sealed class NhanTinServiceTests
                 new GuiTinNhanValidator(),
                 Options.Create(new NhanTinOptions { GioiHanTinMoiCuaSo = gioiHanTin, CuaSoGiay = 60 }),
                 NullLogger<NhanTinService>.Instance);
+        }
+
+        /// <summary>Dựng một Nhóm chat đang chạy của lộ trình, gồm các thành viên đã cho (mỗi người một hồ sơ).</summary>
+        public (cuoc_tro_chuyen Nhom, lo_trinh LoTrinh, Guid[] ThanhVien) SeedNhom(int soNguoi, TrangThaiLoTrinh trangThai = TrangThaiLoTrinh.dang_hoat_dong)
+        {
+            var nguoi = Enumerable.Range(0, soNguoi).Select(i => SeedHoSo($"Thanh vien {i}")).ToArray();
+            var loTrinh = new lo_trinh { Id = Guid.CreateVersion7(), pt_id = nguoi[0], nguoi_tao_id = nguoi[0], loai_lo_trinh = LoaiLoTrinh.nhom, ten_lo_trinh = "Nhóm A", trang_thai = trangThai };
+            LoTrinhStore.TryAdd(loTrinh);
+            var nhom = new cuoc_tro_chuyen
+            {
+                Id = Guid.CreateVersion7(),
+                loai_cuoc_tro_chuyen = LoaiCuocTroChuyen.nhom,
+                ten_nhom = "Nhóm A",
+                lo_trinh_id = loTrinh.Id,
+                trang_thai_hoi_thoai = TrangThaiHoiThoai.da_chap_nhan,
+                nguoi_khoi_tao_id = nguoi[0],
+            };
+            HoiThoaiStore.TryAdd(nhom);
+            foreach (var id in nguoi)
+            {
+                ThanhVienStore.Add(new thanh_vien_cuoc_tro_chuyen { cuoc_tro_chuyen_id = nhom.Id, tai_khoan_id = id, ngay_tham_gia = Time.GetUtcNow().UtcDateTime });
+            }
+
+            return (nhom, loTrinh, nguoi);
         }
 
         public Guid SeedHoSo(string tenHienThi)
@@ -1072,4 +1103,56 @@ public sealed class NhanTinServiceTests
         f.Service.BLGuiTinNhanAsync(
             new GuiTinNhanDto(null, nguoiNhan, Guid.CreateVersion7(), noiDung),
             CancellationToken.None);
+
+    [Fact]
+    public async Task GuiTinNhom_PhatTinNhanMoiChoThanhVienKhacKhongChoNguoiGuiHayNguoiDaRoi()
+    {
+        var f = new Fixture();
+        var (nhom, _, nguoi) = f.SeedNhom(4);
+        f.ThanhVienStore.Roi(nhom.Id, nguoi[3], f.Time.GetUtcNow().UtcDateTime);
+        f.CurrentUser.UserId = nguoi[1];
+
+        var tin = await f.Service.BLGuiTinNhanAsync(
+            new GuiTinNhanDto(nhom.Id, null, Guid.CreateVersion7(), "Chào cả nhóm"), CancellationToken.None);
+
+        Assert.True(tin.la_cua_toi);
+        var daPhat = f.Realtime.DaPhat.Where(p => p.SuKien == SuKienRealtime.TinNhanMoi).ToList();
+        Assert.Equal(new[] { nguoi[0], nguoi[2] }.OrderBy(i => i), daPhat.Select(p => p.TaiKhoanId).OrderBy(i => i));
+        Assert.All(daPhat, p => Assert.False(((TinNhanDto)p.DuLieu).la_cua_toi));
+        Assert.Equal(new[] { nguoi[0], nguoi[2] }.OrderBy(i => i), f.ThongBao.Requests.Select(r => r.TaiKhoanId).OrderBy(i => i));
+    }
+
+    [Fact]
+    public async Task GuiTinNhom_GuiLaiCungMa_TraTinCuKhongTaoThem()
+    {
+        var f = new Fixture();
+        var (nhom, _, nguoi) = f.SeedNhom(3);
+        f.CurrentUser.UserId = nguoi[1];
+        var ma = Guid.CreateVersion7();
+
+        var lan1 = await f.Service.BLGuiTinNhanAsync(new GuiTinNhanDto(nhom.Id, null, ma, "Một"), CancellationToken.None);
+        var lan2 = await f.Service.BLGuiTinNhanAsync(new GuiTinNhanDto(nhom.Id, null, ma, "Một"), CancellationToken.None);
+
+        Assert.Equal(lan1.id, lan2.id);
+        Assert.Single(f.TinNhanStore.All());
+        Assert.Equal(1, f.HoiThoaiStore.Find(nhom.Id)!.thu_tu_cuoi);
+    }
+
+    [Fact]
+    public async Task GuiTinNhom_LoTrinhDongHoacNguoiGuiKhongThuocNhom_BiTuChoi()
+    {
+        var f = new Fixture();
+        var (nhom, loTrinh, nguoi) = f.SeedNhom(3);
+        f.CurrentUser.UserId = Guid.CreateVersion7();
+        await Assert.ThrowsAsync<ForbiddenException>(() => f.Service.BLGuiTinNhanAsync(
+            new GuiTinNhanDto(nhom.Id, null, Guid.CreateVersion7(), "Xin chào"), CancellationToken.None));
+
+        f.CurrentUser.UserId = nguoi[1];
+        loTrinh.trang_thai = TrangThaiLoTrinh.hoan_thanh;
+        f.LoTrinhStore.TryReplace(loTrinh);
+        var loi = await Assert.ThrowsAsync<BusinessRuleException>(() => f.Service.BLGuiTinNhanAsync(
+            new GuiTinNhanDto(nhom.Id, null, Guid.CreateVersion7(), "Xin chào"), CancellationToken.None));
+        Assert.Equal(BizErrorCodes.GroupChatReadOnly, loi.Code);
+        Assert.Empty(f.TinNhanStore.All());
+    }
 }

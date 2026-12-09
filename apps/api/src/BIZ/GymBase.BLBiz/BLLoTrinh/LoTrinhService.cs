@@ -33,6 +33,7 @@ public sealed class LoTrinhService(
     IFileLienKet fileLienKet,
     IFileUrlProvider fileUrls,
     LoTrinhThongBaoService thongBao,
+    NhomChatDongBo nhomChat,
     IValidator<LoTrinhTaoDto> validator,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
@@ -170,6 +171,12 @@ public sealed class LoTrinhService(
             await GoAnhThuaCuaNhapAsync(tuNhap);
         }
 
+        // Lộ trình nhóm tự có Nhóm chat, mới chỉ có PT; học viên vào khi nhận lời.
+        if (loTrinh.loai_lo_trinh == LoaiLoTrinh.nhom)
+        {
+            await nhomChat.BLDongBoAsync(loTrinh.Id);
+        }
+
         await thongBao.BLBaoLoiMoiAsync(loTrinh, thanhVien);
         return new LoTrinhDaTaoDto(loTrinh.Id);
     }
@@ -223,6 +230,12 @@ public sealed class LoTrinhService(
         thanhVien.MarkCreated(currentUser.UserName, now);
         var thanhNhom = loTrinh.loai_lo_trinh == LoaiLoTrinh.don && hienCo.Any(ConTrongLoTrinh);
         await loTrinhs.DLInsertThanhVienAsync(thanhVien, thanhNhom, cancellationToken);
+        if (thanhNhom)
+        {
+            // Lộ trình đơn có thêm người thì thành nhóm: tạo Nhóm chat và đưa người đang tham gia vào.
+            await nhomChat.BLDongBoAsync(loTrinhId);
+        }
+
         await thongBao.BLBaoLoiMoiAsync(loTrinh, [thanhVien]);
     }
 

@@ -72,6 +72,9 @@ public static class BizErrorCodes
     /// <summary>422: hội thoại đang ở trạng thái chờ hoặc đã bị từ chối.</summary>
     public const string MessageRequestInvalidState = "MESSAGE_REQUEST_INVALID_STATE";
 
+    /// <summary>422: Nhóm chat của lộ trình đã đóng nên chỉ còn để đọc, không gửi hay thu hồi tin được nữa.</summary>
+    public const string GroupChatReadOnly = "GROUP_CHAT_READ_ONLY";
+
     /// <summary>409: tên người dùng (@username) đã được tài khoản khác sử dụng.</summary>
     public const string UsernameExists = "USERNAME_EXISTS";
 

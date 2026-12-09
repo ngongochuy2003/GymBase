@@ -15,7 +15,10 @@ public sealed class CuocTroChuyenRepository(AppDbContext db)
         Set.AsNoTracking()
             .FirstOrDefaultAsync(c => c.ma_hoi_thoai_doi == maHoiThoaiDoi, cancellationToken);
 
-    public async Task<IReadOnlyList<cuoc_tro_chuyen>> DLGetHoiThoaiTrucTiepAsync(
+    public Task<cuoc_tro_chuyen?> DLFindByLoTrinhIdAsync(Guid loTrinhId, CancellationToken cancellationToken) =>
+        Set.AsNoTracking().FirstOrDefaultAsync(c => c.lo_trinh_id == loTrinhId, cancellationToken);
+
+    public async Task<IReadOnlyList<cuoc_tro_chuyen>> DLGetHoiThoaiAsync(
         Guid taiKhoanId,
         TrangThaiHoiThoai? trangThai,
         int limit,
@@ -28,7 +31,6 @@ public sealed class CuocTroChuyenRepository(AppDbContext db)
 
         var query = Set.AsNoTracking()
             .Where(c => cuaToi.Contains(c.Id)
-                && c.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.truc_tiep
                 && !(c.trang_thai_hoi_thoai == TrangThaiHoiThoai.tu_choi && c.nguoi_khoi_tao_id != taiKhoanId));
 
         if (trangThai.HasValue)
@@ -63,6 +65,50 @@ public sealed class CuocTroChuyenRepository(AppDbContext db)
         Db.Set<thanh_vien_cuoc_tro_chuyen>().Add(thanhVien);
         await Db.SaveChangesAsync(cancellationToken);
         Db.Entry(thanhVien).State = EntityState.Detached;
+    }
+
+    public async Task<IReadOnlyList<thanh_vien_cuoc_tro_chuyen>> DLGetTatCaThanhVienAsync(
+        Guid cuocTroChuyenId,
+        CancellationToken cancellationToken) =>
+        await Db.Set<thanh_vien_cuoc_tro_chuyen>()
+            .AsNoTracking()
+            .Where(tv => tv.cuoc_tro_chuyen_id == cuocTroChuyenId)
+            .ToListAsync(cancellationToken);
+
+    public async Task<bool> DLRoiAsync(
+        Guid cuocTroChuyenId,
+        Guid taiKhoanId,
+        DateTime ngayRoi,
+        CancellationToken cancellationToken) =>
+        await Db.Set<thanh_vien_cuoc_tro_chuyen>()
+            .Where(tv => tv.cuoc_tro_chuyen_id == cuocTroChuyenId && tv.tai_khoan_id == taiKhoanId && tv.ngay_roi == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(tv => tv.ngay_roi, ngayRoi), cancellationToken) > 0;
+
+    public async Task<IReadOnlyList<ThanhVienVuaRoi>> DLRoiNhomGiuaHaiTaiKhoanAsync(
+        Guid taiKhoanA,
+        Guid taiKhoanB,
+        DateTime ngayRoi,
+        CancellationToken cancellationToken)
+    {
+        // PT là người còn ở lại; người kia (học viên) rời. Đọc trước rồi ghi theo khóa chính để không phụ thuộc vào
+        // số dòng mà ExecuteUpdate trả về.
+        var viec = await (
+                from tv in Db.Set<thanh_vien_cuoc_tro_chuyen>()
+                join c in Set on tv.cuoc_tro_chuyen_id equals c.Id
+                join lt in Db.Set<lo_trinh>() on c.lo_trinh_id equals lt.Id
+                where tv.ngay_roi == null
+                    && ((lt.pt_id == taiKhoanA && tv.tai_khoan_id == taiKhoanB)
+                        || (lt.pt_id == taiKhoanB && tv.tai_khoan_id == taiKhoanA))
+                select new ThanhVienVuaRoi(tv.cuoc_tro_chuyen_id, tv.tai_khoan_id))
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        foreach (var v in viec)
+        {
+            await DLRoiAsync(v.CuocTroChuyenId, v.TaiKhoanId, ngayRoi, cancellationToken);
+        }
+
+        return viec;
     }
 
     public async Task<IReadOnlyList<thanh_vien_cuoc_tro_chuyen>> DLGetThanhVienAsync(

@@ -71,6 +71,9 @@ public sealed class ThongBaoService(
     public Task<int> BLHuyChoGuiAsync(IReadOnlyCollection<Guid> taiKhoanIds, string maChongTrung, CancellationToken ct = default) =>
         taiKhoanIds.Count == 0 ? Task.FromResult(0) : thongBaos.DLHuyChoGuiAsync(taiKhoanIds, maChongTrung, ct);
 
+    public Task<int> BLHuyChoGuiTheoDoiTuongAsync(Guid taiKhoanId, string loaiDoiTuong, Guid doiTuongId, CancellationToken ct = default) =>
+        thongBaos.DLHuyChoGuiTheoDoiTuongAsync(taiKhoanId, loaiDoiTuong, doiTuongId, ct);
+
     /// <summary>
     /// Hộp thư của người dùng, mới nhất trước, chỉ gồm dòng đã tới giờ. Phân trang theo <paramref name="boQua"/>; app bỏ trùng theo Id
     /// nên dòng mới chen vào giữa các lần tải không gây hại.

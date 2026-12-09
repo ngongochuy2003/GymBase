@@ -19,6 +19,12 @@ public interface IThongBaoTao
     /// đã giành hoặc đã gửi thì giữ nguyên, push đã tới máy không gỡ được. Trả số dòng đã hủy; gọi lại là an toàn.
     /// </summary>
     Task<int> BLHuyChoGuiAsync(IReadOnlyCollection<Guid> taiKhoanIds, string maChongTrung, CancellationToken ct = default);
+
+    /// <summary>
+    /// Hủy mọi dòng push chưa gửi của một tài khoản gắn với một đối tượng (ví dụ hội thoại mà người đó vừa rời). Dòng worker
+    /// đã giành hoặc đã gửi thì giữ nguyên. Trả số dòng đã hủy; gọi lại là an toàn.
+    /// </summary>
+    Task<int> BLHuyChoGuiTheoDoiTuongAsync(Guid taiKhoanId, string loaiDoiTuong, Guid doiTuongId, CancellationToken ct = default);
 }
 
 /// <param name="TaiKhoanId">Người nhận.</param>

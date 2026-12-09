@@ -23,6 +23,9 @@ public sealed class KetNoiServiceTests
 
         public Task<int> BLHuyChoGuiAsync(IReadOnlyCollection<Guid> taiKhoanIds, string maChongTrung, CancellationToken ct = default) =>
             Task.FromResult(0);
+
+        public Task<int> BLHuyChoGuiTheoDoiTuongAsync(Guid taiKhoanId, string loaiDoiTuong, Guid doiTuongId, CancellationToken ct = default) =>
+            Task.FromResult(0);
     }
 
     private sealed class TestCurrentUser : ICurrentUser
@@ -57,6 +60,7 @@ public sealed class KetNoiServiceTests
                 new InMemoryTheoDoiRepository(TheoDoiStore),
                 new InMemoryChanTaiKhoanRepository(ChanStore),
                 LoTrinhTvRepo,
+                new InMemoryCuocTroChuyenRepository(new InMemoryStore<cuoc_tro_chuyen>(), new InMemoryThanhVienHoiThoaiStore()),
                 new InMemoryHoSoNguoiDungRepository(HoSoStore, ChiSoStore),
                 ThongBao,
                 new NoOpGiaoDich(),

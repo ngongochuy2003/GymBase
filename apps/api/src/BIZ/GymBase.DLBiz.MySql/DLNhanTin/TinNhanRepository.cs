@@ -20,10 +20,11 @@ public sealed class TinNhanRepository(AppDbContext db) : BaseRepository<tin_nhan
         Guid cuocTroChuyenId,
         int limit,
         long? truocThuTu,
+        long thuTuVao,
         CancellationToken cancellationToken)
     {
         var query = Set.AsNoTracking()
-            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId);
+            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.thu_tu > thuTuVao);
 
         if (truocThuTu.HasValue)
         {
@@ -42,10 +43,11 @@ public sealed class TinNhanRepository(AppDbContext db) : BaseRepository<tin_nhan
     public async Task<IReadOnlyList<tin_nhan>> DLGetThayDoiAsync(
         Guid cuocTroChuyenId,
         long sau,
+        long thuTuVao,
         int limit,
         CancellationToken cancellationToken) =>
         await Set.AsNoTracking()
-            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.thu_tu_thay_doi > sau)
+            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.thu_tu_thay_doi > sau && t.thu_tu > thuTuVao)
             .OrderBy(t => t.thu_tu_thay_doi)
             .Take(Math.Max(limit, 1))
             .ToListAsync(cancellationToken);
@@ -95,6 +97,7 @@ public sealed class TinNhanRepository(AppDbContext db) : BaseRepository<tin_nhan
                     && cuocTroChuyenIds.Contains(t.cuoc_tro_chuyen_id)
                     && t.nguoi_gui_id != taiKhoanId
                     && t.ngay_xoa == null
+                    && t.thu_tu > tv.thu_tu_vao
                     && (tv.ngay_doc_den == null || t.ngay_gui > tv.ngay_doc_den)
                 group t by t.cuoc_tro_chuyen_id into g
                 select new { Id = g.Key, So = g.Count() })
@@ -119,10 +122,12 @@ public sealed class TinNhanRepository(AppDbContext db) : BaseRepository<tin_nhan
         Guid cuocTroChuyenId,
         Guid taiKhoanId,
         DateTime? ngayDocDen,
+        long thuTuVao,
         CancellationToken cancellationToken)
     {
         var query = Set.AsNoTracking()
             .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId
+                && t.thu_tu > thuTuVao
                 && t.nguoi_gui_id != taiKhoanId
                 && t.ngay_xoa == null);
 

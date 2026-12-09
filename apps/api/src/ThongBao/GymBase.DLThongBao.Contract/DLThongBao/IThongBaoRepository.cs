@@ -30,6 +30,9 @@ public interface IThongBaoRepository : IBaseRepository<thong_bao>
     /// <summary>Hủy dòng còn <c>cho_gui</c> của các tài khoản theo mã chống trùng (dòng đã bị worker giành thì giữ nguyên). Trả số dòng đã hủy.</summary>
     Task<int> DLHuyChoGuiAsync(IReadOnlyCollection<Guid> taiKhoanIds, string maChongTrung, CancellationToken ct = default);
 
+    /// <summary>Hủy dòng còn <c>cho_gui</c> của một tài khoản gắn với đối tượng (<c>loai_doi_tuong</c>, <c>doi_tuong_id</c>). Trả số dòng đã hủy.</summary>
+    Task<int> DLHuyChoGuiTheoDoiTuongAsync(Guid taiKhoanId, string loaiDoiTuong, Guid doiTuongId, CancellationToken ct = default);
+
     Task<int> DLCountUnreadAsync(Guid taiKhoanId, DateTime now, CancellationToken ct = default);
 
     /// <summary>Đánh dấu đã đọc mọi dòng chưa đọc (đã hiện) của tài khoản; trả số dòng đổi.</summary>
