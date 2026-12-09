@@ -5,7 +5,9 @@ import { useColorScheme } from 'nativewind';
 import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/font-text';
+import { laNhomChat, useHoiThoai, useThanhVienNhom } from '@/features/tin-nhan';
 import { palette } from '@/shared/theme/palette';
+import { LuoiNguoiGoi } from '../components/luoi-nguoi-goi';
 import { VideoCuocGoi } from '../components/video-cuoc-goi';
 import { dinhDangDongHo, nhanTrangThaiMan } from '../logic/hien-thi';
 import { layBoDieuKhienCuocGoi, useCuocGoi } from '../runtime';
@@ -60,8 +62,15 @@ export function ManGoiScreen() {
     return () => clearInterval(id);
   }, [trangThai.pha]);
 
+  // Cuộc gọi nhóm: tên nhóm và tên từng người lấy từ hội thoại (cache của màn chat), hình là lưới nhiều người.
+  const hoiThoai = useHoiThoai(trangThai.cuocTroChuyenId).data;
+  const laNhom = laNhomChat(hoiThoai);
+  const thanhVien = useThanhVienNhom(trangThai.cuocTroChuyenId, laNhom).data;
+  const tenCuoc = (laNhom ? hoiThoai?.ten_nhom : undefined) ?? trangThai.tenDoiPhuong;
+
   const room = (bo.layPhong() as PhongLiveKit | undefined)?.room;
-  const coHinh = trangThai.loai === 'video' && room && trangThai.pha === 'dang_noi';
+  const luoiNhom = laNhom && room && trangThai.pha === 'dang_noi';
+  const coHinh = !laNhom && trangThai.loai === 'video' && room && trangThai.pha === 'dang_noi';
   const dongHo = dinhDangDongHo(bayGio - (trangThai.noiTuLuc ?? bayGio));
   const dangKetThuc = trangThai.pha === 'ket_thuc';
 
@@ -69,22 +78,36 @@ export function ManGoiScreen() {
     <View className="flex-1 bg-background">
       {coHinh ? <VideoCuocGoi room={room} /> : null}
       <SafeAreaView className="flex-1 justify-between" edges={['top', 'bottom', 'left', 'right']}>
-        <View className="items-center gap-2 px-6 pt-10">
-          <View className="h-24 w-24 items-center justify-center rounded-full bg-secondary">
-            <Text className="text-3xl font-bold text-secondary-foreground">
-              {trangThai.tenDoiPhuong?.trim().charAt(0).toUpperCase() || '?'}
+        {luoiNhom ? (
+          <View className="flex-1 gap-3 pt-4">
+            <View className="items-center gap-1 px-6">
+              <Text className="text-lg font-bold text-foreground" numberOfLines={1}>
+                {tenCuoc ?? 'Cuộc gọi nhóm'}
+              </Text>
+              <Text className="text-sm text-muted-foreground" accessibilityLiveRegion="polite">
+                {dongHo}
+              </Text>
+            </View>
+            <LuoiNguoiGoi room={room} thanhVien={thanhVien} />
+          </View>
+        ) : (
+          <View className="items-center gap-2 px-6 pt-10">
+            <View className="h-24 w-24 items-center justify-center rounded-full bg-secondary">
+              <Text className="text-3xl font-bold text-secondary-foreground">
+                {tenCuoc?.trim().charAt(0).toUpperCase() || '?'}
+              </Text>
+            </View>
+            <Text className="text-xl font-bold text-foreground" numberOfLines={1}>
+              {tenCuoc ?? 'Cuộc gọi'}
+            </Text>
+            <Text className="text-sm text-muted-foreground" accessibilityLiveRegion="polite">
+              {nhanTrangThaiMan(trangThai, dongHo)}
+            </Text>
+            <Text className="text-xs text-muted-foreground">
+              {trangThai.loai === 'video' ? 'Gọi video' : 'Gọi thoại'}
             </Text>
           </View>
-          <Text className="text-xl font-bold text-foreground" numberOfLines={1}>
-            {trangThai.tenDoiPhuong ?? 'Cuộc gọi'}
-          </Text>
-          <Text className="text-sm text-muted-foreground" accessibilityLiveRegion="polite">
-            {nhanTrangThaiMan(trangThai, dongHo)}
-          </Text>
-          <Text className="text-xs text-muted-foreground">
-            {trangThai.loai === 'video' ? 'Gọi video' : 'Gọi thoại'}
-          </Text>
-        </View>
+        )}
 
         {dangKetThuc ? null : (
           <View className="flex-row items-center justify-center gap-6 pb-10">

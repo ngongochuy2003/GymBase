@@ -47,6 +47,8 @@ export function CuocGoiSync() {
           { text: 'Mở cài đặt', onPress: () => void Linking.openSettings() },
         ],
       );
+    } else if (trangThai.loi === 'day_nguoi') {
+      Alert.alert('Cuộc gọi đã đủ người', 'Hãy thử tham gia lại sau khi có người rời cuộc gọi.');
     } else {
       Alert.alert('Không gọi được', 'Vui lòng kiểm tra mạng và thử lại sau.');
     }

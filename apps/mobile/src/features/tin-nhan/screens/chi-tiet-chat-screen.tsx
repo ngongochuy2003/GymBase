@@ -6,7 +6,14 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from 'react-na
 import { Text, TextInput } from '@/components/ui/font-text';
 import { FlatList } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { kieuDongCuocGoi, layBoDieuKhienCuocGoi, type LoaiCuocGoi } from '@/features/cuoc-goi';
+import {
+  kieuDongCuocGoi,
+  layBoDieuKhienCuocGoi,
+  layThongTinThamGia,
+  useCuocGoi,
+  useCuocGoiDangDienRa,
+  type LoaiCuocGoi,
+} from '@/features/cuoc-goi';
 import { EmptyState, LoadingState } from '@/shared/components/ui';
 import { UserAvatar } from '@/shared/components/user-avatar';
 import { palette } from '@/shared/theme/palette';
@@ -37,6 +44,11 @@ type Props = {
   cuocTroChuyenId?: string;
   nguoiNhanId?: string;
 };
+
+function canhBaoDangBan(batDauDuoc: boolean) {
+  if (!batDauDuoc)
+    Alert.alert('Đang trong cuộc gọi', 'Hãy kết thúc cuộc gọi hiện tại trước khi gọi tiếp.');
+}
 
 function formatGio(iso: string): string {
   const d = new Date(iso);
@@ -255,13 +267,26 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
     void layBoDieuKhienCuocGoi()
       .batDau({
         cuocTroChuyenId: activeId,
-        tenDoiPhuong: hoiThoai?.doi_phuong_ten ?? 'Cuộc gọi',
+        tenDoiPhuong: (laNhom ? hoiThoai?.ten_nhom : hoiThoai?.doi_phuong_ten) ?? 'Cuộc gọi',
         loai,
       })
-      .then((batDauDuoc) => {
-        if (!batDauDuoc)
-          Alert.alert('Đang trong cuộc gọi', 'Hãy kết thúc cuộc gọi hiện tại trước khi gọi tiếp.');
-      });
+      .then(canhBaoDangBan);
+  };
+
+  // Nhóm đang có cuộc gọi: người lỡ chuông, tắt chuông hoặc đã rời bấm Tham gia.
+  const trangThaiGoi = useCuocGoi();
+  const cuocNhom = useCuocGoiDangDienRa(activeId, laNhom && !chiDoc).data;
+  const thamGia = laNhom ? layThongTinThamGia(cuocNhom, trangThaiGoi) : null;
+  const bamThamGia = () => {
+    if (!activeId || !thamGia) return;
+    void layBoDieuKhienCuocGoi()
+      .thamGia({
+        maCuocGoi: thamGia.maCuocGoi,
+        cuocTroChuyenId: activeId,
+        ten: hoiThoai?.ten_nhom ?? 'Cuộc gọi nhóm',
+        loai: thamGia.loai,
+      })
+      .then(canhBaoDangBan);
   };
 
   const moThongTin = () => {
@@ -366,30 +391,28 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
               />
             </Pressable>
           ) : null}
-          {laNhom ? null : (
-            <>
-              <Pressable
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Gọi thoại"
-                disabled={!choPhepGoi}
-                onPress={() => goi('thoai')}
-                className={`h-9 w-9 items-center justify-center rounded-full ${choPhepGoi ? '' : 'opacity-40'}`}
-              >
-                <Ionicons name="call-outline" size={20} color={colors.text} />
-              </Pressable>
-              <Pressable
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Gọi video"
-                disabled={!choPhepGoi}
-                onPress={() => goi('video')}
-                className={`h-9 w-9 items-center justify-center rounded-full ${choPhepGoi ? '' : 'opacity-40'}`}
-              >
-                <Ionicons name="videocam-outline" size={21} color={colors.text} />
-              </Pressable>
-            </>
-          )}
+          <>
+            <Pressable
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Gọi thoại"
+              disabled={!choPhepGoi}
+              onPress={() => goi('thoai')}
+              className={`h-9 w-9 items-center justify-center rounded-full ${choPhepGoi ? '' : 'opacity-40'}`}
+            >
+              <Ionicons name="call-outline" size={20} color={colors.text} />
+            </Pressable>
+            <Pressable
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Gọi video"
+              disabled={!choPhepGoi}
+              onPress={() => goi('video')}
+              className={`h-9 w-9 items-center justify-center rounded-full ${choPhepGoi ? '' : 'opacity-40'}`}
+            >
+              <Ionicons name="videocam-outline" size={21} color={colors.text} />
+            </Pressable>
+          </>
           <Pressable
             hitSlop={8}
             accessibilityLabel={laNhom ? 'Thành viên nhóm' : 'Thông tin'}
@@ -400,6 +423,25 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
           </Pressable>
         </View>
       </View>
+
+      {thamGia ? (
+        <View className="flex-row items-center gap-3 border-b border-border bg-card px-4 py-2.5">
+          <Ionicons
+            name={thamGia.loai === 'video' ? 'videocam' : 'call'}
+            size={18}
+            color={colors.primary}
+          />
+          <Text className="flex-1 text-sm text-card-foreground">{thamGia.nhan}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Tham gia cuộc gọi nhóm"
+            onPress={bamThamGia}
+            className="rounded-full bg-primary px-4 py-1.5"
+          >
+            <Text className="text-xs font-semibold text-primary-foreground">Tham gia</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       {dangCho && !laNguoiKhoiTao && activeId ? (
         <View className="gap-2 border-b border-border bg-card px-4 py-3">

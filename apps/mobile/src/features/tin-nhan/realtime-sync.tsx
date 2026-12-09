@@ -12,7 +12,7 @@ import {
   dongBoSauKhiNoiLai,
   xoaMocTaiBu,
 } from './logic/dong-bo-cache';
-import { layBoDieuKhienCuocGoi } from '@/features/cuoc-goi';
+import { cuocGoiKeys, layBoDieuKhienCuocGoi } from '@/features/cuoc-goi';
 import { datHuyHieuTab } from '@/shared/navigation';
 import { useTongChuaDoc, xoaTinDangGui } from './hooks/use-tin-nhan';
 import type { SuKienCuocGoiDen, SuKienCuocGoiThayDoi } from '@/features/cuoc-goi';
@@ -43,12 +43,19 @@ export function TinNhanRealtimeSync() {
         DaDoc: (d) => apDaDoc(client, d as SuKienDaDoc),
         HoiThoaiThayDoi: (d) => apHoiThoaiThayDoi(client, d as SuKienHoiThoaiThayDoi),
         // Cuộc gọi: chuông thật do hệ điều hành hiện (bộ điều khiển kiểm tra server rồi nhờ hệ thống hiện).
-        CuocGoiDen: (d) => void layBoDieuKhienCuocGoi().xuLyCuocGoiDen(d as SuKienCuocGoiDen),
-        CuocGoiThayDoi: (d) =>
-          layBoDieuKhienCuocGoi().xuLyCuocGoiThayDoi(d as SuKienCuocGoiThayDoi),
+        // Làm mới luôn "nhóm đang gọi" (nút Tham gia trong khung chat nhóm).
+        CuocGoiDen: (d) => {
+          void client.invalidateQueries({ queryKey: cuocGoiKeys.dangDienRaAll });
+          void layBoDieuKhienCuocGoi().xuLyCuocGoiDen(d as SuKienCuocGoiDen);
+        },
+        CuocGoiThayDoi: (d) => {
+          void client.invalidateQueries({ queryKey: cuocGoiKeys.dangDienRaAll });
+          layBoDieuKhienCuocGoi().xuLyCuocGoiThayDoi(d as SuKienCuocGoiThayDoi);
+        },
       },
       khiDaNoi: () => {
         dongBoSauKhiNoiLai(client);
+        void client.invalidateQueries({ queryKey: cuocGoiKeys.dangDienRaAll });
         // Sự kiện cuộc gọi có thể rớt lúc mất mạng: hỏi lại server về cuộc đang có.
         void layBoDieuKhienCuocGoi().doiChieu();
       },

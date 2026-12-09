@@ -14,6 +14,14 @@ export const cuocGoiApi = {
     return data;
   },
 
+  /** Cuộc gọi đang diễn ra của hội thoại (nút "Tham gia" ở nhóm); `null` là không có (204). */
+  async dangDienRa(cuocTroChuyenId: string): Promise<CuocGoi | null> {
+    const { data } = await getMobClient().get<CuocGoi | ''>('/cuoc-goi/dang-dien-ra', {
+      params: { cuoc_tro_chuyen_id: cuocTroChuyenId },
+    });
+    return data || null;
+  },
+
   /** `ma_thiet_bi` để server không gửi tin tắt chuông "đã có máy nghe" về chính máy này. */
   async nghe(id: string, maThietBi?: string): Promise<CuocGoi> {
     const { data } = await getMobClient().post<CuocGoi>(`/cuoc-goi/${id}/nghe`, {

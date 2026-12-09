@@ -104,7 +104,8 @@ const laDayNguoi = (loi: unknown): boolean =>
 
 /** Lỗi API cho biết mình không còn thuộc cuộc trò chuyện (bị loại khỏi nhóm, bị chặn) hoặc cuộc gọi không còn. */
 const laMatQuyenXem = (loi: unknown): boolean => {
-  const status = typeof loi === 'object' && loi !== null ? (loi as { status?: unknown }).status : undefined;
+  const status =
+    typeof loi === 'object' && loi !== null ? (loi as { status?: unknown }).status : undefined;
   return status === 403 || status === 404;
 };
 

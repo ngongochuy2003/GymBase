@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ChiTietChatScreen, DanhSachTinNhanScreen, tinNhanApi } from '@/features/tin-nhan';
 import type { CuocTroChuyen, ThanhVienNhom, TinNhan } from '@/features/tin-nhan';
+import { cuocGoiApi } from '@/features/cuoc-goi/api/cuoc-goi-api';
+import type { CuocGoi } from '@/features/cuoc-goi/types';
 import { ThemeProvider } from '@/shared/theme/theme';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -33,7 +35,11 @@ jest.mock('@/features/tin-nhan/api/tin-nhan-api', () => ({
     guiTinNhan: jest.fn(),
   },
 }));
+jest.mock('@/features/cuoc-goi/api/cuoc-goi-api', () => ({
+  cuocGoiApi: { dangDienRa: jest.fn() },
+}));
 const api = jest.mocked(tinNhanApi);
+const apiGoi = jest.mocked(cuocGoiApi);
 
 const nhom = (khac: Partial<CuocTroChuyen> = {}): CuocTroChuyen => ({
   id: 'g1',
@@ -193,6 +199,50 @@ describe('khung chat nhóm', () => {
     expect(await screen.findByText('Thành viên (3)')).toBeTruthy();
     fireEvent.press(await screen.findByLabelText('Chuông nhóm'));
     await waitFor(() => expect(api.datTatThongBao).toHaveBeenCalledWith('g1', true));
+  });
+});
+
+describe('gọi nhóm trong khung chat', () => {
+  const dangGoi = (khac: Partial<CuocGoi> = {}): CuocGoi => ({
+    id: 'cg1',
+    cuoc_tro_chuyen_id: 'g1',
+    nguoi_goi_id: 'pt',
+    loai: 'video',
+    trang_thai: 'dang_goi',
+    ket_qua: null,
+    ngay_tao: '2026-12-09T08:00:00Z',
+    ngay_het_han: '2026-12-09T08:00:30Z',
+    ngay_bat_dau: '2026-12-09T08:00:10Z',
+    ngay_ket_thuc: null,
+    la_nguoi_goi: false,
+    phong: null,
+    ...khac,
+  });
+
+  it('nhóm có nút gọi thoại và gọi video', async () => {
+    apiGoi.dangDienRa.mockResolvedValue(null);
+    await moChat(nhom(), [tin(1)]);
+
+    expect(await screen.findByLabelText('Gọi thoại')).toBeTruthy();
+    expect(screen.getByLabelText('Gọi video')).toBeTruthy();
+    expect(screen.queryByText('Tham gia')).toBeNull();
+  });
+
+  it('nhóm đang có cuộc gọi: hiện dòng và nút Tham gia', async () => {
+    apiGoi.dangDienRa.mockResolvedValue(dangGoi());
+    await moChat(nhom(), [tin(1)]);
+
+    expect(await screen.findByText('Nhóm đang gọi video')).toBeTruthy();
+    expect(screen.getByLabelText('Tham gia cuộc gọi nhóm')).toBeTruthy();
+    expect(apiGoi.dangDienRa).toHaveBeenCalledWith('g1');
+  });
+
+  it('nhóm chỉ đọc: không có nút gọi, không hỏi cuộc gọi đang diễn ra', async () => {
+    await moChat(nhom({ chi_doc: true }), [tin(1)]);
+
+    expect(await screen.findByText('Nhóm Giảm mỡ')).toBeTruthy();
+    expect(screen.getByLabelText('Gọi thoại').props.accessibilityState?.disabled).toBe(true);
+    expect(apiGoi.dangDienRa).not.toHaveBeenCalled();
   });
 });
 
