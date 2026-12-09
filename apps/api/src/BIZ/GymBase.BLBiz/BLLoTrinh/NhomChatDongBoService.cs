@@ -7,7 +7,7 @@ namespace GymBase.BLBiz.BLLoTrinh;
 /// Báo cho Nhóm chat biết thành viên của lộ trình đã đổi, sau khi việc đổi đã ghi xong. Lỗi chỉ ghi log và không làm hỏng
 /// thao tác của lộ trình (thao tác đã ghi, không hoàn tác được).
 /// </summary>
-public sealed class NhomChatDongBo(INhomChatLoTrinh nhomChat, ILogger<NhomChatDongBo> logger)
+public sealed class NhomChatDongBoService(INhomChatLoTrinh nhomChat, ILogger<NhomChatDongBoService> logger)
 {
     // FIXME(CHAT): việc ghi thành viên lộ trình và đồng bộ Nhóm chat chưa chung transaction; đồng bộ lỗi thì nhóm lệch cho tới
     //   lần đổi thành viên kế tiếp của lộ trình đó (lần đồng bộ nào cũng đưa nhóm về đúng trạng thái hiện tại).

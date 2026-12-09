@@ -11,7 +11,7 @@ namespace GymBase.BLBiz.BLLoTrinh;
 public sealed class LoiMoiService(
     ILoTrinhRepository loTrinhs,
     LoTrinhThongBaoService thongBao,
-    NhomChatDongBo nhomChat,
+    NhomChatDongBoService nhomChat,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
 {

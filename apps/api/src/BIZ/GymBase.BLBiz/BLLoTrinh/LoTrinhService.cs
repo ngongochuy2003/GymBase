@@ -33,7 +33,7 @@ public sealed class LoTrinhService(
     IFileLienKet fileLienKet,
     IFileUrlProvider fileUrls,
     LoTrinhThongBaoService thongBao,
-    NhomChatDongBo nhomChat,
+    NhomChatDongBoService nhomChat,
     IValidator<LoTrinhTaoDto> validator,
     ICurrentUser currentUser,
     TimeProvider timeProvider,

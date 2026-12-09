@@ -40,7 +40,7 @@ public static class BizBusinessExtensions
         services.AddScoped<NhanTinService>();
         services.AddScoped<NhomChatService>();
         services.AddScoped<INhomChatLoTrinh>(provider => provider.GetRequiredService<NhomChatService>());
-        services.AddScoped<NhomChatDongBo>();
+        services.AddScoped<NhomChatDongBoService>();
         services.AddScoped<PtService>();
         services.AddScoped<KetBanService>();
         services.AddScoped<GoiDichVuService>();
