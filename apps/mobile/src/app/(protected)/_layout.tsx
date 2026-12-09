@@ -1,6 +1,7 @@
 import { Redirect, Stack } from 'expo-router';
 import { useSession } from '@/core/auth/session';
 import { NhacGioSync, traCuuDieuHuongLoTrinh } from '@/features/lo-trinh';
+import { CuocGoiSync } from '@/features/cuoc-goi';
 import { ProfileDraftProvider } from '@/features/profile';
 import { TinNhanRealtimeSync } from '@/features/tin-nhan';
 import { LoadingState, Screen } from '@/shared/components/ui';
@@ -32,6 +33,7 @@ export default function ProtectedLayout() {
       <ThongBaoSync traCuu={traCuuDieuHuongLoTrinh(user?.id)} />
       <NhacGioSync />
       <TinNhanRealtimeSync />
+      <CuocGoiSync />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -66,6 +68,10 @@ export default function ProtectedLayout() {
         <Stack.Screen name="danh-sach-ket-noi" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="tin-nhan" />
         <Stack.Screen name="chat" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen
+          name="cuoc-goi"
+          options={{ animation: 'slide_from_bottom', gestureEnabled: false }}
+        />
         <Stack.Screen name="ho-so" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="chinh-sua-ho-so" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="tim-pt" options={{ animation: 'slide_from_right' }} />

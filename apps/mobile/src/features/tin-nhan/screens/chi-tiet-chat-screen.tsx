@@ -1,12 +1,21 @@
 import { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useRouter } from 'expo-router';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  useColorScheme,
+  View,
+} from 'react-native';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { FlatList } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { kieuDongCuocGoi, layBoDieuKhienCuocGoi, type LoaiCuocGoi } from '@/features/cuoc-goi';
 import { EmptyState, LoadingState } from '@/shared/components/ui';
 import { UserAvatar } from '@/shared/components/user-avatar';
+import { palette } from '@/shared/theme/palette';
 import { useTheme } from '@/shared/theme/theme';
 import { NhomChatSheet } from '../components/nhom-chat-sheet';
 import {
@@ -44,6 +53,21 @@ function formatGio(iso: string): string {
 type DongChat = { loai: 'tin'; tin: TinNhan } | { loai: 'dang_gui'; tin: TinDangGui };
 
 const TIN_THU_HOI = 'Tin nhắn đã được thu hồi';
+
+/** Dòng cuộc gọi (loại `cuoc_goi`): căn giữa, ghi lại kết quả như "Cuộc gọi video 5 phút" hoặc "Cuộc gọi nhỡ". */
+function DongCuocGoi({ tin }: { tin: TinNhan }) {
+  const { icon, loi } = kieuDongCuocGoi(tin.noi_dung);
+  const mau = palette[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  return (
+    <View className="flex-row items-center gap-2 self-center rounded-full border border-border bg-card px-3.5 py-1.5">
+      <Ionicons name={icon} size={14} color={loi ? mau.error : mau.muted} />
+      <Text className={`text-xs ${loi ? 'text-destructive' : 'text-muted-foreground'}`}>
+        {tin.noi_dung}
+      </Text>
+      <Text className="text-[11px] text-muted-foreground">{formatGio(tin.ngay_gui)}</Text>
+    </View>
+  );
+}
 
 function BongBongTinNhan({
   dong,
@@ -91,6 +115,7 @@ function BongBongTinNhan({
   }
 
   const item = dong.tin;
+  if (item.loai_tin_nhan === 'cuoc_goi') return <DongCuocGoi tin={item} />;
   if (item.la_cua_toi) {
     return (
       <View className="max-w-[78%] items-end gap-1 self-end">
@@ -230,6 +255,21 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
     );
   };
 
+  const choPhepGoi = choPhepMedia && Boolean(activeId && hoiThoai);
+  const goi = (loai: LoaiCuocGoi) => {
+    if (!activeId || !choPhepGoi) return;
+    void layBoDieuKhienCuocGoi()
+      .batDau({
+        cuocTroChuyenId: activeId,
+        tenDoiPhuong: hoiThoai?.doi_phuong_ten ?? 'Cuộc gọi',
+        loai,
+      })
+      .then((batDauDuoc) => {
+        if (!batDauDuoc)
+          Alert.alert('Đang trong cuộc gọi', 'Hãy kết thúc cuộc gọi hiện tại trước khi gọi tiếp.');
+      });
+  };
+
   const moThongTin = () => {
     if (laNhom) {
       setSheet({ loai: 'thanh_vien' });
@@ -336,15 +376,21 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
             <>
               <Pressable
                 hitSlop={8}
-                onPress={() => Alert.alert('Gọi thoại', 'Tính năng gọi thoại sẽ sớm ra mắt.')}
-                className="h-9 w-9 items-center justify-center rounded-full"
+                accessibilityRole="button"
+                accessibilityLabel="Gọi thoại"
+                disabled={!choPhepGoi}
+                onPress={() => goi('thoai')}
+                className={`h-9 w-9 items-center justify-center rounded-full ${choPhepGoi ? '' : 'opacity-40'}`}
               >
                 <Ionicons name="call-outline" size={20} color={colors.text} />
               </Pressable>
               <Pressable
                 hitSlop={8}
-                onPress={() => Alert.alert('Gọi video', 'Tính năng gọi video sẽ sớm ra mắt.')}
-                className="h-9 w-9 items-center justify-center rounded-full"
+                accessibilityRole="button"
+                accessibilityLabel="Gọi video"
+                disabled={!choPhepGoi}
+                onPress={() => goi('video')}
+                className={`h-9 w-9 items-center justify-center rounded-full ${choPhepGoi ? '' : 'opacity-40'}`}
               >
                 <Ionicons name="videocam-outline" size={21} color={colors.text} />
               </Pressable>

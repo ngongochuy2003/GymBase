@@ -12,8 +12,10 @@ import {
   dongBoSauKhiNoiLai,
   xoaMocTaiBu,
 } from './logic/dong-bo-cache';
+import { layBoDieuKhienCuocGoi } from '@/features/cuoc-goi';
 import { datHuyHieuTab } from '@/shared/navigation';
 import { useTongChuaDoc, xoaTinDangGui } from './hooks/use-tin-nhan';
+import type { SuKienCuocGoiDen, SuKienCuocGoiThayDoi } from '@/features/cuoc-goi';
 import type { SuKienDaDoc, SuKienHoiThoaiThayDoi, SuKienTinNhanThayDoi, TinNhan } from './types';
 
 /**
@@ -40,8 +42,16 @@ export function TinNhanRealtimeSync() {
         TinNhanThayDoi: (d) => apTinNhanThayDoi(client, d as SuKienTinNhanThayDoi),
         DaDoc: (d) => apDaDoc(client, d as SuKienDaDoc),
         HoiThoaiThayDoi: (d) => apHoiThoaiThayDoi(client, d as SuKienHoiThoaiThayDoi),
+        // Cuộc gọi: chuông thật do hệ điều hành hiện (bộ điều khiển kiểm tra server rồi nhờ hệ thống hiện).
+        CuocGoiDen: (d) => void layBoDieuKhienCuocGoi().xuLyCuocGoiDen(d as SuKienCuocGoiDen),
+        CuocGoiThayDoi: (d) =>
+          layBoDieuKhienCuocGoi().xuLyCuocGoiThayDoi(d as SuKienCuocGoiThayDoi),
       },
-      khiDaNoi: () => dongBoSauKhiNoiLai(client),
+      khiDaNoi: () => {
+        dongBoSauKhiNoiLai(client);
+        // Sự kiện cuộc gọi có thể rớt lúc mất mạng: hỏi lại server về cuộc đang có.
+        void layBoDieuKhienCuocGoi().doiChieu();
+      },
     });
     const theoTrangThai = (trangThai: string) =>
       // `inactive` (iOS: kéo thanh thông báo, chuyển app) chưa phải nền: giữ kết nối.

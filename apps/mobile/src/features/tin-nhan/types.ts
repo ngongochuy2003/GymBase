@@ -1,6 +1,6 @@
 export type TrangThaiHoiThoai = 'dang_cho' | 'da_chap_nhan' | 'tu_choi';
 
-export type LoaiTinNhan = 'van_ban' | 'tep_tin' | 'hon_hop';
+export type LoaiTinNhan = 'van_ban' | 'tep_tin' | 'hon_hop' | 'cuoc_goi';
 
 export type NhomHoiThoai = 'chinh' | 'cho';
 
@@ -65,6 +65,8 @@ export type TinNhan = {
   thu_tu_thay_doi: number;
   /** Đã thu hồi: `noi_dung` rỗng. */
   da_xoa: boolean;
+  /** Chỉ có ở dòng `cuoc_goi`: cuộc gọi tạo ra dòng này. */
+  cuoc_goi_id?: string | null;
 };
 
 export type KetQuaTaiBu = { tin_nhan: TinNhan[]; con_nua: boolean };
