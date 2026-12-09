@@ -2,6 +2,7 @@ import { Redirect, Stack } from 'expo-router';
 import { useSession } from '@/core/auth/session';
 import { NhacGioSync, traCuuDieuHuongLoTrinh } from '@/features/lo-trinh';
 import { ProfileDraftProvider } from '@/features/profile';
+import { TinNhanRealtimeSync } from '@/features/tin-nhan';
 import { LoadingState, Screen } from '@/shared/components/ui';
 import { ThongBaoSync } from '@/shared/notifications';
 import { useTheme } from '@/shared/theme/theme';
@@ -30,6 +31,7 @@ export default function ProtectedLayout() {
     <ProfileDraftProvider>
       <ThongBaoSync traCuu={traCuuDieuHuongLoTrinh(user?.id)} />
       <NhacGioSync />
+      <TinNhanRealtimeSync />
       <Stack
         screenOptions={{
           headerShown: false,

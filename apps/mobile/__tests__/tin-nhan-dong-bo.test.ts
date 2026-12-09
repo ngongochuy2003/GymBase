@@ -1,0 +1,139 @@
+import {
+  apThayDoi,
+  biNhaySo,
+  gopTin,
+  thuTuThayDoiCuoi,
+  tinDaXemCuoi,
+} from '../src/features/tin-nhan/logic/dong-bo-tin';
+import { taoKhoDangGui } from '../src/features/tin-nhan/logic/kho-dang-gui';
+import type { TinNhan } from '../src/features/tin-nhan/types';
+
+const tin = (thuTu: number, khac: Partial<TinNhan> = {}): TinNhan => ({
+  id: `t${thuTu}`,
+  cuoc_tro_chuyen_id: 'c1',
+  nguoi_gui_id: 'u2',
+  loai_tin_nhan: 'van_ban',
+  noi_dung: `tin ${thuTu}`,
+  ngay_gui: `2026-12-09T08:0${thuTu}:00Z`,
+  la_cua_toi: false,
+  thu_tu: thuTu,
+  thu_tu_thay_doi: thuTu,
+  da_xoa: false,
+  ...khac,
+});
+
+describe('gopTin', () => {
+  it('khử trùng theo id và giữ thứ tự tăng dần', () => {
+    const kq = gopTin([tin(1), tin(3)], [tin(2), tin(3)]);
+    expect(kq.map((t) => t.thu_tu)).toEqual([1, 2, 3]);
+  });
+
+  it('không lùi trạng thái khi sự kiện cũ đến sau', () => {
+    const daThuHoi = tin(2, { da_xoa: true, noi_dung: null, thu_tu_thay_doi: 5 });
+    const kq = gopTin([daThuHoi], [tin(2)]);
+    expect(kq[0]?.da_xoa).toBe(true);
+  });
+
+  it('thay tin cũ khi bản mới có số thay đổi lớn hơn', () => {
+    const kq = gopTin([tin(2)], [tin(2, { da_xoa: true, noi_dung: null, thu_tu_thay_doi: 6 })]);
+    expect(kq[0]?.da_xoa).toBe(true);
+    expect(thuTuThayDoiCuoi(kq)).toBe(6);
+  });
+});
+
+describe('biNhaySo', () => {
+  it('liền kề hoặc trùng thì không nhảy', () => {
+    expect(biNhaySo(4, 5)).toBe(false);
+    expect(biNhaySo(4, 4)).toBe(false);
+  });
+  it('lớn hơn số đang có cộng một thì nhảy', () => {
+    expect(biNhaySo(4, 6)).toBe(true);
+  });
+  it('chưa có tin nào thì để lần tải đầu lo', () => {
+    expect(biNhaySo(0, 9)).toBe(false);
+  });
+});
+
+describe('apThayDoi', () => {
+  it('đánh dấu thu hồi và bỏ nội dung', () => {
+    const kq = apThayDoi([tin(1), tin(2)], { id: 't2', cuoc_tro_chuyen_id: 'c1', thu_tu_thay_doi: 3 });
+    expect(kq[1]).toMatchObject({ da_xoa: true, noi_dung: null, thu_tu_thay_doi: 3 });
+    expect(kq[0]?.da_xoa).toBe(false);
+  });
+  it('bỏ qua sự kiện có số không lớn hơn', () => {
+    const kq = apThayDoi([tin(2)], { id: 't2', cuoc_tro_chuyen_id: 'c1', thu_tu_thay_doi: 2 });
+    expect(kq[0]?.da_xoa).toBe(false);
+  });
+});
+
+describe('tinDaXemCuoi', () => {
+  const ds = [tin(1, { la_cua_toi: true }), tin(2, { la_cua_toi: true }), tin(3)];
+  it('lấy tin của tôi mới nhất trước mốc đọc', () => {
+    expect(tinDaXemCuoi(ds, '2026-12-09T08:01:30Z')?.id).toBe('t1');
+    expect(tinDaXemCuoi(ds, '2026-12-09T09:00:00Z')?.id).toBe('t2');
+  });
+  it('chưa có mốc thì chưa ai xem', () => {
+    expect(tinDaXemCuoi(ds, null)).toBeUndefined();
+  });
+});
+
+describe('kho đang gửi', () => {
+  const daGui = (ma: string, id = 'c1'): TinNhan => tin(1, { id: ma, cuoc_tro_chuyen_id: id, la_cua_toi: true });
+  const doi = () => new Promise<void>((r) => setTimeout(r, 0));
+
+  it('gửi lần lượt từng tin trong một hội thoại', async () => {
+    const thuTu: string[] = [];
+    const kho = taoKhoDangGui({
+      gui: async (i) => {
+        thuTu.push(`bat-dau ${i.noi_dung}`);
+        await doi();
+        thuTu.push(`xong ${i.noi_dung}`);
+        return daGui(i.ma_tin_nhan_client);
+      },
+      khiDaGui: jest.fn(),
+    });
+    kho.dua('c1', { ma_tin_nhan_client: 'a', noi_dung: '1', cuoc_tro_chuyen_id: 'c1' });
+    kho.dua('c1', { ma_tin_nhan_client: 'b', noi_dung: '2', cuoc_tro_chuyen_id: 'c1' });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(thuTu).toEqual(['bat-dau 1', 'xong 1', 'bat-dau 2', 'xong 2']);
+    expect(kho.lay('c1')).toHaveLength(0);
+  });
+
+  it('tin lỗi dừng hàng đợi, tin sau cũng chờ gửi lại, gửi lại bằng cùng mã client', async () => {
+    const mas: string[] = [];
+    let hong = true;
+    const kho = taoKhoDangGui({
+      gui: async (i) => {
+        mas.push(i.ma_tin_nhan_client);
+        if (hong) throw new Error('mất mạng');
+        return daGui(i.ma_tin_nhan_client);
+      },
+      khiDaGui: jest.fn(),
+    });
+    kho.dua('c1', { ma_tin_nhan_client: 'a', noi_dung: '1', cuoc_tro_chuyen_id: 'c1' });
+    await new Promise((r) => setTimeout(r, 5));
+    kho.dua('c1', { ma_tin_nhan_client: 'b', noi_dung: '2', cuoc_tro_chuyen_id: 'c1' });
+    expect(kho.lay('c1').map((t) => t.trang_thai)).toEqual(['loi', 'loi']);
+
+    hong = false;
+    kho.guiLai('c1');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(mas).toEqual(['a', 'a', 'b']);
+    expect(kho.lay('c1')).toHaveLength(0);
+  });
+
+  it('tin đầu của hội thoại mới tạo ra id cho các tin sau', async () => {
+    const guiVao: (string | undefined)[] = [];
+    const kho = taoKhoDangGui({
+      gui: async (i) => {
+        guiVao.push(i.cuoc_tro_chuyen_id ?? `nguoi:${i.nguoi_nhan_id}`);
+        return daGui(i.ma_tin_nhan_client, 'moi-tao');
+      },
+      khiDaGui: jest.fn(),
+    });
+    kho.dua('moi:u9', { ma_tin_nhan_client: 'a', noi_dung: '1', nguoi_nhan_id: 'u9' });
+    kho.dua('moi:u9', { ma_tin_nhan_client: 'b', noi_dung: '2', nguoi_nhan_id: 'u9' });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(guiVao).toEqual(['nguoi:u9', 'moi-tao']);
+  });
+});
