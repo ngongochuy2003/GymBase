@@ -48,6 +48,9 @@ public sealed class NhanTinService(
     private const int SoThayDoiMacDinh = 100;
     private const int SoThayDoiToiDa = 100;
 
+    /// <summary>Mốc đã xem của một người chỉ được ghi và phát tối đa một lần trong khoảng này.</summary>
+    private static readonly TimeSpan KhoangGopDaDoc = TimeSpan.FromSeconds(2);
+
     public async Task<IReadOnlyList<CuocTroChuyenDto>> BLLayDanhSachHoiThoaiAsync(
         string? nhom,
         int limit,
@@ -110,7 +113,8 @@ public sealed class NhanTinService(
                 tinCuois.GetValueOrDefault(hoiThoai.Id)?.noi_dung,
                 chuaDocs.GetValueOrDefault(hoiThoai.Id),
                 biChans.Contains(doiPhuong.tai_khoan_id),
-                banBeIds.Contains(doiPhuong.tai_khoan_id)));
+                banBeIds.Contains(doiPhuong.tai_khoan_id),
+                doiPhuong.ngay_doc_den));
         }
 
         return ketQua;
@@ -515,10 +519,107 @@ public sealed class NhanTinService(
     public async Task BLDanhDauDaDocAsync(Guid cuocTroChuyenId, CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
-        _ = await cuocTroChuyenRepository.DLFindThanhVienAsync(cuocTroChuyenId, userId, cancellationToken)
+        var thanhVien = await cuocTroChuyenRepository.DLFindThanhVienAsync(cuocTroChuyenId, userId, cancellationToken)
             ?? throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
 
-        await cuocTroChuyenRepository.DLCapNhatNgayDocDenAsync(cuocTroChuyenId, userId, UtcNow, cancellationToken);
+        var now = UtcNow;
+        if (thanhVien.ngay_doc_den is { } moc && now - moc < KhoangGopDaDoc)
+        {
+            // Gộp: vừa ghi trong 2 giây qua (hoặc đồng hồ lệch về trước mốc) thì bỏ qua, app gửi lại lần sau.
+            return;
+        }
+
+        if (!await cuocTroChuyenRepository.DLCapNhatNgayDocDenAsync(cuocTroChuyenId, userId, now, cancellationToken))
+        {
+            return;
+        }
+
+        var thanhViens = await cuocTroChuyenRepository.DLGetThanhVienAsync(cuocTroChuyenId, cancellationToken);
+        foreach (var tv in thanhViens.Where(tv => tv.tai_khoan_id != userId))
+        {
+            await PhatKhongNemLoiAsync(
+                tv.tai_khoan_id,
+                SuKienRealtime.DaDoc,
+                new DaDocSuKien(cuocTroChuyenId, userId, now),
+                cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Thu hồi tin của chính mình: đặt <c>ngay_xoa</c>, lấy số thay đổi mới (khóa dòng hội thoại như lúc gửi) rồi phát
+    /// <c>TinNhanThayDoi</c> cho mọi thành viên sau COMMIT. Thu hồi lại tin đã thu hồi trả nguyên kết quả cũ.
+    /// </summary>
+    public async Task<TinNhanDto> BLThuHoiTinNhanAsync(Guid tinNhanId, CancellationToken cancellationToken)
+    {
+        var userId = TaiKhoanIdHienTai();
+        var tin = await tinNhanRepository.DLGetByIdAsync(tinNhanId, cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy tin nhắn.");
+        _ = await cuocTroChuyenRepository.DLFindThanhVienAsync(tin.cuoc_tro_chuyen_id, userId, cancellationToken)
+            ?? throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
+        if (tin.nguoi_gui_id != userId)
+        {
+            throw new ForbiddenException("Chỉ thu hồi được tin nhắn của chính mình.");
+        }
+
+        if (tin.ngay_xoa is not null)
+        {
+            return ToTinNhanDto(tin, userId);
+        }
+
+        try
+        {
+            tin = await giaoDich.ExecuteAsync(
+                async ct =>
+                {
+                    var thuTuMoi = await cuocTroChuyenRepository.DLCapSoThuTuAsync(tin.cuoc_tro_chuyen_id, 1, ct);
+
+                    // Đọc lại sau khi khóa: request thu hồi đồng thời đến sau phải thấy kết quả của request trước.
+                    var hienTai = await tinNhanRepository.DLGetByIdAsync(tinNhanId, ct)
+                        ?? throw new NotFoundException("Không tìm thấy tin nhắn.");
+                    if (hienTai.ngay_xoa is not null)
+                    {
+                        throw new ConflictException();
+                    }
+
+                    hienTai.ngay_xoa = UtcNow;
+                    hienTai.thu_tu_thay_doi = thuTuMoi;
+                    await tinNhanRepository.DLUpdateAsync(hienTai, ct);
+                    return hienTai;
+                },
+                cancellationToken);
+        }
+        catch (ConflictException)
+        {
+            var daThuHoi = await tinNhanRepository.DLGetByIdAsync(tinNhanId, cancellationToken);
+            if (daThuHoi?.ngay_xoa is null)
+            {
+                throw;
+            }
+
+            return ToTinNhanDto(daThuHoi, userId);
+        }
+
+        var thanhViens = await cuocTroChuyenRepository.DLGetThanhVienAsync(tin.cuoc_tro_chuyen_id, cancellationToken);
+        var suKien = new TinNhanThayDoiSuKien(tin.Id, tin.cuoc_tro_chuyen_id, tin.thu_tu_thay_doi);
+        foreach (var tv in thanhViens)
+        {
+            await PhatKhongNemLoiAsync(tv.tai_khoan_id, SuKienRealtime.TinNhanThayDoi, suKien, cancellationToken);
+        }
+
+        return ToTinNhanDto(tin, userId);
+    }
+
+    /// <summary>Dữ liệu đã nằm trong DB nên lỗi phát chỉ ghi log (người nhận tải bù).</summary>
+    private async Task PhatKhongNemLoiAsync(Guid taiKhoanId, string suKien, object duLieu, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await realtimePublisher.PhatAsync(taiKhoanId, suKien, duLieu, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Không phát được {SuKien} cho tài khoản {TaiKhoanId}.", suKien, taiKhoanId);
+        }
     }
 
     /// <summary>
@@ -585,7 +686,8 @@ public sealed class NhanTinService(
             tinCuoi?.noi_dung,
             soChuaDoc,
             biChan,
-            banBeIds.Contains(doiPhuong.tai_khoan_id));
+            banBeIds.Contains(doiPhuong.tai_khoan_id),
+            doiPhuong.ngay_doc_den);
     }
 
     private static CuocTroChuyenDto ToCuocTroChuyenDto(
@@ -596,7 +698,8 @@ public sealed class NhanTinService(
         string? tinNhanCuoi,
         int soChuaDoc,
         bool biChan,
-        bool laBanBe) =>
+        bool laBanBe,
+        DateTime? doiPhuongDocDen) =>
         new(
             hoiThoai.Id,
             hoiThoai.trang_thai_hoi_thoai,
@@ -611,7 +714,8 @@ public sealed class NhanTinService(
             soChuaDoc,
             biChan,
             laBanBe,
-            hoiThoai.thu_tu_cuoi);
+            hoiThoai.thu_tu_cuoi,
+            doiPhuongDocDen);
 
     private static TinNhanDto ToTinNhanDto(tin_nhan tin, Guid userId) =>
         new(

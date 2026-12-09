@@ -23,7 +23,7 @@ public sealed class TinNhanRepository(AppDbContext db) : BaseRepository<tin_nhan
         CancellationToken cancellationToken)
     {
         var query = Set.AsNoTracking()
-            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.ngay_xoa == null);
+            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId);
 
         if (truocThuTu.HasValue)
         {

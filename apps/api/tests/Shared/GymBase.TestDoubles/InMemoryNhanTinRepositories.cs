@@ -24,12 +24,16 @@ public sealed class InMemoryThanhVienHoiThoaiStore
     public thanh_vien_cuoc_tro_chuyen? Find(Guid cuocTroChuyenId, Guid taiKhoanId) =>
         _rows.TryGetValue((cuocTroChuyenId, taiKhoanId), out var tv) && tv.ngay_roi == null ? tv : null;
 
-    public void UpdateNgayDocDen(Guid cuocTroChuyenId, Guid taiKhoanId, DateTime ngayDocDen)
+    public bool UpdateNgayDocDen(Guid cuocTroChuyenId, Guid taiKhoanId, DateTime ngayDocDen)
     {
-        if (_rows.TryGetValue((cuocTroChuyenId, taiKhoanId), out var tv))
+        if (_rows.TryGetValue((cuocTroChuyenId, taiKhoanId), out var tv)
+            && (tv.ngay_doc_den is null || tv.ngay_doc_den < ngayDocDen))
         {
             tv.ngay_doc_den = ngayDocDen;
+            return true;
         }
+
+        return false;
     }
 }
 
@@ -125,14 +129,13 @@ public sealed class InMemoryCuocTroChuyenRepository(
         return Task.FromResult(hoiThoai.thu_tu_cuoi);
     }
 
-    public Task DLCapNhatNgayDocDenAsync(
+    public Task<bool> DLCapNhatNgayDocDenAsync(
         Guid cuocTroChuyenId,
         Guid taiKhoanId,
         DateTime ngayDocDen,
         CancellationToken cancellationToken)
     {
-        thanhVienStore.UpdateNgayDocDen(cuocTroChuyenId, taiKhoanId, ngayDocDen);
-        return Task.CompletedTask;
+        return Task.FromResult(thanhVienStore.UpdateNgayDocDen(cuocTroChuyenId, taiKhoanId, ngayDocDen));
     }
 }
 
@@ -155,7 +158,7 @@ public sealed class InMemoryTinNhanRepository(
         CancellationToken cancellationToken)
     {
         var query = Store.All()
-            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.ngay_xoa == null);
+            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId);
         if (truocThuTu.HasValue)
         {
             query = query.Where(t => t.thu_tu < truocThuTu.Value);

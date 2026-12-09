@@ -38,4 +38,11 @@ public sealed record CuocTroChuyenDto(
     int so_chua_doc,
     bool bi_chan,
     bool la_ban_be,
-    long thu_tu_cuoi);
+    long thu_tu_cuoi,
+    DateTime? doi_phuong_doc_den = null);
+
+/// <summary>Dữ liệu sự kiện <c>TinNhanThayDoi</c>.</summary>
+public sealed record TinNhanThayDoiSuKien(Guid id, Guid cuoc_tro_chuyen_id, long thu_tu_thay_doi);
+
+/// <summary>Dữ liệu sự kiện <c>DaDoc</c>: <c>tai_khoan_id</c> đã xem đến <c>ngay_doc_den</c>.</summary>
+public sealed record DaDocSuKien(Guid cuoc_tro_chuyen_id, Guid tai_khoan_id, DateTime ngay_doc_den);

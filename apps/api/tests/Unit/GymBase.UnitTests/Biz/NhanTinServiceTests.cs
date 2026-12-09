@@ -717,6 +717,184 @@ public sealed class NhanTinServiceTests
         Assert.Empty(f.Realtime.DaPhat);
     }
 
+    [Fact]
+    public async Task ThuHoi_ChiNguoiGuiDuocThuHoi()
+    {
+        var (f, a, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        var tin = await GuiAsync(f, hoiThoaiId, "Tin 2");
+
+        f.CurrentUser.UserId = b;
+        await Assert.ThrowsAsync<ForbiddenException>(() => f.Service.BLThuHoiTinNhanAsync(tin.id, CancellationToken.None));
+
+        f.CurrentUser.UserId = f.SeedHoSo("Nguoi la");
+        await Assert.ThrowsAsync<ForbiddenException>(() => f.Service.BLThuHoiTinNhanAsync(tin.id, CancellationToken.None));
+
+        f.CurrentUser.UserId = a;
+        await Assert.ThrowsAsync<NotFoundException>(() => f.Service.BLThuHoiTinNhanAsync(Guid.NewGuid(), CancellationToken.None));
+        Assert.Null(f.TinNhanStore.Find(tin.id)!.ngay_xoa);
+    }
+
+    [Fact]
+    public async Task ThuHoi_LaySoMoiVaApiKhongTraNoiDung()
+    {
+        var (f, a, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        var tin2 = await GuiAsync(f, hoiThoaiId, "Tin 2");
+        await GuiAsync(f, hoiThoaiId, "Tin 3");
+
+        var ketQua = await f.Service.BLThuHoiTinNhanAsync(tin2.id, CancellationToken.None);
+
+        Assert.True(ketQua.da_xoa);
+        Assert.Null(ketQua.noi_dung);
+        Assert.Equal(2, ketQua.thu_tu);
+        Assert.Equal(4, ketQua.thu_tu_thay_doi);
+        Assert.Equal(4, (await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None)).thu_tu_cuoi);
+
+        // Lịch sử vẫn có dòng đã thu hồi (không nội dung) ở đúng vị trí; tải bù thấy thay đổi.
+        f.CurrentUser.UserId = b;
+        var lichSu = await f.Service.BLLayTinNhanAsync(hoiThoaiId, 10, null, CancellationToken.None);
+        Assert.Equal([1L, 2, 3], lichSu.Select(x => x.thu_tu));
+        var dong = lichSu.Single(x => x.id == tin2.id);
+        Assert.True(dong.da_xoa);
+        Assert.Null(dong.noi_dung);
+
+        var taiBu = await f.Service.BLTaiBuTinNhanAsync(hoiThoaiId, 3, 0, CancellationToken.None);
+        var thayDoi = Assert.Single(taiBu.tin_nhan);
+        Assert.Equal(tin2.id, thayDoi.id);
+        Assert.True(thayDoi.da_xoa);
+        Assert.Null(thayDoi.noi_dung);
+        Assert.Equal(a, thayDoi.nguoi_gui_id);
+    }
+
+    [Fact]
+    public async Task ThuHoi_PhatTinNhanThayDoiChoMoiThanhVien()
+    {
+        var (f, a, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        var tin2 = await GuiAsync(f, hoiThoaiId, "Tin 2");
+        f.Realtime.Xoa();
+
+        await f.Service.BLThuHoiTinNhanAsync(tin2.id, CancellationToken.None);
+
+        Assert.Equal(2, f.Realtime.DaPhat.Count);
+        Assert.All(f.Realtime.DaPhat, p => Assert.Equal(SuKienRealtime.TinNhanThayDoi, p.SuKien));
+        Assert.Equivalent(new[] { a, b }, f.Realtime.DaPhat.Select(p => p.TaiKhoanId));
+        var goi = Assert.IsType<TinNhanThayDoiSuKien>(f.Realtime.DaPhat[0].DuLieu);
+        Assert.Equal(tin2.id, goi.id);
+        Assert.Equal(hoiThoaiId, goi.cuoc_tro_chuyen_id);
+        Assert.Equal(3, goi.thu_tu_thay_doi);
+    }
+
+    [Fact]
+    public async Task ThuHoi_LanHai_KhongLaySoMoiVaKhongPhatLai()
+    {
+        var (f, _, _, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        var tin2 = await GuiAsync(f, hoiThoaiId, "Tin 2");
+        var lanDau = await f.Service.BLThuHoiTinNhanAsync(tin2.id, CancellationToken.None);
+        f.Realtime.Xoa();
+
+        var lanHai = await f.Service.BLThuHoiTinNhanAsync(tin2.id, CancellationToken.None);
+
+        Assert.Equal(lanDau.thu_tu_thay_doi, lanHai.thu_tu_thay_doi);
+        Assert.Equal(3, (await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None)).thu_tu_cuoi);
+        Assert.Empty(f.Realtime.DaPhat);
+    }
+
+    [Fact]
+    public async Task ThuHoi_LoiPhat_VanThuHoiDuoc()
+    {
+        var (f, _, _, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        var tin2 = await GuiAsync(f, hoiThoaiId, "Tin 2");
+        f.BoPhat.NemLoi = true;
+
+        var ketQua = await f.Service.BLThuHoiTinNhanAsync(tin2.id, CancellationToken.None);
+
+        Assert.True(ketQua.da_xoa);
+        Assert.NotNull(f.TinNhanStore.Find(tin2.id)!.ngay_xoa);
+    }
+
+    [Fact]
+    public async Task ThuHoi_GiamSoChuaDocCuaNguoiNhan()
+    {
+        var (f, a, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        var tin2 = await GuiAsync(f, hoiThoaiId, "Tin 2");
+        await GuiAsync(f, hoiThoaiId, "Tin 3");
+        f.CurrentUser.UserId = b;
+        Assert.Equal(3, (await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None)).so_chua_doc);
+        var danhSach = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 10, null, CancellationToken.None);
+        Assert.Equal(3, danhSach.Single().so_chua_doc);
+
+        f.CurrentUser.UserId = a;
+        await f.Service.BLThuHoiTinNhanAsync(tin2.id, CancellationToken.None);
+
+        f.CurrentUser.UserId = b;
+        Assert.Equal(2, (await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None)).so_chua_doc);
+        Assert.Equal(2, (await f.Service.BLLayDanhSachHoiThoaiAsync(null, 10, null, CancellationToken.None)).Single().so_chua_doc);
+    }
+
+    [Fact]
+    public async Task DaDoc_NguoiGuiThayMocDocVaNhanSuKien()
+    {
+        var (f, a, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        f.Time.Now = f.Time.Now.AddMinutes(1);
+        f.Realtime.Xoa();
+
+        f.CurrentUser.UserId = b;
+        await f.Service.BLDanhDauDaDocAsync(hoiThoaiId, CancellationToken.None);
+
+        var p = Assert.Single(f.Realtime.DaPhat);
+        Assert.Equal(a, p.TaiKhoanId);
+        Assert.Equal(SuKienRealtime.DaDoc, p.SuKien);
+        var goi = Assert.IsType<DaDocSuKien>(p.DuLieu);
+        Assert.Equal(hoiThoaiId, goi.cuoc_tro_chuyen_id);
+        Assert.Equal(b, goi.tai_khoan_id);
+        Assert.Equal(f.Time.Now.UtcDateTime, goi.ngay_doc_den);
+
+        f.CurrentUser.UserId = a;
+        var hoiThoai = await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None);
+        Assert.Equal(f.Time.Now.UtcDateTime, hoiThoai.doi_phuong_doc_den);
+        Assert.Equal(0, hoiThoai.so_chua_doc);
+        Assert.Equal(f.Time.Now.UtcDateTime, (await f.Service.BLLayDanhSachHoiThoaiAsync(null, 10, null, CancellationToken.None)).Single().doi_phuong_doc_den);
+    }
+
+    [Fact]
+    public async Task DaDoc_KhongThanhVienBiTuChoi()
+    {
+        var (f, _, _, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        f.CurrentUser.UserId = f.SeedHoSo("Nguoi la");
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => f.Service.BLDanhDauDaDocAsync(hoiThoaiId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task DaDoc_GopTrongHaiGiayVaChiTienLen()
+    {
+        var (f, a, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        f.CurrentUser.UserId = b;
+        var goc = f.Time.Now;
+
+        f.Time.Now = goc.AddSeconds(10);
+        await f.Service.BLDanhDauDaDocAsync(hoiThoaiId, CancellationToken.None);
+        Assert.Equal(goc.AddSeconds(10).UtcDateTime, f.ThanhVienStore.Find(hoiThoaiId, b)!.ngay_doc_den);
+        Assert.Single(f.Realtime.DaPhat, p => p.SuKien == SuKienRealtime.DaDoc);
+
+        // Trong 2 giây kể từ lần trước: bỏ qua, không ghi, không phát.
+        f.Time.Now = goc.AddSeconds(11);
+        await f.Service.BLDanhDauDaDocAsync(hoiThoaiId, CancellationToken.None);
+        Assert.Equal(goc.AddSeconds(10).UtcDateTime, f.ThanhVienStore.Find(hoiThoaiId, b)!.ngay_doc_den);
+        Assert.Single(f.Realtime.DaPhat, p => p.SuKien == SuKienRealtime.DaDoc);
+
+        // Đủ 2 giây: tiến lên và phát.
+        f.Time.Now = goc.AddSeconds(12);
+        await f.Service.BLDanhDauDaDocAsync(hoiThoaiId, CancellationToken.None);
+        Assert.Equal(goc.AddSeconds(12).UtcDateTime, f.ThanhVienStore.Find(hoiThoaiId, b)!.ngay_doc_den);
+        Assert.Equal(2, f.Realtime.DaPhat.Count(p => p.SuKien == SuKienRealtime.DaDoc));
+
+        // Đồng hồ lùi (lệch giờ giữa các máy): mốc không bao giờ lùi và không phát.
+        f.Time.Now = goc.AddSeconds(5);
+        await f.Service.BLDanhDauDaDocAsync(hoiThoaiId, CancellationToken.None);
+        Assert.Equal(goc.AddSeconds(12).UtcDateTime, f.ThanhVienStore.Find(hoiThoaiId, b)!.ngay_doc_den);
+        Assert.Equal(2, f.Realtime.DaPhat.Count(p => p.SuKien == SuKienRealtime.DaDoc));
+    }
+
     private static Task<TinNhanDto> GuiTinChoAsync(Fixture f, Guid nguoiNhan, string noiDung) =>
         f.Service.BLGuiTinNhanAsync(
             new GuiTinNhanDto(null, nguoiNhan, Guid.CreateVersion7(), noiDung),

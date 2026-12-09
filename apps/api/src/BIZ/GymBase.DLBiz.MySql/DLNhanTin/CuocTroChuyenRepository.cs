@@ -103,12 +103,14 @@ public sealed class CuocTroChuyenRepository(AppDbContext db)
         return thuTuMoi;
     }
 
-    public Task DLCapNhatNgayDocDenAsync(
+    public async Task<bool> DLCapNhatNgayDocDenAsync(
         Guid cuocTroChuyenId,
         Guid taiKhoanId,
         DateTime ngayDocDen,
         CancellationToken cancellationToken) =>
-        Db.Set<thanh_vien_cuoc_tro_chuyen>()
-            .Where(tv => tv.cuoc_tro_chuyen_id == cuocTroChuyenId && tv.tai_khoan_id == taiKhoanId)
-            .ExecuteUpdateAsync(s => s.SetProperty(tv => tv.ngay_doc_den, ngayDocDen), cancellationToken);
+        await Db.Set<thanh_vien_cuoc_tro_chuyen>()
+            .Where(tv => tv.cuoc_tro_chuyen_id == cuocTroChuyenId
+                && tv.tai_khoan_id == taiKhoanId
+                && (tv.ngay_doc_den == null || tv.ngay_doc_den < ngayDocDen))
+            .ExecuteUpdateAsync(s => s.SetProperty(tv => tv.ngay_doc_den, ngayDocDen), cancellationToken) > 0;
 }

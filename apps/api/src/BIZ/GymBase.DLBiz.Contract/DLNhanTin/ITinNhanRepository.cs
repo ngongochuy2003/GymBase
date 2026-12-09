@@ -10,7 +10,7 @@ public interface ITinNhanRepository : IBaseRepository<tin_nhan>
         Guid maTinNhanClient,
         CancellationToken cancellationToken);
 
-    /// <summary>Một trang lịch sử (chưa xóa), tăng dần theo thu_tu; <paramref name="truocThuTu"/> là mốc phân trang.</summary>
+    /// <summary>Một trang lịch sử (kể cả tin đã thu hồi, để app hiện dòng "đã thu hồi"), tăng dần theo thu_tu; <paramref name="truocThuTu"/> là mốc phân trang.</summary>
     Task<IReadOnlyList<tin_nhan>> DLGetTheoCuocTroChuyenAsync(
         Guid cuocTroChuyenId,
         int limit,
