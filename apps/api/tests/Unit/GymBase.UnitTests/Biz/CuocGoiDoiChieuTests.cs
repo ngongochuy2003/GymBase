@@ -262,6 +262,23 @@ public sealed class CuocGoiDoiChieuTests
         Assert.Null(f.ThanhVien(id, b).mat_ket_noi_luc);
     }
 
+    [Fact]
+    public async Task MatKetNoi_KhongHoiDuocLiveKitThiKhongKetThucSomVaGiuMoc()
+    {
+        var f = new Fixture();
+        var (_, b, id) = await f.DangNoiAsync();
+        await f.Gui("participant_left", id, b);
+        f.Phong.LiveKitChet = true;
+
+        f.Time.Now = f.Time.Now.AddSeconds(31);
+        Assert.Equal(0, await f.DoiChieu.BLXuLyMatKetNoiAsync(CancellationToken.None));
+        Assert.Equal(TrangThaiCuocGoi.dang_goi, f.Cuoc(id).trang_thai);
+        Assert.NotNull(f.ThanhVien(id, b).mat_ket_noi_luc);
+
+        f.Phong.LiveKitChet = false;
+        Assert.Equal(1, await f.DoiChieu.BLXuLyMatKetNoiAsync(CancellationToken.None));
+    }
+
     // Đối chiếu phòng
 
     [Fact]

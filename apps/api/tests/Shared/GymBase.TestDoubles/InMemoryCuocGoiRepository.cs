@@ -267,11 +267,11 @@ public sealed class InMemoryCuocGoiRepository(
             && thanhVienStore.GetByCuocGoi(c.Id).Any(tv => tv.tai_khoan_id == taiKhoanA)
             && thanhVienStore.GetByCuocGoi(c.Id).Any(tv => tv.tai_khoan_id == taiKhoanB)));
 
-    public Task<bool> DLDatMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, DateTime luc, CancellationToken cancellationToken) =>
+    public Task<bool> DLSetMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, DateTime luc, CancellationToken cancellationToken) =>
         Task.FromResult(Store.Find(cuocGoiId) is { trang_thai: TrangThaiCuocGoi.dang_goi }
             && thanhVienStore.DatMatKetNoi(cuocGoiId, taiKhoanId, luc));
 
-    public Task<bool> DLXoaMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, CancellationToken cancellationToken) =>
+    public Task<bool> DLClearMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, CancellationToken cancellationToken) =>
         Task.FromResult(thanhVienStore.XoaMatKetNoi(cuocGoiId, taiKhoanId));
 
     public Task<IReadOnlyList<cuoc_goi_thanh_vien>> DLGetMatKetNoiQuaHanAsync(

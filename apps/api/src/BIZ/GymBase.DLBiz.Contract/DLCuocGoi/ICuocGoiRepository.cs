@@ -74,10 +74,10 @@ public interface ICuocGoiRepository : IBaseRepository<cuoc_goi>
     /// Ghi <c>mat_ket_noi_luc</c> cho người đang ở (da_vao) trong cuộc đang nói, chỉ khi chưa có mốc (giữ mốc đầu tiên khi webhook đến
     /// trùng). False là 0 dòng: không còn ở trạng thái đó hoặc đã có mốc.
     /// </summary>
-    Task<bool> DLDatMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, DateTime luc, CancellationToken cancellationToken);
+    Task<bool> DLSetMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, DateTime luc, CancellationToken cancellationToken);
 
     /// <summary>Xóa <c>mat_ket_noi_luc</c> khi người đó nối lại. False là không có mốc để xóa.</summary>
-    Task<bool> DLXoaMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, CancellationToken cancellationToken);
+    Task<bool> DLClearMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Người đang ở (da_vao) trong cuộc đang nói mà <c>mat_ket_noi_luc</c> không lớn hơn <paramref name="truocLuc"/>, cũ nhất trước.

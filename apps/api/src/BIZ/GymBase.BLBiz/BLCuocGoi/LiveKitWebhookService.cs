@@ -41,11 +41,11 @@ public sealed class LiveKitWebhookService(
         {
             case "participant_joined" when suKien.TaiKhoanId is { } vao:
                 // Nối lại: bỏ mốc mất kết nối.
-                await cuocGoiRepository.DLXoaMatKetNoiAsync(cuocGoiId, vao, cancellationToken);
+                await cuocGoiRepository.DLClearMatKetNoiAsync(cuocGoiId, vao, cancellationToken);
                 break;
             case "participant_left" when suKien.TaiKhoanId is { } roi:
                 // Chỉ ghi mốc; hết hạn mới kết thúc, vì SDK tự nối lại. Cuộc đã kết thúc hoặc người không còn "đã vào" thì 0 dòng.
-                await cuocGoiRepository.DLDatMatKetNoiAsync(cuocGoiId, roi, luc, cancellationToken);
+                await cuocGoiRepository.DLSetMatKetNoiAsync(cuocGoiId, roi, luc, cancellationToken);
                 break;
             case "room_finished":
                 if (await cuocGoiService.BLKetThucHeThongAsync(cuocGoiId, KetQuaCuocGoi.hoan_thanh, cancellationToken))

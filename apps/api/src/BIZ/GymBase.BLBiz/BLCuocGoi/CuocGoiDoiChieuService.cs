@@ -50,9 +50,16 @@ public sealed class CuocGoiDoiChieuService(
         {
             try
             {
-                if (await DangOTrongPhongAsync(thanhVien.cuoc_goi_id, thanhVien.tai_khoan_id, cancellationToken))
+                var dangO = await DangOTrongPhongAsync(thanhVien.cuoc_goi_id, thanhVien.tai_khoan_id, cancellationToken);
+                if (dangO is null)
                 {
-                    await cuocGoiRepository.DLXoaMatKetNoiAsync(thanhVien.cuoc_goi_id, thanhVien.tai_khoan_id, cancellationToken);
+                    // Không hỏi được LiveKit: không đoán, lượt sau hỏi lại. LiveKit chết hẳn thì BLDoiChieuPhongAsync đóng cuộc với "loi".
+                    continue;
+                }
+
+                if (dangO.Value)
+                {
+                    await cuocGoiRepository.DLClearMatKetNoiAsync(thanhVien.cuoc_goi_id, thanhVien.tai_khoan_id, cancellationToken);
                 }
                 else if (await cuocGoiService.BLKetThucHeThongAsync(thanhVien.cuoc_goi_id, KetQuaCuocGoi.hoan_thanh, cancellationToken))
                 {
@@ -107,7 +114,7 @@ public sealed class CuocGoiDoiChieuService(
                 continue;
             }
 
-            if (await TryAsync(cuocGoi.Id, KetQuaCuocGoi.hoan_thanh, cancellationToken))
+            if (await DongNenAsync(cuocGoi.Id, KetQuaCuocGoi.hoan_thanh, cancellationToken))
             {
                 soDong++;
             }
@@ -137,7 +144,7 @@ public sealed class CuocGoiDoiChieuService(
         var soDong = 0;
         foreach (var cuocGoi in await cuocGoiRepository.DLGetDangGoiAsync(SoMoiLuot, cancellationToken))
         {
-            if (await TryAsync(cuocGoi.Id, KetQuaCuocGoi.loi, cancellationToken))
+            if (await DongNenAsync(cuocGoi.Id, KetQuaCuocGoi.loi, cancellationToken))
             {
                 soDong++;
             }
@@ -146,7 +153,7 @@ public sealed class CuocGoiDoiChieuService(
         return soDong;
     }
 
-    private async Task<bool> TryAsync(Guid cuocGoiId, KetQuaCuocGoi ketQua, CancellationToken cancellationToken)
+    private async Task<bool> DongNenAsync(Guid cuocGoiId, KetQuaCuocGoi ketQua, CancellationToken cancellationToken)
     {
         try
         {
@@ -159,7 +166,7 @@ public sealed class CuocGoiDoiChieuService(
         }
     }
 
-    private async Task<bool> DangOTrongPhongAsync(Guid cuocGoiId, Guid taiKhoanId, CancellationToken cancellationToken)
+    private async Task<bool?> DangOTrongPhongAsync(Guid cuocGoiId, Guid taiKhoanId, CancellationToken cancellationToken)
     {
         if (!phongGoi.DoiChieuDuoc)
         {
@@ -172,9 +179,8 @@ public sealed class CuocGoiDoiChieuService(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // LiveKit không trả lời thì không xác nhận được người đó còn ở phòng: theo mốc mất kết nối.
             logger.LogWarning(ex, "Không hỏi được LiveKit người trong phòng {PhongId}.", cuocGoiId);
-            return false;
+            return null;
         }
     }
 }

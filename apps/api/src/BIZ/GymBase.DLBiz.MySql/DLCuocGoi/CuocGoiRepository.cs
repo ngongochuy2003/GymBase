@@ -143,7 +143,7 @@ public sealed class CuocGoiRepository(AppDbContext db) : BaseRepository<cuoc_goi
                 && Db.Set<cuoc_goi_thanh_vien>().Any(tv => tv.cuoc_goi_id == c.Id && tv.tai_khoan_id == taiKhoanB))
             .FirstOrDefaultAsync(cancellationToken);
 
-    public async Task<bool> DLDatMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, DateTime luc, CancellationToken cancellationToken) =>
+    public async Task<bool> DLSetMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, DateTime luc, CancellationToken cancellationToken) =>
         await Db.Set<cuoc_goi_thanh_vien>()
             .Where(tv => tv.cuoc_goi_id == cuocGoiId
                 && tv.tai_khoan_id == taiKhoanId
@@ -152,7 +152,7 @@ public sealed class CuocGoiRepository(AppDbContext db) : BaseRepository<cuoc_goi
                 && Set.Any(c => c.Id == cuocGoiId && c.trang_thai == TrangThaiCuocGoi.dang_goi))
             .ExecuteUpdateAsync(s => s.SetProperty(tv => tv.mat_ket_noi_luc, luc), cancellationToken) > 0;
 
-    public async Task<bool> DLXoaMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, CancellationToken cancellationToken) =>
+    public async Task<bool> DLClearMatKetNoiAsync(Guid cuocGoiId, Guid taiKhoanId, CancellationToken cancellationToken) =>
         await Db.Set<cuoc_goi_thanh_vien>()
             .Where(tv => tv.cuoc_goi_id == cuocGoiId && tv.tai_khoan_id == taiKhoanId && tv.mat_ket_noi_luc != null)
             .ExecuteUpdateAsync(s => s.SetProperty(tv => tv.mat_ket_noi_luc, (DateTime?)null), cancellationToken) > 0;
