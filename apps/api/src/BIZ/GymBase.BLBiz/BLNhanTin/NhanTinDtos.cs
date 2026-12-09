@@ -39,7 +39,7 @@ public sealed record CuocTroChuyenDto(
     bool bi_chan,
     bool la_ban_be,
     long thu_tu_cuoi,
-    DateTime? doi_phuong_doc_den = null);
+    DateTime? doi_phuong_doc_den);
 
 /// <summary>Dữ liệu sự kiện <c>TinNhanThayDoi</c>.</summary>
 public sealed record TinNhanThayDoiSuKien(Guid id, Guid cuoc_tro_chuyen_id, long thu_tu_thay_doi);

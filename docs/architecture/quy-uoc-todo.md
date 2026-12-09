@@ -35,4 +35,6 @@ viết cùng lúc với code. Extension Todo Tree (cấu hình ở `.vscode/sett
 | `IOS` | Đăng nhập Google trên iOS (plugin `iosUrlScheme`, client ID iOS) và Sign in with Apple |
 | `LEGAL` | Điều khoản sử dụng và Chính sách bảo mật thật (hiện là URL giữ chỗ) |
 | `CHISO` | Mục tiêu tăng hoặc giảm mới chỉ có `can_nang`; thêm các chỉ số khác (tỷ lệ mỡ, vòng eo…) và cho chọn chỉ số khi tạo lộ trình |
+| `PUSH` | Hàng đợi push (outbox): hủy dòng push chưa gửi khi thu hồi tin, ticket #71 |
+| `FILE` | Tin nhắn có file đính kèm: không trả file của tin đã thu hồi |
 | `THONGBAO` | Thông báo: mã thử (endpoint `thu-nghiem`, nút nhắc thử, màn chẩn đoán) chờ gỡ sau khi thử trên máy thật; bấm push mở đúng màn hình. Xem [thong-bao.md](thong-bao.md) |

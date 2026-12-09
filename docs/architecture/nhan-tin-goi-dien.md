@@ -352,8 +352,8 @@ Migration dữ liệu cũ: đánh `thu_tu` theo `(ngay_gui, Id)`, đặt `thu_tu
 | Sự kiện | Dữ liệu | App xử lý |
 | --- | --- | --- |
 | `TinNhanMoi` | tin, `thu_tu` | Nếu số = số đang có + 1 thì chèn; nhảy số thì tải bù |
-| `TinNhanThayDoi` | `id`, `thu_tu_thay_doi` | Thay nội dung bằng "đã thu hồi" |
-| `DaDoc` | hội thoại, tài khoản, mốc | Cập nhật "đã xem" |
+| `TinNhanThayDoi` | `id`, `cuoc_tro_chuyen_id`, `thu_tu_thay_doi` | Thay nội dung bằng "đã thu hồi" (đã làm, phát cho mọi thành viên) |
+| `DaDoc` | `cuoc_tro_chuyen_id`, `tai_khoan_id`, `ngay_doc_den` | Cập nhật "đã xem" (đã làm, phát cho người còn lại) |
 | `HoiThoaiThayDoi` | hội thoại, loại thay đổi | Tải lại hội thoại |
 | `CuocGoiDen` | `cuoc_goi_id`, người gọi, loại, hạn | Hiện màn gọi đến |
 | `CuocGoiThayDoi` | `cuoc_goi_id`, trạng thái | Tắt chuông, đóng màn |
@@ -389,7 +389,7 @@ sequenceDiagram
 ### Tải bù
 
 `GET tin-nhan/hoi-thoai/{id}/thay-doi?sau=N&gioi_han=100` trả các tin có `thu_tu_thay_doi > N` và `thu_tu > thu_tu_vao`, kèm `con_nua`.
-App gọi khi mở hội thoại, kết nối lại, quay lại foreground, thấy nhảy số. Danh sách hội thoại trả `thu_tu_cuoi` để app biết hội thoại nào cần tải.
+App gọi khi mở hội thoại, kết nối lại, quay lại foreground, thấy nhảy số. Danh sách hội thoại trả `thu_tu_cuoi` để app biết hội thoại nào cần tải, và `doi_phuong_doc_den` (mốc đối phương đã xem) để hiện "đã xem"; `tin_nhan_cuoi` là "Tin nhắn đã được thu hồi" khi tin cuối đã thu hồi.
 
 ### Thu hồi, đã xem, thành viên nhóm
 
@@ -405,7 +405,7 @@ App gọi khi mở hội thoại, kết nối lại, quay lại foreground, th�
 | `GET tin-nhan/hoi-thoai/{id}/tin-nhan?truoc_thu_tu=` | Lịch sử | sửa (đang dùng `truoc_ngay`) |
 | `GET tin-nhan/hoi-thoai/{id}/thay-doi` | Tải bù | mới |
 | `POST tin-nhan/gui` | Gửi | sửa (gắn file) |
-| `POST tin-nhan/{id}/thu-hoi` | Thu hồi | mới |
+| `POST tin-nhan/{id}/thu-hoi` | Thu hồi | đã làm |
 | `POST tin-nhan/hoi-thoai/{id}/da-doc` | Đã xem | sửa |
 | `POST tin-nhan/hoi-thoai/{id}/tat-thong-bao`, `bat-thong-bao` | Chuông | mới |
 | `POST cuoc-goi` | Bắt đầu (hoặc vào cuộc nhóm đang có) | mới |

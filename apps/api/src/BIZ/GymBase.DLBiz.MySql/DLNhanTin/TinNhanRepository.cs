@@ -52,7 +52,7 @@ public sealed class TinNhanRepository(AppDbContext db) : BaseRepository<tin_nhan
 
     public Task<tin_nhan?> DLFindTinCuoiAsync(Guid cuocTroChuyenId, CancellationToken cancellationToken) =>
         Set.AsNoTracking()
-            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.ngay_xoa == null)
+            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId)
             .OrderByDescending(t => t.thu_tu)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -65,9 +65,9 @@ public sealed class TinNhanRepository(AppDbContext db) : BaseRepository<tin_nhan
             return new Dictionary<Guid, tin_nhan>();
         }
 
-        var chuaXoa = Set.Where(t => cuocTroChuyenIds.Contains(t.cuoc_tro_chuyen_id) && t.ngay_xoa == null);
-        var rows = await chuaXoa
-            .Where(t => t.thu_tu == chuaXoa
+        var tatCa = Set.Where(t => cuocTroChuyenIds.Contains(t.cuoc_tro_chuyen_id));
+        var rows = await tatCa
+            .Where(t => t.thu_tu == tatCa
                 .Where(x => x.cuoc_tro_chuyen_id == t.cuoc_tro_chuyen_id)
                 .Max(x => x.thu_tu))
             .AsNoTracking()

@@ -17,4 +17,8 @@ public sealed class NhanTinOptions
     /// <summary>Độ dài cửa sổ trượt, tính bằng giây.</summary>
     [Range(1, int.MaxValue)]
     public int CuaSoGiay { get; set; } = 60;
+
+    /// <summary>Mốc đã xem của một người chỉ được ghi và phát tối đa một lần trong khoảng này (giây).</summary>
+    [Range(1, int.MaxValue)]
+    public int KhoangGopDaDocGiay { get; set; } = 2;
 }

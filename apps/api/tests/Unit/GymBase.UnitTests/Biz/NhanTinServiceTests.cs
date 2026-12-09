@@ -831,6 +831,25 @@ public sealed class NhanTinServiceTests
     }
 
     [Fact]
+    public async Task ThuHoi_TinCuoi_DanhSachHienDaThuHoiKhongLoNoiDung()
+    {
+        var (f, a, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();
+        var tin2 = await GuiAsync(f, hoiThoaiId, "Bí mật");
+        await f.Service.BLThuHoiTinNhanAsync(tin2.id, CancellationToken.None);
+
+        foreach (var nguoi in new[] { a, b })
+        {
+            f.CurrentUser.UserId = nguoi;
+            var danhSach = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 10, null, CancellationToken.None);
+            Assert.Equal("Tin nhắn đã được thu hồi", danhSach.Single().tin_nhan_cuoi);
+            Assert.Equal("Tin nhắn đã được thu hồi", (await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None)).tin_nhan_cuoi);
+        }
+
+        // Số chưa đọc của người nhận vẫn không đếm tin đã thu hồi.
+        Assert.Equal(1, (await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None)).so_chua_doc);
+    }
+
+    [Fact]
     public async Task DaDoc_NguoiGuiThayMocDocVaNhanSuKien()
     {
         var (f, a, b, hoiThoaiId) = await TaoHoiThoaiBanBeAsync();

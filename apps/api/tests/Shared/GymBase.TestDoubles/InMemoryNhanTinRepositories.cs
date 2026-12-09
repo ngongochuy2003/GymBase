@@ -213,7 +213,7 @@ public sealed class InMemoryTinNhanRepository(
     {
         SoLanTruyVan++;
         IReadOnlyDictionary<Guid, tin_nhan> result = Store.All()
-            .Where(t => cuocTroChuyenIds.Contains(t.cuoc_tro_chuyen_id) && t.ngay_xoa == null)
+            .Where(t => cuocTroChuyenIds.Contains(t.cuoc_tro_chuyen_id))
             .GroupBy(t => t.cuoc_tro_chuyen_id)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(t => t.thu_tu).First());
         return Task.FromResult(result);
@@ -245,7 +245,7 @@ public sealed class InMemoryTinNhanRepository(
 
     public Task<tin_nhan?> DLFindTinCuoiAsync(Guid cuocTroChuyenId, CancellationToken cancellationToken) =>
         Task.FromResult(Store.All()
-            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId && t.ngay_xoa == null)
+            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId)
             .OrderByDescending(t => t.thu_tu)
             .FirstOrDefault());
 

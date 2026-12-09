@@ -48,8 +48,8 @@ public sealed class NhanTinService(
     private const int SoThayDoiMacDinh = 100;
     private const int SoThayDoiToiDa = 100;
 
-    /// <summary>Mốc đã xem của một người chỉ được ghi và phát tối đa một lần trong khoảng này.</summary>
-    private static readonly TimeSpan KhoangGopDaDoc = TimeSpan.FromSeconds(2);
+    /// <summary>Nội dung hiện ở danh sách hội thoại khi tin cuối đã bị thu hồi (không lộ nội dung gốc).</summary>
+    private const string NoiDungDaThuHoi = "Tin nhắn đã được thu hồi";
 
     public async Task<IReadOnlyList<CuocTroChuyenDto>> BLLayDanhSachHoiThoaiAsync(
         string? nhom,
@@ -110,7 +110,7 @@ public sealed class NhanTinService(
                 userId,
                 doiPhuong.tai_khoan_id,
                 hoSo,
-                tinCuois.GetValueOrDefault(hoiThoai.Id)?.noi_dung,
+                NoiDungTinCuoi(tinCuois.GetValueOrDefault(hoiThoai.Id)),
                 chuaDocs.GetValueOrDefault(hoiThoai.Id),
                 biChans.Contains(doiPhuong.tai_khoan_id),
                 banBeIds.Contains(doiPhuong.tai_khoan_id),
@@ -523,7 +523,7 @@ public sealed class NhanTinService(
             ?? throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
 
         var now = UtcNow;
-        if (thanhVien.ngay_doc_den is { } moc && now - moc < KhoangGopDaDoc)
+        if (thanhVien.ngay_doc_den is { } moc && now - moc < TimeSpan.FromSeconds(options.Value.KhoangGopDaDocGiay))
         {
             // Gộp: vừa ghi trong 2 giây qua (hoặc đồng hồ lệch về trước mốc) thì bỏ qua, app gửi lại lần sau.
             return;
@@ -534,15 +534,12 @@ public sealed class NhanTinService(
             return;
         }
 
-        var thanhViens = await cuocTroChuyenRepository.DLGetThanhVienAsync(cuocTroChuyenId, cancellationToken);
-        foreach (var tv in thanhViens.Where(tv => tv.tai_khoan_id != userId))
-        {
-            await PhatKhongNemLoiAsync(
-                tv.tai_khoan_id,
-                SuKienRealtime.DaDoc,
-                new DaDocSuKien(cuocTroChuyenId, userId, now),
-                cancellationToken);
-        }
+        await PhatChoThanhVienAsync(
+            cuocTroChuyenId,
+            tvId => tvId != userId,
+            SuKienRealtime.DaDoc,
+            new DaDocSuKien(cuocTroChuyenId, userId, now),
+            cancellationToken);
     }
 
     /// <summary>
@@ -599,18 +596,38 @@ public sealed class NhanTinService(
             return ToTinNhanDto(daThuHoi, userId);
         }
 
-        var thanhViens = await cuocTroChuyenRepository.DLGetThanhVienAsync(tin.cuoc_tro_chuyen_id, cancellationToken);
-        var suKien = new TinNhanThayDoiSuKien(tin.Id, tin.cuoc_tro_chuyen_id, tin.thu_tu_thay_doi);
-        foreach (var tv in thanhViens)
-        {
-            await PhatKhongNemLoiAsync(tv.tai_khoan_id, SuKienRealtime.TinNhanThayDoi, suKien, cancellationToken);
-        }
+        // TODO(PUSH): hủy dòng push chưa gửi của tin vừa thu hồi; chưa có outbox push nên làm cùng ticket #71.
+        await PhatChoThanhVienAsync(
+            tin.cuoc_tro_chuyen_id,
+            _ => true,
+            SuKienRealtime.TinNhanThayDoi,
+            new TinNhanThayDoiSuKien(tin.Id, tin.cuoc_tro_chuyen_id, tin.thu_tu_thay_doi),
+            cancellationToken);
 
         return ToTinNhanDto(tin, userId);
     }
 
+    /// <summary>Phát một sự kiện cho từng thành viên hội thoại thỏa điều kiện; lỗi phát không ném (xem <see cref="PhatSuKienAsync"/>).</summary>
+    private async Task PhatChoThanhVienAsync(
+        Guid cuocTroChuyenId,
+        Func<Guid, bool> chonThanhVien,
+        string suKien,
+        object duLieu,
+        CancellationToken cancellationToken)
+    {
+        var thanhViens = await cuocTroChuyenRepository.DLGetThanhVienAsync(cuocTroChuyenId, cancellationToken);
+        foreach (var tv in thanhViens.Where(tv => chonThanhVien(tv.tai_khoan_id)))
+        {
+            await PhatSuKienAsync(tv.tai_khoan_id, suKien, duLieu, cancellationToken);
+        }
+    }
+
+    /// <summary>Tin cuối tính cả tin đã thu hồi; tin thu hồi không lộ nội dung gốc.</summary>
+    private static string? NoiDungTinCuoi(tin_nhan? tin) =>
+        tin is null ? null : tin.ngay_xoa is null ? tin.noi_dung : NoiDungDaThuHoi;
+
     /// <summary>Dữ liệu đã nằm trong DB nên lỗi phát chỉ ghi log (người nhận tải bù).</summary>
-    private async Task PhatKhongNemLoiAsync(Guid taiKhoanId, string suKien, object duLieu, CancellationToken cancellationToken)
+    private async Task PhatSuKienAsync(Guid taiKhoanId, string suKien, object duLieu, CancellationToken cancellationToken)
     {
         try
         {
@@ -683,7 +700,7 @@ public sealed class NhanTinService(
             userId,
             doiPhuong.tai_khoan_id,
             hoSoDoiPhuong,
-            tinCuoi?.noi_dung,
+            NoiDungTinCuoi(tinCuoi),
             soChuaDoc,
             biChan,
             banBeIds.Contains(doiPhuong.tai_khoan_id),
@@ -717,6 +734,7 @@ public sealed class NhanTinService(
             hoiThoai.thu_tu_cuoi,
             doiPhuongDocDen);
 
+    // TODO(FILE): khi TinNhanDto có trường file đính kèm, không trả file của tin đã thu hồi (ngay_xoa != null).
     private static TinNhanDto ToTinNhanDto(tin_nhan tin, Guid userId) =>
         new(
             tin.Id,
