@@ -108,7 +108,7 @@ Response:
 | `meta.page`, `meta.page_size` | Giá trị **sau khi** đã đưa về hợp lệ, có thể khác giá trị client gửi |
 | `meta.total` | Tổng số bản ghi thỏa điều kiện, tính trên mọi trang |
 | `meta.total_page` | Tổng số trang; 0 khi không có bản ghi |
-| `meta.ranger` | Thứ tự bản ghi đầu và cuối của trang này (đếm từ 1), dùng để hiện "21–40 trên 57". Là `0`–`0` khi không có bản ghi hoặc `page` vượt quá `total_page` |
+| `meta.ranger` | Thứ tự bản ghi đầu và cuối của trang này (đếm từ 1), dùng để hiện "21–40 trên 57". Là `0`–`0` khi không có bản ghi hoặc `page` vượt quá `total_page`. Tên `ranger` (không phải `range`) và `total_page` (số ít) là **cố ý**, giữ theo dạng của dự án tham khảo đã chốt ngày 08/11, nên không đổi |
 
 Trang vượt quá số trang **không phải lỗi**: trả 200, `data` rỗng.
 
@@ -163,11 +163,12 @@ của framework. Client không nên hiện `errors` của các lỗi này cho ng
 
 | HTTP | `code` | `title` | Khi nào dùng | Ví dụ |
 | --- | --- | --- | --- | --- |
-| 400 | `VALIDATION_FAILED` | Dữ liệu không hợp lệ | Nhập sai hoặc thiếu trường, sai định dạng, cột sort/filter không được phép. **Có `errors`** | Thiếu `ten_dang_nhap`, email sai định dạng |
+| 400 | `VALIDATION_FAILED` | Dữ liệu không hợp lệ | Nhập sai hoặc thiếu trường, sai định dạng, cột sort/filter không được phép. **Có `errors`** | Thiếu `ho_ten`, email sai định dạng |
 | 401 | `UNAUTHORIZED` | Chưa xác thực | Chưa đăng nhập, token sai hoặc hết hạn, sai tên đăng nhập hoặc mật khẩu | Gọi API không kèm token |
 | 403 | `FORBIDDEN` | Không có quyền | Đã đăng nhập nhưng không đủ quyền, tài khoản bị khóa | Học viên gọi API quản trị |
-| 404 | `NOT_FOUND` | Không tìm thấy | Không có bản ghi theo id. Bản ghi đã xóa mềm cũng tính là không có | `GET /users/{id}` với id không tồn tại |
+| 404 | `NOT_FOUND` | Không tìm thấy | Không có bản ghi theo id | `GET /users/{id}` với id không tồn tại |
 | 409 | `DUPLICATE` | Dữ liệu bị xung đột | Trùng giá trị phải duy nhất | Trùng mã gói tập |
+| 409 | `IN_USE` | Dữ liệu bị xung đột | Không xóa được vì bản ghi đang được bảng khác tham chiếu | Xóa người dùng đã có dữ liệu |
 | 409 | `CONCURRENCY_CONFLICT` | Dữ liệu bị xung đột | Bản ghi đã bị người khác sửa trước, client cần tải lại | Hai người cùng sửa một hội viên |
 | 422 | `BUSINESS_RULE` | Không thực hiện được | Dữ liệu đúng định dạng nhưng vi phạm quy tắc nghiệp vụ | Gia hạn gói tập đã hủy |
 | 500 | `INTERNAL_ERROR` | Lỗi hệ thống | Lỗi không lường trước, kể cả lỗi DB. `detail` luôn là câu chung chung | Mất kết nối MySQL |
@@ -198,8 +199,27 @@ HTTP của mã chung tương ứng**.
 
 | HTTP | `code` | Hằng số | Khi nào | Trạng thái |
 | --- | --- | --- | --- | --- |
-| 409 | `USER_USERNAME_TAKEN` | `AuthErrorCodes.UserUsernameTaken` | Thêm người dùng trùng `ten_dang_nhap` với người dùng còn hiệu lực (không phân biệt hoa thường). `errors` có `ten_dang_nhap` | Đang dùng |
-| 401 | `AUTH_INVALID_CREDENTIALS` | | Đăng nhập không thành công: sai tên đăng nhập, sai mật khẩu, hoặc tài khoản bị khóa (dùng chung một mã để không lộ trạng thái tài khoản, xem [xac-thuc.md](xac-thuc.md)) | Đang dùng |
+| 409 | `USER_USERNAME_TAKEN` | `AuthErrorCodes.UserUsernameTaken` | Thêm người dùng trùng `ten_dang_nhap` với người dùng khác (không phân biệt hoa thường). `errors` có `ten_dang_nhap` | Đang dùng |
+| 409 | `USER_EMAIL_TAKEN` | `AuthErrorCodes.UserEmailTaken` | Thêm, sửa hoặc tự đăng ký (`/auth/register`) trùng `email` với người dùng khác (không phân biệt hoa thường). `errors` có `email` | Đang dùng |
+| 422 | `USER_SELF_LOCKOUT` | `AuthErrorCodes.UserSelfLockout` | Admin sửa chính mình với `dang_hoat_dong = false` hoặc đổi `vai_tro` | Đang dùng |
+| 409 | `AUTH_EMAIL_USED_PASSWORD` | `AuthErrorCodes.EmailUsedPassword` | Đăng nhập Google mà email đã thuộc tài khoản có mật khẩu (không tự liên kết). `errors` có `email` | Đang dùng |
+| 401 | `AUTH_GOOGLE_TOKEN_INVALID` | `AuthErrorCodes.GoogleTokenInvalid` | ID token của Google sai chữ ký, `aud`, `iss`, hết hạn, hoặc chưa cấu hình `Google:ClientIds` | Đang dùng |
+| 401 | `AUTH_GOOGLE_EMAIL_UNVERIFIED` | `AuthErrorCodes.GoogleEmailUnverified` | Tài khoản Google mới không có email đã xác minh nên không tạo được tài khoản | Đang dùng |
+| 403 | `PROFILE_REQUIRED` | `BizErrorCodes.ProfileRequired` | Endpoint dùng policy `RequireProfile` mà tài khoản chưa thiết lập hồ sơ (nhóm người dùng); app dẫn tới bước thiết lập hồ sơ. Do `ProfileRequiredResultHandler` ở host trả | Đang dùng |
+| 401 | `AUTH_INVALID_CREDENTIALS` | | Đăng nhập không thành công: sai email, sai mật khẩu, hoặc tài khoản bị khóa (dùng chung một mã để không lộ trạng thái tài khoản, xem [xac-thuc.md](xac-thuc.md)) | Đang dùng |
+| 422 | `ROADMAP_NOT_FRIEND` | `BizErrorCodes.RoadmapNotFriend` | Tạo lộ trình mà có người được mời chưa phải bạn bè đã chấp nhận kết bạn | Đang dùng |
+| 422 | `ROADMAP_QUOTA_EXCEEDED` | `BizErrorCodes.RoadmapQuotaExceeded` | Gói của tài khoản không cho tạo thêm lộ trình (số lộ trình hoặc số tuần) | Đang dùng |
+| 422 | `ROADMAP_ALREADY_ACTIVE` | `BizErrorCodes.RoadmapAlreadyActive` | Tự tạo lộ trình hoặc chấp nhận lời mời khi đang tham gia một lộ trình khác còn hoạt động | Đang dùng |
+| 422 | `ROADMAP_CLOSED` | `BizErrorCodes.RoadmapClosed` | Trả lời lời mời, gửi, sửa hoặc đánh giá check-in, ghi số đo của lộ trình đã đóng; đóng lại lộ trình đã đóng; nạp bản sửa và sửa kế hoạch của lộ trình đã đóng | Đang dùng |
+| 422 | `ROADMAP_FIELD_LOCKED` | `BizErrorCodes.RoadmapFieldLocked` | Sửa lộ trình (`PUT /mob/lo-trinh/{id}`) mà gửi `ngay_bat_dau`, `ngay_ket_thuc`, `so_tuan`, `loai_lo_trinh` hoặc `hoc_vien_ids`; hoặc đổi lịch vào ngày cuối của lộ trình (ngày mai đã ngoài lộ trình) | Đang dùng |
+| 422 | `CHECK_IN_OUT_OF_WINDOW` | `BizErrorCodes.CheckInOutOfWindow` | Gửi check-in lần đầu khi chưa tới hoặc đã qua khung; ghi cân nặng, ảnh cơ thể khi hôm nay không đến hạn | Đang dùng |
+| 422 | `CHECK_IN_APPROVED` | `BizErrorCodes.CheckInApproved` | Sửa check-in đã duyệt của lộ trình có PT | Đang dùng |
+| 422 | `CHECK_IN_CHANGED` | `BizErrorCodes.CheckInChanged` | Đánh giá bản check-in học viên vừa sửa (lệch số phiên bản); app tải bản mới rồi PT đánh giá lại. Duyệt nhiều bản (`POST /mob/check-in/duyet-nhieu`) không trả lỗi mà đặt mã vào `bo_qua[].ly_do` (cả `CHECK_IN_REVIEWED`, `ROADMAP_CLOSED`) | Đang dùng |
+| 422 | `CHECK_IN_REVIEWED` | `BizErrorCodes.CheckInReviewed` | Đánh giá check-in đã được đánh giá | Đang dùng |
+| 403 | `PT_NOT_VERIFIED` | `BizErrorCodes.PtNotVerified` | PT chưa được xác minh (hoặc tài khoản bị khóa) mà quản lý học viên | Đang dùng |
+| 404 | `PROFILE_NOT_FOUND` | `BizErrorCodes.ProfileNotFound` | Tài khoản chưa thiết lập hồ sơ mà đọc hồ sơ (`GET /mob/ho-so`) | Đang dùng |
+| 400 | `CATEGORY_INVALID` | `BizErrorCodes.CategoryInvalid` | Mã danh mục (mục tiêu, khu vực, chuyên môn) không tồn tại hoặc đã ẩn. `errors` có trường tương ứng | Đang dùng |
+| 400 | `ROLE_INVALID` | `BizErrorCodes.RoleInvalid` | `loai_nguoi_dung` không phải `hoc_vien`/`pt`/`ca_hai`, hoặc tài khoản học viên gửi thông tin PT | Đang dùng |
 
 Thêm mã mới thì thêm một dòng vào bảng này, cùng commit với code dùng mã đó.
 
@@ -222,7 +242,7 @@ Thêm mã mới thì thêm một dòng vào bảng này, cùng commit với code
   `Errors` (thành `errors`). BL chỉ biết `BusinessErrorKind`, không biết mã HTTP; tầng API đổi
   `Kind` sang mã HTTP (`AppExceptionHandler.ToStatusCode`).
 - Hàm khởi tạo nhận `code` để thay bằng mã chi tiết. Lỗi gắn với một trường thì truyền tên trường
-  để có `errors`, ví dụ trong `UserService.BeforeCreateAsync`:
+  để có `errors`, ví dụ trong `TaiKhoanService.BLBeforeCreateAsync`:
 
   ```csharp
   throw new ConflictException(
@@ -234,7 +254,7 @@ Thêm mã mới thì thêm một dòng vào bảng này, cùng commit với code
 - Hằng số mã lỗi: mã chung ở `ErrorCodes` (`GymBase.Base`), mã chi tiết ở `<Nhóm>ErrorCodes` trong
   BL của nhóm (ví dụ `GymBase.BLAuth.AuthErrorCodes`).
 - `BaseService` tự ném `NotFoundException` khi xem, sửa, xóa bản ghi không có. Câu báo lỗi dùng
-  `EntityDisplayName` (ví dụ `UserService` đặt là "người dùng").
+  `EntityDisplayName` (ví dụ `TaiKhoanService` đặt là "người dùng").
 - `AppExceptionHandler` (`IExceptionHandler`, ở `GymBase.Base.Hosting/Errors`) đổi exception thành
   ProblemDetails. Controller **không** viết `try/catch`. Lỗi 4xx ghi log mức Information; lỗi
   khác ghi log mức Error kèm stack trace, rồi trả `detail` chung chung. Request bị client hủy

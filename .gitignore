@@ -6,6 +6,8 @@
 **/appsettings.Local.json
 **/appsettings.*.Local.json
 **/secrets.json
+# Cấu hình Firebase của app Android (có API key): mỗi người tự đặt, xem docs/onboarding/thong-bao-fcm.md
+apps/mobile/google-services.json
 **/credentials.json
 *.pem
 *.key
@@ -14,6 +16,10 @@
 *.jks
 *.keystore
 *.mobileprovision
+
+# Expo prebuild (dev build): thư mục native sinh ra từ app.json, không commit
+apps/mobile/android/
+apps/mobile/ios/
 
 # JavaScript / Expo / Next.js
 node_modules/
@@ -61,3 +67,6 @@ pnpm-debug.log*
 Thumbs.db
 *.log
 ~$*
+
+# Sao lưu database trên máy chủ (deploy/production/scripts/backup.sh)
+deploy/production/backups/

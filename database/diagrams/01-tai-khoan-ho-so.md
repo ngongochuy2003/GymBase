@@ -14,7 +14,11 @@ erDiagram
     tai_khoan ||--o| ho_so_nguoi_dung : "có hồ sơ"
     tep_tin |o--o{ ho_so_nguoi_dung : "ảnh đại diện"
     thiet_bi |o--o{ phien_dang_nhap : "đăng nhập từ"
-    tai_khoan |o--o{ ho_so_nguoi_dung : "xác minh PT"
+    danh_muc |o--o{ ho_so_nguoi_dung : "mục tiêu, trình độ, khu vực"
+    ho_so_nguoi_dung ||--o| ho_so_pt : "phần PT"
+    ho_so_pt ||--o{ chung_chi_pt : "có chứng chỉ"
+    tep_tin ||--o| chung_chi_pt : "tệp chứng chỉ"
+    tai_khoan |o--o{ ho_so_pt : "xác minh PT"
 
     tai_khoan {
         guid Id PK
@@ -25,7 +29,7 @@ erDiagram
         string so_dien_thoai
         string vai_tro "Admin hoặc User"
         bool dang_hoat_dong
-        bool is_deleted
+        bool is_dang_nhap_lan_dau "true tới khi bấm nút ở màn onboarding sau lần đăng nhập đầu"
         datetime ngay_tao
         string nguoi_tao
         datetime ngay_chinh_sua
@@ -56,14 +60,29 @@ erDiagram
         string loai_nguoi_dung "hoc_vien, pt, ca_hai"
         string ten_hien_thi
         text gioi_thieu
+        date ngay_sinh "NULL, riêng tư: không hiện ở hồ sơ công khai"
+        string gioi_tinh "NULL, nam / nu / khac / khong_muon_noi (enum cố định, CHECK), riêng tư"
+        string ten_nguoi_dung UK "NULL"
         guid anh_dai_dien_tep_tin_id FK
-        text muc_tieu_tap_luyen
+        guid anh_bia_tep_tin_id FK
+        guid muc_tieu_tap_luyen_id FK "NULL, mục danh_muc, của học viên"
+        guid trinh_do_tap_id FK "NULL, mục danh_muc, của học viên"
+        guid khu_vuc_hoat_dong_id FK "NULL, phường/xã hoặc tỉnh/thành"
+        json lien_ket
+        bool cong_khai_chi_so "mặc định 0"
+        string che_do_hien_thi "cong_khai, nguoi_theo_doi, rieng_tu"
+        bool cho_phep_ket_ban "mặc định 1"
+        bool cho_phep_theo_doi "mặc định 1"
+        datetime ngay_tao
+        string nguoi_tao
+        datetime ngay_chinh_sua
+        string nguoi_chinh_sua
+    }
+    ho_so_pt {
+        guid ho_so_id PK, FK "PK kiêm FK 1-1"
         json chuyen_mon "mảng mã chuyên môn"
         smallint so_nam_kinh_nghiem
-        string khu_vuc_hoat_dong
-        decimal vi_do
-        decimal kinh_do
-        smallint ban_kinh_phuc_vu_km
+        string hinh_thuc_huan_luyen "NULL, online / offline / ca_hai"
         string trang_thai_xac_minh "chua_xac_minh, dang_xem_xet, da_xac_minh, tu_choi"
         datetime ngay_xac_minh "NULL, lần Admin duyệt hoặc từ chối gần nhất"
         guid nguoi_xac_minh_id FK "NULL, Admin xử lý"
@@ -72,6 +91,18 @@ erDiagram
         string nguoi_tao
         datetime ngay_chinh_sua
         string nguoi_chinh_sua
+    }
+    chung_chi_pt {
+        guid Id PK
+        guid ho_so_id FK
+        string ten
+        string don_vi_cap
+        smallint nam_cap
+        guid tep_tin_id FK, UK
+        int thu_tu
+    }
+    danh_muc {
+        guid Id PK
     }
     tep_tin {
         guid Id PK
@@ -126,8 +157,8 @@ sequenceDiagram
 flowchart TD
     A[Tài khoản đã chọn nhóm] --> B{loai_nguoi_dung}
     B -- hoc_vien --> C[Chỉ là học viên]
-    B -- pt hoặc ca_hai --> D{trang_thai_xac_minh}
-    D -- da_xac_minh --> E[Được nhận học viên và lập kế hoạch qua ket_noi_pt]
+    B -- pt hoặc ca_hai --> D{ho_so_pt.trang_thai_xac_minh}
+    D -- da_xac_minh --> E[Được nhận học viên và lập lộ trình]
     D -- chua_xac_minh, dang_xem_xet, tu_choi --> F[Chưa được nhận học viên]
 ```
 
@@ -136,8 +167,7 @@ flowchart TD
 - `vai_tro` chỉ có `Admin` hoặc `User`. `ca_hai` (vừa là PT vừa là học viên) không còn vướng với cột `vai_tro`.
 - `dang_nhap_ngoai` có hai unique: `(nha_cung_cap, ma_ngoai)` để một tài khoản Google không gắn vào hai tài khoản
   GymBase, và `(tai_khoan_id, nha_cung_cap)` để mỗi tài khoản chỉ liên kết một Google.
-- `ten_dang_nhap` cho phép NULL. MySQL không có partial unique, nên dùng cột sinh tự động
-  `IF(is_deleted = 0, ten_dang_nhap, NULL)` kèm unique index, cùng cách với cột `tai_khoan_hieu_luc` hiện tại.
+- `ten_dang_nhap` cho phép NULL (tài khoản chỉ dùng Google) và là unique index thường; MySQL cho phép nhiều NULL trong unique index.
 - Cột `nguoi_tao` và `nguoi_chinh_sua` ghi `ten_dang_nhap` nếu có, không thì ghi `email`.
 - `ho_so_nguoi_dung` có khóa chính là `tai_khoan_id`, nên không kế thừa `BaseEntity` và không dùng CRUD chung. Bốn cột
   audit (`ngay_tao`, `nguoi_tao`, `ngay_chinh_sua`, `nguoi_chinh_sua`) giống `BaseAuditableEntity` nhưng phải khai báo và ghi
@@ -146,11 +176,17 @@ flowchart TD
   được nhưng phải qua xác minh lại.
 - `ngay_xac_minh`, `nguoi_xac_minh_id`, `ly_do_tu_choi` là **đề xuất thêm so với tài liệu thiết kế**: không có chúng thì
   không biết ai duyệt PT, khi nào, vì sao từ chối. Cột `ly_do_tu_choi` chỉ có giá trị khi `tu_choi`.
-- Chưa chốt: V1 xác minh PT bằng gì (chứng chỉ, ảnh giấy tờ). Nếu có file thì gắn qua `tep_tin` với
+- V1 hiện nhận **một chứng chỉ PDF tùy chọn** khi gửi hồ sơ PT (21/11/2026); chưa chốt bằng chứng bắt buộc để xác minh (ảnh giấy tờ…). File gắn qua `tep_tin` với
   `loai_doi_tuong = ho_so_nguoi_dung` và `muc_dich` khác ảnh đại diện, xem [02-tep-tin.md](02-tep-tin.md).
 - `phien_dang_nhap.thiet_bi_id` (đề xuất, cho phép NULL, `ON DELETE SET NULL`): khi đăng xuất hoặc thu hồi phiên, tắt
   `dang_hoat_dong` của `thiet_bi` tương ứng. Phiên đăng nhập từ web không có thiết bị nên để NULL.
 - **Đã chốt 11/11:** người lạ tự đăng ký bằng Google ngay V1. [xac-thuc.md](../../docs/api/xac-thuc.md) mục 8 đã sửa theo.
-- Index đề xuất: `ho_so_nguoi_dung(loai_nguoi_dung, trang_thai_xac_minh)`.
+- `ngay_sinh`, `gioi_tinh`, `trinh_do_tap` thêm ở migration `ThemThongTinCaNhanHoSo`, cho phép NULL vì hồ sơ cũ chưa có;
+  `gioi_tinh` là enum cố định (`GioiTinh`, migration `GioiTinhCoDinh` thêm `CHECK`), không dùng danh mục;
+  API bắt buộc gửi khi lưu. Ngày sinh và giới tính là riêng tư, không đưa vào DTO hiển thị người khác (xem
+  [ho-so.md](../../docs/api/ho-so.md) mục Quyền riêng tư).
+- Index: `ho_so_nguoi_dung(loai_nguoi_dung, khu_vuc_hoat_dong_id)`, `ho_so_pt(trang_thai_xac_minh)`.
+- Phần PT tách sang `ho_so_pt` và chứng chỉ sang `chung_chi_pt` ở migration `TachHoSoPtVaKetBan`, lý do ở
+  [12-thay-doi-schema.md](12-thay-doi-schema.md) phần A. `ho_so_pt` chỉ có dòng khi tài khoản từng chọn `pt` hoặc `ca_hai`.
 - `phien_dang_nhap` và `system_log` được mô tả trong [logging.md](../../docs/api/logging.md) và
   [xac-thuc.md](../../docs/api/xac-thuc.md).

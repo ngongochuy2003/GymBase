@@ -3,6 +3,18 @@
   "options": {
     "cwd": "${workspaceFolder}/apps/api"
   },
+  "inputs": [
+    {
+      "id": "tenMigration",
+      "type": "promptString",
+      "description": "Tên migration (PascalCase, ví dụ ThemIsDangNhapLanDau)"
+    },
+    {
+      "id": "ipLan",
+      "type": "promptString",
+      "description": "IP LAN của máy này (dòng IPv4 Address của card Wi-Fi trong ipconfig, ví dụ 192.168.1.45)"
+    }
+  ],
   "tasks": [
     {
       "label": "API: build",
@@ -26,6 +38,7 @@
     },
     {
       "label": "API: test",
+      "hide": true,
       "detail": "Chạy toàn bộ test: Unit, Integration, Architecture",
       "type": "process",
       "command": "dotnet",
@@ -46,6 +59,7 @@
     },
     {
       "label": "API: chạy",
+      "hide": true,
       "detail": "GymBase.API: web ở http://localhost:5020/api/v1/web/, mobile ở http://localhost:5020/api/v1/mob/",
       "dependsOrder": "sequence",
       "dependsOn": [
@@ -56,7 +70,7 @@
     },
     {
       "label": "API: chạy cho điện thoại thật (LAN)",
-      "detail": "GymBase.API nghe trên mọi địa chỉ mạng: http://<IP-máy-tính>:5020/api/v1/mob/",
+      "detail": "GymBase.API nghe trên mọi địa chỉ mạng (0.0.0.0:5020): localhost, 10.0.2.2 (emulator) và http://<IP-máy-tính>:5020 đều vào được",
       "dependsOrder": "sequence",
       "dependsOn": [
         "API: build",
@@ -66,6 +80,7 @@
     },
     {
       "label": "Mobile: chạy Expo",
+      "hide": true,
       "detail": "pnpm mobile — Metro ở http://localhost:8081. Trong terminal nhấn a (Android), w (web), r (reload)",
       "type": "shell",
       "command": "pnpm mobile",
@@ -120,6 +135,7 @@
     },
     {
       "label": "Mobile: kiểm tra (lint + typecheck + test)",
+      "hide": true,
       "detail": "pnpm mobile:check",
       "type": "shell",
       "command": "pnpm mobile:check",
@@ -135,6 +151,101 @@
       }
     },
     {
+      "label": "DB: migrate (database update)",
+      "detail": "Áp mọi migration chưa chạy lên MySQL local (dotnet ef database update)",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "ef",
+        "database",
+        "update",
+        "--project",
+        "src/Data/GymBase.Persistence",
+        "--startup-project",
+        "src/Host/GymBase.API"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "DB: thêm migration mới",
+      "detail": "Hỏi tên rồi chạy dotnet ef migrations add <Ten>. Sau đó chạy DB: migrate",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "ef",
+        "migrations",
+        "add",
+        "${input:tenMigration}",
+        "--project",
+        "src/Data/GymBase.Persistence",
+        "--startup-project",
+        "src/Host/GymBase.API"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "DB: xóa và tạo lại",
+      "detail": "XÓA database local rồi áp lại toàn bộ migration. Mất hết dữ liệu local",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "_db drop",
+        "DB: migrate (database update)"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "_db drop",
+      "hide": true,
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "ef",
+        "database",
+        "drop",
+        "--force",
+        "--project",
+        "src/Data/GymBase.Persistence",
+        "--startup-project",
+        "src/Host/GymBase.API"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "Dev: đổi IP LAN",
+      "detail": "Hỏi IP rồi ghi vào apps/mobile/.env và user-secret Storage:PublicServiceUrl (MinIO). Sau đó chạy lại API và Expo (xóa cache)",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "scripts/set-lan-ip.mjs",
+        "${input:ipLan}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true,
+        "focus": true
+      }
+    },
+    {
       "label": "Dev: API + Expo",
       "detail": "Build API rồi chạy song song GymBase.API (5020) và Expo (8081)",
       "dependsOrder": "sequence",
@@ -145,11 +256,31 @@
       "problemMatcher": []
     },
     {
+      "label": "Dev: API + Expo (LAN)",
+      "detail": "Như Dev: API + Expo nhưng API nghe trên mọi địa chỉ mạng (0.0.0.0:5020), dùng cho điện thoại thật cùng Wi-Fi. Chỉ bật khi cần",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "API: build",
+        "_run API (LAN) + Expo"
+      ],
+      "problemMatcher": []
+    },
+    {
       "label": "_run API + Expo",
       "hide": true,
       "dependsOrder": "parallel",
       "dependsOn": [
         "_run API",
+        "Mobile: chạy Expo"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "_run API (LAN) + Expo",
+      "hide": true,
+      "dependsOrder": "parallel",
+      "dependsOn": [
+        "_run API (LAN)",
         "Mobile: chạy Expo"
       ],
       "problemMatcher": []

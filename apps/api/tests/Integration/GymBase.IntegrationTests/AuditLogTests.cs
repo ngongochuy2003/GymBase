@@ -14,7 +14,7 @@ public sealed class AuditLogTests : IAsyncLifetime
     private const string Users = "/api/v1/web/testusers";
 
     private static readonly object ValidUser =
-        new { ten_dang_nhap = "hv.audit", mat_khau = "Mk-thu-nghiem-1", ho_ten = "Thử", vai_tro = "User" };
+        new { ten_dang_nhap = "hv.audit", email = "hv.audit@gymbase.test", mat_khau = "Mk-thu-nghiem-1", ho_ten = "Thử", vai_tro = "User" };
 
     private WebApplication _app = null!;
     private HttpClient _client = null!;
@@ -76,6 +76,17 @@ public sealed class AuditLogTests : IAsyncLifetime
 
         Assert.Equal("POST", (await _audit.NextAsync()).Method);
         Assert.False(_audit.HasPending);
+    }
+
+    [Fact]
+    public async Task Client_ip_comes_from_X_Forwarded_For_behind_a_proxy()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, Users) { Content = JsonContent.Create(ValidUser) };
+        request.Headers.Add("X-Forwarded-For", "203.0.113.7");
+
+        await _client.SendAsync(request);
+
+        Assert.Equal("203.0.113.7", (await _audit.NextAsync()).IpAddress);
     }
 
     [Fact]

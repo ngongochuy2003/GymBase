@@ -8,4 +8,8 @@ public enum LoaiDoiTuongTepTin
     tin_nhan,
     nhat_ky_hoat_dong,
     ho_so_nguoi_dung,
+    lo_trinh,
+    lich_nhiem_vu,
+    chi_so_co_the,
+    lo_trinh_nhap,
 }

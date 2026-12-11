@@ -1,33 +1,81 @@
-import { Tabs } from 'expo-router';
-import { Text } from 'react-native';
+import { Redirect, Stack } from 'expo-router';
+import { useSession } from '@/core/auth/session';
+import { NhacGioSync, traCuuDieuHuongLoTrinh } from '@/features/lo-trinh';
+import { ProfileDraftProvider } from '@/features/profile';
+import { LoadingState, Screen } from '@/shared/components/ui';
+import { ThongBaoSync } from '@/shared/notifications';
 import { useTheme } from '@/shared/theme/theme';
 
+/**
+ * Nhóm đã đăng nhập: các màn chưa vào app (onboarding, thiết lập hồ sơ) là màn riêng trong Stack, phủ kín màn hình và không có thanh tab.
+ */
 export default function ProtectedLayout() {
+  const { status, user } = useSession();
   const { colors } = useTheme();
+
+  if (status === 'loading') {
+    return (
+      <Screen>
+        <LoadingState />
+      </Screen>
+    );
+  }
+
+  if (status !== 'authenticated') {
+    return <Redirect href="/welcome" />;
+  }
+
+  // Bản nháp thiết lập hồ sơ sống cùng nhóm đã đăng nhập: đăng xuất thì layout gỡ ra và bản nháp mất theo.
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
-      }}
-    >
-      <Tabs.Screen
-        name="today"
-        options={{
-          title: 'Hôm nay',
-          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 22 }}>◉</Text>,
+    <ProfileDraftProvider>
+      <ThongBaoSync traCuu={traCuuDieuHuongLoTrinh(user?.id)} />
+      <NhacGioSync />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: 'fade',
+          contentStyle: { backgroundColor: colors.background },
         }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Cá nhân',
-          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 22 }}>◎</Text>,
-        }}
-      />
-    </Tabs>
+      >
+        <Stack.Screen name="home" />
+        <Stack.Screen name="route" />
+        <Stack.Screen name="tao-lo-trinh" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="sua-lo-trinh" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="dat-bua-an" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="dat-buoi-tap" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="chi-tiet-lo-trinh" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="loi-moi-lo-trinh" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="lich-su-check-in" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="duyet-nhanh" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="chi-tiet-hoc-vien" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="danh-gia-check-in" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="chi-tiet-can-nang" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="anh-theo-moc" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="check-in-bua-an" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="chi-tiet-check-in" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="check-in-buoi-tap" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen
+          name="chi-tiet-check-in-buoi-tap"
+          options={{ animation: 'slide_from_right' }}
+        />
+        <Stack.Screen name="ghi-can-nang" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="ghi-anh-co-the" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="thong-bao" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="danh-sach-ket-noi" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="tin-nhan" />
+        <Stack.Screen name="chat" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="ho-so" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="chinh-sua-ho-so" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="tim-pt" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="profile" />
+        <Stack.Screen name="compose" />
+        <Stack.Screen name="post-detail" />
+        <Stack.Screen name="onboarding" />
+        <Stack.Screen name="profile-setup/index" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="profile-setup/ca-nhan" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="profile-setup/chi-tiet" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="profile-setup/hoan-tat" options={{ animation: 'fade' }} />
+      </Stack>
+    </ProfileDraftProvider>
   );
 }

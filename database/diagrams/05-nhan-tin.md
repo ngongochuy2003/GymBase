@@ -15,6 +15,9 @@ erDiagram
         string loai_cuoc_tro_chuyen "truc_tiep, nhom"
         string ma_hoi_thoai_doi UK "2 UUID đã sắp xếp, chống tạo trùng chat 1-1"
         string ten_nhom "chưa dùng ở V1"
+        string trang_thai_hoi_thoai "dang_cho, da_chap_nhan, tu_choi"
+        guid nguoi_khoi_tao_id FK "NULL"
+        datetime ngay_chap_nhan
         datetime ngay_tao
         datetime ngay_cap_nhat
     }
@@ -34,7 +37,7 @@ erDiagram
         text noi_dung
         guid tra_loi_tin_nhan_id FK
         datetime ngay_gui
-        datetime ngay_xoa "xóa mềm"
+        datetime ngay_xoa "NULL, lúc ẩn hoặc xóa theo nghiệp vụ; service lọc"
     }
     tai_khoan {
         guid Id PK
@@ -43,6 +46,8 @@ erDiagram
 
 ## Ghi chú
 
+- Tin nhắn chờ (`trang_thai_hoi_thoai = dang_cho`): quy tắc ở [12-thay-doi-schema.md](12-thay-doi-schema.md) phần A mục 3.1,
+  chưa có service kiểm tra.
 - File đính kèm tin nhắn gắn qua `tep_tin` (`loai_doi_tuong = tin_nhan`).
 - `UNIQUE(nguoi_gui_id, ma_tin_nhan_client)` chống tin nhắn trùng khi mạng di động gửi lại.
 - `ma_hoi_thoai_doi` có thể NULL (chat nhóm). MySQL cho phép nhiều NULL trong unique index nên không cần cột phụ.

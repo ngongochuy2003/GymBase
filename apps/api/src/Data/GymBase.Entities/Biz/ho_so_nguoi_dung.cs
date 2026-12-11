@@ -2,7 +2,6 @@ using GymBase.Entities.Biz.Enums;
 
 namespace GymBase.Entities.Biz;
 
-// TODO(DB): chưa có migration (AddBizTables); sơ đồ ở database/diagrams/01-tai-khoan-ho-so.md. Mục 3.
 /// <summary>
 /// Hồ sơ duy nhất của mỗi tài khoản. Khóa chính là tai_khoan_id nên không kế thừa BaseEntity và không dùng CRUD
 /// chung; bốn cột audit khai báo và ghi bằng tay. Tài khoản chưa chọn nhóm thì chưa có dòng nào.
@@ -19,37 +18,45 @@ public sealed class ho_so_nguoi_dung
 
     public string? gioi_thieu { get; set; }
 
+    /// <summary>
+    /// Ngày sinh, riêng tư: chỉ chính chủ đọc được, không xuất hiện ở hồ sơ công khai (kể cả dạng tuổi).
+    /// NULL với hồ sơ tạo trước khi có cột này.
+    /// </summary>
+    public DateOnly? ngay_sinh { get; set; }
+
+    /// <summary>Giới tính (danh sách cố định <see cref="GioiTinh"/>), riêng tư như <see cref="ngay_sinh"/>.</summary>
+    public GioiTinh? gioi_tinh { get; set; }
+
     /// <summary>Ảnh đại diện, trỏ tới tep_tin.</summary>
     public Guid? anh_dai_dien_tep_tin_id { get; set; }
 
-    /// <summary>Mục tiêu cá nhân của học viên, mặc định riêng tư.</summary>
-    public string? muc_tieu_tap_luyen { get; set; }
+    /// <summary>Ảnh bìa trang cá nhân, trỏ tới tep_tin.</summary>
+    public Guid? anh_bia_tep_tin_id { get; set; }
 
-    /// <summary>Mã chuyên môn của PT, lưu dạng JSON.</summary>
-    public List<string>? chuyen_mon { get; set; }
+    /// <summary>Tên người dùng công khai (hiện dạng <c>@ten</c>), duy nhất; NULL khi chưa đặt.</summary>
+    public string? ten_nguoi_dung { get; set; }
 
-    public short? so_nam_kinh_nghiem { get; set; }
+    /// <summary>Mục tiêu cá nhân của học viên (mục danh mục <c>muc_tieu_tap_luyen</c>), mặc định riêng tư.</summary>
+    public Guid? muc_tieu_tap_luyen_id { get; set; }
 
-    /// <summary>Quận, huyện hoặc địa bàn PT công khai.</summary>
-    public string? khu_vuc_hoat_dong { get; set; }
+    /// <summary>Trình độ tập của học viên (mục danh mục <c>trinh_do_tap</c>).</summary>
+    public Guid? trinh_do_tap_id { get; set; }
 
-    /// <summary>Vị trí phục vụ xấp xỉ, không phải tọa độ nhà ở.</summary>
-    public decimal? vi_do { get; set; }
+    /// <summary>Khu vực công khai (mục danh mục <c>khu_vuc</c>): phường/xã nếu có chọn, không thì tỉnh/thành.</summary>
+    public Guid? khu_vuc_hoat_dong_id { get; set; }
 
-    public decimal? kinh_do { get; set; }
+    /// <summary>Liên kết mạng xã hội và website, JSON.</summary>
+    public string? lien_ket { get; set; }
 
-    public short? ban_kinh_phuc_vu_km { get; set; }
+    /// <summary>Cho người khác xem chỉ số cơ thể và tiến độ; mặc định ẩn.</summary>
+    public bool cong_khai_chi_so { get; set; }
 
-    public TrangThaiXacMinh trang_thai_xac_minh { get; set; }
+    /// <summary>Ai được xem hồ sơ.</summary>
+    public CheDoHienThi che_do_hien_thi { get; set; } = CheDoHienThi.cong_khai;
 
-    /// <summary>Lần Admin duyệt hoặc từ chối gần nhất (UTC).</summary>
-    public DateTime? ngay_xac_minh { get; set; }
+    public bool cho_phep_ket_ban { get; set; } = true;
 
-    /// <summary>Admin xử lý.</summary>
-    public Guid? nguoi_xac_minh_id { get; set; }
-
-    /// <summary>Chỉ có khi trang_thai_xac_minh là tu_choi.</summary>
-    public string? ly_do_tu_choi { get; set; }
+    public bool cho_phep_theo_doi { get; set; } = true;
 
     /// <summary>Thời điểm tạo (UTC).</summary>
     public DateTime ngay_tao { get; set; }

@@ -1,13 +1,16 @@
 import * as SecureStore from 'expo-secure-store';
+import type { Tokens } from './types';
 
+// Bản native (Keychain/Keystore). Web dùng `token-storage.web.ts`, Metro tự chọn theo nền tảng.
 const KEY = 'gymbase.session.tokens';
-export type Tokens = { accessToken: string; refreshToken: string };
+
+export type { Tokens };
 
 export const tokenStorage = {
   async read(): Promise<Tokens | null> {
-    const raw = await SecureStore.getItemAsync(KEY);
-    if (!raw) return null;
     try {
+      const raw = await SecureStore.getItemAsync(KEY);
+      if (!raw) return null;
       const value: unknown = JSON.parse(raw);
       if (
         typeof value === 'object' &&
@@ -20,15 +23,23 @@ export const tokenStorage = {
         return { accessToken: value.accessToken, refreshToken: value.refreshToken };
       }
     } catch {
-      /* Discard corrupt persisted data. */
+      /* Dữ liệu hỏng: xóa bên dưới. */
     }
-    await SecureStore.deleteItemAsync(KEY);
+
+    await tokenStorage.clear();
     return null;
   },
-  async write(tokens: Tokens) {
+
+  /** Ném lỗi khi không lưu được, để đăng nhập báo thất bại thay vì để phiên mất âm thầm ở lần mở sau. */
+  async write(tokens: Tokens): Promise<void> {
     await SecureStore.setItemAsync(KEY, JSON.stringify(tokens));
   },
-  async clear() {
-    await SecureStore.deleteItemAsync(KEY);
+
+  async clear(): Promise<void> {
+    try {
+      await SecureStore.deleteItemAsync(KEY);
+    } catch {
+      /* Không có gì để xóa. */
+    }
   },
 };

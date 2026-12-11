@@ -6,23 +6,29 @@ Nguồn thiết kế: `Tài liệu dự án/GymBase_V1_Thiet_ke_Database_21_bang
 > **Trạng thái:** đây là thiết kế, chưa triển khai hết. Entity của Base đã đổi `nguoi_dung` thành `tai_khoan` (chưa commit),
 > nhưng các migration hiện có vẫn tạo `nguoi_dung`. `dang_nhap_ngoai` và 21 bảng nghiệp vụ chưa có entity hay migration.
 > Dự kiến hai migration: `InitialBase` (4 bảng nền, tạo lại cho khớp tên mới), sau đó `AddBizTables` (toàn bộ 21 bảng
-> nghiệp vụ, kèm cột `phien_dang_nhap.thiet_bi_id`). Tổng cộng 25 bảng.
+> nghiệp vụ, kèm cột `phien_dang_nhap.thiet_bi_id`). Tổng cộng 26 bảng: 25 bảng ở trên cộng bảng danh mục `danh_muc`
+> (`SeedDanhMuc`, xem [11-danh-muc.md](11-danh-muc.md)).
 >
 > Sơ đồ có **một số thay đổi đề xuất so với tài liệu thiết kế** (bảng bên dưới). Tài liệu docx chưa được cập nhật theo.
 
 | File | Nội dung | Bảng |
 | --- | --- | --- |
-| [00-tong-quan.md](00-tong-quan.md) | Sơ đồ tổng: các nhóm bảng và mọi khóa ngoại | Tất cả 25 bảng |
+| [00-tong-quan.md](00-tong-quan.md) | Sơ đồ tổng: các nhóm bảng và mọi khóa ngoại | Tất cả 26 bảng |
 | [01-tai-khoan-ho-so.md](01-tai-khoan-ho-so.md) | Tài khoản, phiên đăng nhập, đăng nhập Google, log hệ thống, hồ sơ, luồng đăng ký và chọn nhóm | `tai_khoan`, `phien_dang_nhap`, `dang_nhap_ngoai`, `system_log`, `ho_so_nguoi_dung` |
 | [02-tep-tin.md](02-tep-tin.md) | File trên S3, vòng đời, luồng upload | `tep_tin` |
 | [03-mang-xa-hoi.md](03-mang-xa-hoi.md) | Bài viết, thích và bình luận, theo dõi | `bai_viet`, `tuong_tac_bai_viet`, `theo_doi` |
-| [04-ket-noi-pt.md](04-ket-noi-pt.md) | Kết nối PT với học viên, vòng đời | `ket_noi_pt` |
+| [04-ket-noi-pt.md](04-ket-noi-pt.md) | Đã bỏ | |
 | [05-nhan-tin.md](05-nhan-tin.md) | Chat 1–1 | `cuoc_tro_chuyen`, `thanh_vien_cuoc_tro_chuyen`, `tin_nhan` |
-| [06-huan-luyen.md](06-huan-luyen.md) | Kế hoạch, nhật ký, lịch sử chỉnh sửa, chỉ số cơ thể | `ke_hoach`, `muc_ke_hoach`, `nhat_ky_hoat_dong`, `lich_su_chinh_sua`, `chi_so_co_the` |
-| [07-goi-pt-buoi-tap.md](07-goi-pt-buoi-tap.md) | Gói buổi PT, buổi tập, sổ cái số buổi | `goi_pt_hoc_vien`, `buoi_tap`, `bien_dong_so_buoi` |
+| [06-huan-luyen.md](06-huan-luyen.md) | Lộ trình, check-in, lịch sử chỉnh sửa, chỉ số cơ thể | `lo_trinh`, `lich_nhiem_vu`, `lo_trinh_thanh_vien`, `lo_trinh_nhap`, `nhat_ky_hoat_dong`, `lich_su_chinh_sua`, `chi_so_co_the`, `goi_dich_vu`, `tai_khoan_goi` |
+| [07-goi-pt-buoi-tap.md](07-goi-pt-buoi-tap.md) | Đã bỏ | |
 | [08-thong-bao.md](08-thong-bao.md) | Thiết bị, thông báo, luồng nhắc giờ | `thiet_bi`, `thong_bao` |
 | [09-an-toan.md](09-an-toan.md) | Báo cáo vi phạm, chặn tài khoản | `bao_cao_vi_pham`, `chan_tai_khoan` |
 | [10-lien-ket-da-hinh.md](10-lien-ket-da-hinh.md) | Các liên kết không có khóa ngoại thật | `tep_tin`, `lich_su_chinh_sua`, `thong_bao`, `bao_cao_vi_pham` |
+| [11-danh-muc.md](11-danh-muc.md) | Danh mục dùng chung cho dropdown và kiểm tra mã (đã có migration) | `danh_muc` |
+| [12-thay-doi-schema.md](12-thay-doi-schema.md) | Thay đổi đã thiết kế: hồ sơ, kết nối (phần A), lộ trình (phần B), kèm lý do (đã có migration cho phần A và các bảng lộ trình) | Nhiều bảng |
+
+Số bảng "21 bảng nghiệp vụ" ở trên là của thiết kế ban đầu. Sau các migration theo tài liệu 12 thì có thêm bảng (hồ sơ PT,
+chứng chỉ, kết bạn, thành viên và nháp lộ trình, gói) và bỏ bảng (kết nối PT, gói buổi, buổi tập, sổ cái số buổi).
 
 ## Quy ước trong sơ đồ
 
@@ -60,9 +66,9 @@ Chưa có trong docx, đã vẽ vào sơ đồ, cần duyệt trước khi viế
   `lich_su_chinh_sua`, `bien_dong_so_buoi`, `chi_so_co_the`, `tin_nhan`, `tuong_tac_bai_viet`, `thong_bao`, `tep_tin`, `ket_noi_pt`)
   giữ cột thời gian riêng như tài liệu. `cuoc_tro_chuyen.ngay_cap_nhat` cũng giữ nguyên vì nghĩa là thời điểm hoạt động gần nhất
   (tin nhắn mới), không phải lần sửa bản ghi. Đây là phần tôi tự xếp, cần bạn xem lại.
-- **Xóa mềm:** bảng của Base dùng `is_deleted` kèm query filter. `tuong_tac_bai_viet` và `tin_nhan` dùng `ngay_xoa`,
-  `bai_viet` dùng `trang_thai`. Các bảng này không có `ISoftDelete` nên query filter không tự lọc, service phải lọc.
-- **Khóa ngoại:** dùng `RESTRICT` cho mọi FK tới `tai_khoan`, vì tài khoản chỉ xóa mềm. MySQL cấm `CHECK` trên cột đang dùng trong FK
+- **Cột `ngay_xoa`:** `tin_nhan` và `tuong_tac_bai_viet` giữ `ngay_xoa` (NULL là còn hiển thị). Không có query filter nên service
+  phải lọc `ngay_xoa IS NULL`. Không còn xóa mềm kiểu `is_deleted`.
+- **Khóa ngoại:** dùng `RESTRICT` cho mọi FK tới `tai_khoan`, để xóa bản ghi cha không kéo theo xóa con; cha đang được tham chiếu thì không xóa được (409 `IN_USE`). MySQL cấm `CHECK` trên cột đang dùng trong FK
   có `ON DELETE SET NULL` hoặc `CASCADE`, nên cột FK nào có `CHECK` (như `theo_doi`, `chan_tai_khoan`) phải để `RESTRICT`.
 - **Trạng thái:** `varchar` kèm `CHECK`, danh sách giá trị khai báo một chỗ trong code và dùng chung cho `CHECK` và validator.
 - **MySQL:** `timestamptz` thành `datetime(6)` UTC. `jsonb` thành `json`, index GIN của `chuyen_mon` không có, V1 lọc bằng

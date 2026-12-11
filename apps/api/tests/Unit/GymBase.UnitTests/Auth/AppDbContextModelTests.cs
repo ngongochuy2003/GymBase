@@ -1,10 +1,12 @@
 using GymBase.Base.Logging;
 using GymBase.Base.Paging;
-using GymBase.DLAuth.Contract;
+using GymBase.DLAuth.Contract.DLTaiKhoan;
 using GymBase.Entities.Auth;
 using GymBase.Persistence;
 using GymBase.Persistence.Logging;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace GymBase.UnitTests.Auth;
 
@@ -48,16 +50,6 @@ public class AppDbContextModelTests
         var sql = db.Set<tai_khoan>().Where(u => u.Id == id).ToQueryString();
 
         Assert.Contains("'0193f0a0-0000-7000-8000-000000000001'", sql);
-    }
-
-    [Fact]
-    public void Soft_deleted_rows_are_filtered_out()
-    {
-        using var db = CreateContext();
-
-        var sql = db.Set<tai_khoan>().ToQueryString();
-
-        Assert.Contains("NOT (`t`.`is_deleted`)", sql);
     }
 
     [Fact]
@@ -109,14 +101,36 @@ public class AppDbContextModelTests
     }
 
     [Fact]
-    public void Username_is_unique_only_among_active_users()
+    public void Username_is_unique()
     {
         using var db = CreateContext();
 
         var script = db.Database.GenerateCreateScript();
 
-        Assert.Contains("`ten_dang_nhap_hieu_luc` varchar(50)", script);
-        Assert.Contains("IF(`is_deleted` = 0, `ten_dang_nhap`, NULL)", script);
-        Assert.Contains("CREATE UNIQUE INDEX", script);
+        Assert.Contains("CREATE UNIQUE INDEX `IX_tai_khoan_ten_dang_nhap` ON `tai_khoan` (`ten_dang_nhap`)", script);
+        Assert.DoesNotContain("is_deleted", script);
+    }
+
+    [Fact]
+    public void Email_migration_normalises_and_backfills_before_creating_the_unique_index()
+    {
+        using var db = CreateContext();
+
+        var script = db.GetService<IMigrator>().GenerateScript(fromMigration: "20261111184506_AddBizTables", toMigration: "20261113141103_EmailLaDinhDanhDangNhap");
+
+        var lower = script.IndexOf("SET `email` = LOWER(TRIM(`email`))", StringComparison.Ordinal);
+        var backfill = script.IndexOf("SET `email` = LOWER(CONCAT(TRIM(`ten_dang_nhap`), '@gymbase.local'))", StringComparison.Ordinal);
+        var index = script.IndexOf("CREATE UNIQUE INDEX `IX_tai_khoan_email`", StringComparison.Ordinal);
+        Assert.True(lower >= 0 && lower < backfill && backfill < index, script);
+    }
+
+    [Fact]
+    public void Email_is_unique()
+    {
+        using var db = CreateContext();
+
+        var script = db.Database.GenerateCreateScript();
+
+        Assert.Contains("CREATE UNIQUE INDEX `IX_tai_khoan_email` ON `tai_khoan` (`email`)", script);
     }
 }

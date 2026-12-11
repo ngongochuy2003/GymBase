@@ -1,96 +1,148 @@
+import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Button } from '@/components/ui/button';
+import { Text } from '@/components/ui/text';
+import { ApiError } from '@/core/api/api-error';
 import { useSession } from '@/core/auth/session';
-import { env } from '@/core/config/env';
-import { AppText, Button, Card, Screen, TextField } from '@/shared/components/ui';
-import { useTheme } from '@/shared/theme/theme';
-import { demoSchema, type DemoForm } from '../schemas/demo-schema';
+import { Screen, TextField } from '@/shared/components/ui';
+import { AuthHeader } from '../components/auth-header';
+import { GoogleSignInButton } from '../components/google-sign-in-button';
+import { OrDivider } from '../components/or-divider';
+import { loginSchema, type LoginForm } from '../schemas/login-schema';
+
+const CONNECTION_CODES = ['NETWORK', 'TIMEOUT'];
+const INVALID_CREDENTIALS = 'AUTH_INVALID_CREDENTIALS';
+
+/**
+ * Sai từ lần này trở đi thì nhắc người dùng có thể đang bị khóa tạm: server khóa 1 đến 15 phút từ lần sai thứ 5 nhưng vẫn
+ * trả đúng câu "sai mật khẩu" để không lộ tài khoản, nên người dùng cứ thử tiếp sẽ kéo dài thời gian khóa.
+ */
+const HINT_AFTER_FAILURES = 3;
+const LOCK_HINT = 'Nếu bạn chắc chắn đã nhập đúng, hãy đợi vài phút rồi thử lại.';
 
 export function LoginScreen() {
-  const { enterDemo } = useSession();
-  const { colors } = useTheme();
-  const { control, handleSubmit } = useForm<DemoForm>({
-    resolver: zodResolver(demoSchema),
-    defaultValues: { name: '' },
+  const { signIn } = useSession();
+  // Màn đăng ký chuyển sang đây kèm email vừa đăng ký.
+  const { email: registeredEmail, registered } = useLocalSearchParams<{
+    email?: string;
+    registered?: string;
+  }>();
+  const [failure, setFailure] = useState<{
+    message: string;
+    retryable: boolean;
+    hint?: string;
+  } | null>(null);
+  const [wrongPasswords, setWrongPasswords] = useState(0);
+  const { control, handleSubmit, formState } = useForm<LoginForm>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: registeredEmail ?? '', password: '' },
   });
+
+  const submit = handleSubmit(async ({ email, password }) => {
+    setFailure(null);
+    try {
+      const result = await signIn(email, password);
+      router.replace(result.user.is_dang_nhap_lan_dau ? '/onboarding' : '/home');
+    } catch (error) {
+      const apiError = error instanceof ApiError ? error : null;
+      const wrongPassword = apiError?.code === INVALID_CREDENTIALS;
+      const attempts = wrongPassword ? wrongPasswords + 1 : wrongPasswords;
+      // Giữ nguyên mật khẩu người dùng vừa gõ: phần lớn trường hợp là gõ nhầm vài ký tự hoặc sai email, xóa đi thì phải
+      // nhập lại từ đầu.
+      if (wrongPassword) setWrongPasswords(attempts);
+      setFailure({
+        message: apiError?.message ?? 'Có lỗi xảy ra. Vui lòng thử lại.',
+        retryable: apiError ? CONNECTION_CODES.includes(apiError.code) : false,
+        hint: wrongPassword && attempts >= HINT_AFTER_FAILURES ? LOCK_HINT : undefined,
+      });
+    }
+  });
+
   return (
     <Screen>
-      <View style={styles.brandRow}>
-        <View style={[styles.mark, { backgroundColor: colors.primary }]}>
-          <Text style={{ color: colors.onPrimary, fontWeight: '900', fontSize: 22 }}>G</Text>
-        </View>
-        <AppText title>gymbase</AppText>
-      </View>
-      <View style={[styles.hero, { backgroundColor: colors.hero }]}>
-        <Text style={[styles.eyebrow, { color: colors.accent }]}>MỖI NGÀY MỘT CHÚT TIẾN BỘ</Text>
-        <Text style={[styles.headline, { color: colors.heroText }]}>
-          Tập có kế hoạch.{'\n'}Tiến bộ cùng nhau.
+      <AuthHeader
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/welcome'))}
+      />
+      <View className="my-4 items-center gap-2">
+        <Text variant="h1">Đăng nhập</Text>
+        <Text variant="muted" className="text-center">
+          Chào mừng bạn quay trở lại!
         </Text>
-        <Text style={[styles.copy, { color: colors.heroText }]}>
-          Một nơi để bạn và PT đồng hành trên từng buổi tập.
-        </Text>
-        <View style={styles.tags}>
-          {['Lịch tập', 'Tiến trình', 'Kết nối PT'].map((t) => (
-            <View key={t} style={styles.tag}>
-              <Text style={{ color: colors.heroText }}>{t}</Text>
-            </View>
-          ))}
-        </View>
       </View>
-      <Card>
-        <AppText title>Bắt đầu cùng GymBase</AppText>
-        <AppText muted>Bản trải nghiệm • Dữ liệu minh họa, chưa kết nối backend.</AppText>
-        {env.dataMode === 'demo' ? (
-          <>
-            <Controller
-              control={control}
-              name="name"
-              render={({ field, fieldState }) => (
-                <TextField
-                  label="Tên của bạn"
-                  placeholder="Ví dụ: Minh Anh"
-                  autoComplete="name"
-                  maxLength={40}
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  onBlur={field.onBlur}
-                  error={fieldState.error?.message}
-                  returnKeyType="go"
-                  onSubmitEditing={() => void handleSubmit(({ name }) => enterDemo(name))()}
-                />
-              )}
+      <View className="gap-4">
+        {registered ? (
+          <Text accessibilityRole="alert" className="text-sm font-semibold text-primary">
+            Đăng ký thành công. Hãy đăng nhập để tiếp tục.
+          </Text>
+        ) : null}
+        <Controller
+          control={control}
+          name="email"
+          render={({ field, fieldState }) => (
+            <TextField
+              inputRef={field.ref}
+              label="Email"
+              hideLabel
+              icon="mail-outline"
+              autoComplete="email"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={fieldState.error?.message}
+              returnKeyType="next"
             />
-            <Button
-              label="Khám phá bản demo"
-              onPress={handleSubmit(({ name }) => enterDemo(name))}
+          )}
+        />
+        <Controller
+          control={control}
+          name="password"
+          render={({ field, fieldState }) => (
+            <TextField
+              inputRef={field.ref}
+              label="Mật khẩu"
+              hideLabel
+              icon="lock-closed-outline"
+              passwordToggle
+              autoComplete="current-password"
+              autoCapitalize="none"
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={fieldState.error?.message}
+              returnKeyType="go"
+              onSubmitEditing={() => void submit()}
             />
-          </>
-        ) : (
-          <AppText>
-            Chế độ API chưa được tích hợp đăng nhập. Cần hoàn thiện backend trước khi sử dụng.
-          </AppText>
-        )}
-      </Card>
-      <AppText muted>
-        Không cần tài khoản. Phiên demo kết thúc khi bạn tải lại hoặc thoát ứng dụng.
-      </AppText>
+          )}
+        />
+        {failure ? (
+          <View className="gap-1">
+            <Text accessibilityRole="alert" variant="destructive" className="text-sm">
+              {failure.message}
+            </Text>
+            {failure.hint ? (
+              <Text variant="muted" className="text-sm">
+                {failure.hint}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+        <Button
+          shape="pill"
+          accessibilityLabel="Đăng nhập"
+          loading={formState.isSubmitting}
+          onPress={() => void submit()}
+        >
+          <Text>Đăng nhập</Text>
+        </Button>
+      </View>
+      <OrDivider />
+      <GoogleSignInButton />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  brandRow: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 12 },
-  mark: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  hero: { borderRadius: 28, padding: 28, gap: 22 },
-  eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.6 },
-  headline: { fontSize: 36, lineHeight: 43, fontWeight: '800', letterSpacing: -1 },
-  copy: { fontSize: 16, lineHeight: 25, opacity: 0.85 },
-  tags: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  tag: {
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    backgroundColor: '#FFFFFF18',
-  },
-});

@@ -25,7 +25,7 @@ erDiagram
     thong_bao {
         guid Id PK
         guid tai_khoan_id FK
-        string loai_thong_bao "nhac_an, nhac_tap, tin_nhan, danh_gia, ket_noi_pt"
+        string loai_thong_bao "nhac_an, nhac_tap, tin_nhan, danh_gia, loi_moi_lo_trinh, check_in, nhac_can_nang, nhac_anh_co_the, cap_nhat_lo_trinh"
         string tieu_de
         text noi_dung
         string loai_doi_tuong "nguồn phát sinh"
@@ -67,7 +67,7 @@ Việc người dùng đã đọc nằm ở `ngay_da_doc`.
 
 ```mermaid
 flowchart LR
-    A[muc_ke_hoach<br/>giờ, thứ, múi giờ, nhắc trước] --> B[Worker<br/>sinh trong cửa sổ 24 giờ tới]
+    A[lich_nhiem_vu<br/>giờ, thứ, múi giờ, nhắc trước] --> B[Worker<br/>sinh trong cửa sổ 24 giờ tới]
     B --> C[thong_bao<br/>ma_chong_trung chống trùng]
     C --> D[Đẩy FCM]
     D --> E[thiet_bi<br/>chỉ dang_hoat_dong]

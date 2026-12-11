@@ -1,24 +1,23 @@
 # GymBase Mobile
 
-Base Expo/React Native theo kiến trúc feature-first. Chạy độc lập với backend bằng
-dữ liệu demo rõ ràng; không tạo tài khoản hoặc xác nhận buổi PT tính phí thật.
+Base Expo/React Native theo kiến trúc feature-first. Đăng nhập và bảng tin gọi backend thật
+(`/api/v1/mob`); app không còn dữ liệu demo.
 
-## Chạy từ repository root
+## Cấu hình và chạy
 
-Yêu cầu Node 24.13.0 (hoặc Node 22.13+), pnpm 10.34.9.
-Không cần cài pnpm global nếu dùng các lệnh npx dưới đây.
+1. Khởi động MySQL 8.4, áp dụng migration và cấu hình JWT theo [hướng dẫn chạy API](../../docs/api/cach-chay-api.md).
+2. Đăng ký tài khoản thường, rồi đổi `vai_tro` thành `Admin` trong DB nếu cần thử quyền quản trị (xem [hướng dẫn chạy API](../../docs/api/cach-chay-api.md)).
+3. Sao chép `.env.example` thành `.env`. Máy tính chạy API dùng `http://localhost:5020`; thiết bị thật cần dùng IP LAN của máy chạy API.
+4. Từ repository root chạy `pnpm mobile`. Expo Go mở ứng dụng trên thiết bị/emulator.
 
-```sh
-npx --yes pnpm@10.34.9 install --frozen-lockfile
-npx --yes pnpm@10.34.9 mobile
-```
+`EXPO_PUBLIC_API_URL` là địa chỉ host gốc, không thêm `/api/v1/mob`. Không đặt mật khẩu hay token trong biến `EXPO_PUBLIC_*`.
 
-Trên Windows PowerShell dùng `npx.cmd` nếu execution policy chặn script npm.
-Mở Expo Go tương thích SDK 58, quét QR trên cùng mạng với máy phát triển.
+## Kết nối hiện có
 
-```sh
-# Emulator Android đã khởi động, Android SDK / adb đã cài:
-npx --yes pnpm@10.34.9 mobile:android
+- Đăng nhập, khôi phục `/auth/me`, refresh token xoay vòng và đăng xuất.
+- Bảng tin và lượt thích qua `/baiviet/feed` và `/baiviet/{id}/thich`.
+- Đăng bài qua `/baiviet`; ảnh/video từ thiết bị được upload trước qua `/files`.
+- Lỗi kết nối/API hiển thị trạng thái lỗi; không thay bằng dữ liệu minh họa.
 
 # Preview cùng ứng dụng React Native trên browser:
 npx --yes pnpm@10.34.9 mobile:web
@@ -27,10 +26,18 @@ npx --yes pnpm@10.34.9 mobile:web
 npx --yes pnpm@10.34.9 --filter @gymbase/mobile ios
 ```
 
-Màn hình mở đầu: nhập tên ít nhất 2 ký tự → **Khám phá bản demo**.
-Tab **Hôm nay**: lịch tập mẫu, đánh dấu/bỏ đánh dấu đã tập để cập nhật tiến trình.
-Tab **Cá nhân**: đổi giao diện sáng/tối hoặc thoát demo.
-Phiên demo không lưu tài khoản/token; reload hoặc thoát sẽ bắt đầu lại.
+Cần backend đang chạy ([cách chạy API](../../docs/api/cach-chay-api.md)) và `EXPO_PUBLIC_API_URL` trong `.env`
+(sao chép từ `.env.example`; emulator Android dùng `http://10.0.2.2:5020`).
+
+Màn hình mở đầu: **Chào mừng** → **Đăng nhập** bằng email và mật khẩu (tài khoản đã đăng ký, có thể được cấp `Admin` trong DB).
+Phiên được lưu bằng SecureStore, mở lại app tự khôi phục; token tự gia hạn, hết phiên thì về màn chào mừng.
+**Đăng ký tài khoản** (họ tên, email, mật khẩu, tick điều khoản; số điện thoại di động Việt Nam là tùy chọn) không có phiên: app về màn đăng nhập
+với email điền sẵn. Lần đăng nhập đầu tiên hiện màn onboarding cho tới khi bấm "Thiết lập hồ sơ ngay" hoặc
+"Bỏ qua, vào Trang chủ" (cờ `is_dang_nhap_lan_dau` lưu ở server). "Thiết lập hồ sơ ngay" đi qua chọn vai trò, thông tin
+cá nhân và thông tin theo vai trò; lưu xong vào Trang chủ.
+Ô mã giới thiệu có trên form nhưng chưa tính điểm. **Đăng nhập với Google** (Android) cần bản dev build, không chạy trong Expo Go: xem
+[chay-mobile.md](../../docs/onboarding/chay-mobile.md) mục 6.
+Trang chủ là bảng tin; bấm ảnh đại diện hoặc tab **Cá nhân** để đổi giao diện sáng/tối hoặc đăng xuất.
 
 ## Kiến trúc hiện có
 
@@ -38,19 +45,18 @@ Phiên demo không lưu tài khoản/token; reload hoặc thoát sẽ bắt đ�
 src/
   app/                       # Expo Router, thin routes, guest/protected layouts
   features/
-    auth/                    # Demo entry form: RHF + Zod
-    pt-sessions/             # Typed repository → query hook → screen/components
-    profile/                 # Theme settings / exit demo
+    auth/                    # Màn chào mừng, đăng ký, đăng ký thành công, đăng nhập: RHF + Zod
+    profile/                 # Cá nhân (giao diện, đăng xuất) và thiết lập hồ sơ nhiều bước
   core/
-    api/                     # Axios factory, safe error mapping, refresh seam
-    auth/                    # Ephemeral demo session, bootstrap/loading state
+    api/                     # Axios factory, safe error mapping, API xác thực
+    auth/                    # Phiên thật (SecureStore), refresh token, trạng thái loading/guest/authenticated
     config/                  # Explicit EXPO_PUBLIC env access + Zod validation
     storage/                 # Native SecureStore; web memory-only adapter
   shared/
     components/              # Screen, Card, Button, TextField, loading/empty/error
     theme/                   # Light/dark tokens and provider
   providers/                 # Query, Session, Theme, Safe Area, error boundary
-__tests__/                   # Form/demo flow, API, config/storage
+__tests__/                   # Luồng form và điều hướng, API, config/storage
 ```
 
 Chiều phụ thuộc: `app → features → core/shared`. Alias `@/` trỏ vào `src/`.
@@ -64,24 +70,12 @@ Chưa cần Zustand vì context xử lý state phiên/theme, Query quản lý d�
 
 ## API và môi trường
 
-Demo chạy không cần `.env`. Khi cần cấu hình, copy `.env.example` trong thư mục này
-sang `.env`; Expo đọc `EXPO_PUBLIC_DATA_MODE` và `EXPO_PUBLIC_API_URL`.
-Không có secret trong biến `EXPO_PUBLIC_*`.
+Copy `.env.example` trong thư mục này sang `.env`; Expo đọc `EXPO_PUBLIC_API_URL` (bắt buộc) và các biến `EXPO_PUBLIC_*` khác.
+Không có secret trong biến `EXPO_PUBLIC_*`. App luôn gọi backend thật, không có chế độ demo: cần chạy API trước
+(xem [hướng dẫn chạy API](../../docs/api/cach-chay-api.md)).
 
-`demo` là chế độ mặc định. `api` yêu cầu URL hợp lệ và **không cho vào demo**;
-chưa có login/backend adapter thật. Đừng bật API mode rồi coi auth đã hoạt động.
-
-Khi backend sẵn sàng:
-
-1. Chốt OpenAPI, login/refresh/logout, DTO/error contract và authorization.
-2. Implement auth adapter: restore/verify session, rotation/revocation, xử lý
-   logout trong khi refresh còn pending. Thay demo session bằng adapter đó.
-3. Dùng `createApiClient` với `AuthTransport`. Callback refresh phải dùng transport
-   riêng (không tự gọi client đang intercept 401), lưu token mới trước khi trả về.
-4. Inject API implementation của `SessionsRepository` và query keys theo user/filter.
-5. Thay thao tác đánh dấu demo bằng mutation thật, invalidate query sau response;
-   backend quyết định buổi tính phí và số dư gói.
-6. Kiểm tra E2E với backend thật, auth concurrency và permissions trước phát hành.
+Dùng `createApiClient` với `AuthTransport`. Callback refresh phải dùng transport riêng (không tự gọi client đang
+intercept 401), lưu token mới trước khi trả về.
 
 Native token adapter dùng SecureStore, web preview chỉ dùng memory; không lưu
 token ở AsyncStorage/localStorage. Lớp lưu trữ hiện được kiểm thử bằng native mock.
@@ -93,22 +87,5 @@ Không đưa Expo dev server vào Docker.
 ## Kiểm tra
 
 ```sh
-npx --yes pnpm@10.34.9 mobile:check
-npx --yes pnpm@10.34.9 --filter @gymbase/mobile format:check
-npx --yes pnpm@10.34.9 --filter @gymbase/mobile exec expo install --check
-npx --yes pnpm@10.34.9 --filter @gymbase/mobile export
+pnpm mobile:check
 ```
-
-Export tạo JS/Hermes bundles cho Android/iOS/web; không phải APK/IPA hoặc xác nhận
-đã chạy trên iOS. `dist/`, `.expo/`, `node_modules/` được Git ignore.
-Workflow `.github/workflows/mobile-ci.yml` chạy lint/typecheck/tests/format/export.
-
-Xem [báo cáo kiểm thử và ảnh Android](../../docs/onboarding/mobile-base.md).
-EAS/signing chưa cấu hình vì chưa có Expo project ID, identifier và credentials
-của chủ dự án. Không tự submit store hoặc deploy production.
-
-## Nguồn kỹ thuật đã đối chiếu
-
-- [Expo monorepo](https://docs.expo.dev/guides/monorepos/)
-- [Expo unit testing](https://docs.expo.dev/develop/unit-testing/)
-- [Expo Router](https://docs.expo.dev/router/introduction/)

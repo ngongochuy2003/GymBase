@@ -72,9 +72,6 @@ await axios.get(`${baseUrl}/users`, {
 });
 ```
 
-Các request mẫu trong Bruno: `sap-xep.bru`, `loc.bru`, `sap-xep-sai-cot.bru`
-(thư mục `docs/api/bruno/web/nguoi-dung` và `docs/api/bruno/mobile/nguoi-dung`).
-
 ## 4. Khi sai
 
 Trả 400 `VALIDATION_FAILED`, `errors` có khóa `sort` hoặc `filter`. `detail` hiển thị được ngay cho
@@ -150,7 +147,7 @@ bằng cùng danh sách, để test chạy đúng với cột thật.
 ## 7. Cách hoạt động
 
 ```text
-?sort=&filter=  →  PagingRequest  →  BaseService (Normalize)  →  BaseRepository.GetPagingAsync
+?sort=&filter=  →  PagingRequest  →  BaseService (Normalize)  →  BaseRepository.DLGetPagingAsync
                                                                      ├─ PagingQuery.ApplyFilter
                                                                      └─ PagingQuery.ApplySort
 ```

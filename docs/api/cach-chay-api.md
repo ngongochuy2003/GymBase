@@ -31,32 +31,42 @@ API cần MySQL mới khởi động được. Dự án chốt MySQL 8.4 LTS. Ch
    không cập nhật tiếp được, vì các migration đó đã được thay bằng `InitialBase` và `AddBizTables`. Xóa database đó
    (`dotnet ef database drop`) rồi tạo lại.
 
-3. Nạp dữ liệu mẫu nếu cần: chạy `database/seeds/dev_tai_khoan.sql` trên database `gymbase`. Các tài khoản mẫu không
-   đăng nhập được vì không có mật khẩu thật.
-
-4. Tạo khóa ký JWT (chuỗi ngẫu nhiên, mỗi môi trường một khóa, không dùng chung):
+3. Tạo khóa ký JWT (chuỗi ngẫu nhiên, mỗi môi trường một khóa, không dùng chung):
 
    ```powershell
    $bytes = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
    dotnet user-secrets set "Jwt:SigningKey" ([Convert]::ToBase64String($bytes)) --project src/Host/GymBase.API
    ```
 
-5. Tạo tài khoản Admin. Mật khẩu lấy từ biến môi trường để không nằm trong lịch sử lệnh. Tên đã tồn tại thì đặt lại
-   mật khẩu và chuyển thành Admin:
+4. Chưa có cơ chế tạo tài khoản Admin tự động. Đăng ký một tài khoản thường rồi cấp quyền trực tiếp trong DB:
 
-   ```powershell
-   $env:GYMBASE_ADMIN_PASSWORD = Read-Host "Mật khẩu Admin"
-   dotnet run --project src/Host/GymBase.API --launch-profile http -- create-admin admin
-   Remove-Item Env:GYMBASE_ADMIN_PASSWORD
+   ```sql
+   UPDATE tai_khoan SET vai_tro = 'Admin' WHERE email = '<email-vừa-đăng-ký>';
    ```
 
-Môi trường thật đặt khóa ký bằng biến `Jwt__SigningKey`. Đổi khóa thì mọi access token cũ hết hiệu lực ngay.
+   Endpoint quản lý người dùng chỉ dành cho Admin, nên bước đầu tiên phải làm bằng SQL. Đăng ký công khai ở
+   `POST /auth/register` (xem [xac-thuc.md](xac-thuc.md)).
+
+5. Đăng nhập Google (tùy chọn, khi làm app nối Google): khai báo client ID, một hoặc nhiều giá trị. Chưa khai báo thì
+   `POST /auth/google` luôn trả 401 `AUTH_GOOGLE_TOKEN_INVALID`:
+
+   ```bash
+   dotnet user-secrets set "Google:ClientIds:0" "<client-id-web>.apps.googleusercontent.com" --project src/Host/GymBase.API
+   ```
+
+Môi trường thật đặt khóa ký bằng biến `Jwt__SigningKey` và client ID Google bằng `Google__ClientIds__0`. Đổi khóa thì mọi access token cũ hết hiệu lực ngay.
 
 Khi đổi entity, tạo migration mới (đặt tên rõ theo nội dung thay đổi) rồi lặp lại bước 2:
 
 ```bash
 dotnet ef migrations add <TenThayDoi> --project src/Data/GymBase.Persistence --startup-project src/Host/GymBase.API
 ```
+
+## Chạy bằng Docker (thay cho MySQL cài sẵn và `dotnet run`)
+
+Một lệnh dựng MySQL 8.4, áp migration và chạy API, không cần cài .NET hay MySQL trên máy: xem
+[deploy/development/README.md](../../deploy/development/README.md). Môi trường thật tách riêng ở
+[deploy/production/README.md](../../deploy/production/README.md).
 
 ## 1. Chạy bằng Visual Studio
 
@@ -67,21 +77,24 @@ dotnet ef migrations add <TenThayDoi> --project src/Data/GymBase.Persistence --s
 ## 2. Chạy bằng VS Code (task)
 
 Mở **thư mục gốc repo** (`GymBase`) trong VS Code. Các task khai báo ở `.vscode/tasks.json`.
-Nhấn `Ctrl+Shift+P`, chọn **Tasks: Run Task**, rồi chọn task:
+Nhấn `Ctrl+Shift+P`, chọn **Tasks: Run Task**, rồi chọn task. `API: chạy`, `API: test`, `Mobile: chạy Expo` và `Mobile: kiểm tra` đang ẩn
+khỏi menu (`"hide": true`); xóa dòng đó trong `tasks.json` nếu muốn thấy lại:
 
 | Task | Việc làm |
 | --- | --- |
 | `API: chạy` | Build rồi chạy `GymBase.API` (5020) |
-| `API: chạy cho điện thoại thật (LAN)` | Như trên nhưng nghe trên mọi địa chỉ mạng (xem mục 4) |
+| `API: chạy cho điện thoại thật (LAN)` | Như trên nhưng nghe trên mọi địa chỉ mạng (xem mục 5) |
 | `API: build` | Build solution. Phím tắt `Ctrl+Shift+B` |
 | `API: test` | Chạy toàn bộ test (Unit, Integration, Architecture) |
 | **`Dev: API + Expo`** | Build API, rồi chạy song song `GymBase.API` (5020) và Expo (8081). Dùng khi làm app mobile |
+| **`Dev: API + Expo (LAN)`** | Như `Dev: API + Expo` nhưng API nghe `0.0.0.0:5020`, dùng cho điện thoại thật (mục 5). Chỉ bật khi cần, vì mọi máy cùng mạng gọi được API |
+| `Dev: đổi IP LAN` | Hỏi IP rồi ghi `apps/mobile/.env` và user-secret `Storage:PublicServiceUrl` (MinIO). Dùng khi chuyển mạng, sau đó chạy lại API và Expo (xóa cache) |
 | `Mobile: chạy Expo` | `pnpm mobile`. Trong terminal của task nhấn `a` (Android), `w` (web), `r` (reload) |
 | `Mobile: chạy Expo (xóa cache)` | Như trên kèm `-c`, dùng khi app hiển thị code cũ hoặc lỗi bundle lạ |
 | `Mobile: kiểm tra (lint + typecheck + test)` | `pnpm mobile:check` |
 
-App mobile mặc định chạy chế độ demo (không gọi API). Muốn app gọi API thì cấu hình
-`apps/mobile/.env` theo mục 4. Muốn dừng API thì bấm vào terminal của task rồi nhấn Ctrl+C,
+App mobile cần `apps/mobile/.env` trỏ tới API (xem mục 5 và [chay-mobile.md](../onboarding/chay-mobile.md)). Muốn dừng API thì bấm vào terminal của task rồi nhấn Ctrl+C,
+
 hoặc chạy **Tasks: Terminate Task**.
 
 ## 3. Chạy bằng dòng lệnh
@@ -97,31 +110,26 @@ Dừng bằng Ctrl+C.
 ## 4. Kiểm tra đã chạy
 
 - Mở `http://localhost:5020/health`, thấy `Healthy` là API đã kết nối được MySQL.
-- **Bruno:** mở [Bruno](https://www.usebruno.com/), chọn **Open Collection**, trỏ tới thư mục
-  `docs/api/bruno`, chọn environment **local** ở góc trên bên phải. Collection chia thành `Hệ thống`,
-  `Web (/api/v1/web)` và `Mobile (/api/v1/mob)`; trong mỗi kênh có thư mục theo chức năng (`Xác thực`,
-  `Người dùng`). Đặt mật khẩu Admin vào biến bí mật `adminPassword` của environment, rồi chạy **Đăng nhập**
-  trước khi gọi các request khác. Mỗi request đã có sẵn assert mã trả về. Chạy cả collection bằng **Run** để
-  kiểm tra nhanh; các endpoint xác thực giới hạn 20 lần mỗi phút, nên chờ một phút rồi mới chạy lại.
 - **Postman:** **Import** URL `http://localhost:5020/openapi/v1.json` để tạo collection tự động.
-  Trang OpenAPI chỉ có ở môi trường Development.
-
-Id người dùng mẫu (sau khi nạp seed): `0193f0a0-0000-7000-8000-000000000001` (admin).
+  Trang OpenAPI chỉ có ở môi trường Development. Gọi `POST /api/v1/web/auth/login` trước để lấy `access_token`,
+  rồi gắn vào các request khác (Auth chọn **Bearer**). Các endpoint xác thực giới hạn 20 lần mỗi phút theo IP,
+  vượt thì trả 429; chờ một phút rồi thử lại.
 
 ## 5. Cho app mobile gọi được API
 
-Cấu hình `apps/mobile/.env` (xem `.env.example`). Base URL **gồm cả tiền tố `/api/v1/mob`**:
+Cấu hình `apps/mobile/.env` (xem `.env.example`). `EXPO_PUBLIC_API_URL` là địa chỉ **host của API, không kèm** tiền tố
+`/api/v1/mob` (app tự thêm). App luôn gọi API thật.
+Hướng dẫn từng bước từ đầu: [chay-mobile.md](../onboarding/chay-mobile.md).
 
 ```text
-EXPO_PUBLIC_DATA_MODE=api
 EXPO_PUBLIC_API_URL=<địa chỉ ở bảng dưới>
 ```
 
 | App chạy trên | `EXPO_PUBLIC_API_URL` | Cách chạy API |
 | --- | --- | --- |
-| Trình duyệt (Expo web), iOS Simulator | `http://localhost:5020/api/v1/mob` | Như mục 1–3 |
-| Android Emulator | `http://10.0.2.2:5020/api/v1/mob` | Như mục 1–3 |
-| Điện thoại thật | `http://<IP-máy-tính>:5020/api/v1/mob` | Phải lắng nghe trên mọi địa chỉ mạng, xem bên dưới |
+| Trình duyệt (Expo web), iOS Simulator | `http://localhost:5020` | Như mục 1–3 |
+| Android Emulator | `http://10.0.2.2:5020` | Như mục 1–3 |
+| Điện thoại thật | `http://<IP-máy-tính>:5020` | Phải lắng nghe trên mọi địa chỉ mạng, xem bên dưới |
 
 `10.0.2.2` là địa chỉ mà Android Emulator dùng để trỏ về máy tính chạy nó.
 
@@ -143,7 +151,7 @@ EXPO_PUBLIC_API_URL=<địa chỉ ở bảng dưới>
 
 ## 6. Cho trang web gọi được API
 
-- Gọi qua Bruno, Postman hoặc curl không cần cấu hình gì thêm.
+- Gọi qua Postman hoặc curl không cần cấu hình gì thêm.
 - Trang web chạy trong trình duyệt phải có origin nằm trong cấu hình `Cors:AllowedOrigins`. Khi dev,
   `appsettings.Development.json` đã có `http://localhost:3000` và `http://localhost:8081` (Expo web).
 - Môi trường thật đặt bằng biến môi trường, mỗi origin một biến: `Cors__AllowedOrigins__0`,
@@ -155,7 +163,7 @@ EXPO_PUBLIC_API_URL=<địa chỉ ở bảng dưới>
 | Hiện tượng | Nguyên nhân / cách xử lý |
 | --- | --- |
 | API báo `Chưa cấu hình ConnectionStrings:DefaultConnection` khi khởi động | Chưa đặt user-secrets, xem phần Chuẩn bị MySQL. User-secrets chỉ được đọc ở môi trường Development |
-| API báo `Chưa cấu hình Jwt:SigningKey` khi khởi động | Chưa tạo khóa ký, xem phần Chuẩn bị MySQL bước 4 |
+| API báo `Chưa cấu hình Jwt:SigningKey` khi khởi động | Chưa tạo khóa ký, xem phần Chuẩn bị MySQL bước 3 |
 | Mọi request trả 401, kể cả sai đường dẫn | Chưa gửi token. Đăng nhập qua `POST /auth/login` rồi gửi header `Authorization: Bearer <access_token>` |
 | Gọi `/users` trả 403 | API này chỉ dành cho `Admin` |
 | Đăng nhập trả 429 | Vượt 20 lần gọi mỗi phút, chờ một phút |

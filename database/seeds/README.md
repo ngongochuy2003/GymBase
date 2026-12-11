@@ -3,6 +3,23 @@
 Chỉ chứa dữ liệu giả cho development/test. Seed chạy có chủ đích, không tự chạy khi khởi động
 và không chạy trên production.
 
+Chạy sau khi đã áp hết EF migration, bằng client MySQL bất kỳ (Workbench, DBeaver, `mysql` CLI), chọn database `gymbase`:
+
+```bash
+mysql -u root -p gymbase < database/seeds/01-nguoi-dung-ket-ban.sql
+```
+
 | File | Nội dung |
 | --- | --- |
-| `dev_tai_khoan.sql` | 6 người dùng mẫu, chạy lại nhiều lần được |
+| `01-nguoi-dung-ket-ban.sql` | 4 PT, 10 học viên (email `@gymbase.test`, mật khẩu `GymBase@123`) và quan hệ kết bạn ở đủ trạng thái, để thử mời học viên vào lộ trình. Chạy lại được; điền `@email_cua_toi` để tài khoản thật làm bạn với hai PT |
+| `02-lo-trinh.sql` | Hai lộ trình của PT Minh Khôi: một lộ trình đơn (học viên Minh Quân, tuần 3/8) và một lộ trình nhóm (Mai Anh, Khánh Vy đang tham gia, Đức Long chờ chấp nhận, tuần 2/12). Có ảnh bìa, bữa ăn, bài tập, check-in ở đủ trạng thái, cân nặng, ảnh cơ thể. Ngày tính từ hôm nay nên lộ trình luôn đang chạy. Chạy lại sẽ tạo lại hai lộ trình này từ đầu |
+
+## Lộ trình mẫu và ảnh
+
+`02-lo-trinh.sql` cần `01-nguoi-dung-ket-ban.sql` chạy trước. Sau khi chạy SQL, nạp ảnh lên MinIO (bật MinIO bằng `infrastructure/docker/docker-compose.minio.yml`, máy cần có `ffmpeg`):
+
+```bash
+node database/scripts/nap-anh-seed-lo-trinh.mjs
+```
+
+Script cắt ba ảnh Pexels trong `apps/mobile/assets/images` thành 24 ảnh và tải lên đúng khóa S3 mà SQL đã ghi (`*/seed/*`), nên chạy SQL xong mà chưa nạp ảnh thì app hiện ô ảnh trống. Đổi địa chỉ hoặc khóa MinIO bằng biến môi trường `MINIO_URL`, `MINIO_BUCKET`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`.

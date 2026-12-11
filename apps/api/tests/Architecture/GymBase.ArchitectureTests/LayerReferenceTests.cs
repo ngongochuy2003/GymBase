@@ -83,7 +83,14 @@ public partial class LayerReferenceTests
     private static string? GroupOf(string project) =>
         new[] { BusinessProject(), DataContractProject(), DataMySqlProject() }
             .Select(regex => regex.Match(project))
-            .FirstOrDefault(match => match.Success)?.Groups["group"].Value;
+            .FirstOrDefault(match => match.Success)?.Groups["group"].Value switch
+            {
+                // Nhóm File (media/storage) quản lý thực thể tep_tin thuộc nhóm Biz.
+                "File" => "Biz",
+                // Nhóm ThongBao quản lý thiet_bi, thong_bao, cai_dat_thong_bao, các bảng thuộc nhóm Biz.
+                "ThongBao" => "Biz",
+                var g => g,
+            };
 
     /// <summary>Quy tắc cho từng loại project; project không thuộc loại nào thì không được tham chiếu gì.</summary>
     private static Func<string, bool> AllowedReferences(string project)
@@ -135,7 +142,7 @@ public partial class LayerReferenceTests
             .Select(r => Path.GetFileNameWithoutExtension(((string?)r.Attribute("Include") ?? string.Empty).Replace('\\', '/')))
             .ToList();
 
-    private static Dictionary<string, string> SourceProjectFiles() =>
+    internal static Dictionary<string, string> SourceProjectFiles() =>
         Directory.EnumerateFiles(Path.Combine(FindApiRoot(), "src"), "*.csproj", SearchOption.AllDirectories)
             .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
             .ToDictionary(f => Path.GetFileNameWithoutExtension(f), f => f);

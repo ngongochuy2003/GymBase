@@ -8,5 +8,11 @@ public enum LoaiThongBao
     nhac_tap,
     tin_nhan,
     danh_gia,
-    ket_noi_pt,
+    loi_moi_lo_trinh,
+    check_in,
+    nhac_can_nang,
+    nhac_anh_co_the,
+    cap_nhat_lo_trinh,
+    loi_moi_ket_ban,
+    chap_nhan_ket_ban,
 }

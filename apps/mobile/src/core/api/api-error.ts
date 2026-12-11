@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios';
 
-/** Lỗi theo từng trường, khóa là tên trường JSON (ví dụ `ten_dang_nhap`). */
+/** Lỗi theo từng trường, khóa là tên trường JSON (ví dụ `email`). */
 export type FieldErrors = Record<string, string[]>;
 
 /**
@@ -31,11 +31,12 @@ interface ProblemDetails {
 /** Câu dự phòng khi response không có ProblemDetails, hoặc lỗi 5xx (không hiện nội dung từ server). */
 const FALLBACK_MESSAGES: Record<number, string> = {
   400: 'Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.',
-  401: 'Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.',
+  401: 'Bạn chưa được xác thực. Vui lòng đăng nhập lại.',
   403: 'Bạn chưa có quyền thực hiện thao tác này.',
   404: 'Không tìm thấy dữ liệu.',
   409: 'Dữ liệu bị trùng hoặc đã thay đổi. Vui lòng tải lại.',
   422: 'Không thể thực hiện thao tác này.',
+  429: 'Bạn thao tác quá nhanh. Vui lòng đợi một phút rồi thử lại.',
 };
 const BUSY_MESSAGE = 'Dịch vụ đang bận. Vui lòng thử lại.';
 
@@ -44,7 +45,9 @@ const isString = (value: unknown): value is string => typeof value === 'string' 
 function readFieldErrors(value: unknown): FieldErrors {
   if (typeof value !== 'object' || value === null) return {};
   const entries = Object.entries(value).flatMap(([field, messages]) =>
-    Array.isArray(messages) && messages.every(isString) ? [[field, messages as string[]] as const] : [],
+    Array.isArray(messages) && messages.every(isString)
+      ? [[field, messages as string[]] as const]
+      : [],
   );
   return Object.fromEntries(entries);
 }

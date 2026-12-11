@@ -6,8 +6,7 @@ using GymBase.Base.Hosting.Errors;
 using GymBase.Base.Exceptions;
 using GymBase.TestDoubles;
 using GymBase.BLAuth;
-using GymBase.BLAuth.TaiKhoan;
-using GymBase.DLAuth.Contract;
+using GymBase.BLAuth.BLTaiKhoan;
 using GymBase.Entities.Auth;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -60,6 +59,7 @@ public sealed class ErrorHandlingTests : IAsyncLifetime
         var response = await _client.PostAsJsonAsync(Users, new
         {
             ten_dang_nhap = "pt.minh",
+            email = "trung.ten@gymbase.test",
             mat_khau = "Mk-thu-nghiem-1",
             ho_ten = "Trùng tên",
             vai_tro = "User",
@@ -80,7 +80,7 @@ public sealed class ErrorHandlingTests : IAsyncLifetime
         Assert.Equal(ErrorCodes.ValidationFailed, problem.GetProperty("code").GetString());
         Assert.Equal("Dữ liệu không hợp lệ", problem.GetProperty("title").GetString());
         Assert.Equal(ValidationFailedException.DefaultDetail, problem.GetProperty("detail").GetString());
-        Assert.True(problem.GetProperty("errors").TryGetProperty("ten_dang_nhap", out _));
+        Assert.True(problem.GetProperty("errors").TryGetProperty("mat_khau", out _));
         Assert.False(string.IsNullOrEmpty(problem.GetProperty("trace_id").GetString()));
         Assert.False(problem.TryGetProperty("traceId", out _));
     }

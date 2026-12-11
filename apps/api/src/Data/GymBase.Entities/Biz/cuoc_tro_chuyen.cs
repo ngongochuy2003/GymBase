@@ -3,7 +3,6 @@ using GymBase.Entities.Biz.Enums;
 
 namespace GymBase.Entities.Biz;
 
-// TODO(DB): chưa có migration (AddBizTables); sơ đồ ở database/diagrams/05-nhan-tin.md. Mục 3.
 /// <summary>
 /// Hội thoại. V1 chỉ có chat 1-1, giữ chỗ cho chat nhóm. Cột ngay_cap_nhat là thời điểm hoạt động gần nhất,
 /// không phải lần sửa bản ghi.
@@ -17,6 +16,15 @@ public sealed class cuoc_tro_chuyen : BaseEntity
 
     /// <summary>Dành cho chat nhóm, chưa dùng ở V1.</summary>
     public string? ten_nhom { get; set; }
+
+    /// <summary>Chưa là bạn thì hội thoại bắt đầu ở <c>dang_cho</c> (tin nhắn chờ).</summary>
+    public TrangThaiHoiThoai trang_thai_hoi_thoai { get; set; } = TrangThaiHoiThoai.da_chap_nhan;
+
+    /// <summary>Người gửi tin chờ đầu tiên; chỉ người còn lại được chấp nhận hoặc từ chối.</summary>
+    public Guid? nguoi_khoi_tao_id { get; set; }
+
+    /// <summary>Lúc chấp nhận tin nhắn chờ (UTC).</summary>
+    public DateTime? ngay_chap_nhan { get; set; }
 
     public DateTime ngay_tao { get; set; }
 
