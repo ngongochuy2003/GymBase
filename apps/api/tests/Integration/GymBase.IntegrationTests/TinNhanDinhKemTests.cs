@@ -15,6 +15,8 @@ public sealed class TinNhanDinhKemTests : IAsyncLifetime
     private const string Mob = "/api/v1/mob";
     private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, 0x4A, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1];
 
+    private static readonly byte[] Mp4 = [0, 0, 0, 0x18, (byte)'f', (byte)'t', (byte)'y', (byte)'p', (byte)'m', (byte)'p', (byte)'4', (byte)'2', 0, 0, 0, 0];
+
     private readonly Guid _a = Guid.CreateVersion7();
     private readonly Guid _b = Guid.CreateVersion7();
     private readonly Guid _la = Guid.CreateVersion7();
@@ -76,6 +78,21 @@ public sealed class TinNhanDinhKemTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, await XemAsync(_la, anh));
         var xemTruoc = await Client(_b).GetFromJsonAsync<JsonElement>($"{Mob}/tin-nhan/hoi-thoai/{hoiThoai}");
         Assert.Equal("Ảnh", xemTruoc.GetProperty("tin_nhan_cuoi").GetString());
+    }
+
+    [Fact]
+    public async Task Gui_video_thi_nguoi_nhan_biet_la_video_va_xem_duoc()
+    {
+        var video = await TaiLenAsync(_a, "tin_nhan_video", "video/mp4", Mp4);
+
+        var tin = await GuiAsync(_a, _b, video);
+
+        Assert.Equal(video, tin.GetProperty("tep_tin_id").GetGuid());
+        Assert.Equal("video", tin.GetProperty("loai_tep").GetString());
+        Assert.Equal(HttpStatusCode.OK, await XemAsync(_b, video));
+        var hoiThoai = tin.GetProperty("cuoc_tro_chuyen_id").GetGuid();
+        var xemTruoc = await Client(_b).GetFromJsonAsync<JsonElement>($"{Mob}/tin-nhan/hoi-thoai/{hoiThoai}");
+        Assert.Equal("Video", xemTruoc.GetProperty("tin_nhan_cuoi").GetString());
     }
 
     [Fact]

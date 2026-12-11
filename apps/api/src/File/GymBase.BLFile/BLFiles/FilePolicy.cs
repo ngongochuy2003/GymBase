@@ -21,6 +21,7 @@ public sealed record FileMucDichRule(string MucDich, IReadOnlySet<LoaiFile> Loai
 public static class FilePolicy
 {
     private static readonly HashSet<LoaiFile> ChiAnh = [LoaiFile.Anh];
+    private static readonly HashSet<LoaiFile> ChiVideo = [LoaiFile.Video];
     private static readonly HashSet<LoaiFile> ChiTaiLieu = [LoaiFile.TaiLieu];
     private static readonly HashSet<LoaiFile> AnhVaVideo = [LoaiFile.Anh, LoaiFile.Video];
 
@@ -34,6 +35,7 @@ public static class FilePolicy
         // Ảnh món ăn và ảnh bài tập trong kế hoạch của lộ trình.
         ["lo_trinh"] = new("lo_trinh", ChiAnh, CheDoTruyCap.rieng_tu),
         ["tin_nhan_anh"] = new("tin_nhan_anh", ChiAnh, CheDoTruyCap.rieng_tu),
+        ["tin_nhan_video"] = new("tin_nhan_video", ChiVideo, CheDoTruyCap.rieng_tu),
         [IChungChiPtLienKet.MucDich] = new(IChungChiPtLienKet.MucDich, ChiTaiLieu, CheDoTruyCap.rieng_tu),
     };
 

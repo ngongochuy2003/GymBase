@@ -42,8 +42,12 @@ public sealed class NhanTinService(
 
     private Guid TaiKhoanIdHienTai() => currentUser.UserId ?? throw new UnauthorizedException();
 
-    /// <summary><c>tep_tin.muc_dich</c> của ảnh đính kèm tin nhắn.</summary>
-    private const string MucDichAnh = "tin_nhan_anh";
+    /// <summary><c>tep_tin.muc_dich</c> được đính kèm vào tin nhắn, và loại tệp tương ứng.</summary>
+    private static readonly IReadOnlyDictionary<string, LoaiTepTinNhan> LoaiTheoMucDich = new Dictionary<string, LoaiTepTinNhan>
+    {
+        ["tin_nhan_anh"] = LoaiTepTinNhan.anh,
+        ["tin_nhan_video"] = LoaiTepTinNhan.video,
+    };
 
     private const int SoHoiThoaiMacDinh = 50;
     private const int SoTinMacDinh = 30;
@@ -483,7 +487,16 @@ public sealed class NhanTinService(
             return null;
         }
 
-        await fileLienKet.BLGanAsync(userId, [id], nameof(LoaiDoiTuongTepTin.tin_nhan), tinId, [MucDichAnh], ct);
+        var doiTuong = new DoiTuongTep(nameof(LoaiDoiTuongTepTin.tin_nhan), tinId);
+        await fileLienKet.BLGanAsync(userId, [id], doiTuong.Loai, tinId, [.. LoaiTheoMucDich.Keys], ct);
+        foreach (var (mucDich, loai) in LoaiTheoMucDich)
+        {
+            if ((await fileLienKet.BLLayTepAsync(doiTuong, mucDich, ct)).Contains(id))
+            {
+                return loai;
+            }
+        }
+
         return LoaiTepTinNhan.anh;
     }
 
