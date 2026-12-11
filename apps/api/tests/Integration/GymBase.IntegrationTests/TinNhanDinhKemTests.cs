@@ -96,6 +96,20 @@ public sealed class TinNhanDinhKemTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Gui_ghi_am_thi_nguoi_nhan_nghe_duoc()
+    {
+        var ghiAm = await TaiLenAsync(_a, "tin_nhan_ghi_am", "audio/mp4", Mp4);
+
+        var tin = await GuiAsync(_a, _b, ghiAm);
+
+        Assert.Equal("ghi_am", tin.GetProperty("loai_tep").GetString());
+        Assert.Equal(HttpStatusCode.OK, await XemAsync(_b, ghiAm));
+        var hoiThoai = tin.GetProperty("cuoc_tro_chuyen_id").GetGuid();
+        var xemTruoc = await Client(_b).GetFromJsonAsync<JsonElement>($"{Mob}/tin-nhan/hoi-thoai/{hoiThoai}");
+        Assert.Equal("Tin nhắn thoại", xemTruoc.GetProperty("tin_nhan_cuoi").GetString());
+    }
+
+    [Fact]
     public async Task Thu_hoi_thi_nguoi_nhan_khong_con_xem_duoc_anh()
     {
         var anh = await TaiLenAsync(_a, "tin_nhan_anh", "image/jpeg", Jpeg);

@@ -47,6 +47,7 @@ public sealed class NhanTinService(
     {
         ["tin_nhan_anh"] = LoaiTepTinNhan.anh,
         ["tin_nhan_video"] = LoaiTepTinNhan.video,
+        ["tin_nhan_ghi_am"] = LoaiTepTinNhan.ghi_am,
     };
 
     private const int SoHoiThoaiMacDinh = 50;

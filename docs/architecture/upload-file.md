@@ -234,6 +234,9 @@ Chủ file xóa file chưa gắn vào đâu (ví dụ người dùng bỏ ảnh 
 | `progress` (ảnh cơ thể) | ảnh | ảnh | 10MB | chủ chọn: `rieng_tu` hoặc `cho_pt` |
 | `check_in` (bữa ăn, buổi tập) | ảnh, video | ảnh; mp4, quicktime | 10MB / 100MB | người gửi và người quản lý lộ trình của check-in |
 | `lo_trinh` (ảnh món, ảnh bài tập) | ảnh | ảnh | 10MB | người quản lý và thành viên của lộ trình |
+| `tin_nhan_anh` | ảnh | ảnh | 10MB | người trong cuộc trò chuyện; Nhóm chat chỉ từ lúc vào; tin thu hồi thì chỉ người gửi |
+| `tin_nhan_video` | video | mp4, quicktime | 100MB | như `tin_nhan_anh` |
+| `tin_nhan_ghi_am` | ghi âm | audio/mp4 (m4a) | 10MB, 100 tệp mỗi ngày | như `tin_nhan_anh` |
 | `chung_chi_pt` | PDF | application/pdf | 10MB | chủ hồ sơ và vai trò được phép (xem [ho-so.md](../api/ho-so.md)) |
 | `gym_photo` | ảnh | ảnh | 10MB | chưa rõ, xác nhận khi làm |
 

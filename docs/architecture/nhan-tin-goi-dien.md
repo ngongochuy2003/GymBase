@@ -17,11 +17,11 @@ Chủ yếu để **PT kèm học viên từ xa**. Người dùng khác vẫn nh
 
 **Có:**
 - Nhắn tin riêng giữa hai người, và nhắn trong nhóm
-- Gửi chữ và ảnh, biết ai đã xem, thu hồi tin
+- Gửi chữ, ảnh, video và tin ghi âm, biết ai đã xem, thu hồi tin (ghi âm: server đã nhận, app chưa ghi được)
 - Gọi thoại và gọi video, cho hai người hoặc cả nhóm
 - Điện thoại vẫn đổ chuông khi đã tắt app
 
-**Chưa có:** sửa tin, gửi ghi âm, gửi thẻ lộ trình, "đang nhập...", trạng thái đang online, ghi âm hoặc ghi hình cuộc gọi,
+**Chưa có:** sửa tin, gửi thẻ lộ trình, "đang nhập...", trạng thái đang online, ghi âm hoặc ghi hình cuộc gọi,
 nhóm tự tạo, bản cho iPhone.
 
 Làm phần **hai người trước, nhóm sau**.

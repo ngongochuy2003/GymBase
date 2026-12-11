@@ -9,6 +9,7 @@ public enum LoaiFile
     Anh,
     Video,
     TaiLieu,
+    AmThanh,
 }
 
 /// <summary>Luật upload của một <c>muc_dich</c>: cho loại file nào và mặc định công khai hay riêng tư.</summary>
@@ -22,6 +23,7 @@ public static class FilePolicy
 {
     private static readonly HashSet<LoaiFile> ChiAnh = [LoaiFile.Anh];
     private static readonly HashSet<LoaiFile> ChiVideo = [LoaiFile.Video];
+    private static readonly HashSet<LoaiFile> ChiAmThanh = [LoaiFile.AmThanh];
     private static readonly HashSet<LoaiFile> ChiTaiLieu = [LoaiFile.TaiLieu];
     private static readonly HashSet<LoaiFile> AnhVaVideo = [LoaiFile.Anh, LoaiFile.Video];
 
@@ -36,6 +38,7 @@ public static class FilePolicy
         ["lo_trinh"] = new("lo_trinh", ChiAnh, CheDoTruyCap.rieng_tu),
         ["tin_nhan_anh"] = new("tin_nhan_anh", ChiAnh, CheDoTruyCap.rieng_tu),
         ["tin_nhan_video"] = new("tin_nhan_video", ChiVideo, CheDoTruyCap.rieng_tu),
+        ["tin_nhan_ghi_am"] = new("tin_nhan_ghi_am", ChiAmThanh, CheDoTruyCap.rieng_tu),
         [IChungChiPtLienKet.MucDich] = new(IChungChiPtLienKet.MucDich, ChiTaiLieu, CheDoTruyCap.rieng_tu),
     };
 
@@ -48,6 +51,8 @@ public static class FilePolicy
         ["image/heif"] = LoaiFile.Anh,
         ["video/mp4"] = LoaiFile.Video,
         ["video/quicktime"] = LoaiFile.Video,
+        // Ghi âm của app: AAC trong hộp m4a.
+        ["audio/mp4"] = LoaiFile.AmThanh,
         ["application/pdf"] = LoaiFile.TaiLieu,
     };
 
@@ -73,6 +78,7 @@ public static class FilePolicy
         "image/heif" => ".heif",
         "video/mp4" => ".mp4",
         "video/quicktime" => ".mov",
+        "audio/mp4" => ".m4a",
         "application/pdf" => ".pdf",
         _ => string.Empty,
     };
@@ -103,6 +109,7 @@ public static class FilePolicy
     {
         LoaiFile.Anh => options.MaxImageBytes,
         LoaiFile.Video => options.MaxVideoBytes,
+        LoaiFile.AmThanh => options.MaxAudioBytes,
         _ => options.MaxDocumentBytes,
     };
 
@@ -123,7 +130,7 @@ public static class FilePolicy
             "image/png" => head[..8].SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }),
             "image/webp" => head[..4].SequenceEqual("RIFF"u8) && head[8..12].SequenceEqual("WEBP"u8),
             "image/heic" or "image/heif" => CoFtyp(head) && DauHeic(head[8..12]),
-            "video/mp4" or "video/quicktime" => CoFtyp(head),
+            "video/mp4" or "video/quicktime" or "audio/mp4" => CoFtyp(head),
             "application/pdf" => head[..4].SequenceEqual("%PDF"u8),
             _ => false,
         };
