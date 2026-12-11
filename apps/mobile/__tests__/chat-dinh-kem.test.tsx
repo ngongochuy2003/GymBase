@@ -41,6 +41,8 @@ jest.mock('@/features/tin-nhan/api/tin-nhan-api', () => ({
     taiBu: jest.fn(),
     danhDauDaDoc: jest.fn(),
     guiTinNhan: jest.fn(),
+    thaCamXuc: jest.fn(),
+    thuHoi: jest.fn(),
   },
 }));
 jest.mock('@/features/cuoc-goi/api/cuoc-goi-api', () => ({
@@ -213,5 +215,43 @@ describe('video trong khung chat', () => {
     await chonTu('Ảnh hoặc video từ thư viện');
 
     expect(await screen.findByText('Đang gửi... 42%')).toBeTruthy();
+  });
+});
+
+describe('cảm xúc trên tin nhắn', () => {
+  const chu = (khac: Partial<TinNhan> = {}) =>
+    tin({ loai_tin_nhan: 'van_ban', noi_dung: 'Chào', tep_tin_id: null, loai_tep: null, ...khac });
+
+  it('giữ tin rồi chọn biểu tượng thì thả, hiện dưới tin', async () => {
+    api.thaCamXuc.mockResolvedValue(
+      chu({ thu_tu_thay_doi: 2, cam_xuc: [{ cam_xuc: '❤️', so_luong: 1, cua_toi: true }] }),
+    );
+    await moChat([chu()]);
+
+    await fireEvent(await screen.findByText('Chào'), 'longPress');
+    await fireEvent.press(await screen.findByLabelText('Thả ❤️'));
+
+    await waitFor(() => expect(api.thaCamXuc).toHaveBeenCalledWith('t1', '❤️'));
+    expect(await screen.findByText('❤️ 1')).toBeTruthy();
+  });
+
+  it('bấm lại cảm xúc mình đã thả thì bỏ', async () => {
+    api.thaCamXuc.mockResolvedValue(chu({ thu_tu_thay_doi: 2, cam_xuc: [] }));
+    await moChat([chu({ cam_xuc: [{ cam_xuc: '👍', so_luong: 1, cua_toi: true }] })]);
+
+    await fireEvent.press(await screen.findByText('👍 1'));
+
+    await waitFor(() => expect(api.thaCamXuc).toHaveBeenCalledWith('t1', null));
+    await waitFor(() => expect(screen.queryByText('👍 1')).toBeNull());
+  });
+
+  it('thu hồi tin của mình vẫn nằm trong bảng giữ tin', async () => {
+    const hoi = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await moChat([chu({ la_cua_toi: true })]);
+
+    await fireEvent(await screen.findByText('Chào'), 'longPress');
+    await fireEvent.press(await screen.findByLabelText('Thu hồi tin nhắn'));
+
+    expect(hoi).toHaveBeenCalledWith('Thu hồi tin nhắn', expect.any(String), expect.any(Array));
   });
 });

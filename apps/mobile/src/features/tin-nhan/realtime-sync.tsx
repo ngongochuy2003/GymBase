@@ -9,6 +9,7 @@ import {
   apHoiThoaiThayDoi,
   apTinNhanMoi,
   apTinNhanThayDoi,
+  apCamXucThayDoi,
   dongBoSauKhiNoiLai,
   xoaMocTaiBu,
 } from './logic/dong-bo-cache';
@@ -16,7 +17,7 @@ import { cuocGoiKeys, layBoDieuKhienCuocGoi } from '@/features/cuoc-goi';
 import { datHuyHieuTab } from '@/shared/navigation';
 import { useTongChuaDoc, xoaTinDangGui } from './hooks/use-tin-nhan';
 import type { SuKienCuocGoiDen, SuKienCuocGoiThayDoi } from '@/features/cuoc-goi';
-import type { SuKienDaDoc, SuKienHoiThoaiThayDoi, SuKienTinNhanThayDoi, TinNhan } from './types';
+import type { SuKienCamXucThayDoi, SuKienDaDoc, SuKienHoiThoaiThayDoi, SuKienTinNhanThayDoi, TinNhan } from './types';
 
 /**
  * Giữ kết nối realtime khi đã đăng nhập và app ở foreground; không vẽ gì. Chuyển nền thì đóng (nhờ push báo tin), quay
@@ -40,6 +41,7 @@ export function TinNhanRealtimeSync() {
       suKien: {
         TinNhanMoi: (d) => apTinNhanMoi(client, d as TinNhan),
         TinNhanThayDoi: (d) => apTinNhanThayDoi(client, d as SuKienTinNhanThayDoi),
+        CamXucThayDoi: (d) => apCamXucThayDoi(client, d as SuKienCamXucThayDoi),
         DaDoc: (d) => apDaDoc(client, d as SuKienDaDoc),
         HoiThoaiThayDoi: (d) => apHoiThoaiThayDoi(client, d as SuKienHoiThoaiThayDoi),
         // Cuộc gọi: chuông thật do hệ điều hành hiện (bộ điều khiển kiểm tra server rồi nhờ hệ thống hiện).

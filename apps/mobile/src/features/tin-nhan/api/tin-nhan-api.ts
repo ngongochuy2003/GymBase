@@ -51,6 +51,14 @@ export const tinNhanApi = {
     return data;
   },
 
+  /** `camXuc` null là bỏ cảm xúc đã thả. */
+  async thaCamXuc(tinNhanId: string, camXuc: string | null): Promise<TinNhan> {
+    const { data } = await getMobClient().post<TinNhan>(`/tin-nhan/${tinNhanId}/cam-xuc`, {
+      cam_xuc: camXuc,
+    });
+    return data;
+  },
+
   async guiTinNhan(input: GuiTinNhanInput): Promise<TinNhan> {
     const { data } = await getMobClient().post<TinNhan>('/tin-nhan/gui', input);
     return data;

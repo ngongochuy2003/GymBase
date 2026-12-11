@@ -2,13 +2,22 @@ import type { QueryClient } from '@tanstack/react-query';
 import { tinNhanApi } from '../api/tin-nhan-api';
 import type {
   CuocTroChuyen,
+  SuKienCamXucThayDoi,
   SuKienDaDoc,
   SuKienHoiThoaiThayDoi,
   SuKienTinNhanThayDoi,
   ThanhVienNhom,
   TinNhan,
 } from '../types';
-import { apThayDoi, biNhaySo, gopTin, laNhomChat, thuTuThayDoiCuoi } from './dong-bo-tin';
+import {
+  apCamXuc,
+  apThayDoi,
+  biNhaySo,
+  gopTin,
+  laNhomChat,
+  thuTuThayDoiCuoi,
+  xemTruocTin,
+} from './dong-bo-tin';
 
 export const tinNhanKeys = {
   all: ['tin-nhan'] as const,
@@ -117,7 +126,7 @@ export function apTinNhanMoi(client: QueryClient, tin: TinNhan) {
       ? h
       : {
           ...h,
-          tin_nhan_cuoi: tin.noi_dung,
+          tin_nhan_cuoi: xemTruocTin(tin),
           ngay_cap_nhat: tin.ngay_gui,
           thu_tu_cuoi: tin.thu_tu,
           so_chua_doc: dangMo || tin.la_cua_toi ? h.so_chua_doc : h.so_chua_doc + 1,
@@ -127,20 +136,35 @@ export function apTinNhanMoi(client: QueryClient, tin: TinNhan) {
   if (!thay) void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoaiAll() });
 }
 
-/** Sự kiện `TinNhanThayDoi` (thu hồi). */
-export function apTinNhanThayDoi(client: QueryClient, suKien: SuKienTinNhanThayDoi) {
+/**
+ * Một tin trong hội thoại đổi (thu hồi, cảm xúc): áp vào cache nếu liền số, nhảy số thì tải bù.
+ */
+function apDoiTin(
+  client: QueryClient,
+  suKien: SuKienTinNhanThayDoi,
+  ap: (ds: TinNhan[]) => TinNhan[],
+) {
   const key = tinNhanKeys.tinNhans(suKien.cuoc_tro_chuyen_id);
   const hienCo = client.getQueryData<TinNhan[]>(key);
-  if (hienCo?.length) {
-    if (biNhaySo(mocCua(suKien.cuoc_tro_chuyen_id, hienCo), suKien.thu_tu_thay_doi)) {
-      void taiBuHoiThoai(client, suKien.cuoc_tro_chuyen_id).catch(() => undefined);
-    } else {
-      ghiNhanMoc(suKien.cuoc_tro_chuyen_id, suKien.thu_tu_thay_doi);
-      client.setQueryData(key, apThayDoi(hienCo, suKien));
-    }
+  if (!hienCo?.length) return;
+  if (biNhaySo(mocCua(suKien.cuoc_tro_chuyen_id, hienCo), suKien.thu_tu_thay_doi)) {
+    void taiBuHoiThoai(client, suKien.cuoc_tro_chuyen_id).catch(() => undefined);
+  } else {
+    ghiNhanMoc(suKien.cuoc_tro_chuyen_id, suKien.thu_tu_thay_doi);
+    client.setQueryData(key, ap(hienCo));
   }
+}
+
+/** Sự kiện `TinNhanThayDoi` (thu hồi). */
+export function apTinNhanThayDoi(client: QueryClient, suKien: SuKienTinNhanThayDoi) {
+  apDoiTin(client, suKien, (ds) => apThayDoi(ds, suKien));
   // Tin cuối có thể là tin vừa thu hồi: lấy lại dòng xem trước từ server.
   void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoaiAll() });
+}
+
+/** Sự kiện `CamXucThayDoi`, cũng dùng cho kết quả thả cảm xúc của chính mình. */
+export function apCamXucThayDoi(client: QueryClient, suKien: SuKienCamXucThayDoi) {
+  apDoiTin(client, suKien, (ds) => apCamXuc(ds, suKien));
 }
 
 /**
@@ -189,7 +213,7 @@ export function apTinDaGui(client: QueryClient, tin: TinNhan) {
   const thay = vaHoiThoai(client, tin.cuoc_tro_chuyen_id, (h) =>
     tin.thu_tu <= h.thu_tu_cuoi
       ? h
-      : { ...h, tin_nhan_cuoi: tin.noi_dung, ngay_cap_nhat: tin.ngay_gui, thu_tu_cuoi: tin.thu_tu },
+      : { ...h, tin_nhan_cuoi: xemTruocTin(tin), ngay_cap_nhat: tin.ngay_gui, thu_tu_cuoi: tin.thu_tu },
   );
   if (!thay) void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoaiAll() });
 }

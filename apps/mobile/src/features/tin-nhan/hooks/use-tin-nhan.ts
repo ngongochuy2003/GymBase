@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { tinNhanApi } from '../api/tin-nhan-api';
 import { gopTin } from '../logic/dong-bo-tin';
 import {
+  apCamXucThayDoi,
   apDaXem,
   apTatThongBao,
   apTinDaGui,
@@ -222,6 +223,11 @@ export function useTinNhanActions() {
     tuChoi: useMutation({
       mutationFn: (id: string) => tinNhanApi.tuChoiHoiThoai(id),
       onSuccess: lamMoiDanhSach,
+    }),
+    thaCamXuc: useMutation({
+      mutationFn: ({ tinNhanId, camXuc }: { tinNhanId: string; camXuc: string | null }) =>
+        tinNhanApi.thaCamXuc(tinNhanId, camXuc),
+      onSuccess: (tin) => apCamXucThayDoi(queryClient, { ...tin, cam_xuc: tin.cam_xuc ?? [] }),
     }),
     thuHoi: useMutation({
       mutationFn: (tinNhanId: string) => tinNhanApi.thuHoi(tinNhanId),

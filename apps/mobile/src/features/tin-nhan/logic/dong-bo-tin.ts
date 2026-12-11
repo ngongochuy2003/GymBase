@@ -1,4 +1,4 @@
-import type { CuocTroChuyen, SuKienTinNhanThayDoi, ThanhVienNhom, TinNhan } from '../types';
+import type { CuocTroChuyen, SuKienCamXucThayDoi, SuKienTinNhanThayDoi, ThanhVienNhom, TinNhan } from '../types';
 
 /** Số thứ tự lớn nhất đang có; 0 khi chưa có tin. */
 export function thuTuCuoi(tins: readonly TinNhan[]): number {
@@ -35,9 +35,33 @@ export function biNhaySo(daCo: number, thuTuThayDoi: number): boolean {
 export function apThayDoi(hienCo: readonly TinNhan[], suKien: SuKienTinNhanThayDoi): TinNhan[] {
   return hienCo.map((t) =>
     t.id === suKien.id && suKien.thu_tu_thay_doi > t.thu_tu_thay_doi
-      ? { ...t, da_xoa: true, noi_dung: null, thu_tu_thay_doi: suKien.thu_tu_thay_doi }
+      ? {
+          ...t,
+          da_xoa: true,
+          noi_dung: null,
+          tep_tin_id: null,
+          loai_tep: null,
+          cam_xuc: [],
+          thu_tu_thay_doi: suKien.thu_tu_thay_doi,
+        }
       : t,
   );
+}
+
+/** Áp `CamXucThayDoi`: chỉ khi số mới lớn hơn số đang có. */
+export function apCamXuc(hienCo: readonly TinNhan[], suKien: SuKienCamXucThayDoi): TinNhan[] {
+  return hienCo.map((t) =>
+    t.id === suKien.id && suKien.thu_tu_thay_doi > t.thu_tu_thay_doi
+      ? { ...t, cam_xuc: suKien.cam_xuc, thu_tu_thay_doi: suKien.thu_tu_thay_doi }
+      : t,
+  );
+}
+
+const XEM_TRUOC_TEP = { anh: 'Ảnh', video: 'Video', ghi_am: 'Tin nhắn thoại' } as const;
+
+/** Dòng xem trước trong danh sách hội thoại, khớp với server: tin chỉ có tệp thì ghi loại tệp. */
+export function xemTruocTin(tin: TinNhan): string | null {
+  return tin.noi_dung || (tin.loai_tep ? XEM_TRUOC_TEP[tin.loai_tep] : null);
 }
 
 /** Tin cuối cùng của tôi mà đối phương đã xem (gửi không sau mốc đọc); `undefined` nếu chưa có. */

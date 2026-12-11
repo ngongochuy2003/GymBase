@@ -22,6 +22,7 @@ import { useTheme } from '@/shared/theme/theme';
 import { DinhKemSheet, type NguonDinhKem } from '../components/dinh-kem-sheet';
 import { NhomChatSheet } from '../components/nhom-chat-sheet';
 import { TepDinhKem } from '../components/tep-dinh-kem';
+import { ThaoTacTinSheet } from '../components/thao-tac-tin-sheet';
 import { chonTep } from '../logic/chon-tep';
 import {
   useDatChuong,
@@ -64,6 +65,28 @@ type DongChat = { loai: 'tin'; tin: TinNhan } | { loai: 'dang_gui'; tin: TinDang
 
 const TIN_THU_HOI = 'Tin nhắn đã được thu hồi';
 
+/** Các cảm xúc dưới một tin; bấm để thả cùng loại hoặc bỏ của mình. */
+function DongCamXuc({ tin, onTha }: { tin: TinNhan; onTha?: (tin: TinNhan, camXuc: string | null) => void }) {
+  if (!tin.cam_xuc?.length || tin.da_xoa) return null;
+  return (
+    <View className="flex-row flex-wrap gap-1">
+      {tin.cam_xuc.map((c) => (
+        <Pressable
+          key={c.cam_xuc}
+          disabled={!onTha}
+          accessibilityRole="button"
+          onPress={() => onTha?.(tin, c.cua_toi ? null : c.cam_xuc)}
+          className={`rounded-full border px-2 py-0.5 ${
+            c.cua_toi ? 'border-primary bg-secondary' : 'border-border bg-card'
+          }`}
+        >
+          <Text className="text-xs text-foreground">{`${c.cam_xuc} ${c.so_luong}`}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 /** Dòng cuộc gọi (loại `cuoc_goi`): căn giữa, ghi lại kết quả như "Cuộc gọi video 5 phút" hoặc "Cuộc gọi nhỡ". */
 function DongCuocGoi({ tin }: { tin: TinNhan }) {
   const { icon, loi } = kieuDongCuocGoi(tin.noi_dung);
@@ -87,7 +110,8 @@ function BongBongTinNhan({
   tenNguoiGui,
   chiDoc,
   onMoDaXem,
-  onThuHoi,
+  onGiu,
+  onTha,
   onGuiLai,
   onBo,
 }: {
@@ -98,11 +122,14 @@ function BongBongTinNhan({
   trangThaiCuoi?: string;
   /** Có trong Nhóm chat: tên hiện trên tin của người khác. */
   tenNguoiGui?: string;
-  /** Nhóm chỉ đọc: không thu hồi được. */
+  /** Nhóm chỉ đọc: không giữ tin để thao tác được. */
   chiDoc?: boolean;
   /** Bấm dòng trạng thái của tôi để xem ai đã xem (chỉ trong nhóm). */
   onMoDaXem?: (tin: TinNhan) => void;
-  onThuHoi: (tin: TinNhan) => void;
+  /** Giữ một tin để thả cảm xúc hoặc thu hồi. */
+  onGiu: (tin: TinNhan) => void;
+  /** Không có khi hội thoại chưa cho thả cảm xúc. */
+  onTha?: (tin: TinNhan, camXuc: string | null) => void;
   onGuiLai: () => void;
   onBo: (maTinNhanClient: string) => void;
 }) {
@@ -155,14 +182,14 @@ function BongBongTinNhan({
           <TepDinhKem
             loai={item.loai_tep}
             fileId={item.tep_tin_id}
-            onGiu={chiDoc ? undefined : () => onThuHoi(item)}
+            onGiu={chiDoc ? undefined : () => onGiu(item)}
           />
         ) : null}
         {item.noi_dung || item.da_xoa ? (
           <Pressable
             disabled={item.da_xoa || chiDoc}
-            onLongPress={() => onThuHoi(item)}
-            accessibilityHint={item.da_xoa ? undefined : 'Giữ để thu hồi tin nhắn'}
+            onLongPress={() => onGiu(item)}
+            accessibilityHint={item.da_xoa ? undefined : 'Giữ để thả cảm xúc hoặc thu hồi'}
             className={
               item.da_xoa
                 ? 'rounded-2xl border border-border bg-card px-3.5 py-2.5'
@@ -180,6 +207,7 @@ function BongBongTinNhan({
             </Text>
           </Pressable>
         ) : null}
+        <DongCamXuc tin={item} onTha={onTha} />
         {trangThaiCuoi && onMoDaXem ? (
           <Pressable
             hitSlop={6}
@@ -211,10 +239,18 @@ function BongBongTinNhan({
           </Text>
         ) : null}
         {item.tep_tin_id && item.loai_tep ? (
-          <TepDinhKem loai={item.loai_tep} fileId={item.tep_tin_id} />
+          <TepDinhKem
+            loai={item.loai_tep}
+            fileId={item.tep_tin_id}
+            onGiu={onTha ? () => onGiu(item) : undefined}
+          />
         ) : null}
         {item.noi_dung || item.da_xoa ? (
-          <View className="rounded-2xl border border-border bg-card px-3.5 py-2.5">
+          <Pressable
+            disabled={item.da_xoa || !onTha}
+            onLongPress={() => onGiu(item)}
+            className="rounded-2xl border border-border bg-card px-3.5 py-2.5"
+          >
             <Text
               className={
                 item.da_xoa
@@ -224,8 +260,9 @@ function BongBongTinNhan({
             >
               {item.da_xoa ? TIN_THU_HOI : item.noi_dung}
             </Text>
-          </View>
+          </Pressable>
         ) : null}
+        <DongCamXuc tin={item} onTha={onTha} />
       </View>
     </View>
   );
@@ -283,6 +320,13 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
     setNoiDung('');
     guiTin.gui(dich(), text);
   };
+
+  const [tinDangGiu, setTinDangGiu] = useState<TinNhan | null>(null);
+  const tha = (tin: TinNhan, camXuc: string | null) =>
+    actions.thaCamXuc.mutate(
+      { tinNhanId: tin.id, camXuc },
+      { onError: () => Alert.alert('Không thả được cảm xúc', 'Vui lòng thử lại sau.') },
+    );
 
   const dich = () =>
     activeId ? { cuoc_tro_chuyen_id: activeId } : { nguoi_nhan_id: nguoiNhanId };
@@ -574,7 +618,8 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
                   chiDoc={chiDoc}
                   onMoDaXem={laNhom ? (tin) => setSheet({ loai: 'da_xem', tin }) : undefined}
                   trangThaiCuoi={item.loai === 'tin' ? trangThaiCuaTin(item.tin.id) : undefined}
-                  onThuHoi={handleThuHoi}
+                  onGiu={setTinDangGiu}
+                  onTha={choPhepMedia ? tha : undefined}
                   onGuiLai={guiTin.guiLai}
                   onBo={guiTin.bo}
                 />
@@ -644,6 +689,14 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
           </View>
         )}
       </KeyboardAvoider>
+
+      <ThaoTacTinSheet
+        visible={tinDangGiu !== null}
+        daTha={tinDangGiu?.cam_xuc?.find((c) => c.cua_toi)?.cam_xuc}
+        onTha={choPhepMedia && tinDangGiu ? (camXuc) => tha(tinDangGiu, camXuc) : undefined}
+        onThuHoi={tinDangGiu?.la_cua_toi ? () => handleThuHoi(tinDangGiu) : undefined}
+        onClose={() => setTinDangGiu(null)}
+      />
 
       <DinhKemSheet
         visible={moDinhKem}

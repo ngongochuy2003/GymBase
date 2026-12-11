@@ -75,6 +75,18 @@ export type TinNhan = {
   /** Tệp đính kèm; null khi tin chỉ có chữ hoặc đã thu hồi. */
   tep_tin_id?: string | null;
   loai_tep?: LoaiTep | null;
+  cam_xuc?: CamXuc[];
+};
+
+/** Một loại cảm xúc trên một tin: số người thả, và mình có thả loại này không. */
+export type CamXuc = { cam_xuc: string; so_luong: number; cua_toi: boolean };
+
+/** Dữ liệu sự kiện `CamXucThayDoi`. */
+export type SuKienCamXucThayDoi = {
+  id: string;
+  cuoc_tro_chuyen_id: string;
+  thu_tu_thay_doi: number;
+  cam_xuc: CamXuc[];
 };
 
 export type KetQuaTaiBu = { tin_nhan: TinNhan[]; con_nua: boolean };

@@ -58,6 +58,17 @@ describe('biNhaySo', () => {
 });
 
 describe('apThayDoi', () => {
+  it('tin bị thu hồi mất luôn tệp đính kèm và cảm xúc', () => {
+    const coTep = {
+      ...tin(2),
+      tep_tin_id: 'f1',
+      loai_tep: 'anh' as const,
+      cam_xuc: [{ cam_xuc: '❤️', so_luong: 1, cua_toi: false }],
+    };
+    const [kq] = apThayDoi([coTep], { id: 't2', cuoc_tro_chuyen_id: 'c1', thu_tu_thay_doi: 3 });
+    expect(kq).toMatchObject({ da_xoa: true, tep_tin_id: null, loai_tep: null, cam_xuc: [] });
+  });
+
   it('đánh dấu thu hồi và bỏ nội dung', () => {
     const kq = apThayDoi([tin(1), tin(2)], { id: 't2', cuoc_tro_chuyen_id: 'c1', thu_tu_thay_doi: 3 });
     expect(kq[1]).toMatchObject({ da_xoa: true, noi_dung: null, thu_tu_thay_doi: 3 });
