@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -141,11 +142,7 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
     (sua.error ? cauLoi(sua.error, 'Không lưu được thay đổi. Vui lòng thử lại.') : null);
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ paddingTop: insets.top }}
-    >
+    <KeyboardAvoider className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <DauMan tieuDe={TIEU_DE} />
       <ScrollView
         className="flex-1"
@@ -263,6 +260,6 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
           <Text>{sua.isPending ? 'Đang lưu…' : 'Lưu thay đổi'}</Text>
         </Button>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }

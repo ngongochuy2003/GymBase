@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, Alert, Image, Modal, Pressable, Switch, View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { ScrollView } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,11 +30,7 @@ import {
   TUOI_LON_NHAT,
   TUOI_NHO_NHAT,
 } from '../schemas/personal-info-schema';
-import {
-  parseLienKet,
-  serializeLienKet,
-  TEN_CHUYEN_MON_MAC_DINH,
-} from '../utils/ho-so-helpers';
+import { parseLienKet, serializeLienKet, TEN_CHUYEN_MON_MAC_DINH } from '../utils/ho-so-helpers';
 
 const CHE_DO_OPTIONS: { key: 'cong_khai' | 'ban_be' | 'rieng_tu'; label: string }[] = [
   { key: 'cong_khai', label: 'Công khai' },
@@ -190,11 +187,7 @@ function AnhChungChiModalPreview({
     <View className="gap-2">
       <View className="relative h-40 w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-secondary">
         {previewUri ? (
-          <Image
-            source={{ uri: previewUri }}
-            resizeMode="contain"
-            className="h-full w-full"
-          />
+          <Image source={{ uri: previewUri }} resizeMode="contain" className="h-full w-full" />
         ) : (
           <ActivityIndicator size="small" color={colors.primary} />
         )}
@@ -314,12 +307,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
   const [moXacNhanThoat, setMoXacNhanThoat] = useState(false);
   const [loiLuu, setLoiLuu] = useState<string | null>(null);
 
-  const danhMucCha = useDanhMuc([
-    'khu_vuc',
-    'chuyen_mon_pt',
-    'muc_tieu_tap_luyen',
-    'trinh_do_tap',
-  ]);
+  const danhMucCha = useDanhMuc(['khu_vuc', 'chuyen_mon_pt', 'muc_tieu_tap_luyen', 'trinh_do_tap']);
   const danhMucPhuong = useDanhMuc(['khu_vuc'], {
     maCapTren: maTinh ?? undefined,
     enabled: Boolean(maTinh),
@@ -560,599 +548,603 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
         <View className="h-9 w-9" />
       </View>
 
-      <ScrollView contentContainerClassName="gap-4 px-4 pb-10">
-        {loiLuu ? (
-          <View className="rounded-xl border border-destructive bg-card p-3">
-            <Text className="text-sm text-destructive">{loiLuu}</Text>
-          </View>
-        ) : null}
-
-        {/* Ảnh bìa + Avatar */}
-        <View>
-          <View className="relative h-32 w-full items-center justify-center overflow-hidden rounded-2xl bg-secondary">
-            {coverDisplayUri ? (
-              <Image
-                source={{ uri: coverDisplayUri }}
-                resizeMode="cover"
-                className="absolute inset-0 h-full w-full"
-              />
-            ) : (
-              <Ionicons name="barbell-outline" size={40} color={colors.muted} />
-            )}
-            <Pressable
-              disabled={uploadingMedia !== null}
-              onPress={() => void handleChonAnh('cover')}
-              className="absolute bottom-2.5 right-2.5 z-20 flex-row items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5"
-            >
-              {uploadingMedia === 'cover' ? (
-                <ActivityIndicator size="small" color={colors.onPrimary} />
-              ) : (
-                <Ionicons name="camera-outline" size={14} color={colors.onPrimary} />
-              )}
-              <Text className="text-xs font-semibold text-primary-foreground">Đổi ảnh bìa</Text>
-            </Pressable>
-          </View>
-
-          <View pointerEvents="box-none" className="-mt-10 self-start px-2">
-            <Pressable
-              disabled={uploadingMedia !== null}
-              onPress={() => void handleChonAnh('avatar')}
-              className="relative h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-background bg-card"
-            >
-              {uploadingMedia === 'avatar' ? (
-                <ActivityIndicator size="small" color={colors.primary} />
-              ) : avatarDisplayUri ? (
-                <Image
-                  source={{ uri: avatarDisplayUri }}
-                  resizeMode="cover"
-                  className="h-full w-full"
-                />
-              ) : (
-                <Text className="text-2xl font-bold text-card-foreground">{chuCaiDau}</Text>
-              )}
-              <View className="absolute bottom-0 right-0 h-6 w-6 items-center justify-center rounded-full border border-border bg-card">
-                <Ionicons name="camera-outline" size={13} color={colors.text} />
-              </View>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Thông tin cơ bản */}
-        <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-          <Text className="text-base font-bold text-card-foreground">Thông tin cơ bản</Text>
-
-          <View className="gap-1">
-            <Text className="text-xs font-semibold text-foreground">
-              Họ và tên <Text className="text-destructive">*</Text>
-            </Text>
-            <TextInput
-              value={tenHienThi}
-              onChangeText={(v) => {
-                setTenHienThi(v);
-                setDirty(true);
-              }}
-              placeholder="Nhập họ và tên"
-              placeholderTextColor={colors.muted}
-              className="rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground"
-            />
-          </View>
-
-          <View className="gap-1">
-            <Text className="text-xs font-semibold text-foreground">
-              Tên người dùng <Text className="text-destructive">*</Text>
-            </Text>
-            <View className="flex-row items-center rounded-xl border border-border bg-background px-3">
-              <Text className="text-sm text-muted-foreground">@</Text>
-              <TextInput
-                value={tenNguoiDung}
-                onChangeText={(v) => {
-                  setTenNguoiDung(v.replace(/^@+/, ''));
-                  setDirty(true);
-                }}
-                autoCapitalize="none"
-                autoCorrect={false}
-                placeholder="minhkhoi.fit"
-                placeholderTextColor={colors.muted}
-                className="flex-1 py-2.5 pl-1 text-sm text-foreground"
-              />
-            </View>
-          </View>
-
-          <View className="gap-1">
-            <Text className="text-xs font-semibold text-foreground">
-              Giới thiệu <Text className="text-destructive">*</Text>
-            </Text>
-            <TextInput
-              value={gioiThieu}
-              onChangeText={(v) => {
-                setGioiThieu(v.slice(0, 160));
-                setDirty(true);
-              }}
-              multiline
-              maxLength={160}
-              placeholder="Giới thiệu ngắn về bản thân..."
-              placeholderTextColor={colors.muted}
-              className="min-h-[84px] rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground"
-            />
-            <Text className="text-right text-[11px] text-muted-foreground">
-              {gioiThieu.length}/160
-            </Text>
-          </View>
-        </View>
-
-        {/* Vai trò & chuyên môn */}
-        <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-          <Text className="text-base font-bold text-card-foreground">Vai trò & chuyên môn</Text>
-
-          <View className="gap-1.5">
-            <Text className="text-xs font-medium text-muted-foreground">Vai trò</Text>
-            <View className="flex-row gap-2">
-              <Pressable
-                onPress={() => {
-                  if (!laPt) {
-                    setLoaiNguoiDung('pt');
-                    setDirty(true);
-                  }
-                }}
-                className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5 ${
-                  laPt ? 'bg-primary' : 'border border-border bg-background'
-                }`}
-              >
-                <Ionicons
-                  name={laPt ? 'checkmark-circle' : 'ellipse-outline'}
-                  size={16}
-                  color={laPt ? colors.onPrimary : colors.muted}
-                />
-                <Text
-                  className={`text-xs font-semibold ${
-                    laPt ? 'text-primary-foreground' : 'text-foreground'
-                  }`}
-                >
-                  PT (Huấn luyện viên)
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => {
-                  if (laPt) {
-                    setLoaiNguoiDung('hoc_vien');
-                    setDirty(true);
-                  }
-                }}
-                className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5 ${
-                  !laPt ? 'bg-primary' : 'border border-border bg-background'
-                }`}
-              >
-                <Ionicons
-                  name={!laPt ? 'checkmark-circle' : 'ellipse-outline'}
-                  size={16}
-                  color={!laPt ? colors.onPrimary : colors.muted}
-                />
-                <Text
-                  className={`text-xs font-semibold ${
-                    !laPt ? 'text-primary-foreground' : 'text-foreground'
-                  }`}
-                >
-                  Học viên
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-
-          {laPt ? (
-            <View className="gap-1.5">
-              <Text className="text-xs font-medium text-muted-foreground">
-                Chuyên môn (tối đa 3)
-              </Text>
-              <Pressable
-                onPress={() => setMoChonChuyenMon(true)}
-                className="flex-row items-center justify-between rounded-xl border border-border bg-background px-3 py-2"
-              >
-                <View className="flex-1 flex-row flex-wrap gap-1.5">
-                  {chuyenMon.length === 0 ? (
-                    <Text className="py-1 text-sm text-muted-foreground">Chọn chuyên môn...</Text>
-                  ) : (
-                    chuyenMon.map((ma) => (
-                      <Pressable
-                        key={ma}
-                        onPress={() => toggleChuyenMon(ma)}
-                        className="flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1"
-                      >
-                        <Text className="text-xs font-semibold text-primary">
-                          {chuyenMonTenMap[ma] ?? ma}
-                        </Text>
-                        <Ionicons name="close" size={12} color={colors.primary} />
-                      </Pressable>
-                    ))
-                  )}
-                </View>
-                <Ionicons name="chevron-down" size={18} color={colors.muted} />
-              </Pressable>
+      <KeyboardAvoider className="flex-1">
+        <ScrollView contentContainerClassName="gap-4 px-4 pb-10">
+          {loiLuu ? (
+            <View className="rounded-xl border border-destructive bg-card p-3">
+              <Text className="text-sm text-destructive">{loiLuu}</Text>
             </View>
           ) : null}
-        </View>
 
-        {/* Thông tin nghề nghiệp (dành cho PT) */}
-        {laPt ? (
-          <View className="gap-3.5 rounded-2xl border border-border bg-card p-4">
-            <Text className="text-base font-bold text-card-foreground">
-              Thông tin nghề nghiệp (dành cho PT)
-            </Text>
-
-            <View className="flex-row items-center justify-between gap-3">
-              <Text className="text-sm text-foreground">Kinh nghiệm</Text>
+          {/* Ảnh bìa + Avatar */}
+          <View>
+            <View className="relative h-32 w-full items-center justify-center overflow-hidden rounded-2xl bg-secondary">
+              {coverDisplayUri ? (
+                <Image
+                  source={{ uri: coverDisplayUri }}
+                  resizeMode="cover"
+                  className="absolute inset-0 h-full w-full"
+                />
+              ) : (
+                <Ionicons name="barbell-outline" size={40} color={colors.muted} />
+              )}
               <Pressable
-                onPress={() => setMoChonKinhNghiem(true)}
-                className="min-w-[150px] flex-row items-center justify-between rounded-xl border border-border bg-background px-3 py-2"
+                disabled={uploadingMedia !== null}
+                onPress={() => void handleChonAnh('cover')}
+                className="absolute bottom-2.5 right-2.5 z-20 flex-row items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5"
               >
-                <Text className="text-sm font-medium text-foreground">{kinhNghiem} năm</Text>
-                <Ionicons name="chevron-down" size={16} color={colors.muted} />
+                {uploadingMedia === 'cover' ? (
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                ) : (
+                  <Ionicons name="camera-outline" size={14} color={colors.onPrimary} />
+                )}
+                <Text className="text-xs font-semibold text-primary-foreground">Đổi ảnh bìa</Text>
               </Pressable>
             </View>
 
-            <View className="gap-2">
-              <Text className="text-xs font-medium text-muted-foreground">
-                Hình thức huấn luyện
-              </Text>
-              <View className="flex-row items-center gap-6">
-                <Pressable
-                  onPress={() => toggleHinhThuc('online')}
-                  className="flex-row items-center gap-2"
-                >
-                  <Ionicons
-                    name={dayOnline ? 'checkbox' : 'square-outline'}
-                    size={20}
-                    color={dayOnline ? colors.primary : colors.muted}
+            <View pointerEvents="box-none" className="-mt-10 self-start px-2">
+              <Pressable
+                disabled={uploadingMedia !== null}
+                onPress={() => void handleChonAnh('avatar')}
+                className="relative h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-background bg-card"
+              >
+                {uploadingMedia === 'avatar' ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : avatarDisplayUri ? (
+                  <Image
+                    source={{ uri: avatarDisplayUri }}
+                    resizeMode="cover"
+                    className="h-full w-full"
                   />
-                  <Text className="text-sm font-medium text-foreground">Online</Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => toggleHinhThuc('offline')}
-                  className="flex-row items-center gap-2"
-                >
-                  <Ionicons
-                    name={dayOffline ? 'checkbox' : 'square-outline'}
-                    size={20}
-                    color={dayOffline ? colors.primary : colors.muted}
-                  />
-                  <Text className="text-sm font-medium text-foreground">Offline</Text>
-                </Pressable>
-              </View>
-            </View>
-
-            <View className="gap-2">
-              <Text className="text-xs font-medium text-muted-foreground">Khu vực hoạt động</Text>
-              <View className="flex-row gap-2">
-                <View className="flex-1">
-                  <SelectField
-                    label="Tỉnh/Thành phố"
-                    hideLabel
-                    searchable
-                    singleLine
-                    triggerClassName="min-h-[42px] px-3"
-                    valueClassName="text-[13px]"
-                    value={maTinh}
-                    options={tinhOptions}
-                    onChange={(val) => {
-                      setMaTinh(val);
-                      setMaPhuong(null);
-                      setDirty(true);
-                    }}
-                    placeholder="Tỉnh/Thành phố"
-                  />
+                ) : (
+                  <Text className="text-2xl font-bold text-card-foreground">{chuCaiDau}</Text>
+                )}
+                <View className="absolute bottom-0 right-0 h-6 w-6 items-center justify-center rounded-full border border-border bg-card">
+                  <Ionicons name="camera-outline" size={13} color={colors.text} />
                 </View>
-                <View className="flex-1">
-                  <SelectField
-                    label="Phường/Xã"
-                    hideLabel
-                    searchable
-                    singleLine
-                    triggerClassName="min-h-[42px] px-3"
-                    valueClassName="text-[13px]"
-                    value={maPhuong}
-                    options={phuongOptions}
-                    onChange={(val) => {
-                      setMaPhuong(val);
-                      setDirty(true);
-                    }}
-                    placeholder="Phường/Xã"
-                    disabled={!maTinh}
-                  />
-                </View>
-              </View>
+              </Pressable>
             </View>
           </View>
-        ) : null}
 
-        {/* Thông tin tập luyện (dành cho Học viên) */}
-        {laHocVien ? (
+          {/* Thông tin cơ bản */}
           <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-            <Text className="text-base font-bold text-card-foreground">
-              Thông tin tập luyện (Học viên)
-            </Text>
-            <SelectField
-              label="Mục tiêu tập luyện"
-              value={mucTieuTapLuyen || null}
-              options={mucTieuOptions}
-              onChange={(val) => {
-                setMucTieuTapLuyen(val);
-                setDirty(true);
-              }}
-              placeholder="Chọn mục tiêu tập luyện"
-            />
-            <SelectField
-              label="Trình độ tập"
-              value={trinhDoTap || null}
-              options={trinhDoOptions}
-              onChange={(val) => {
-                setTrinhDoTap(val);
-                setDirty(true);
-              }}
-              placeholder="Chọn trình độ tập"
-            />
-          </View>
-        ) : null}
+            <Text className="text-base font-bold text-card-foreground">Thông tin cơ bản</Text>
 
-        {/* Thông tin cá nhân (tùy chọn) */}
-        <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-          <Text className="text-base font-bold text-card-foreground">
-            Thông tin cá nhân (tùy chọn)
-          </Text>
+            <View className="gap-1">
+              <Text className="text-xs font-semibold text-foreground">
+                Họ và tên <Text className="text-destructive">*</Text>
+              </Text>
+              <TextInput
+                value={tenHienThi}
+                onChangeText={(v) => {
+                  setTenHienThi(v);
+                  setDirty(true);
+                }}
+                placeholder="Nhập họ và tên"
+                placeholderTextColor={colors.muted}
+                className="rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground"
+              />
+            </View>
 
-          <View className="gap-1">
-            <View className="flex-row items-center justify-between gap-3">
-              <View className="w-28 flex-row items-center gap-2">
-                <Ionicons name="calendar-outline" size={16} color={colors.muted} />
-                <Text className="text-sm text-foreground">Ngày sinh</Text>
-              </View>
-              <View className="flex-1 flex-row items-center rounded-xl border border-border bg-background px-3">
+            <View className="gap-1">
+              <Text className="text-xs font-semibold text-foreground">
+                Tên người dùng <Text className="text-destructive">*</Text>
+              </Text>
+              <View className="flex-row items-center rounded-xl border border-border bg-background px-3">
+                <Text className="text-sm text-muted-foreground">@</Text>
                 <TextInput
-                  value={ngaySinh}
+                  value={tenNguoiDung}
                   onChangeText={(v) => {
-                    const formatted = formatNgaySinhInput(v);
-                    setNgaySinh(formatted);
+                    setTenNguoiDung(v.replace(/^@+/, ''));
                     setDirty(true);
-                    if (formatted.length === 0) {
-                      setLoiNgaySinh(null);
-                    } else if (formatted.length === 10) {
-                      setLoiNgaySinh(kiemTraNgaySinhText(formatted));
-                    } else {
-                      setLoiNgaySinh(null);
-                    }
                   }}
-                  onBlur={() => setLoiNgaySinh(kiemTraNgaySinhText(ngaySinh))}
-                  keyboardType="number-pad"
-                  maxLength={10}
-                  placeholder="dd/MM/yyyy"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  placeholder="minhkhoi.fit"
                   placeholderTextColor={colors.muted}
-                  className="flex-1 py-2 text-sm text-foreground"
+                  className="flex-1 py-2.5 pl-1 text-sm text-foreground"
                 />
+              </View>
+            </View>
+
+            <View className="gap-1">
+              <Text className="text-xs font-semibold text-foreground">
+                Giới thiệu <Text className="text-destructive">*</Text>
+              </Text>
+              <TextInput
+                value={gioiThieu}
+                onChangeText={(v) => {
+                  setGioiThieu(v.slice(0, 160));
+                  setDirty(true);
+                }}
+                multiline
+                maxLength={160}
+                placeholder="Giới thiệu ngắn về bản thân..."
+                placeholderTextColor={colors.muted}
+                className="min-h-[84px] rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground"
+              />
+              <Text className="text-right text-[11px] text-muted-foreground">
+                {gioiThieu.length}/160
+              </Text>
+            </View>
+          </View>
+
+          {/* Vai trò & chuyên môn */}
+          <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+            <Text className="text-base font-bold text-card-foreground">Vai trò & chuyên môn</Text>
+
+            <View className="gap-1.5">
+              <Text className="text-xs font-medium text-muted-foreground">Vai trò</Text>
+              <View className="flex-row gap-2">
                 <Pressable
-                  hitSlop={8}
-                  accessibilityLabel="Chọn ngày tháng năm sinh"
                   onPress={() => {
-                    const parsed = parseNgaySinh(ngaySinh);
-                    if (parsed) {
-                      setPickerNgay(parsed.getDate());
-                      setPickerThang(parsed.getMonth() + 1);
-                      setPickerNam(parsed.getFullYear());
+                    if (!laPt) {
+                      setLoaiNguoiDung('pt');
+                      setDirty(true);
                     }
-                    setMoChonNgaySinh(true);
                   }}
+                  className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5 ${
+                    laPt ? 'bg-primary' : 'border border-border bg-background'
+                  }`}
                 >
-                  <Ionicons name="calendar" size={18} color={colors.primary} />
+                  <Ionicons
+                    name={laPt ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={16}
+                    color={laPt ? colors.onPrimary : colors.muted}
+                  />
+                  <Text
+                    className={`text-xs font-semibold ${
+                      laPt ? 'text-primary-foreground' : 'text-foreground'
+                    }`}
+                  >
+                    PT (Huấn luyện viên)
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    if (laPt) {
+                      setLoaiNguoiDung('hoc_vien');
+                      setDirty(true);
+                    }
+                  }}
+                  className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5 ${
+                    !laPt ? 'bg-primary' : 'border border-border bg-background'
+                  }`}
+                >
+                  <Ionicons
+                    name={!laPt ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={16}
+                    color={!laPt ? colors.onPrimary : colors.muted}
+                  />
+                  <Text
+                    className={`text-xs font-semibold ${
+                      !laPt ? 'text-primary-foreground' : 'text-foreground'
+                    }`}
+                  >
+                    Học viên
+                  </Text>
                 </Pressable>
               </View>
             </View>
-            {loiNgaySinh ? (
-              <Text className="pl-[124px] text-xs text-destructive">{loiNgaySinh}</Text>
+
+            {laPt ? (
+              <View className="gap-1.5">
+                <Text className="text-xs font-medium text-muted-foreground">
+                  Chuyên môn (tối đa 3)
+                </Text>
+                <Pressable
+                  onPress={() => setMoChonChuyenMon(true)}
+                  className="flex-row items-center justify-between rounded-xl border border-border bg-background px-3 py-2"
+                >
+                  <View className="flex-1 flex-row flex-wrap gap-1.5">
+                    {chuyenMon.length === 0 ? (
+                      <Text className="py-1 text-sm text-muted-foreground">Chọn chuyên môn...</Text>
+                    ) : (
+                      chuyenMon.map((ma) => (
+                        <Pressable
+                          key={ma}
+                          onPress={() => toggleChuyenMon(ma)}
+                          className="flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1"
+                        >
+                          <Text className="text-xs font-semibold text-primary">
+                            {chuyenMonTenMap[ma] ?? ma}
+                          </Text>
+                          <Ionicons name="close" size={12} color={colors.primary} />
+                        </Pressable>
+                      ))
+                    )}
+                  </View>
+                  <Ionicons name="chevron-down" size={18} color={colors.muted} />
+                </Pressable>
+              </View>
             ) : null}
           </View>
 
-          <View className="flex-row items-center justify-between gap-3">
-            <View className="w-28 flex-row items-center gap-2">
-              <Ionicons name="resize-outline" size={16} color={colors.muted} />
-              <Text className="text-sm text-foreground">Chiều cao</Text>
+          {/* Thông tin nghề nghiệp (dành cho PT) */}
+          {laPt ? (
+            <View className="gap-3.5 rounded-2xl border border-border bg-card p-4">
+              <Text className="text-base font-bold text-card-foreground">
+                Thông tin nghề nghiệp (dành cho PT)
+              </Text>
+
+              <View className="flex-row items-center justify-between gap-3">
+                <Text className="text-sm text-foreground">Kinh nghiệm</Text>
+                <Pressable
+                  onPress={() => setMoChonKinhNghiem(true)}
+                  className="min-w-[150px] flex-row items-center justify-between rounded-xl border border-border bg-background px-3 py-2"
+                >
+                  <Text className="text-sm font-medium text-foreground">{kinhNghiem} năm</Text>
+                  <Ionicons name="chevron-down" size={16} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              <View className="gap-2">
+                <Text className="text-xs font-medium text-muted-foreground">
+                  Hình thức huấn luyện
+                </Text>
+                <View className="flex-row items-center gap-6">
+                  <Pressable
+                    onPress={() => toggleHinhThuc('online')}
+                    className="flex-row items-center gap-2"
+                  >
+                    <Ionicons
+                      name={dayOnline ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={dayOnline ? colors.primary : colors.muted}
+                    />
+                    <Text className="text-sm font-medium text-foreground">Online</Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => toggleHinhThuc('offline')}
+                    className="flex-row items-center gap-2"
+                  >
+                    <Ionicons
+                      name={dayOffline ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={dayOffline ? colors.primary : colors.muted}
+                    />
+                    <Text className="text-sm font-medium text-foreground">Offline</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              <View className="gap-2">
+                <Text className="text-xs font-medium text-muted-foreground">Khu vực hoạt động</Text>
+                <View className="flex-row gap-2">
+                  <View className="flex-1">
+                    <SelectField
+                      label="Tỉnh/Thành phố"
+                      hideLabel
+                      searchable
+                      singleLine
+                      triggerClassName="min-h-[42px] px-3"
+                      valueClassName="text-[13px]"
+                      value={maTinh}
+                      options={tinhOptions}
+                      onChange={(val) => {
+                        setMaTinh(val);
+                        setMaPhuong(null);
+                        setDirty(true);
+                      }}
+                      placeholder="Tỉnh/Thành phố"
+                    />
+                  </View>
+                  <View className="flex-1">
+                    <SelectField
+                      label="Phường/Xã"
+                      hideLabel
+                      searchable
+                      singleLine
+                      triggerClassName="min-h-[42px] px-3"
+                      valueClassName="text-[13px]"
+                      value={maPhuong}
+                      options={phuongOptions}
+                      onChange={(val) => {
+                        setMaPhuong(val);
+                        setDirty(true);
+                      }}
+                      placeholder="Phường/Xã"
+                      disabled={!maTinh}
+                    />
+                  </View>
+                </View>
+              </View>
             </View>
-            <View className="flex-1 flex-row items-center rounded-xl border border-border bg-background px-3">
-              <TextInput
-                value={chieuCao}
-                onChangeText={(v) => {
-                  setChieuCao(v);
+          ) : null}
+
+          {/* Thông tin tập luyện (dành cho Học viên) */}
+          {laHocVien ? (
+            <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+              <Text className="text-base font-bold text-card-foreground">
+                Thông tin tập luyện (Học viên)
+              </Text>
+              <SelectField
+                label="Mục tiêu tập luyện"
+                value={mucTieuTapLuyen || null}
+                options={mucTieuOptions}
+                onChange={(val) => {
+                  setMucTieuTapLuyen(val);
                   setDirty(true);
                 }}
-                keyboardType="decimal-pad"
-                placeholder="175"
-                placeholderTextColor={colors.muted}
-                className="flex-1 py-2 text-sm text-foreground"
+                placeholder="Chọn mục tiêu tập luyện"
               />
-              <Text className="text-xs text-muted-foreground">cm</Text>
-            </View>
-          </View>
-
-          <View className="flex-row items-center justify-between gap-3">
-            <View className="w-28 flex-row items-center gap-2">
-              <Ionicons name="speedometer-outline" size={16} color={colors.muted} />
-              <Text className="text-sm text-foreground">Cân nặng</Text>
-            </View>
-            <View className="flex-1 flex-row items-center rounded-xl border border-border bg-background px-3">
-              <TextInput
-                value={canNang}
-                onChangeText={(v) => {
-                  setCanNang(v);
+              <SelectField
+                label="Trình độ tập"
+                value={trinhDoTap || null}
+                options={trinhDoOptions}
+                onChange={(val) => {
+                  setTrinhDoTap(val);
                   setDirty(true);
                 }}
-                keyboardType="decimal-pad"
-                placeholder="68"
-                placeholderTextColor={colors.muted}
-                className="flex-1 py-2 text-sm text-foreground"
+                placeholder="Chọn trình độ tập"
               />
-              <Text className="text-xs text-muted-foreground">kg</Text>
             </View>
-          </View>
-        </View>
+          ) : null}
 
-        {/* Liên kết & liên hệ */}
-        <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-          <Text className="text-base font-bold text-card-foreground">Liên kết & liên hệ</Text>
-
-          <View className="flex-row items-center gap-3">
-            <View className="w-28 flex-row items-center gap-2">
-              <Ionicons name="logo-instagram" size={16} color={colors.muted} />
-              <Text className="text-sm text-foreground">Instagram</Text>
-            </View>
-            <TextInput
-              value={instagram}
-              onChangeText={(v) => {
-                setInstagram(v);
-                setDirty(true);
-              }}
-              autoCapitalize="none"
-              placeholder="minhkhoi.fit"
-              placeholderTextColor={colors.muted}
-              className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
-            />
-          </View>
-
-          <View className="flex-row items-center gap-3">
-            <View className="w-28 flex-row items-center gap-2">
-              <Ionicons name="logo-tiktok" size={16} color={colors.muted} />
-              <Text className="text-sm text-foreground">TikTok</Text>
-            </View>
-            <TextInput
-              value={tiktok}
-              onChangeText={(v) => {
-                setTiktok(v);
-                setDirty(true);
-              }}
-              autoCapitalize="none"
-              placeholder="minhkhoi.fit"
-              placeholderTextColor={colors.muted}
-              className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
-            />
-          </View>
-
-          <View className="flex-row items-center gap-3">
-            <View className="w-28 flex-row items-center gap-2">
-              <Ionicons name="globe-outline" size={16} color={colors.muted} />
-              <Text className="text-sm text-foreground">Website</Text>
-            </View>
-            <TextInput
-              value={website}
-              onChangeText={(v) => {
-                setWebsite(v);
-                setDirty(true);
-              }}
-              autoCapitalize="none"
-              placeholder="https://..."
-              placeholderTextColor={colors.muted}
-              className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
-            />
-          </View>
-        </View>
-
-        {/* Chứng chỉ & thành tích (dành cho PT) */}
-        {laPt ? (
+          {/* Thông tin cá nhân (tùy chọn) */}
           <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-            <Text className="text-base font-bold text-card-foreground">Chứng chỉ & thành tích</Text>
+            <Text className="text-base font-bold text-card-foreground">
+              Thông tin cá nhân (tùy chọn)
+            </Text>
 
-            {chungChiList.map((item) => (
-              <TheChungChiSua
-                key={item.id}
-                item={item}
-                localUri={localChungChiUris[item.id]}
-                onOptions={() => setChungChiActionItem(item)}
+            <View className="gap-1">
+              <View className="flex-row items-center justify-between gap-3">
+                <View className="w-28 flex-row items-center gap-2">
+                  <Ionicons name="calendar-outline" size={16} color={colors.muted} />
+                  <Text className="text-sm text-foreground">Ngày sinh</Text>
+                </View>
+                <View className="flex-1 flex-row items-center rounded-xl border border-border bg-background px-3">
+                  <TextInput
+                    value={ngaySinh}
+                    onChangeText={(v) => {
+                      const formatted = formatNgaySinhInput(v);
+                      setNgaySinh(formatted);
+                      setDirty(true);
+                      if (formatted.length === 0) {
+                        setLoiNgaySinh(null);
+                      } else if (formatted.length === 10) {
+                        setLoiNgaySinh(kiemTraNgaySinhText(formatted));
+                      } else {
+                        setLoiNgaySinh(null);
+                      }
+                    }}
+                    onBlur={() => setLoiNgaySinh(kiemTraNgaySinhText(ngaySinh))}
+                    keyboardType="number-pad"
+                    maxLength={10}
+                    placeholder="dd/MM/yyyy"
+                    placeholderTextColor={colors.muted}
+                    className="flex-1 py-2 text-sm text-foreground"
+                  />
+                  <Pressable
+                    hitSlop={8}
+                    accessibilityLabel="Chọn ngày tháng năm sinh"
+                    onPress={() => {
+                      const parsed = parseNgaySinh(ngaySinh);
+                      if (parsed) {
+                        setPickerNgay(parsed.getDate());
+                        setPickerThang(parsed.getMonth() + 1);
+                        setPickerNam(parsed.getFullYear());
+                      }
+                      setMoChonNgaySinh(true);
+                    }}
+                  >
+                    <Ionicons name="calendar" size={18} color={colors.primary} />
+                  </Pressable>
+                </View>
+              </View>
+              {loiNgaySinh ? (
+                <Text className="pl-[124px] text-xs text-destructive">{loiNgaySinh}</Text>
+              ) : null}
+            </View>
+
+            <View className="flex-row items-center justify-between gap-3">
+              <View className="w-28 flex-row items-center gap-2">
+                <Ionicons name="resize-outline" size={16} color={colors.muted} />
+                <Text className="text-sm text-foreground">Chiều cao</Text>
+              </View>
+              <View className="flex-1 flex-row items-center rounded-xl border border-border bg-background px-3">
+                <TextInput
+                  value={chieuCao}
+                  onChangeText={(v) => {
+                    setChieuCao(v);
+                    setDirty(true);
+                  }}
+                  keyboardType="decimal-pad"
+                  placeholder="175"
+                  placeholderTextColor={colors.muted}
+                  className="flex-1 py-2 text-sm text-foreground"
+                />
+                <Text className="text-xs text-muted-foreground">cm</Text>
+              </View>
+            </View>
+
+            <View className="flex-row items-center justify-between gap-3">
+              <View className="w-28 flex-row items-center gap-2">
+                <Ionicons name="speedometer-outline" size={16} color={colors.muted} />
+                <Text className="text-sm text-foreground">Cân nặng</Text>
+              </View>
+              <View className="flex-1 flex-row items-center rounded-xl border border-border bg-background px-3">
+                <TextInput
+                  value={canNang}
+                  onChangeText={(v) => {
+                    setCanNang(v);
+                    setDirty(true);
+                  }}
+                  keyboardType="decimal-pad"
+                  placeholder="68"
+                  placeholderTextColor={colors.muted}
+                  className="flex-1 py-2 text-sm text-foreground"
+                />
+                <Text className="text-xs text-muted-foreground">kg</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Liên kết & liên hệ */}
+          <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+            <Text className="text-base font-bold text-card-foreground">Liên kết & liên hệ</Text>
+
+            <View className="flex-row items-center gap-3">
+              <View className="w-28 flex-row items-center gap-2">
+                <Ionicons name="logo-instagram" size={16} color={colors.muted} />
+                <Text className="text-sm text-foreground">Instagram</Text>
+              </View>
+              <TextInput
+                value={instagram}
+                onChangeText={(v) => {
+                  setInstagram(v);
+                  setDirty(true);
+                }}
+                autoCapitalize="none"
+                placeholder="minhkhoi.fit"
+                placeholderTextColor={colors.muted}
+                className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
               />
-            ))}
+            </View>
+
+            <View className="flex-row items-center gap-3">
+              <View className="w-28 flex-row items-center gap-2">
+                <Ionicons name="logo-tiktok" size={16} color={colors.muted} />
+                <Text className="text-sm text-foreground">TikTok</Text>
+              </View>
+              <TextInput
+                value={tiktok}
+                onChangeText={(v) => {
+                  setTiktok(v);
+                  setDirty(true);
+                }}
+                autoCapitalize="none"
+                placeholder="minhkhoi.fit"
+                placeholderTextColor={colors.muted}
+                className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </View>
+
+            <View className="flex-row items-center gap-3">
+              <View className="w-28 flex-row items-center gap-2">
+                <Ionicons name="globe-outline" size={16} color={colors.muted} />
+                <Text className="text-sm text-foreground">Website</Text>
+              </View>
+              <TextInput
+                value={website}
+                onChangeText={(v) => {
+                  setWebsite(v);
+                  setDirty(true);
+                }}
+                autoCapitalize="none"
+                placeholder="https://..."
+                placeholderTextColor={colors.muted}
+                className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </View>
+          </View>
+
+          {/* Chứng chỉ & thành tích (dành cho PT) */}
+          {laPt ? (
+            <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+              <Text className="text-base font-bold text-card-foreground">
+                Chứng chỉ & thành tích
+              </Text>
+
+              {chungChiList.map((item) => (
+                <TheChungChiSua
+                  key={item.id}
+                  item={item}
+                  localUri={localChungChiUris[item.id]}
+                  onOptions={() => setChungChiActionItem(item)}
+                />
+              ))}
+
+              <Pressable
+                onPress={() =>
+                  setChungChiModal({
+                    id: `cc-${Date.now()}`,
+                    ten: '',
+                    noi_cap: '',
+                    nam: '',
+                  })
+                }
+                className="flex-row items-center justify-center gap-1.5 rounded-xl bg-secondary py-3"
+              >
+                <Ionicons name="add" size={18} color={colors.primary} />
+                <Text className="text-sm font-semibold text-primary">
+                  Thêm chứng chỉ / thành tích
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {/* Cài đặt hiển thị */}
+          <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+            <Text className="text-base font-bold text-card-foreground">Cài đặt hiển thị</Text>
 
             <Pressable
-              onPress={() =>
-                setChungChiModal({
-                  id: `cc-${Date.now()}`,
-                  ten: '',
-                  noi_cap: '',
-                  nam: '',
-                })
-              }
-              className="flex-row items-center justify-center gap-1.5 rounded-xl bg-secondary py-3"
+              onPress={() => setMoChonCheDo(true)}
+              className="flex-row items-center justify-between border-b border-border pb-3"
             >
-              <Ionicons name="add" size={18} color={colors.primary} />
-              <Text className="text-sm font-semibold text-primary">
-                Thêm chứng chỉ / thành tích
-              </Text>
+              <View className="flex-row items-center gap-2.5">
+                <Ionicons name="lock-closed-outline" size={18} color={colors.text} />
+                <Text className="text-sm text-foreground">Quyền riêng tư hồ sơ</Text>
+              </View>
+              <View className="flex-row items-center gap-1">
+                <Text className="text-sm text-muted-foreground">{cheDoLabel}</Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+              </View>
             </Pressable>
+
+            <View className="flex-row items-center justify-between border-b border-border pb-3">
+              <View className="flex-row items-center gap-2.5">
+                <Ionicons name="person-add-outline" size={18} color={colors.text} />
+                <Text className="text-sm text-foreground">Cho phép nhận lời mời kết bạn</Text>
+              </View>
+              <Switch
+                value={choPhepKetBan}
+                onValueChange={(v) => {
+                  setChoPhepKetBan(v);
+                  setDirty(true);
+                }}
+              />
+            </View>
+
+            <View className="flex-row items-center justify-between">
+              <View className="flex-row items-center gap-2.5">
+                <Ionicons name="radio-outline" size={18} color={colors.text} />
+                <Text className="text-sm text-foreground">Cho phép người khác theo dõi</Text>
+              </View>
+              <Switch
+                value={choPhepTheoDoi}
+                onValueChange={(v) => {
+                  setChoPhepTheoDoi(v);
+                  setDirty(true);
+                }}
+              />
+            </View>
           </View>
-        ) : null}
 
-        {/* Cài đặt hiển thị */}
-        <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-          <Text className="text-base font-bold text-card-foreground">Cài đặt hiển thị</Text>
-
+          {/* Xóa trang cá nhân */}
+          {/* TODO(XOA_TAI_KHOAN): nối API xóa tài khoản/trang cá nhân khi backend hoàn thiện. */}
           <Pressable
-            onPress={() => setMoChonCheDo(true)}
-            className="flex-row items-center justify-between border-b border-border pb-3"
+            onPress={() =>
+              Alert.alert(
+                'Xóa trang cá nhân',
+                'Vui lòng liên hệ quản trị viên hoặc sử dụng cài đặt tài khoản để yêu cầu xóa hồ sơ vĩnh viễn.',
+              )
+            }
+            className="flex-row items-center justify-center gap-2 rounded-2xl border border-destructive/40 bg-card py-3"
           >
-            <View className="flex-row items-center gap-2.5">
-              <Ionicons name="lock-closed-outline" size={18} color={colors.text} />
-              <Text className="text-sm text-foreground">Quyền riêng tư hồ sơ</Text>
-            </View>
-            <View className="flex-row items-center gap-1">
-              <Text className="text-sm text-muted-foreground">{cheDoLabel}</Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-            </View>
+            <Ionicons name="trash-outline" size={18} color={colors.error} />
+            <Text className="text-sm font-semibold text-destructive">Xóa trang cá nhân</Text>
           </Pressable>
 
-          <View className="flex-row items-center justify-between border-b border-border pb-3">
-            <View className="flex-row items-center gap-2.5">
-              <Ionicons name="person-add-outline" size={18} color={colors.text} />
-              <Text className="text-sm text-foreground">Cho phép nhận lời mời kết bạn</Text>
-            </View>
-            <Switch
-              value={choPhepKetBan}
-              onValueChange={(v) => {
-                setChoPhepKetBan(v);
-                setDirty(true);
-              }}
-            />
-          </View>
-
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2.5">
-              <Ionicons name="radio-outline" size={18} color={colors.text} />
-              <Text className="text-sm text-foreground">Cho phép người khác theo dõi</Text>
-            </View>
-            <Switch
-              value={choPhepTheoDoi}
-              onValueChange={(v) => {
-                setChoPhepTheoDoi(v);
-                setDirty(true);
-              }}
-            />
-          </View>
-        </View>
-
-        {/* Xóa trang cá nhân */}
-        {/* TODO(XOA_TAI_KHOAN): nối API xóa tài khoản/trang cá nhân khi backend hoàn thiện. */}
-        <Pressable
-          onPress={() =>
-            Alert.alert(
-              'Xóa trang cá nhân',
-              'Vui lòng liên hệ quản trị viên hoặc sử dụng cài đặt tài khoản để yêu cầu xóa hồ sơ vĩnh viễn.',
-            )
-          }
-          className="flex-row items-center justify-center gap-2 rounded-2xl border border-destructive/40 bg-card py-3"
-        >
-          <Ionicons name="trash-outline" size={18} color={colors.error} />
-          <Text className="text-sm font-semibold text-destructive">Xóa trang cá nhân</Text>
-        </Pressable>
-
-        <Button
-          label={luuMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
-          onPress={handleLuu}
-          disabled={luuMutation.isPending || uploadingMedia !== null}
-        />
-      </ScrollView>
+          <Button
+            label={luuMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
+            onPress={handleLuu}
+            disabled={luuMutation.isPending || uploadingMedia !== null}
+          />
+        </ScrollView>
+      </KeyboardAvoider>
 
       {/* Modal chọn chuyên môn PT */}
       <Modal
@@ -1256,10 +1248,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
         animationType="slide"
         onRequestClose={() => setMoChonCheDo(false)}
       >
-        <Pressable
-          onPress={() => setMoChonCheDo(false)}
-          className="flex-1 justify-end bg-black/40"
-        >
+        <Pressable onPress={() => setMoChonCheDo(false)} className="flex-1 justify-end bg-black/40">
           <Pressable className="rounded-t-3xl bg-background px-5 pb-8 pt-5">
             <Text className="pb-3 text-lg font-bold text-foreground">Quyền riêng tư hồ sơ</Text>
             <View className="gap-2">
@@ -1302,99 +1291,105 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
         animationType="slide"
         onRequestClose={() => setChungChiModal(null)}
       >
-        <Pressable
-          onPress={() => setChungChiModal(null)}
-          className="flex-1 justify-end bg-black/40"
-        >
-          <Pressable className="rounded-t-3xl bg-background px-5 pb-8 pt-5">
-            <Text className="pb-3 text-lg font-bold text-foreground">
-              Thêm / sửa chứng chỉ & thành tích
-            </Text>
-            {chungChiModal ? (
-              <View className="gap-3">
-                <View className="gap-1">
-                  <Text className="text-xs font-medium text-muted-foreground">Tên chứng chỉ *</Text>
-                  <TextInput
-                    value={chungChiModal.ten}
-                    onChangeText={(v) => setChungChiModal({ ...chungChiModal, ten: v })}
-                    placeholder="VD: Chứng chỉ HLV Thể hình quốc gia"
-                    placeholderTextColor={colors.muted}
-                    className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground"
-                  />
-                </View>
-                <View className="gap-1">
-                  <Text className="text-xs font-medium text-muted-foreground">Cấp bởi *</Text>
-                  <TextInput
-                    value={chungChiModal.noi_cap}
-                    onChangeText={(v) => setChungChiModal({ ...chungChiModal, noi_cap: v })}
-                    placeholder="VD: Liên đoàn Thể hình Việt Nam"
-                    placeholderTextColor={colors.muted}
-                    className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground"
-                  />
-                </View>
-                <View className="gap-1">
-                  <Text className="text-xs font-medium text-muted-foreground">Năm</Text>
-                  <TextInput
-                    value={chungChiModal.nam}
-                    onChangeText={(v) => setChungChiModal({ ...chungChiModal, nam: v })}
-                    keyboardType="number-pad"
-                    placeholder="VD: 2023"
-                    placeholderTextColor={colors.muted}
-                    className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground"
-                  />
-                </View>
+        <KeyboardAvoider className="flex-1">
+          <Pressable
+            onPress={() => setChungChiModal(null)}
+            className="flex-1 justify-end bg-black/40"
+          >
+            <Pressable className="rounded-t-3xl bg-background px-5 pb-8 pt-5">
+              <Text className="pb-3 text-lg font-bold text-foreground">
+                Thêm / sửa chứng chỉ & thành tích
+              </Text>
+              {chungChiModal ? (
+                <View className="gap-3">
+                  <View className="gap-1">
+                    <Text className="text-xs font-medium text-muted-foreground">
+                      Tên chứng chỉ *
+                    </Text>
+                    <TextInput
+                      value={chungChiModal.ten}
+                      onChangeText={(v) => setChungChiModal({ ...chungChiModal, ten: v })}
+                      placeholder="VD: Chứng chỉ HLV Thể hình quốc gia"
+                      placeholderTextColor={colors.muted}
+                      className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground"
+                    />
+                  </View>
+                  <View className="gap-1">
+                    <Text className="text-xs font-medium text-muted-foreground">Cấp bởi *</Text>
+                    <TextInput
+                      value={chungChiModal.noi_cap}
+                      onChangeText={(v) => setChungChiModal({ ...chungChiModal, noi_cap: v })}
+                      placeholder="VD: Liên đoàn Thể hình Việt Nam"
+                      placeholderTextColor={colors.muted}
+                      className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground"
+                    />
+                  </View>
+                  <View className="gap-1">
+                    <Text className="text-xs font-medium text-muted-foreground">Năm</Text>
+                    <TextInput
+                      value={chungChiModal.nam}
+                      onChangeText={(v) => setChungChiModal({ ...chungChiModal, nam: v })}
+                      keyboardType="number-pad"
+                      placeholder="VD: 2023"
+                      placeholderTextColor={colors.muted}
+                      className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground"
+                    />
+                  </View>
 
-                <AnhChungChiModalPreview
-                  localUri={chungChiModal.localUri}
-                  tepTinId={chungChiModal.tep_tin_id}
-                  uploading={uploadingChungChi}
-                  onRemove={() =>
-                    setChungChiModal({
-                      ...chungChiModal,
-                      tep_tin_id: null,
-                      localUri: undefined,
-                    })
-                  }
-                  onPick={async () => {
-                    setUploadingChungChi(true);
-                    try {
-                      const uploaded = await chonVaTaiAnh('post', { allowsEditing: false });
-                      if (uploaded) {
-                        setChungChiModal({
-                          ...chungChiModal,
-                          tep_tin_id: uploaded.file_id,
-                          localUri: uploaded.uri,
-                        });
-                      }
-                    } catch (err) {
-                      Alert.alert(
-                        'Tải ảnh thất bại',
-                        err instanceof UploadError ? err.message : 'Vui lòng thử lại.',
-                      );
-                    } finally {
-                      setUploadingChungChi(false);
+                  <AnhChungChiModalPreview
+                    localUri={chungChiModal.localUri}
+                    tepTinId={chungChiModal.tep_tin_id}
+                    uploading={uploadingChungChi}
+                    onRemove={() =>
+                      setChungChiModal({
+                        ...chungChiModal,
+                        tep_tin_id: null,
+                        localUri: undefined,
+                      })
                     }
-                  }}
-                />
+                    onPick={async () => {
+                      setUploadingChungChi(true);
+                      try {
+                        const uploaded = await chonVaTaiAnh('post', { allowsEditing: false });
+                        if (uploaded) {
+                          setChungChiModal({
+                            ...chungChiModal,
+                            tep_tin_id: uploaded.file_id,
+                            localUri: uploaded.uri,
+                          });
+                        }
+                      } catch (err) {
+                        Alert.alert(
+                          'Tải ảnh thất bại',
+                          err instanceof UploadError ? err.message : 'Vui lòng thử lại.',
+                        );
+                      } finally {
+                        setUploadingChungChi(false);
+                      }
+                    }}
+                  />
 
-                <View className="mt-2 flex-row gap-2">
-                  <Pressable
-                    onPress={() => setChungChiModal(null)}
-                    className="flex-1 items-center rounded-xl border border-border bg-card py-3"
-                  >
-                    <Text className="text-sm font-semibold text-foreground">Hủy</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={handleLuuChungChiModal}
-                    className="flex-1 items-center rounded-xl bg-primary py-3"
-                  >
-                    <Text className="text-sm font-semibold text-primary-foreground">Xác nhận</Text>
-                  </Pressable>
+                  <View className="mt-2 flex-row gap-2">
+                    <Pressable
+                      onPress={() => setChungChiModal(null)}
+                      className="flex-1 items-center rounded-xl border border-border bg-card py-3"
+                    >
+                      <Text className="text-sm font-semibold text-foreground">Hủy</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={handleLuuChungChiModal}
+                      className="flex-1 items-center rounded-xl bg-primary py-3"
+                    >
+                      <Text className="text-sm font-semibold text-primary-foreground">
+                        Xác nhận
+                      </Text>
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
-            ) : null}
+              ) : null}
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoider>
       </Modal>
 
       {/* Modal tùy chọn cho chứng chỉ (Chỉnh sửa / Xóa) */}
@@ -1430,9 +1425,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                   className="flex-row items-center gap-2.5 rounded-xl border border-border bg-card p-3.5"
                 >
                   <Ionicons name="pencil-outline" size={18} color={colors.text} />
-                  <Text className="text-sm font-semibold text-foreground">
-                    Chỉnh sửa thông tin
-                  </Text>
+                  <Text className="text-sm font-semibold text-foreground">Chỉnh sửa thông tin</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => {
@@ -1581,9 +1574,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
           className="flex-1 items-center justify-center bg-black/45 px-6"
         >
           <Pressable className="w-full max-w-sm gap-3 rounded-2xl border border-border bg-card p-5">
-            <Text className="text-base font-bold text-card-foreground">
-              Bỏ thay đổi chưa lưu?
-            </Text>
+            <Text className="text-base font-bold text-card-foreground">Bỏ thay đổi chưa lưu?</Text>
             <Text className="text-sm leading-5 text-muted-foreground">
               Bạn có muốn bỏ những thay đổi đã thêm và quay lại trang hồ sơ cá nhân không?
             </Text>

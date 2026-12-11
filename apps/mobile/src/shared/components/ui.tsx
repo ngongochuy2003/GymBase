@@ -6,14 +6,8 @@ import {
   type Ref,
 } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  View,
-  type TextInputProps,
-} from 'react-native';
+import { ActivityIndicator, Pressable, View, type TextInputProps } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { cssInterop } from 'nativewind';
@@ -40,11 +34,7 @@ export function Screen({
       className="flex-1 bg-background"
       edges={bottomInset ? ['top', 'bottom', 'left', 'right'] : ['top', 'left', 'right']}
     >
-      {/* iOS đẩy nội dung lên theo bàn phím; Android đã tự co cửa sổ (adjustResize) nên chỉ cần cuộn tới ô đang gõ. */}
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoider className="flex-1">
         <ScrollView
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
@@ -52,7 +42,7 @@ export function Screen({
         >
           <View className="w-full max-w-[680px] gap-5">{children}</View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </SafeAreaView>
   );
 }

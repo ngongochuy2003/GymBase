@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useColorScheme } from 'nativewind';
 import { type Href, useRouter } from 'expo-router';
-import { Alert, Keyboard, KeyboardAvoidingView, Pressable, View } from 'react-native';
+import { Alert, Keyboard, Pressable, View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { FlatList } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -535,7 +536,7 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
         </View>
       ) : null}
 
-      <KeyboardAvoidingView behavior="padding" className="flex-1">
+      <KeyboardAvoider className="flex-1">
         <View className="flex-1">
           {(loadingHoiThoai && Boolean(activeId)) || loadingTinNhan ? (
             <View className="flex-1 px-4 pt-4">
@@ -642,7 +643,7 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
             </Pressable>
           </View>
         )}
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
 
       <DinhKemSheet
         visible={moDinhKem}

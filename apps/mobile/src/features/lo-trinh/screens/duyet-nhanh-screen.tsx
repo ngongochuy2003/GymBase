@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, View } from 'react-native';
+import { Image, Modal, Pressable, View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -114,11 +115,7 @@ export function DuyetNhanhScreen({ loTrinhId }: { loTrinhId?: string }) {
   };
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ paddingTop: insets.top }}
-    >
+    <KeyboardAvoider className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <DauManCheckIn
         tieuDe="Duyệt nhanh"
         phuDe={hang.dangTai || hang.loi ? '' : `${hang.tong} check-in chờ duyệt`}
@@ -249,6 +246,6 @@ export function DuyetNhanhScreen({ loTrinhId }: { loTrinhId?: string }) {
           </Pressable>
         </Modal>
       ) : null}
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }

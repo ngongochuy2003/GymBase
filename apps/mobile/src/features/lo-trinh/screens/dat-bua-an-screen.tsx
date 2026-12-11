@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,11 +44,7 @@ export function DatBuaAnScreen({ buaId }: { buaId?: string }) {
   };
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ paddingTop: insets.top }}
-    >
+    <KeyboardAvoider className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <DauManCheckIn
         tieuDe="Chi tiết bữa ăn"
         phuDe={bua ? tenBua(bua) : 'Không tìm thấy bữa ăn'}
@@ -164,6 +161,6 @@ export function DatBuaAnScreen({ buaId }: { buaId?: string }) {
           <Text variant="muted">Không tìm thấy bữa ăn.</Text>
         </View>
       )}
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }

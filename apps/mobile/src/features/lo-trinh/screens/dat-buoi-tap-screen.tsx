@@ -1,4 +1,5 @@
-import { Image, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -245,11 +246,7 @@ export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string })
   };
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ paddingTop: insets.top }}
-    >
+    <KeyboardAvoider className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <DauManCheckIn
         tieuDe="Chi tiết buổi tập"
         phuDe={buoi ? `Tuần ${soTuan} • ${THU_DAY_DU[soThu - 1] ?? ''}` : 'Không tìm thấy buổi tập'}
@@ -368,6 +365,6 @@ export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string })
           <Text variant="muted">Không tìm thấy buổi tập.</Text>
         </View>
       )}
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }
