@@ -35,7 +35,8 @@ viết cùng lúc với code. Extension Todo Tree (cấu hình ở `.vscode/sett
 | `IOS` | Đăng nhập Google trên iOS (plugin `iosUrlScheme`, client ID iOS) và Sign in with Apple |
 | `LEGAL` | Điều khoản sử dụng và Chính sách bảo mật thật (hiện là URL giữ chỗ) |
 | `CHISO` | Mục tiêu tăng hoặc giảm mới chỉ có `can_nang`; thêm các chỉ số khác (tỷ lệ mỡ, vòng eo…) và cho chọn chỉ số khi tạo lộ trình |
-| `FILE` | Tin nhắn có file đính kèm: không trả file của tin đã thu hồi |
+| `FILE` | Tệp: ảnh xem trước cho video, bỏ EXIF ảnh HEIC, dọn ảnh của đối tượng đã xóa, URL ảnh nháp hết hạn |
 | `THONGBAO` | Thông báo: mã thử (endpoint `thu-nghiem`, nút nhắc thử, màn chẩn đoán) chờ gỡ sau khi thử trên máy thật; bấm push mở đúng màn hình. Xem [thong-bao.md](thong-bao.md) |
 | `CALL` | Cuộc gọi: cổng phòng gọi tạm khi chưa có LiveKit thật (`PhongGoiTam`), chưa tạo phòng tường minh, chưa thử webhook và API phòng với LiveKit thật, chưa thử chuông khi tắt app và iOS PushKit trên máy thật (#64, #81), gọi nhóm chưa có thông báo thường cho người tắt chuông hoặc đang bận và chưa tắt chuông ở máy khác của người từ chối (#79) |
 | `CHAT` | Nhóm chat: đồng bộ thành viên lộ trình chưa chung transaction với việc ghi thành viên lộ trình (`NhomChatDongBoService`) |
+| `DINHKEM` | Đính kèm trong tin nhắn: app chưa ghi âm và phát ghi âm (server đã nhận m4a) |
