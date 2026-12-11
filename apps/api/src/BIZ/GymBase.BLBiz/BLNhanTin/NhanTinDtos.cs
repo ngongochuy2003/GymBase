@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using GymBase.Entities.Biz.Enums;
 
 namespace GymBase.BLBiz.BLNhanTin;
@@ -13,7 +14,7 @@ public sealed record TinNhanDto(
     Guid id,
     Guid cuoc_tro_chuyen_id,
     Guid nguoi_gui_id,
-    LoaiTinNhan loai_tin_nhan,
+    [property: JsonConverter(typeof(JsonStringEnumConverter))] LoaiTinNhan loai_tin_nhan,
     string? noi_dung,
     DateTime ngay_gui,
     bool la_cua_toi,
@@ -31,12 +32,12 @@ public sealed record ThayDoiTinNhanDto(IReadOnlyList<TinNhanDto> tin_nhan, bool 
 /// </summary>
 public sealed record CuocTroChuyenDto(
     Guid id,
-    TrangThaiHoiThoai trang_thai_hoi_thoai,
+    [property: JsonConverter(typeof(JsonStringEnumConverter))] TrangThaiHoiThoai trang_thai_hoi_thoai,
     bool la_nguoi_khoi_tao,
     Guid? doi_phuong_id,
     string? doi_phuong_ten,
     string? doi_phuong_username,
-    LoaiNguoiDung? doi_phuong_vai_tro,
+    [property: JsonConverter(typeof(JsonStringEnumConverter))] LoaiNguoiDung? doi_phuong_vai_tro,
     Guid? doi_phuong_anh_id,
     string? tin_nhan_cuoi,
     DateTime ngay_cap_nhat,

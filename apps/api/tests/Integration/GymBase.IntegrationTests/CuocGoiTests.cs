@@ -40,6 +40,20 @@ public sealed class CuocGoiTests : IAsyncLifetime
         return (await gui.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("cuoc_tro_chuyen_id").GetGuid();
     }
 
+    /// <summary>App so các trường này với chữ (để bật nút gọi, nhận ra dòng cuộc gọi), trả số thì nút gọi bị mờ.</summary>
+    [Fact]
+    public async Task Hoi_thoai_va_tin_nhan_tra_ten_enum_dang_chuoi()
+    {
+        var id = await DungChatAsync();
+
+        var hoiThoai = await Client(_a).GetFromJsonAsync<JsonElement>($"/api/v1/mob/tin-nhan/hoi-thoai/{id}");
+        Assert.Equal("da_chap_nhan", hoiThoai.GetProperty("trang_thai_hoi_thoai").GetString());
+        Assert.Equal("hoc_vien", hoiThoai.GetProperty("doi_phuong_vai_tro").GetString());
+
+        var lichSu = await Client(_a).GetFromJsonAsync<JsonElement>($"/api/v1/mob/tin-nhan/hoi-thoai/{id}/tin-nhan");
+        Assert.Equal("van_ban", Assert.Single(lichSu.EnumerateArray()).GetProperty("loai_tin_nhan").GetString());
+    }
+
     [Fact]
     public async Task Goi_nghe_ket_thuc_de_lai_mot_dong_trong_khung_chat()
     {
