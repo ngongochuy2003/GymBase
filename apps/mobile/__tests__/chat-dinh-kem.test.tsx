@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import type { ReactNode } from 'react';
@@ -206,15 +206,20 @@ describe('video trong khung chat', () => {
 
   it('đang tải video lên thì hiện phần trăm', async () => {
     chonVideo(500);
+    let huy: (loi: Error) => void = () => {};
     taiLen.mockImplementation((_uri, _mucDich, options) => {
       options?.onProgress?.(42);
-      return new Promise(() => {});
+      return new Promise((_, tuChoi) => {
+        huy = tuChoi;
+      });
     });
     await moChat();
 
     await chonTu('Ảnh hoặc video từ thư viện');
 
     expect(await screen.findByText('Đang gửi... 42%')).toBeTruthy();
+    // Kết thúc lượt tải để hàng đợi của hội thoại không bị treo sang test sau.
+    await act(async () => huy(new Error('dừng')));
   });
 });
 
@@ -253,5 +258,30 @@ describe('cảm xúc trên tin nhắn', () => {
     await fireEvent.press(await screen.findByLabelText('Thu hồi tin nhắn'));
 
     expect(hoi).toHaveBeenCalledWith('Thu hồi tin nhắn', expect.any(String), expect.any(Array));
+  });
+});
+
+describe('lỗi gửi tệp và tin thoại', () => {
+  it('tải lên bị từ chối thì ghi rõ lý do dưới tin', async () => {
+    boChon.launchImageLibraryAsync.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: 'file:///anh.jpg', type: 'image' }],
+    } as never);
+    taiLen.mockRejectedValue(
+      Object.assign(new Error('Bạn đã đạt số lượng tệp tối đa được tải lên trong ngày.'), {
+        name: 'UploadError',
+      }),
+    );
+    await moChat();
+
+    await chonTu('Ảnh hoặc video từ thư viện');
+
+    expect(await screen.findByText(/tối đa được tải lên trong ngày/)).toBeTruthy();
+  });
+
+  it('tin ghi âm nhận được vẫn có bong bóng', async () => {
+    await moChat([tin({ loai_tep: 'ghi_am' })]);
+
+    expect(await screen.findByText('Tin nhắn thoại')).toBeTruthy();
   });
 });

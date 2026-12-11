@@ -28,13 +28,19 @@ function lamMoiHoiThoai(client: QueryClient, id: string) {
   void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoaiAll() });
 }
 
+const MUC_DICH_TEP = {
+  anh: 'tin_nhan_anh',
+  video: 'tin_nhan_video',
+  ghi_am: 'tin_nhan_ghi_am',
+} as const;
+
 // Hàng đợi gửi sống ngoài màn hình: rời màn chat giữa lúc đang gửi thì tin vẫn đi tiếp.
 let clientHienTai: QueryClient | undefined;
 const khoDangGui = taoKhoDangGui({
   gui: (input) => tinNhanApi.guiTinNhan(input),
   taiTep: async (tep, onProgress) =>
     (
-      await uploadMultipartFile(tep.uri, tep.loai === 'video' ? 'tin_nhan_video' : 'tin_nhan_anh', {
+      await uploadMultipartFile(tep.uri, MUC_DICH_TEP[tep.loai], {
         contentType: tep.mime,
         sizeBytes: tep.sizeBytes,
         onProgress,

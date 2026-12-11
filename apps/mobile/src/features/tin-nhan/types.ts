@@ -116,6 +116,8 @@ export type TinDangGui = {
   tep?: TepGui;
   /** Có sau khi tải xong, để gửi lại không tải lên lần nữa. */
   tep_tin_id?: string;
+  /** Lý do tải tệp lên thất bại, để hiện cho người gửi. */
+  ly_do?: string;
   /** Phần trăm đã tải lên của tệp. */
   phan_tram?: number;
 };

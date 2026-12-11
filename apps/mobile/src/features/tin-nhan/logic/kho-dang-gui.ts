@@ -85,7 +85,10 @@ export function taoKhoDangGui({ gui, taiTep, khiDaGui, khiLoi, now = () => new D
                   : { ...t, cuoc_tro_chuyen_id: daGui.cuoc_tro_chuyen_id, nguoi_nhan_id: undefined },
               ),
           );
-        } catch {
+        } catch (loi) {
+          // Lỗi tải tệp có câu đọc được (quá lớn, hết hạn mức, sai định dạng): gửi lại cũng không qua nên phải nói rõ.
+          if (loi instanceof Error && loi.name === 'UploadError')
+            sua(khoa, tin.ma_tin_nhan_client, { ly_do: loi.message });
           if (tin.cuoc_tro_chuyen_id) khiLoi?.(tin.cuoc_tro_chuyen_id);
           capNhat(
             khoa,

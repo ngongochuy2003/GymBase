@@ -150,7 +150,11 @@ function BongBongTinNhan({
         )}
         {loi ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Gửi lại" onPress={onGuiLai}>
-            <Text className="px-1 text-[11px] text-destructive">Gửi lỗi. Bấm để gửi lại</Text>
+            <Text className="px-1 text-[11px] text-destructive">
+              {dong.tin.ly_do
+                ? `${dong.tin.ly_do} Bấm để gửi lại`
+                : 'Gửi lỗi. Bấm để gửi lại'}
+            </Text>
           </Pressable>
         ) : (
           <Text className="px-1 text-[11px] text-muted-foreground">
