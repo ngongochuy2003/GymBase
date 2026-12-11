@@ -1,8 +1,10 @@
-import type { GuiTinNhanInput, TinDangGui, TinNhan } from '../types';
+import type { GuiTinNhanInput, TepGui, TinDangGui, TinNhan } from '../types';
 
 type Deps = {
   /** Gửi một tin lên server (REST). Cùng `ma_tin_nhan_client` gửi lại thì server trả tin cũ, không tạo thêm. */
   gui(input: GuiTinNhanInput): Promise<TinNhan>;
+  /** Tải tệp đính kèm lên kho, trả id để gắn vào tin. */
+  taiTep(tep: TepGui): Promise<string>;
   /** Server đã nhận tin: đưa vào danh sách tin của hội thoại. */
   khiDaGui(tin: TinNhan): void;
   /** Gửi lỗi trong hội thoại `cuocTroChuyenId` (nếu đã có): để đọc lại trạng thái, vd nhóm vừa chuyển chỉ đọc. */
@@ -15,6 +17,7 @@ export type DauVaoDangGui = {
   noi_dung: string;
   cuoc_tro_chuyen_id?: string;
   nguoi_nhan_id?: string;
+  tep?: TepGui;
 };
 
 /**
@@ -22,7 +25,7 @@ export type DauVaoDangGui = {
  * hội thoại đó (các tin sau đánh dấu lỗi luôn, giữ nguyên thứ tự); `guiLai` đẩy cả nhóm đi lại bằng chính mã client
  * cũ nên không gửi đúp. Trạng thái nằm trong bộ nhớ, mất khi app bị tắt hẳn.
  */
-export function taoKhoDangGui({ gui, khiDaGui, khiLoi, now = () => new Date() }: Deps) {
+export function taoKhoDangGui({ gui, taiTep, khiDaGui, khiLoi, now = () => new Date() }: Deps) {
   const theoKhoa = new Map<string, TinDangGui[]>();
   const dangChay = new Set<string>();
   const idTheoKhoa = new Map<string, string>();
@@ -44,11 +47,26 @@ export function taoKhoDangGui({ gui, khiDaGui, khiLoi, now = () => new Date() }:
         const tin = ds.find((t) => t.trang_thai === 'dang_gui');
         if (!tin) return;
         try {
+          let tepTinId = tin.tep_tin_id;
+          if (tin.tep && !tepTinId) {
+            tepTinId = await taiTep(tin.tep);
+            const daTai = tepTinId;
+            capNhat(
+              khoa,
+              (theoKhoa.get(khoa) ?? []).map((t) =>
+                t.ma_tin_nhan_client === tin.ma_tin_nhan_client ? { ...t, tep_tin_id: daTai } : t,
+              ),
+            );
+          }
+          // Người dùng bỏ tin (hoặc đăng xuất) trong lúc đang tải tệp lên thì không gửi nữa.
+          if (!(theoKhoa.get(khoa) ?? []).some((t) => t.ma_tin_nhan_client === tin.ma_tin_nhan_client))
+            continue;
           const daGui = await gui({
             cuoc_tro_chuyen_id: tin.cuoc_tro_chuyen_id,
             nguoi_nhan_id: tin.cuoc_tro_chuyen_id ? undefined : tin.nguoi_nhan_id,
             ma_tin_nhan_client: tin.ma_tin_nhan_client,
             noi_dung: tin.noi_dung,
+            tep_tin_id: tepTinId,
           });
           // Đưa tin thật vào danh sách trước rồi mới gỡ bong bóng "đang gửi", để không có nhịp tin biến mất.
           khiDaGui(daGui);

@@ -6,6 +6,7 @@ export {
   useThanhVienNhom,
   useTinNhanActions,
   useTinNhanTrongHoiThoai,
+  xoaTinDangGui,
 } from './hooks/use-tin-nhan';
 export { laNhomChat } from './logic/dong-bo-tin';
 export { TinNhanRealtimeSync } from './realtime-sync';

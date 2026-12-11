@@ -87,6 +87,7 @@ describe('kho đang gửi', () => {
   it('gửi lần lượt từng tin trong một hội thoại', async () => {
     const thuTu: string[] = [];
     const kho = taoKhoDangGui({
+      taiTep: jest.fn(),
       gui: async (i) => {
         thuTu.push(`bat-dau ${i.noi_dung}`);
         await doi();
@@ -106,6 +107,7 @@ describe('kho đang gửi', () => {
     const mas: string[] = [];
     let hong = true;
     const kho = taoKhoDangGui({
+      taiTep: jest.fn(),
       gui: async (i) => {
         mas.push(i.ma_tin_nhan_client);
         if (hong) throw new Error('mất mạng');
@@ -128,6 +130,7 @@ describe('kho đang gửi', () => {
   it('tin đầu của hội thoại mới tạo ra id cho các tin sau', async () => {
     const guiVao: (string | undefined)[] = [];
     const kho = taoKhoDangGui({
+      taiTep: jest.fn(),
       gui: async (i) => {
         guiVao.push(i.cuoc_tro_chuyen_id ?? `nguoi:${i.nguoi_nhan_id}`);
         return daGui(i.ma_tin_nhan_client, 'moi-tao');
@@ -183,6 +186,7 @@ describe('kho đang gửi: báo lỗi gửi', () => {
   it('gửi lỗi thì gọi khiLoi với hội thoại của tin (để app đọc lại trạng thái, vd nhóm chỉ đọc)', async () => {
     const khiLoi = jest.fn();
     const kho = taoKhoDangGui({
+      taiTep: jest.fn(),
       gui: async () => {
         throw new Error('422');
       },

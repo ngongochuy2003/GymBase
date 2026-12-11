@@ -2,6 +2,11 @@ export type TrangThaiHoiThoai = 'dang_cho' | 'da_chap_nhan' | 'tu_choi';
 
 export type LoaiTinNhan = 'van_ban' | 'tep_tin' | 'hon_hop' | 'cuoc_goi';
 
+export type LoaiTep = 'anh' | 'video' | 'ghi_am';
+
+/** Tệp trên máy chờ tải lên để đính kèm vào tin. */
+export type TepGui = { uri: string; loai: LoaiTep };
+
 export type NhomHoiThoai = 'chinh' | 'cho';
 
 export type LoaiCuocTroChuyen = 'truc_tiep' | 'nhom';
@@ -67,6 +72,9 @@ export type TinNhan = {
   da_xoa: boolean;
   /** Chỉ có ở dòng `cuoc_goi`: cuộc gọi tạo ra dòng này. */
   cuoc_goi_id?: string | null;
+  /** Tệp đính kèm; null khi tin chỉ có chữ hoặc đã thu hồi. */
+  tep_tin_id?: string | null;
+  loai_tep?: LoaiTep | null;
 };
 
 export type KetQuaTaiBu = { tin_nhan: TinNhan[]; con_nua: boolean };
@@ -93,6 +101,9 @@ export type TinDangGui = {
   trang_thai: 'dang_gui' | 'loi';
   cuoc_tro_chuyen_id?: string;
   nguoi_nhan_id?: string;
+  tep?: TepGui;
+  /** Có sau khi tải xong, để gửi lại không tải lên lần nữa. */
+  tep_tin_id?: string;
 };
 
 export type GuiTinNhanInput = {
@@ -100,4 +111,5 @@ export type GuiTinNhanInput = {
   nguoi_nhan_id?: string;
   ma_tin_nhan_client: string;
   noi_dung: string;
+  tep_tin_id?: string;
 };

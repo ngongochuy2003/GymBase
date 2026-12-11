@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
+import { uploadMultipartFile } from '@/shared/file/file-uploader';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { tinNhanApi } from '../api/tin-nhan-api';
 import { gopTin } from '../logic/dong-bo-tin';
@@ -13,7 +14,7 @@ import {
   tinNhanKeys,
 } from '../logic/dong-bo-cache';
 import { taoKhoDangGui } from '../logic/kho-dang-gui';
-import type { NhomHoiThoai, TinDangGui, TinNhan } from '../types';
+import type { NhomHoiThoai, TepGui, TinDangGui, TinNhan } from '../types';
 
 export { tinNhanKeys };
 
@@ -30,6 +31,7 @@ function lamMoiHoiThoai(client: QueryClient, id: string) {
 let clientHienTai: QueryClient | undefined;
 const khoDangGui = taoKhoDangGui({
   gui: (input) => tinNhanApi.guiTinNhan(input),
+  taiTep: async (tep) => (await uploadMultipartFile(tep.uri, 'tin_nhan_anh', {})).file_id,
   khiDaGui: (tin) => {
     if (clientHienTai) apTinDaGui(clientHienTai, tin);
   },
@@ -153,6 +155,15 @@ export function useGuiTinNhan(khoa: string) {
       khoDangGui.dua(khoa, {
         ma_tin_nhan_client: taoMaTinNhanClient(),
         noi_dung: noiDung,
+        ...dich,
+      });
+    },
+    guiTep(dich: { cuoc_tro_chuyen_id?: string; nguoi_nhan_id?: string }, tep: TepGui) {
+      clientHienTai = client;
+      khoDangGui.dua(khoa, {
+        ma_tin_nhan_client: taoMaTinNhanClient(),
+        noi_dung: '',
+        tep,
         ...dich,
       });
     },
