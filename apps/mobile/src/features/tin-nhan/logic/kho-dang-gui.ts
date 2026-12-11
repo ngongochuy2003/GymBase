@@ -4,7 +4,7 @@ type Deps = {
   /** Gửi một tin lên server (REST). Cùng `ma_tin_nhan_client` gửi lại thì server trả tin cũ, không tạo thêm. */
   gui(input: GuiTinNhanInput): Promise<TinNhan>;
   /** Tải tệp đính kèm lên kho, trả id để gắn vào tin. */
-  taiTep(tep: TepGui): Promise<string>;
+  taiTep(tep: TepGui, baoTienDo: (phanTram: number) => void): Promise<string>;
   /** Server đã nhận tin: đưa vào danh sách tin của hội thoại. */
   khiDaGui(tin: TinNhan): void;
   /** Gửi lỗi trong hội thoại `cuocTroChuyenId` (nếu đã có): để đọc lại trạng thái, vd nhóm vừa chuyển chỉ đọc. */
@@ -38,6 +38,13 @@ export function taoKhoDangGui({ gui, taiTep, khiDaGui, khiLoi, now = () => new D
     phat();
   };
 
+  /** Sửa tin đang gửi có mã `ma`; tin đã bị bỏ thì không làm gì. */
+  const sua = (khoa: string, ma: string, thayDoi: Partial<TinDangGui>) => {
+    const ds = theoKhoa.get(khoa);
+    if (!ds?.some((t) => t.ma_tin_nhan_client === ma)) return;
+    capNhat(khoa, ds.map((t) => (t.ma_tin_nhan_client === ma ? { ...t, ...thayDoi } : t)));
+  };
+
   async function chay(khoa: string) {
     if (dangChay.has(khoa)) return;
     dangChay.add(khoa);
@@ -49,14 +56,10 @@ export function taoKhoDangGui({ gui, taiTep, khiDaGui, khiLoi, now = () => new D
         try {
           let tepTinId = tin.tep_tin_id;
           if (tin.tep && !tepTinId) {
-            tepTinId = await taiTep(tin.tep);
-            const daTai = tepTinId;
-            capNhat(
-              khoa,
-              (theoKhoa.get(khoa) ?? []).map((t) =>
-                t.ma_tin_nhan_client === tin.ma_tin_nhan_client ? { ...t, tep_tin_id: daTai } : t,
-              ),
+            tepTinId = await taiTep(tin.tep, (phan_tram) =>
+              sua(khoa, tin.ma_tin_nhan_client, { phan_tram }),
             );
+            sua(khoa, tin.ma_tin_nhan_client, { tep_tin_id: tepTinId });
           }
           // Người dùng bỏ tin (hoặc đăng xuất) trong lúc đang tải tệp lên thì không gửi nữa.
           if (!(theoKhoa.get(khoa) ?? []).some((t) => t.ma_tin_nhan_client === tin.ma_tin_nhan_client))

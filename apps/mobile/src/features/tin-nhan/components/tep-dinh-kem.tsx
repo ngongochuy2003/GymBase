@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, View } from 'react-native';
 import { useFileUrl } from '@/shared/components/user-avatar';
+import { PostVideoPlayer } from '@/shared/ui-kit/post-video-player';
 import { RemoteImage } from '@/shared/ui-kit/remote-image';
 import type { LoaiTep } from '../types';
 
@@ -24,6 +25,20 @@ export function TepDinhKem({
   const urlKy = useFileUrl(fileId);
   const nguon = uri ?? urlKy;
   const [phongTo, setPhongTo] = useState(false);
+  if (loai === 'video') {
+    if (!nguon) return <View className="h-56 w-56 rounded-2xl bg-secondary" />;
+    return (
+      <View className="w-56">
+        <PostVideoPlayer
+          uri={nguon}
+          aspectRatio={1}
+          loop={false}
+          onLongPress={onGiu}
+          accessibilityLabel="Video trong tin nhắn"
+        />
+      </View>
+    );
+  }
   if (loai !== 'anh') return null;
   return (
     <>

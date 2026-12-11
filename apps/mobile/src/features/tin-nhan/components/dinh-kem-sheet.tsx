@@ -3,13 +3,15 @@ import { useColorScheme } from 'nativewind';
 import { Modal, Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { palette } from '@/shared/theme/palette';
+import type { NguonTep } from '../logic/chon-tep';
 
-export type NguonDinhKem = 'thu_vien' | 'may_anh' | 'ghi_am';
+export type NguonDinhKem = NguonTep | 'ghi_am';
 
 // TODO(DINHKEM): ghi âm mới chỉ báo "sắp có".
 const LUA_CHON = [
   { icon: 'image-outline', nhan: 'Ảnh hoặc video từ thư viện', nguon: 'thu_vien' },
-  { icon: 'camera-outline', nhan: 'Chụp ảnh hoặc quay video', nguon: 'may_anh' },
+  { icon: 'camera-outline', nhan: 'Chụp ảnh', nguon: 'chup_anh' },
+  { icon: 'videocam-outline', nhan: 'Quay video', nguon: 'quay_video' },
   { icon: 'mic-outline', nhan: 'Ghi âm', nguon: 'ghi_am' },
 ] as const;
 

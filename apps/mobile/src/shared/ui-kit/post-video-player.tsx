@@ -18,6 +18,8 @@ export interface PostVideoPlayerProps {
   autoPlay?: boolean;
   loop?: boolean;
   onPress?(): void;
+  /** Giữ lâu trên khung video (ví dụ thu hồi tin nhắn). */
+  onLongPress?(): void;
   accessibilityLabel?: string;
 }
 
@@ -28,6 +30,7 @@ export function PostVideoPlayer({
   autoPlay = false,
   loop = true,
   onPress,
+  onLongPress,
   accessibilityLabel = 'Video bài viết',
 }: PostVideoPlayerProps) {
   const [isPlaying, setIsPlaying] = useState(autoPlay);
@@ -126,6 +129,7 @@ export function PostVideoPlayer({
       {/* Vùng bấm tương tác */}
       <Pressable
         testID="post-video-tap-area"
+        onLongPress={onLongPress}
         onPress={() => {
           if (onPress) {
             onPress();

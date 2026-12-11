@@ -5,7 +5,7 @@ export type LoaiTinNhan = 'van_ban' | 'tep_tin' | 'hon_hop' | 'cuoc_goi';
 export type LoaiTep = 'anh' | 'video' | 'ghi_am';
 
 /** Tệp trên máy chờ tải lên để đính kèm vào tin. */
-export type TepGui = { uri: string; loai: LoaiTep };
+export type TepGui = { uri: string; loai: LoaiTep; mime?: string; sizeBytes?: number };
 
 export type NhomHoiThoai = 'chinh' | 'cho';
 
@@ -104,6 +104,8 @@ export type TinDangGui = {
   tep?: TepGui;
   /** Có sau khi tải xong, để gửi lại không tải lên lần nữa. */
   tep_tin_id?: string;
+  /** Phần trăm đã tải lên của tệp. */
+  phan_tram?: number;
 };
 
 export type GuiTinNhanInput = {

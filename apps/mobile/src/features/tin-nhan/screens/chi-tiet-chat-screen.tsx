@@ -125,7 +125,11 @@ function BongBongTinNhan({
             <Text className="px-1 text-[11px] text-destructive">Gửi lỗi. Bấm để gửi lại</Text>
           </Pressable>
         ) : (
-          <Text className="px-1 text-[11px] text-muted-foreground">Đang gửi...</Text>
+          <Text className="px-1 text-[11px] text-muted-foreground">
+            {dong.tin.phan_tram && !dong.tin.tep_tin_id
+              ? `Đang gửi... ${dong.tin.phan_tram}%`
+              : 'Đang gửi...'}
+          </Text>
         )}
         {loi && dong.tin.tep ? (
           // Tệp có thể lỗi mãi (quá hạn mức, sai định dạng): cho bỏ để không chặn các tin sau.
@@ -154,26 +158,26 @@ function BongBongTinNhan({
           />
         ) : null}
         {item.noi_dung || item.da_xoa ? (
-        <Pressable
-          disabled={item.da_xoa || chiDoc}
-          onLongPress={() => onThuHoi(item)}
-          accessibilityHint={item.da_xoa ? undefined : 'Giữ để thu hồi tin nhắn'}
-          className={
-            item.da_xoa
-              ? 'rounded-2xl border border-border bg-card px-3.5 py-2.5'
-              : 'rounded-2xl bg-primary px-3.5 py-2.5'
-          }
-        >
-          <Text
+          <Pressable
+            disabled={item.da_xoa || chiDoc}
+            onLongPress={() => onThuHoi(item)}
+            accessibilityHint={item.da_xoa ? undefined : 'Giữ để thu hồi tin nhắn'}
             className={
               item.da_xoa
-                ? 'text-sm italic leading-5 text-muted-foreground'
-                : 'text-sm leading-5 text-primary-foreground'
+                ? 'rounded-2xl border border-border bg-card px-3.5 py-2.5'
+                : 'rounded-2xl bg-primary px-3.5 py-2.5'
             }
           >
-            {item.da_xoa ? TIN_THU_HOI : item.noi_dung}
-          </Text>
-        </Pressable>
+            <Text
+              className={
+                item.da_xoa
+                  ? 'text-sm italic leading-5 text-muted-foreground'
+                  : 'text-sm leading-5 text-primary-foreground'
+              }
+            >
+              {item.da_xoa ? TIN_THU_HOI : item.noi_dung}
+            </Text>
+          </Pressable>
         ) : null}
         {trangThaiCuoi && onMoDaXem ? (
           <Pressable
@@ -209,17 +213,17 @@ function BongBongTinNhan({
           <TepDinhKem loai={item.loai_tep} fileId={item.tep_tin_id} />
         ) : null}
         {item.noi_dung || item.da_xoa ? (
-        <View className="rounded-2xl border border-border bg-card px-3.5 py-2.5">
-          <Text
-            className={
-              item.da_xoa
-                ? 'text-sm italic leading-5 text-muted-foreground'
-                : 'text-sm leading-5 text-card-foreground'
-            }
-          >
-            {item.da_xoa ? TIN_THU_HOI : item.noi_dung}
-          </Text>
-        </View>
+          <View className="rounded-2xl border border-border bg-card px-3.5 py-2.5">
+            <Text
+              className={
+                item.da_xoa
+                  ? 'text-sm italic leading-5 text-muted-foreground'
+                  : 'text-sm leading-5 text-card-foreground'
+              }
+            >
+              {item.da_xoa ? TIN_THU_HOI : item.noi_dung}
+            </Text>
+          </View>
         ) : null}
       </View>
     </View>

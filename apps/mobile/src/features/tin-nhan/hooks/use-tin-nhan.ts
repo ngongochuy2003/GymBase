@@ -31,7 +31,14 @@ function lamMoiHoiThoai(client: QueryClient, id: string) {
 let clientHienTai: QueryClient | undefined;
 const khoDangGui = taoKhoDangGui({
   gui: (input) => tinNhanApi.guiTinNhan(input),
-  taiTep: async (tep) => (await uploadMultipartFile(tep.uri, 'tin_nhan_anh', {})).file_id,
+  taiTep: async (tep, onProgress) =>
+    (
+      await uploadMultipartFile(tep.uri, tep.loai === 'video' ? 'tin_nhan_video' : 'tin_nhan_anh', {
+        contentType: tep.mime,
+        sizeBytes: tep.sizeBytes,
+        onProgress,
+      })
+    ).file_id,
   khiDaGui: (tin) => {
     if (clientHienTai) apTinDaGui(clientHienTai, tin);
   },

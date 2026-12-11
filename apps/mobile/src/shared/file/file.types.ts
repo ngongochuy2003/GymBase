@@ -1,5 +1,5 @@
 export type FilePurpose =
-  'avatar' | 'gym_photo' | 'progress' | 'post' | 'check_in' | 'chung_chi_pt' | 'lo_trinh' | 'tin_nhan_anh';
+  'avatar' | 'gym_photo' | 'progress' | 'post' | 'check_in' | 'chung_chi_pt' | 'lo_trinh' | 'tin_nhan_anh' | 'tin_nhan_video';
 
 export type MediaPurpose = FilePurpose;
 
