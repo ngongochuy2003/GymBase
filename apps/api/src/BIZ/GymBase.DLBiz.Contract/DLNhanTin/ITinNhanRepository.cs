@@ -5,6 +5,9 @@ namespace GymBase.DLBiz.Contract.DLNhanTin;
 
 public interface ITinNhanRepository : IBaseRepository<tin_nhan>
 {
+    /// <summary>Các tin theo Id (kể cả đã thu hồi); Id không có thì vắng mặt.</summary>
+    Task<IReadOnlyList<tin_nhan>> DLFindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
     Task<tin_nhan?> DLFindByClientKeyAsync(
         Guid nguoiGuiId,
         Guid maTinNhanClient,

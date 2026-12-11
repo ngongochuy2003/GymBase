@@ -7,6 +7,10 @@ namespace GymBase.DLBiz.MySql.DLNhanTin;
 
 public sealed class TinNhanRepository(AppDbContext db) : BaseRepository<tin_nhan>(db), ITinNhanRepository
 {
+    public async Task<IReadOnlyList<tin_nhan>> DLFindByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        await Set.AsNoTracking().Where(t => ids.Contains(t.Id)).ToListAsync(cancellationToken);
+
     public Task<tin_nhan?> DLFindByClientKeyAsync(
         Guid nguoiGuiId,
         Guid maTinNhanClient,

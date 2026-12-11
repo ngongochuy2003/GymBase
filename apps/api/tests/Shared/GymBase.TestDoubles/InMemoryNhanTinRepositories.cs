@@ -219,6 +219,9 @@ public sealed class InMemoryTinNhanRepository(
     InMemoryThanhVienHoiThoaiStore thanhVienStore)
     : InMemoryBaseRepository<tin_nhan>(store), ITinNhanRepository
 {
+    public Task<IReadOnlyList<tin_nhan>> DLFindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<tin_nhan>>(Store.All().Where(t => ids.Contains(t.Id)).ToList());
+
     public Task<tin_nhan?> DLFindByClientKeyAsync(
         Guid nguoiGuiId,
         Guid maTinNhanClient,

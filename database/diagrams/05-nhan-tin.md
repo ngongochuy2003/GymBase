@@ -49,6 +49,8 @@ erDiagram
         bigint thu_tu
         bigint thu_tu_thay_doi
         guid cuoc_goi_id FK UK "NULL; loại cuoc_goi: dòng ghi lại cuộc gọi"
+        guid tep_tin_id "NULL; tệp đính kèm (tep_tin.doi_tuong_id trỏ ngược về tin)"
+        string loai_tep "NULL; anh, video, ghi_am"
         datetime ngay_gui
         datetime ngay_xoa "NULL, lúc ẩn hoặc xóa theo nghiệp vụ; service lọc"
     }

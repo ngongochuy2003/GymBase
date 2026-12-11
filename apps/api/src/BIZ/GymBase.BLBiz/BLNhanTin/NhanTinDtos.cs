@@ -21,7 +21,9 @@ public sealed record TinNhanDto(
     long thu_tu,
     long thu_tu_thay_doi,
     bool da_xoa,
-    Guid? cuoc_goi_id = null);
+    Guid? cuoc_goi_id = null,
+    Guid? tep_tin_id = null,
+    [property: JsonConverter(typeof(JsonStringEnumConverter))] LoaiTepTinNhan? loai_tep = null);
 
 /// <summary>Kết quả tải bù: các tin đổi sau mốc, tăng dần theo <c>thu_tu_thay_doi</c>; <c>con_nua</c> là còn trang sau.</summary>
 public sealed record ThayDoiTinNhanDto(IReadOnlyList<TinNhanDto> tin_nhan, bool con_nua);

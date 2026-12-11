@@ -431,15 +431,8 @@ public sealed class NhanTinService(
                     }
 
                     var tinId = Guid.CreateVersion7();
-                    if (dto.tep_tin_id is { } tepId)
-                    {
-                        // Gắn trước khi lưu tin: file không phải của người gửi, chưa upload xong hoặc đã gắn nơi khác thì lỗi
-                        // và giao dịch hoàn tác, không để lại tin dở.
-                        await fileLienKet.BLGanAsync(
-                            userId, [tepId], nameof(LoaiDoiTuongTepTin.tin_nhan), tinId, [MucDichAnh], ct);
-                    }
-
-                    var tin = DungTinMoi(tinId, hoiThoai.Id, userId, dto, thuTu, now);
+                    var loaiTep = await GanTepAsync(userId, dto.tep_tin_id, tinId, ct);
+                    var tin = DungTinMoi(tinId, hoiThoai.Id, userId, dto, loaiTep, thuTu, now);
                     await tinNhanRepository.DLInsertAsync(tin, ct);
 
                     // Outbox: dòng push ghi cùng transaction với tin, nên không có tin mà mất push hay ngược lại.
@@ -479,11 +472,27 @@ public sealed class NhanTinService(
         return ToTinNhanDto(tinMoi, userId);
     }
 
+    /// <summary>
+    /// Gắn tệp đính kèm vào tin trước khi lưu: tệp không phải của người gửi, chưa tải xong, sai mục đích hoặc đã gắn nơi khác thì
+    /// lỗi và giao dịch hoàn tác, không để lại tin dở.
+    /// </summary>
+    private async Task<LoaiTepTinNhan?> GanTepAsync(Guid userId, Guid? tepId, Guid tinId, CancellationToken ct)
+    {
+        if (tepId is not { } id)
+        {
+            return null;
+        }
+
+        await fileLienKet.BLGanAsync(userId, [id], nameof(LoaiDoiTuongTepTin.tin_nhan), tinId, [MucDichAnh], ct);
+        return LoaiTepTinNhan.anh;
+    }
+
     private static tin_nhan DungTinMoi(
         Guid tinId,
         Guid cuocTroChuyenId,
         Guid nguoiGuiId,
         GuiTinNhanDto dto,
+        LoaiTepTinNhan? loaiTep,
         long thuTu,
         DateTime now) =>
         new()
@@ -496,6 +505,8 @@ public sealed class NhanTinService(
                 ? (string.IsNullOrWhiteSpace(dto.noi_dung) ? LoaiTinNhan.tep_tin : LoaiTinNhan.hon_hop)
                 : LoaiTinNhan.van_ban,
             noi_dung = dto.noi_dung?.Trim(),
+            tep_tin_id = dto.tep_tin_id,
+            loai_tep = loaiTep,
             thu_tu = thuTu,
             thu_tu_thay_doi = thuTu,
             ngay_gui = now,
@@ -542,13 +553,8 @@ public sealed class NhanTinService(
                     await cuocTroChuyenRepository.DLCapNhatNgayDocDenAsync(hoiThoai.Id, userId, now, ct);
 
                     var tinId = Guid.CreateVersion7();
-                    if (dto.tep_tin_id is { } tepId)
-                    {
-                        await fileLienKet.BLGanAsync(
-                            userId, [tepId], nameof(LoaiDoiTuongTepTin.tin_nhan), tinId, [MucDichAnh], ct);
-                    }
-
-                    var tin = DungTinMoi(tinId, hoiThoai.Id, userId, dto, thuTu, now);
+                    var loaiTep = await GanTepAsync(userId, dto.tep_tin_id, tinId, ct);
+                    var tin = DungTinMoi(tinId, hoiThoai.Id, userId, dto, loaiTep, thuTu, now);
                     await tinNhanRepository.DLInsertAsync(tin, ct);
 
                     var nguoiNhan = thanhViens.Where(tv => tv.tai_khoan_id != userId).ToList();
@@ -922,7 +928,16 @@ public sealed class NhanTinService(
 
     /// <summary>Tin cuối tính cả tin đã thu hồi; tin thu hồi không lộ nội dung gốc.</summary>
     private static string? NoiDungTinCuoi(tin_nhan? tin) =>
-        tin is null ? null : tin.ngay_xoa is null ? tin.noi_dung : NoiDungDaThuHoi;
+        tin is null ? null
+        : tin.ngay_xoa is not null ? NoiDungDaThuHoi
+        : !string.IsNullOrWhiteSpace(tin.noi_dung) ? tin.noi_dung
+        : tin.loai_tep switch
+        {
+            LoaiTepTinNhan.anh => "Ảnh",
+            LoaiTepTinNhan.video => "Video",
+            LoaiTepTinNhan.ghi_am => "Tin nhắn thoại",
+            _ => tin.noi_dung,
+        };
 
     /// <summary>Dữ liệu đã nằm trong DB nên lỗi phát chỉ ghi log (người nhận tải bù).</summary>
     private async Task PhatSuKienAsync(Guid taiKhoanId, string suKien, object duLieu, CancellationToken cancellationToken)
@@ -1076,7 +1091,6 @@ public sealed class NhanTinService(
             soThanhVien,
             loTrinh is not { trang_thai: TrangThaiLoTrinh.dang_hoat_dong });
 
-    // TODO(FILE): khi TinNhanDto có trường file đính kèm, không trả file của tin đã thu hồi (ngay_xoa != null).
     internal static TinNhanDto ToTinNhanDto(tin_nhan tin, Guid userId) =>
         new(
             tin.Id,
@@ -1089,5 +1103,7 @@ public sealed class NhanTinService(
             tin.thu_tu,
             tin.thu_tu_thay_doi,
             tin.ngay_xoa is not null,
-            tin.cuoc_goi_id);
+            tin.cuoc_goi_id,
+            tin.ngay_xoa is null ? tin.tep_tin_id : null,
+            tin.ngay_xoa is null ? tin.loai_tep : null);
 }

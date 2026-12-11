@@ -17,7 +17,7 @@ namespace GymBase.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
@@ -1864,6 +1864,10 @@ namespace GymBase.Persistence.Migrations
                         .HasMaxLength(36)
                         .HasColumnType("varchar(36)");
 
+                    b.Property<string>("loai_tep")
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
                     b.Property<string>("loai_tin_nhan")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1887,6 +1891,10 @@ namespace GymBase.Persistence.Migrations
 
                     b.Property<string>("noi_dung")
                         .HasColumnType("text");
+
+                    b.Property<string>("tep_tin_id")
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
 
                     b.Property<long>("thu_tu")
                         .HasColumnType("bigint");

@@ -15,6 +15,7 @@ public sealed class TinNhanConfiguration : IEntityTypeConfiguration<tin_nhan>
         builder.ToTable(nameof(tin_nhan), table => table.HasEnumCheck(e => e.loai_tin_nhan));
 
         builder.Property(e => e.loai_tin_nhan).AsEnumString(16);
+        builder.Property(e => e.loai_tep).AsEnumString(16);
         builder.Property(e => e.noi_dung).AsText();
 
         builder.HasIndex(e => new { e.cuoc_tro_chuyen_id, e.ngay_gui }).IsDescending(false, true);

@@ -30,6 +30,7 @@ public static class BizBusinessExtensions
     {
         services.AddScoped<BaiVietService>();
         services.AddScoped<IFileTruyCapPolicy, BaiVietFileTruyCapPolicy>();
+        services.AddScoped<IFileTruyCapPolicy, TinNhanFileTruyCapPolicy>();
         services.AddScoped<QuyenHanService>();
         services.AddScoped<IQuyenHanProvider>(provider => provider.GetRequiredService<QuyenHanService>());
         services.AddScoped<TruyCapService>();

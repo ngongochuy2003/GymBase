@@ -33,6 +33,7 @@ public static class FilePolicy
         ["check_in"] = new("check_in", AnhVaVideo, CheDoTruyCap.rieng_tu),
         // Ảnh món ăn và ảnh bài tập trong kế hoạch của lộ trình.
         ["lo_trinh"] = new("lo_trinh", ChiAnh, CheDoTruyCap.rieng_tu),
+        ["tin_nhan_anh"] = new("tin_nhan_anh", ChiAnh, CheDoTruyCap.rieng_tu),
         [IChungChiPtLienKet.MucDich] = new(IChungChiPtLienKet.MucDich, ChiTaiLieu, CheDoTruyCap.rieng_tu),
     };
 
