@@ -22,9 +22,10 @@ export const DUNG_LUONG_TOI_DA_BYTE = {
   image: 10 * 1024 * 1024,
   document: 10 * 1024 * 1024,
   video: 100 * 1024 * 1024,
+  audio: 10 * 1024 * 1024,
 } as const;
 
-const TEN_LOAI_TEP = { image: 'Ảnh', document: 'Tệp', video: 'Video' } as const;
+const TEN_LOAI_TEP = { image: 'Ảnh', document: 'Tệp', video: 'Video', audio: 'Tin thoại' } as const;
 
 /** Cạnh dài tối đa của ảnh sau khi nén (px). Dùng chủ yếu trên điện thoại nên 1600 đã đủ nét; chỉ thu nhỏ, không phóng to. */
 export const CANH_DAI_ANH_TOI_DA_PX = 1600;
@@ -129,6 +130,7 @@ const MIME_BY_EXT: Record<string, string> = {
   '.heif': 'image/heif',
   '.mp4': 'video/mp4',
   '.mov': 'video/quicktime',
+  '.m4a': 'audio/mp4',
   '.pdf': 'application/pdf',
 };
 
@@ -243,13 +245,16 @@ async function prepareFile(
 ): Promise<PreparedFile> {
   // Chứng chỉ PT là tài liệu PDF: gửi nguyên bản, không nén ảnh và không coi là video.
   const isDocument = purpose === 'chung_chi_pt';
+  const isAudio = purpose === 'tin_nhan_ghi_am';
   let isVideo =
-    !isDocument && (isVideoUrl(localUri) || Boolean(options?.contentType?.startsWith('video/')));
+    !isDocument && !isAudio && (isVideoUrl(localUri) || Boolean(options?.contentType?.startsWith('video/')));
   let type =
     options?.contentType ||
     (isDocument
       ? 'application/pdf'
-      : isVideo
+      : isAudio
+        ? 'audio/mp4'
+        : isVideo
         ? inferMimeFromUriOrName(localUri, 'video/mp4')
         : inferMimeFromUriOrName(localUri, 'image/jpeg'));
   let blob: Blob | undefined;
@@ -277,11 +282,13 @@ async function prepareFile(
     (!isInlineUri ? localUri.split('/').pop() : undefined) ||
     (isDocument
       ? `tai-lieu_${Date.now()}.pdf`
-      : isVideo
+      : isAudio
+        ? `ghi-am_${Date.now()}.m4a`
+        : isVideo
         ? `video_${Date.now()}.mp4`
         : `upload_${Date.now()}.jpg`);
 
-  if (isDocument) {
+  if (isDocument || isAudio) {
     // Giữ nguyên tệp gốc.
   } else if (!isVideo) {
     const origType = type;
@@ -345,7 +352,7 @@ async function prepareFile(
   }
 
   // Chỉ kiểm khi biết dung lượng; chưa biết (0) thì để storage chặn bằng policy.
-  const loai = isDocument ? 'document' : isVideo ? 'video' : 'image';
+  const loai = isDocument ? 'document' : isAudio ? 'audio' : isVideo ? 'video' : 'image';
   const toiDa = DUNG_LUONG_TOI_DA_BYTE[loai];
   if (sizeBytes > toiDa) {
     throw new UploadError(cauQuaLon(loai, toiDa), 413, 'FILE_TOO_LARGE');

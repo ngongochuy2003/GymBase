@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Modal, Pressable, View } from 'react-native';
-import { Text } from '@/components/ui/font-text';
 import { useFileUrl } from '@/shared/components/user-avatar';
 import { PostVideoPlayer } from '@/shared/ui-kit/post-video-player';
 import { RemoteImage } from '@/shared/ui-kit/remote-image';
 import type { LoaiTep } from '../types';
+import { TinThoai } from './tin-thoai';
 
 const DAY_KHUNG = { width: '100%', height: '100%' } as const;
 
@@ -40,17 +40,7 @@ export function TepDinhKem({
       </View>
     );
   }
-  if (loai === 'ghi_am') {
-    // TODO(DINHKEM): chưa phát được ghi âm (cần thư viện âm thanh); hiện bong bóng để còn thả cảm xúc hoặc thu hồi.
-    return (
-      <Pressable
-        onLongPress={onGiu}
-        className="flex-row items-center gap-2 rounded-2xl border border-border bg-card px-3.5 py-2.5"
-      >
-        <Text className="text-sm text-card-foreground">Tin nhắn thoại</Text>
-      </Pressable>
-    );
-  }
+  if (loai === 'ghi_am') return <TinThoai uri={nguon} onGiu={onGiu} />;
   return (
     <>
       <Pressable

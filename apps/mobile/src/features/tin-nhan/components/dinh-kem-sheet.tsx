@@ -7,7 +7,6 @@ import type { NguonTep } from '../logic/chon-tep';
 
 export type NguonDinhKem = NguonTep | 'ghi_am';
 
-// TODO(DINHKEM): ghi âm mới chỉ báo "sắp có".
 const LUA_CHON = [
   { icon: 'image-outline', nhan: 'Ảnh hoặc video từ thư viện', nguon: 'thu_vien' },
   { icon: 'camera-outline', nhan: 'Chụp ảnh', nguon: 'chup_anh' },

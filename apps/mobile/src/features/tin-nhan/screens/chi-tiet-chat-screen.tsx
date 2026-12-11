@@ -22,6 +22,7 @@ import { useTheme } from '@/shared/theme/theme';
 import { DinhKemSheet, type NguonDinhKem } from '../components/dinh-kem-sheet';
 import { NhomChatSheet } from '../components/nhom-chat-sheet';
 import { TepDinhKem } from '../components/tep-dinh-kem';
+import { ThanhGhiAm } from '../components/thanh-ghi-am';
 import { ThaoTacTinSheet } from '../components/thao-tac-tin-sheet';
 import { chonTep } from '../logic/chon-tep';
 import {
@@ -277,6 +278,7 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
   const { colors } = useTheme();
   const [noiDung, setNoiDung] = useState('');
   const [moDinhKem, setMoDinhKem] = useState(false);
+  const [dangGhiAm, setDangGhiAm] = useState(false);
   const [sheet, setSheet] = useState<
     { loai: 'thanh_vien' } | { loai: 'da_xem'; tin: TinNhan } | null
   >(null);
@@ -295,6 +297,7 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
   const chiDoc = laNhom && (hoiThoai?.chi_doc ?? false);
   const thanhViens = useThanhVienNhom(activeId, laNhom);
   const datChuong = useDatChuong();
+  const trangThaiGoi = useCuocGoi();
 
   const danhSachTin = useMemo(() => tinNhans ?? [], [tinNhans]);
   useTuDongDaDoc(activeId, thuTuCuoi(danhSachTin.filter((t) => !t.la_cua_toi && !t.da_xoa)));
@@ -337,7 +340,11 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
 
   const handleDinhKem = async (nguon: NguonDinhKem) => {
     if (nguon === 'ghi_am') {
-      Alert.alert('Ghi âm', 'Tính năng này sẽ sớm được cập nhật.');
+      if (trangThaiGoi.pha !== 'khong') {
+        Alert.alert('Đang trong cuộc gọi', 'Hãy kết thúc cuộc gọi trước khi ghi âm.');
+        return;
+      }
+      setDangGhiAm(true);
       return;
     }
     const { tep, loi } = await chonTep(nguon);
@@ -376,7 +383,6 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
   };
 
   // Nhóm đang có cuộc gọi: người lỡ chuông, tắt chuông hoặc đã rời bấm Tham gia.
-  const trangThaiGoi = useCuocGoi();
   const cuocNhom = useCuocGoiDangDienRa(activeId, laNhom && !chiDoc).data;
   const thamGia = laNhom ? layThongTinThamGia(cuocNhom, trangThaiGoi) : null;
   const bamThamGia = () => {
@@ -644,6 +650,11 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
               Lộ trình đã kết thúc, nhóm chỉ còn để đọc lại.
             </Text>
           </View>
+        ) : dangGhiAm && trangThaiGoi.pha === 'khong' ? (
+          <ThanhGhiAm
+            onGui={(tep) => guiTin.guiTep(dich(), tep)}
+            onDong={() => setDangGhiAm(false)}
+          />
         ) : (
           /* Thanh nhập tin nhắn giống Figma */
           <View className="flex-row items-end gap-1.5 border-t border-border bg-card px-2.5 py-2.5">

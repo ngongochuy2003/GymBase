@@ -75,6 +75,16 @@ describe('uploadMultipartFile (xin form, gửi lên storage, xác nhận)', () =
     jest.restoreAllMocks();
   });
 
+  it('ghi âm m4a gửi nguyên bản, không nén như ảnh', async () => {
+    await uploadMultipartFile('file:///cache/ghi.m4a', 'tin_nhan_ghi_am', { contentType: 'audio/mp4' });
+
+    expect(manipulate).not.toHaveBeenCalled();
+    expect(apiPost).toHaveBeenCalledWith(
+      '/files/upload-url',
+      expect.objectContaining({ loai_mime: 'audio/mp4', ten_tep: 'ghi.m4a' }),
+    );
+  });
+
   it('xin form, gửi tệp lên storage rồi xác nhận, trả file_id và dung lượng thật do backend đo', async () => {
     const res = await uploadMultipartFile('file:///original.jpg', 'avatar');
 

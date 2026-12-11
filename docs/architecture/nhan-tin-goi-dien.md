@@ -17,7 +17,7 @@ Chủ yếu để **PT kèm học viên từ xa**. Người dùng khác vẫn nh
 
 **Có:**
 - Nhắn tin riêng giữa hai người, và nhắn trong nhóm
-- Gửi chữ, ảnh, video và tin ghi âm, biết ai đã xem, thu hồi tin (ghi âm: server đã nhận, app chưa ghi được)
+- Gửi chữ, ảnh, video và tin ghi âm, biết ai đã xem, thu hồi tin
 - Gọi thoại và gọi video, cho hai người hoặc cả nhóm
 - Điện thoại vẫn đổ chuông khi đã tắt app
 

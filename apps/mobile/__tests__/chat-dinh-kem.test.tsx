@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as Audio from 'expo-audio';
 import * as ImagePicker from 'expo-image-picker';
 import type { ReactNode } from 'react';
 import { Alert } from 'react-native';
 import { ChiTietChatScreen, tinNhanApi, xoaTinDangGui } from '@/features/tin-nhan';
 import type { CuocTroChuyen, TinNhan } from '@/features/tin-nhan';
 import { uploadMultipartFile } from '@/shared/file/file-uploader';
+import { useCuocGoi } from '@/features/cuoc-goi/runtime';
 import { ThemeProvider } from '@/shared/theme/theme';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -49,9 +51,19 @@ jest.mock('@/features/cuoc-goi/api/cuoc-goi-api', () => ({
   cuocGoiApi: { dangDienRa: jest.fn() },
 }));
 
+jest.mock('@/features/cuoc-goi/runtime', () => ({
+  ...jest.requireActual('@/features/cuoc-goi/runtime'),
+  useCuocGoi: jest.fn(),
+}));
+
+const trangThaiGoi = jest.mocked(useCuocGoi);
 const api = jest.mocked(tinNhanApi);
 const taiLen = jest.mocked(uploadMultipartFile);
 const boChon = jest.mocked(ImagePicker);
+const amThanh = jest.mocked(Audio);
+
+const mayGhi = { prepareToRecordAsync: jest.fn(), record: jest.fn(), stop: jest.fn(), uri: 'file:///ghi.m4a' };
+const mayPhat = { play: jest.fn(), pause: jest.fn(), seekTo: jest.fn() };
 
 const hoiThoai: CuocTroChuyen = {
   id: 'h1',
@@ -111,9 +123,16 @@ async function chonTu(nhan: string) {
 beforeEach(() => {
   jest.resetAllMocks();
   xoaTinDangGui();
+  trangThaiGoi.mockReturnValue({ pha: 'khong' } as never);
   api.danhDauDaDoc.mockResolvedValue(undefined);
   boChon.requestMediaLibraryPermissionsAsync.mockResolvedValue({ granted: true } as never);
   boChon.requestCameraPermissionsAsync.mockResolvedValue({ granted: true } as never);
+  amThanh.requestRecordingPermissionsAsync.mockResolvedValue({ granted: true } as never);
+  amThanh.setAudioModeAsync.mockResolvedValue(undefined);
+  amThanh.useAudioRecorder.mockReturnValue(mayGhi as never);
+  amThanh.useAudioRecorderState.mockReturnValue({ isRecording: true, durationMillis: 65_000 } as never);
+  amThanh.useAudioPlayer.mockReturnValue(mayPhat as never);
+  amThanh.useAudioPlayerStatus.mockReturnValue({ playing: false, currentTime: 0, duration: 12 } as never);
 });
 
 describe('ảnh trong khung chat', () => {
@@ -278,10 +297,73 @@ describe('lỗi gửi tệp và tin thoại', () => {
 
     expect(await screen.findByText(/tối đa được tải lên trong ngày/)).toBeTruthy();
   });
+});
 
-  it('tin ghi âm nhận được vẫn có bong bóng', async () => {
+describe('tin ghi âm', () => {
+  it('ghi rồi gửi thì tải lên và gửi tin kèm ghi âm', async () => {
+    taiLen.mockResolvedValue({ file_id: 'g9' } as never);
+    api.guiTinNhan.mockResolvedValue(
+      tin({ id: 't9', tep_tin_id: 'g9', loai_tep: 'ghi_am', la_cua_toi: true }),
+    );
+    await moChat();
+
+    await chonTu('Ghi âm');
+    expect(await screen.findByText('1:05')).toBeTruthy();
+    await waitFor(() => expect(mayGhi.record).toHaveBeenCalled());
+    await fireEvent.press(screen.getByLabelText('Gửi ghi âm'));
+
+    await waitFor(() =>
+      expect(api.guiTinNhan).toHaveBeenCalledWith(expect.objectContaining({ tep_tin_id: 'g9' })),
+    );
+    expect(taiLen).toHaveBeenCalledWith('file:///ghi.m4a', 'tin_nhan_ghi_am', {
+      contentType: 'audio/mp4',
+      onProgress: expect.any(Function),
+    });
+    expect(screen.queryByLabelText('Gửi ghi âm')).toBeNull();
+  });
+
+  it('hủy thì không tải gì lên, ô nhập hiện lại', async () => {
+    await moChat();
+    await chonTu('Ghi âm');
+
+    await fireEvent.press(await screen.findByLabelText('Hủy ghi âm'));
+
+    expect(await screen.findByPlaceholderText('Nhắn tin')).toBeTruthy();
+    expect(mayGhi.stop).toHaveBeenCalled();
+    expect(taiLen).not.toHaveBeenCalled();
+  });
+
+  it('không cho quyền micro thì báo và quay về ô nhập', async () => {
+    const bao = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    amThanh.requestRecordingPermissionsAsync.mockResolvedValue({ granted: false } as never);
+    await moChat();
+
+    await chonTu('Ghi âm');
+
+    await waitFor(() =>
+      expect(bao).toHaveBeenCalledWith('Không ghi âm được', expect.stringContaining('micro')),
+    );
+    expect(await screen.findByPlaceholderText('Nhắn tin')).toBeTruthy();
+    expect(mayGhi.record).not.toHaveBeenCalled();
+  });
+
+  it('đang trong cuộc gọi thì không ghi', async () => {
+    const bao = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    trangThaiGoi.mockReturnValue({ pha: 'dang_noi' } as never);
+    await moChat();
+
+    await chonTu('Ghi âm');
+
+    expect(bao).toHaveBeenCalledWith('Đang trong cuộc gọi', expect.any(String));
+    expect(screen.queryByLabelText('Gửi ghi âm')).toBeNull();
+  });
+
+  it('tin ghi âm hiện thời lượng, bấm thì phát', async () => {
     await moChat([tin({ loai_tep: 'ghi_am' })]);
 
-    expect(await screen.findByText('Tin nhắn thoại')).toBeTruthy();
+    expect(await screen.findByText('0:12')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Phát tin thoại'));
+
+    expect(mayPhat.play).toHaveBeenCalled();
   });
 });

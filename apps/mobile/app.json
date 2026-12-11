@@ -13,6 +13,13 @@
       "expo-dev-client",
       "react-native-compressor",
       [
+        "expo-audio",
+        {
+          "microphonePermission": "Cho phép GymBase dùng micro để gọi thoại và gọi video.",
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
         "expo-notifications",
         {
           "color": "#FF231F7C",
