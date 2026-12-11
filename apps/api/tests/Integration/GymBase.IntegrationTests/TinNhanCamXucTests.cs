@@ -72,6 +72,19 @@ public sealed class TinNhanCamXucTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Tha_lai_dung_cam_xuc_dang_co_thi_khong_tang_so_thu_tu()
+    {
+        var tin = await GuiAsync();
+        var url = $"{Mob}/tin-nhan/hoi-thoai/{tin.GetProperty("cuoc_tro_chuyen_id").GetGuid()}";
+        await ThaAsync(_b, tin, "❤️");
+        var truoc = (await Client(_a).GetFromJsonAsync<JsonElement>(url)).GetProperty("thu_tu_cuoi").GetInt64();
+
+        Assert.Equal(HttpStatusCode.OK, (await ThaAsync(_b, tin, "❤️")).StatusCode);
+
+        Assert.Equal(truoc, (await Client(_a).GetFromJsonAsync<JsonElement>(url)).GetProperty("thu_tu_cuoi").GetInt64());
+    }
+
+    [Fact]
     public async Task Nguoi_kia_nhan_su_kien_va_thay_khi_tai_bu()
     {
         var tin = await GuiAsync();

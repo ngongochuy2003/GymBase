@@ -35,6 +35,7 @@ public sealed class NhanTinService(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IValidator<GuiTinNhanDto> guiTinNhanValidator,
+    IValidator<ThaCamXucDto> thaCamXucValidator,
     IOptions<NhanTinOptions> options,
     ILogger<NhanTinService> logger)
 {
@@ -921,9 +922,6 @@ public sealed class NhanTinService(
         return ToTinNhanDto(tin, userId);
     }
 
-    /// <summary>Bộ cảm xúc được thả, theo thứ tự hiển thị.</summary>
-    private static readonly string[] CamXucChoPhep = ["❤️", "👍", "😆", "😮", "😢", "😡"];
-
     /// <summary>
     /// Thả, đổi hoặc bỏ cảm xúc của mình trên một tin. Cùng điều kiện như nhắn tin: còn trong cuộc trò chuyện, nhóm còn mở,
     /// chat riêng đã được chấp nhận và không chặn nhau. Đổi thì tin lấy số thay đổi mới để máy khác nhận khi tải bù.
@@ -931,10 +929,7 @@ public sealed class NhanTinService(
     public async Task<TinNhanDto> BLThaCamXucAsync(Guid tinNhanId, ThaCamXucDto dto, CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
-        if (dto.cam_xuc is not null && !CamXucChoPhep.Contains(dto.cam_xuc))
-        {
-            throw new ValidationFailedException("cam_xuc", "Cảm xúc không hợp lệ.");
-        }
+        await thaCamXucValidator.ValidateOrThrowAsync(dto, cancellationToken);
 
         var tin = await tinNhanRepository.DLGetByIdAsync(tinNhanId, cancellationToken)
             ?? throw new NotFoundException("Không tìm thấy tin nhắn.");
@@ -953,7 +948,8 @@ public sealed class NhanTinService(
         tin = await giaoDich.ExecuteAsync(
             async ct =>
             {
-                var thuTuMoi = await cuocTroChuyenRepository.DLCapSoThuTuAsync(hoiThoai.Id, 1, ct);
+                // Khóa dòng hội thoại, chưa lấy số: thả lại đúng cảm xúc đang có thì không đổi gì.
+                await cuocTroChuyenRepository.DLCapSoThuTuAsync(hoiThoai.Id, 0, ct);
 
                 // Đọc lại sau khi khóa: tin có thể vừa bị thu hồi.
                 var hienTai = await tinNhanRepository.DLGetByIdAsync(tinNhanId, ct)
@@ -971,7 +967,7 @@ public sealed class NhanTinService(
                 }
 
                 await tinNhanRepository.DLSetCamXucAsync(tinNhanId, userId, dto.cam_xuc, UtcNow, ct);
-                hienTai.thu_tu_thay_doi = thuTuMoi;
+                hienTai.thu_tu_thay_doi = await cuocTroChuyenRepository.DLCapSoThuTuAsync(hoiThoai.Id, 1, ct);
                 await tinNhanRepository.DLUpdateAsync(hienTai, ct);
                 daDoi = true;
                 return hienTai;
@@ -1034,7 +1030,7 @@ public sealed class NhanTinService(
     private static List<CamXucDto> TongHopCamXuc(IEnumerable<cam_xuc_tin_nhan> cacCamXuc, Guid userId) =>
         cacCamXuc
             .GroupBy(c => c.cam_xuc)
-            .OrderBy(nhom => Array.IndexOf(CamXucChoPhep, nhom.Key))
+            .OrderBy(nhom => Array.IndexOf(ThaCamXucValidator.CamXucChoPhep, nhom.Key))
             .Select(nhom => new CamXucDto(nhom.Key, nhom.Count(), nhom.Any(c => c.tai_khoan_id == userId)))
             .ToList();
 

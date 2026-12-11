@@ -148,6 +148,7 @@ public sealed class NhanTinServiceTests
                 CurrentUser,
                 Time,
                 new GuiTinNhanValidator(),
+                new ThaCamXucValidator(),
                 Options.Create(new NhanTinOptions { GioiHanTinMoiCuaSo = gioiHanTin, CuaSoGiay = 60 }),
                 NullLogger<NhanTinService>.Instance);
         }

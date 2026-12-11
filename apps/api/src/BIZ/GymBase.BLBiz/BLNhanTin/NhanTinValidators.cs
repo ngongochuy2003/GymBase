@@ -23,3 +23,16 @@ public sealed class GuiTinNhanValidator : AppValidator<GuiTinNhanDto>
             .When(x => x.noi_dung is not null);
     }
 }
+
+public sealed class ThaCamXucValidator : AppValidator<ThaCamXucDto>
+{
+    /// <summary>Bộ cảm xúc được thả, theo thứ tự hiển thị.</summary>
+    public static readonly string[] CamXucChoPhep = ["❤️", "👍", "😆", "😮", "😢", "😡"];
+
+    public ThaCamXucValidator()
+    {
+        RuleFor(x => x.cam_xuc)
+            .Must(camXuc => CamXucChoPhep.Contains(camXuc)).WithMessage("Cảm xúc không hợp lệ.")
+            .When(x => x.cam_xuc is not null);
+    }
+}
