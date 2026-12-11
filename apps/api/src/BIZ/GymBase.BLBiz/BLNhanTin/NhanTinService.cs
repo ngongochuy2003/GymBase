@@ -243,7 +243,7 @@ public sealed class NhanTinService(
             thanhVien.thu_tu_vao,
             cancellationToken);
 
-        return rows.Select(t => ToTinNhanDto(t, userId)).ToList();
+        return await ThanhDtoAsync(rows, userId, cancellationToken);
     }
 
     public async Task<ThayDoiTinNhanDto> BLTaiBuTinNhanAsync(
@@ -260,7 +260,7 @@ public sealed class NhanTinService(
         var rows = await tinNhanRepository.DLGetThayDoiAsync(
             cuocTroChuyenId, Math.Max(sau, 0), thanhVien.thu_tu_vao, soTin + 1, cancellationToken);
         return new ThayDoiTinNhanDto(
-            rows.Take(soTin).Select(t => ToTinNhanDto(t, userId)).ToList(),
+            await ThanhDtoAsync(rows.Take(soTin).ToList(), userId, cancellationToken),
             rows.Count > soTin);
     }
 
@@ -279,7 +279,7 @@ public sealed class NhanTinService(
         var daTonTai = await tinNhanRepository.DLFindByClientKeyAsync(userId, dto.ma_tin_nhan_client, cancellationToken);
         if (daTonTai is not null)
         {
-            return ToTinNhanDto(daTonTai, userId);
+            return (await ThanhDtoAsync([daTonTai], userId, cancellationToken))[0];
         }
 
         await KiemTraTocDoGuiAsync(userId, cancellationToken);
@@ -920,6 +920,123 @@ public sealed class NhanTinService(
 
         return ToTinNhanDto(tin, userId);
     }
+
+    /// <summary>Bộ cảm xúc được thả, theo thứ tự hiển thị.</summary>
+    private static readonly string[] CamXucChoPhep = ["❤️", "👍", "😆", "😮", "😢", "😡"];
+
+    /// <summary>
+    /// Thả, đổi hoặc bỏ cảm xúc của mình trên một tin. Cùng điều kiện như nhắn tin: còn trong cuộc trò chuyện, nhóm còn mở,
+    /// chat riêng đã được chấp nhận và không chặn nhau. Đổi thì tin lấy số thay đổi mới để máy khác nhận khi tải bù.
+    /// </summary>
+    public async Task<TinNhanDto> BLThaCamXucAsync(Guid tinNhanId, ThaCamXucDto dto, CancellationToken cancellationToken)
+    {
+        var userId = TaiKhoanIdHienTai();
+        if (dto.cam_xuc is not null && !CamXucChoPhep.Contains(dto.cam_xuc))
+        {
+            throw new ValidationFailedException("cam_xuc", "Cảm xúc không hợp lệ.");
+        }
+
+        var tin = await tinNhanRepository.DLGetByIdAsync(tinNhanId, cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy tin nhắn.");
+        var thanhVien = await cuocTroChuyenRepository.DLFindThanhVienAsync(tin.cuoc_tro_chuyen_id, userId, cancellationToken)
+            ?? throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
+        if (tin.thu_tu <= thanhVien.thu_tu_vao)
+        {
+            throw new NotFoundException("Không tìm thấy tin nhắn.");
+        }
+
+        var hoiThoai = await cuocTroChuyenRepository.DLGetByIdAsync(tin.cuoc_tro_chuyen_id, cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy cuộc trò chuyện.");
+        await KiemTraDuocThaCamXucAsync(hoiThoai, userId, cancellationToken);
+
+        var daDoi = false;
+        tin = await giaoDich.ExecuteAsync(
+            async ct =>
+            {
+                var thuTuMoi = await cuocTroChuyenRepository.DLCapSoThuTuAsync(hoiThoai.Id, 1, ct);
+
+                // Đọc lại sau khi khóa: tin có thể vừa bị thu hồi.
+                var hienTai = await tinNhanRepository.DLGetByIdAsync(tinNhanId, ct)
+                    ?? throw new NotFoundException("Không tìm thấy tin nhắn.");
+                if (hienTai.ngay_xoa is not null || hienTai.loai_tin_nhan == LoaiTinNhan.cuoc_goi)
+                {
+                    throw new BusinessRuleException("Không thả được cảm xúc vào tin này.", BizErrorCodes.MessageRequestInvalidState);
+                }
+
+                var daTha = (await tinNhanRepository.DLGetCamXucAsync([tinNhanId], ct))
+                    .FirstOrDefault(c => c.tai_khoan_id == userId)?.cam_xuc;
+                if (daTha == dto.cam_xuc)
+                {
+                    return hienTai;
+                }
+
+                await tinNhanRepository.DLSetCamXucAsync(tinNhanId, userId, dto.cam_xuc, UtcNow, ct);
+                hienTai.thu_tu_thay_doi = thuTuMoi;
+                await tinNhanRepository.DLUpdateAsync(hienTai, ct);
+                daDoi = true;
+                return hienTai;
+            },
+            cancellationToken);
+
+        var cacCamXuc = await tinNhanRepository.DLGetCamXucAsync([tinNhanId], cancellationToken);
+        if (daDoi)
+        {
+            var thanhViens = await cuocTroChuyenRepository.DLGetThanhVienAsync(hoiThoai.Id, cancellationToken);
+            foreach (var tv in thanhViens.Where(tv => tv.ngay_roi == null && tin.thu_tu > tv.thu_tu_vao))
+            {
+                await PhatSuKienAsync(
+                    tv.tai_khoan_id,
+                    SuKienRealtime.CamXucThayDoi,
+                    new CamXucThayDoiSuKien(tin.Id, hoiThoai.Id, tin.thu_tu_thay_doi, TongHopCamXuc(cacCamXuc, tv.tai_khoan_id)),
+                    cancellationToken);
+            }
+        }
+
+        return ToTinNhanDto(tin, userId) with { cam_xuc = TongHopCamXuc(cacCamXuc, userId) };
+    }
+
+    private async Task KiemTraDuocThaCamXucAsync(cuoc_tro_chuyen hoiThoai, Guid userId, CancellationToken ct)
+    {
+        if (hoiThoai.loai_cuoc_tro_chuyen == LoaiCuocTroChuyen.nhom)
+        {
+            await KiemTraNhomConGhiAsync(hoiThoai, ct);
+            return;
+        }
+
+        if (hoiThoai.trang_thai_hoi_thoai != TrangThaiHoiThoai.da_chap_nhan)
+        {
+            throw new BusinessRuleException(
+                "Chỉ thả cảm xúc được khi tin nhắn chờ đã được chấp nhận.", BizErrorCodes.MessageRequestInvalidState);
+        }
+
+        var thanhViens = await cuocTroChuyenRepository.DLGetThanhVienAsync(hoiThoai.Id, ct);
+        var doiPhuong = thanhViens.FirstOrDefault(tv => tv.tai_khoan_id != userId);
+        if (doiPhuong is not null && await chanRepository.DLExistsHaiChieuAsync(userId, doiPhuong.tai_khoan_id, ct))
+        {
+            throw new ForbiddenException("Không thể liên hệ vì một trong hai tài khoản đã chặn bên kia.", BizErrorCodes.UserBlocked);
+        }
+    }
+
+    /// <summary>DTO của một loạt tin kèm cảm xúc; tin đã thu hồi không kèm.</summary>
+    private async Task<List<TinNhanDto>> ThanhDtoAsync(
+        IReadOnlyList<tin_nhan> tins, Guid userId, CancellationToken ct)
+    {
+        var cacCamXuc = (await tinNhanRepository.DLGetCamXucAsync(tins.Select(t => t.Id).ToList(), ct))
+            .ToLookup(c => c.tin_nhan_id);
+        return tins
+            .Select(t => ToTinNhanDto(t, userId) with
+            {
+                cam_xuc = t.ngay_xoa is null ? TongHopCamXuc(cacCamXuc[t.Id], userId) : [],
+            })
+            .ToList();
+    }
+
+    private static List<CamXucDto> TongHopCamXuc(IEnumerable<cam_xuc_tin_nhan> cacCamXuc, Guid userId) =>
+        cacCamXuc
+            .GroupBy(c => c.cam_xuc)
+            .OrderBy(nhom => Array.IndexOf(CamXucChoPhep, nhom.Key))
+            .Select(nhom => new CamXucDto(nhom.Key, nhom.Count(), nhom.Any(c => c.tai_khoan_id == userId)))
+            .ToList();
 
     /// <summary>Phát một sự kiện cho từng thành viên hội thoại thỏa điều kiện; lỗi phát không ném (xem <see cref="PhatSuKienAsync"/>).</summary>
     private async Task PhatChoThanhVienAsync(

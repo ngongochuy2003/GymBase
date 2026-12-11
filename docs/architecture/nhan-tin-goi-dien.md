@@ -328,6 +328,7 @@ erDiagram
 | --- | --- |
 | `cuoc_tro_chuyen` | `lo_trinh_id` NULL unique (**đã làm**); `thu_tu_cuoi` bigint |
 | `tin_nhan` | `thu_tu` (vị trí, không đổi); `thu_tu_thay_doi` (số của lần đổi cuối); `cuoc_goi_id` (**đã làm**, unique); loại thêm `cuoc_goi` (**đã làm**) |
+| `cam_xuc_tin_nhan` (mới, **đã làm**) | `tin_nhan_id`, `tai_khoan_id` (khóa chính kép), `cam_xuc`, `ngay_tao`; tin có thêm `tep_tin_id`, `loai_tep` |
 | `thanh_vien_cuoc_tro_chuyen` | `thu_tu_vao` (**đã làm**); `tat_thong_bao` (lưu ở cột `tat_chuong`); dùng `ngay_roi`, `ngay_doc_den` |
 | `cuoc_goi` (**đã làm**) | `Id`, `cuoc_tro_chuyen_id`, `nguoi_goi_id`, `ma_client`, `loai` (thoai, video), `trang_thai` (do_chuong, dang_goi, ket_thuc), `ket_qua` (hoan_thanh, nho, tu_choi, huy, ban, loi), `ngay_tao`, `ngay_het_han` (hạn đổ chuông, thêm so với thiết kế đầu), `ngay_bat_dau`, `ngay_ket_thuc` |
 | `cuoc_goi_thanh_vien` (**đã làm**) | `cuoc_goi_id`, `tai_khoan_id`, `trang_thai` (dang_do_chuong, da_vao, tu_choi, da_roi, nho), `thiet_bi_id`, `ngay_vao`, `ngay_roi`, `mat_ket_noi_luc` |
@@ -354,6 +355,7 @@ Migration dữ liệu cũ: đánh `thu_tu` theo `(ngay_gui, Id)`, đặt `thu_tu
 | --- | --- | --- |
 | `TinNhanMoi` | tin, `thu_tu` | Nếu số = số đang có + 1 thì chèn; nhảy số thì tải bù |
 | `TinNhanThayDoi` | `id`, `cuoc_tro_chuyen_id`, `thu_tu_thay_doi` | Thay nội dung bằng "đã thu hồi" (đã làm, phát cho mọi thành viên) |
+| `CamXucThayDoi` | `id`, `cuoc_tro_chuyen_id`, `thu_tu_thay_doi`, `cam_xuc` (tính theo người nhận) | Thay cảm xúc của tin (**đã làm**) |
 | `DaDoc` | `cuoc_tro_chuyen_id`, `tai_khoan_id`, `ngay_doc_den` | Cập nhật "đã xem" (đã làm, phát cho người còn lại) |
 | `HoiThoaiThayDoi` | `cuoc_tro_chuyen_id`, `loai_thay_doi` | Tải lại hội thoại (đã làm cho Nhóm chat: gửi mọi người còn trong nhóm khi có người vào hoặc nhóm mới có, `loai_thay_doi` = `thanh_vien`; không gửi người đã rời) |
 | `CuocGoiDen` | `cuoc_goi_id`, `cuoc_tro_chuyen_id`, `nguoi_goi_id`, `ten_nguoi_goi`, `loai`, `ngay_het_han` (**đã làm**, chỉ gửi người nhận) | Hỏi `GET cuoc-goi/{id}` rồi hiện màn gọi đến |
@@ -414,6 +416,7 @@ App gọi khi mở hội thoại, kết nối lại, quay lại foreground, th�
 | `GET tin-nhan/hoi-thoai/{id}/thay-doi` | Tải bù | mới |
 | `POST tin-nhan/gui` | Gửi | sửa (gắn file) |
 | `POST tin-nhan/{id}/thu-hoi` | Thu hồi | đã làm |
+| `POST tin-nhan/{id}/cam-xuc` | Thả, đổi, bỏ (`cam_xuc` null) cảm xúc: ❤️ 👍 😆 😮 😢 😡 | đã làm |
 | `POST tin-nhan/hoi-thoai/{id}/da-doc` | Đã xem | sửa |
 | `POST tin-nhan/hoi-thoai/{id}/tat-thong-bao`, `bat-thong-bao` | Chuông (lưu ở `thanh_vien_cuoc_tro_chuyen.tat_chuong`, trả `tat_thong_bao` trong hội thoại) | đã làm |
 | `POST cuoc-goi` | Bắt đầu (hoặc vào cuộc nhóm đang có) | 1-1 đã làm (#73): `{cuoc_tro_chuyen_id, ma_client, loai}` |

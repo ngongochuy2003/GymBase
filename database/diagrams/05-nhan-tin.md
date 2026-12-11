@@ -15,6 +15,14 @@ erDiagram
     cuoc_goi ||--o{ cuoc_goi_thanh_vien : "gồm"
     tai_khoan ||--o{ cuoc_goi_thanh_vien : "tham gia"
     cuoc_goi |o--o| tin_nhan : "dòng trong chat"
+    tin_nhan ||--o{ cam_xuc_tin_nhan : "được thả cảm xúc"
+
+    cam_xuc_tin_nhan {
+        guid tin_nhan_id PK, FK
+        guid tai_khoan_id PK, FK
+        string cam_xuc "mỗi người một cảm xúc mỗi tin"
+        datetime ngay_tao
+    }
 
     cuoc_tro_chuyen {
         guid Id PK

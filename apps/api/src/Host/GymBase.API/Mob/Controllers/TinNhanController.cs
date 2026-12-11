@@ -66,6 +66,13 @@ public sealed class TinNhanController(NhanTinService nhanTinService) : BaseApiCo
         CancellationToken cancellationToken) =>
         Ok(await nhanTinService.BLThuHoiTinNhanAsync(id, cancellationToken));
 
+    [HttpPost("{id:guid}/cam-xuc")]
+    public async Task<ActionResult<TinNhanDto>> ThaCamXuc(
+        Guid id,
+        [FromBody] ThaCamXucDto dto,
+        CancellationToken cancellationToken) =>
+        Ok(await nhanTinService.BLThaCamXucAsync(id, dto, cancellationToken));
+
     [HttpPost("hoi-thoai/{id:guid}/chap-nhan")]
     public async Task<ActionResult<CuocTroChuyenDto>> ChapNhan(
         Guid id,

@@ -8,6 +8,14 @@ public interface ITinNhanRepository : IBaseRepository<tin_nhan>
     /// <summary>Các tin theo Id (kể cả đã thu hồi); Id không có thì vắng mặt.</summary>
     Task<IReadOnlyList<tin_nhan>> DLFindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
+    /// <summary>Cảm xúc đã thả vào các tin.</summary>
+    Task<IReadOnlyList<cam_xuc_tin_nhan>> DLGetCamXucAsync(
+        IReadOnlyCollection<Guid> tinNhanIds, CancellationToken cancellationToken);
+
+    /// <summary>Đặt cảm xúc của một người vào một tin; <paramref name="camXuc"/> null là bỏ.</summary>
+    Task DLSetCamXucAsync(
+        Guid tinNhanId, Guid taiKhoanId, string? camXuc, DateTime ngayTao, CancellationToken cancellationToken);
+
     Task<tin_nhan?> DLFindByClientKeyAsync(
         Guid nguoiGuiId,
         Guid maTinNhanClient,

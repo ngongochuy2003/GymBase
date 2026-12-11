@@ -11,6 +11,36 @@ public sealed class TinNhanRepository(AppDbContext db) : BaseRepository<tin_nhan
         IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         await Set.AsNoTracking().Where(t => ids.Contains(t.Id)).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<cam_xuc_tin_nhan>> DLGetCamXucAsync(
+        IReadOnlyCollection<Guid> tinNhanIds, CancellationToken cancellationToken) =>
+        await Db.Set<cam_xuc_tin_nhan>().AsNoTracking()
+            .Where(c => tinNhanIds.Contains(c.tin_nhan_id))
+            .ToListAsync(cancellationToken);
+
+    public async Task DLSetCamXucAsync(
+        Guid tinNhanId, Guid taiKhoanId, string? camXuc, DateTime ngayTao, CancellationToken cancellationToken)
+    {
+        var daCo = await Db.Set<cam_xuc_tin_nhan>().FindAsync([tinNhanId, taiKhoanId], cancellationToken);
+        if (camXuc is null)
+        {
+            if (daCo is not null)
+            {
+                Db.Remove(daCo);
+            }
+        }
+        else if (daCo is null)
+        {
+            Db.Add(new cam_xuc_tin_nhan { tin_nhan_id = tinNhanId, tai_khoan_id = taiKhoanId, cam_xuc = camXuc, ngay_tao = ngayTao });
+        }
+        else
+        {
+            daCo.cam_xuc = camXuc;
+            daCo.ngay_tao = ngayTao;
+        }
+
+        await Db.SaveChangesAsync(cancellationToken);
+    }
+
     public Task<tin_nhan?> DLFindByClientKeyAsync(
         Guid nguoiGuiId,
         Guid maTinNhanClient,

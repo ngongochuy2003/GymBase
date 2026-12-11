@@ -360,6 +360,31 @@ namespace GymBase.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymBase.Entities.Biz.cam_xuc_tin_nhan", b =>
+                {
+                    b.Property<string>("tin_nhan_id")
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<string>("tai_khoan_id")
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<string>("cam_xuc")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<DateTime>("ngay_tao")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("tin_nhan_id", "tai_khoan_id");
+
+                    b.HasIndex("tai_khoan_id");
+
+                    b.ToTable("cam_xuc_tin_nhan", (string)null);
+                });
+
             modelBuilder.Entity("GymBase.Entities.Biz.chan_tai_khoan", b =>
                 {
                     b.Property<string>("nguoi_chan_id")
@@ -2164,6 +2189,21 @@ namespace GymBase.Persistence.Migrations
                     b.HasOne("GymBase.Entities.Auth.tai_khoan", null)
                         .WithMany()
                         .HasForeignKey("tai_khoan_id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymBase.Entities.Biz.cam_xuc_tin_nhan", b =>
+                {
+                    b.HasOne("GymBase.Entities.Auth.tai_khoan", null)
+                        .WithMany()
+                        .HasForeignKey("tai_khoan_id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymBase.Entities.Biz.tin_nhan", null)
+                        .WithMany()
+                        .HasForeignKey("tin_nhan_id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

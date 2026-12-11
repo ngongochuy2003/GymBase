@@ -23,7 +23,18 @@ public sealed record TinNhanDto(
     bool da_xoa,
     Guid? cuoc_goi_id = null,
     Guid? tep_tin_id = null,
-    [property: JsonConverter(typeof(JsonStringEnumConverter))] LoaiTepTinNhan? loai_tep = null);
+    [property: JsonConverter(typeof(JsonStringEnumConverter))] LoaiTepTinNhan? loai_tep = null,
+    IReadOnlyList<CamXucDto>? cam_xuc = null);
+
+/// <summary>Một loại cảm xúc trên một tin: số người thả, và người đang xem có thả loại này không.</summary>
+public sealed record CamXucDto(string cam_xuc, int so_luong, bool cua_toi);
+
+/// <summary>Thả cảm xúc; <c>cam_xuc</c> null là bỏ cảm xúc đã thả.</summary>
+public sealed record ThaCamXucDto(string? cam_xuc);
+
+/// <summary>Dữ liệu sự kiện <c>CamXucThayDoi</c>.</summary>
+public sealed record CamXucThayDoiSuKien(
+    Guid id, Guid cuoc_tro_chuyen_id, long thu_tu_thay_doi, IReadOnlyList<CamXucDto> cam_xuc);
 
 /// <summary>Kết quả tải bù: các tin đổi sau mốc, tăng dần theo <c>thu_tu_thay_doi</c>; <c>con_nua</c> là còn trang sau.</summary>
 public sealed record ThayDoiTinNhanDto(IReadOnlyList<TinNhanDto> tin_nhan, bool con_nua);

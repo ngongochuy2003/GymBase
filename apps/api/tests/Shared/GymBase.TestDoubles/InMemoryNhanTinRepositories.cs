@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Collections.Concurrent;
 using GymBase.Base.Exceptions;
 using GymBase.DLBiz.Contract.DLNhanTin;
@@ -219,6 +220,32 @@ public sealed class InMemoryTinNhanRepository(
     InMemoryThanhVienHoiThoaiStore thanhVienStore)
     : InMemoryBaseRepository<tin_nhan>(store), ITinNhanRepository
 {
+    // Cảm xúc đi theo kho tin để các request cùng một app thấy chung.
+    private static readonly ConditionalWeakTable<InMemoryStore<tin_nhan>, ConcurrentDictionary<(Guid, Guid), cam_xuc_tin_nhan>>
+        CacKhoCamXuc = new();
+
+    private ConcurrentDictionary<(Guid, Guid), cam_xuc_tin_nhan> CamXucs => CacKhoCamXuc.GetOrCreateValue(Store);
+
+    public Task<IReadOnlyList<cam_xuc_tin_nhan>> DLGetCamXucAsync(
+        IReadOnlyCollection<Guid> tinNhanIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<cam_xuc_tin_nhan>>(CamXucs.Values.Where(c => tinNhanIds.Contains(c.tin_nhan_id)).ToList());
+
+    public Task DLSetCamXucAsync(
+        Guid tinNhanId, Guid taiKhoanId, string? camXuc, DateTime ngayTao, CancellationToken cancellationToken)
+    {
+        if (camXuc is null)
+        {
+            CamXucs.TryRemove((tinNhanId, taiKhoanId), out _);
+        }
+        else
+        {
+            CamXucs[(tinNhanId, taiKhoanId)] =
+                new() { tin_nhan_id = tinNhanId, tai_khoan_id = taiKhoanId, cam_xuc = camXuc, ngay_tao = ngayTao };
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyList<tin_nhan>> DLFindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<tin_nhan>>(Store.All().Where(t => ids.Contains(t.Id)).ToList());
 
