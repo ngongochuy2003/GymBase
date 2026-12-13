@@ -12,7 +12,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSession } from '@/core/auth/session';
 import { cn } from '@/lib/utils';
 import { MainHeader } from '@/shared/components/main-header';
 import { MainTabBar } from '@/shared/components/main-tab-bar';
@@ -180,7 +179,6 @@ function ONumThongKe({
 export function LoTrinhScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user } = useSession();
   const thongBao = useThongBaoHeader();
   const { colors } = useTheme();
   const homNay = useMemo(() => new Date(), []);
@@ -204,7 +202,6 @@ export function LoTrinhScreen() {
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <MainHeader
-        ten={user?.ho_ten}
         badgeThongBao={thongBao.coChuaDoc}
         onNotifications={thongBao.moThongBao}
       />

@@ -20,7 +20,8 @@ jest.mock('expo-router', () => ({
   }),
 }));
 jest.mock('@/shared/components/main-tab-bar', () => ({ MainTabBar: () => null }));
-jest.mock('@/shared/navigation', () => ({ useHeaderActions: () => ({}) }));
+jest.mock('@/shared/navigation', () => ({ useHeaderActions: () => ({ rightActions: [], onActionPress: jest.fn() }) }));
+jest.mock('@/shared/components/main-header', () => ({ MainHeader: () => null }));
 jest.mock('@/shared/ui-kit', () => ({ AppHeader: () => null }));
 jest.mock('@/shared/components/user-avatar', () => ({ UserAvatar: () => null }));
 jest.mock('@/features/tin-nhan/api/tin-nhan-api', () => ({
