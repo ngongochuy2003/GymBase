@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 import type {
   BoDieuKhienCuocGoi,
@@ -8,9 +9,11 @@ import type {
 
 type Thu = typeof import('expo-callkit-telecom');
 
-/** Thư viện native; `null` trên web và trong Jest (không có module native). */
+/** Thư viện native; `null` trên web, trong Expo Go và Jest (không có module native). */
 export function layThuVienHeThong(): Thu | null {
   if (Platform.OS === 'web') return null;
+  // Kiểm tra module native trước khi nạp: thiếu thì Metro tự báo lỗi (màn đỏ) ngay khi nạp, kể cả khi đã bọc try/catch.
+  if (!requireOptionalNativeModule('ExpoCallKitTelecom')) return null;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     return require('expo-callkit-telecom') as Thu;
