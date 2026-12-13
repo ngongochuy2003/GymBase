@@ -70,3 +70,6 @@ Thumbs.db
 
 # Sao lưu database trên máy chủ (deploy/production/scripts/backup.sh)
 deploy/production/backups/
+
+# Khóa service account Firebase của backend (bí mật, không commit)
+apps/mobile/gymbase-service-account-*.json
