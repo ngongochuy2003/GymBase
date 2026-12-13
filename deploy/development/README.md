@@ -45,6 +45,8 @@ Thêm migration mới thì chạy lại `docker compose up --build -d`: `migrate
 - App tải thẳng lên MinIO bằng form đã ký và xem file bằng URL ký, nên **thiết bị phải với tới MinIO**: đặt `Storage__PublicServiceUrl` (biến môi trường của
   dịch vụ API) là địa chỉ máy chạy Docker mà thiết bị gọi được, ví dụ `http://192.168.1.10:9100`; máy ảo Android dùng `http://10.0.2.2:9100`. Chi tiết ở
   [upload-file.md](../../docs/architecture/upload-file.md), mục 9.
+- Chạy API bằng tay mà chỉ muốn một MinIO: đặt `MINIO_PORT=9000`, `MINIO_CONSOLE_PORT=9001`, `MINIO_BIND=0.0.0.0` trong `.env` rồi
+  `docker compose up -d minio` (MinIO chạy riêng ở dưới phải tắt vì trùng cổng).
 - `docker compose down -v` xóa cả `minio_data` (mất file đã tải lên), nên nhớ xóa luôn dữ liệu MySQL tương ứng.
 - File tải lên **trước khi** chuyển sang MinIO (cột `tep_tin.s3_bucket` là `LOCAL`) không còn đường đọc: endpoint đọc cũ và `migrate-to-s3` đã bị xóa
   ([ADR-0003](../../docs/adr/0003-upload-file-presigned-minio-s3.md)); dữ liệu cũ được xóa chứ không chuyển.
