@@ -2,6 +2,7 @@ using GymBase.Entities.Auth;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace GymBase.Persistence.Configurations.Biz;
@@ -29,7 +30,14 @@ public sealed class CuocTroChuyenConfiguration : IEntityTypeConfiguration<cuoc_t
         builder.Property(e => e.trang_thai_hoi_thoai).AsEnumString(20)
             .HasDefaultValue(TrangThaiHoiThoai.da_chap_nhan).HasSentinel(TrangThaiHoiThoai.da_chap_nhan);
 
+        builder.Property(e => e.thu_tu_cuoi)
+            .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+
         builder.HasIndex(e => e.ma_hoi_thoai_doi).IsUnique();
+
+        // Một lộ trình chỉ có một Nhóm chat; chat 1-1 để NULL (MySQL cho phép nhiều NULL).
+        builder.HasIndex(e => e.lo_trinh_id).IsUnique();
+        builder.HasRestrictForeignKey(typeof(lo_trinh), e => e.lo_trinh_id);
 
         builder.HasRestrictForeignKey(typeof(tai_khoan), e => e.nguoi_khoi_tao_id);
     }

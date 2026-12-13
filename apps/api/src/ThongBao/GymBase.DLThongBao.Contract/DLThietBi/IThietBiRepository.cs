@@ -10,6 +10,9 @@ public interface IThietBiRepository : IBaseRepository<thiet_bi>
     /// <summary>Thiết bị đang hoạt động và có push token của một tài khoản.</summary>
     Task<IReadOnlyList<thiet_bi>> DLFindActiveWithTokenAsync(Guid taiKhoanId, CancellationToken ct = default);
 
+    /// <summary>Thiết bị đang hoạt động và có push token của nhiều tài khoản, một truy vấn (gọi nhóm).</summary>
+    Task<IReadOnlyList<thiet_bi>> DLFindActiveWithTokenAsync(IReadOnlyCollection<Guid> taiKhoanIds, CancellationToken ct = default);
+
     /// <summary>Token FCM đã chết: xóa token và tắt <c>dang_hoat_dong</c> để không gửi nữa.</summary>
     Task DLClearPushTokenAsync(Guid thietBiId, CancellationToken ct = default);
 

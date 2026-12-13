@@ -1,4 +1,6 @@
 using System.Net.Http.Headers;
+using GymBase.API.Webhooks;
+using GymBase.API.Realtime;
 using GymBase.Base.Auth;
 using GymBase.Base.Crud;
 using GymBase.Base.Exceptions;
@@ -19,6 +21,7 @@ using GymBase.DLAuth.Contract.DLDangNhapNgoai;
 using GymBase.DLAuth.Contract.DLPhienDangNhap;
 using GymBase.DLAuth.Contract.DLTaiKhoan;
 using GymBase.DLBiz.Contract.DLChanTaiKhoan;
+using GymBase.DLBiz.Contract.DLCuocGoi;
 using GymBase.DLBiz.Contract.DLChiSoCoThe;
 using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
 using GymBase.DLBiz.Contract.DLKetBan;
@@ -55,7 +58,15 @@ namespace GymBase.IntegrationTests
         /// <summary>Khóa ký chỉ dùng trong test (Base64 của 32 byte).</summary>
         public const string SigningKey = "dGVzdC1vbmx5LXNpZ25pbmcta2V5LTMyLWJ5dGVzLWxvbmc=";
 
-        public static async Task<WebApplication> StartAsync()
+        public const string WebhookApiKey = "khoa-api-test";
+        public const string WebhookApiSecret = "bi-mat-bi-mat-bi-mat-bi-mat-32";
+
+        /// <param name="mySqlConnectionString">
+        /// Khác null: thay các repository trong bộ nhớ bằng repository EF thật trên MySQL (xem <c>MySqlFactAttribute</c>);
+        /// phòng gọi, chuông và bộ phát realtime vẫn là bản giả.
+        /// </param>
+        /// <param name="cauHinhThem">Chạy sau cùng, để test thay hoặc chỉnh dịch vụ (ví dụ phòng gọi LiveKit thật).</param>
+        public static async Task<WebApplication> StartAsync(string? mySqlConnectionString = null, Action<IServiceCollection>? cauHinhThem = null)
         {
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
             builder.Logging.ClearProviders();
@@ -67,7 +78,7 @@ namespace GymBase.IntegrationTests
                 .AddApplicationPart(typeof(GymBase.API.Controllers.AuthController).Assembly);
             builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, GymBase.API.ProfileRequiredResultHandler>();
             builder.Services.AddAuthBusiness();
-            builder.Services.AddBizBusiness();
+            builder.Services.AddBizBusiness(builder.Configuration);
             builder.Services.Configure<PasswordHasherOptions>(options => options.IterationCount = 1_000);
             builder.Services.AddSingleton(typeof(InMemoryStore<>));
             builder.Services.AddSingleton<RecordingAuditLogWriter>();
@@ -92,7 +103,8 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<IDangNhapNgoaiRepository, InMemoryDangNhapNgoaiRepository>();
             builder.Services.AddSingleton<FakeGoogleIdTokenVerifier>();
             builder.Services.AddSingleton<IGoogleIdTokenVerifier>(services => services.GetRequiredService<FakeGoogleIdTokenVerifier>());
-            builder.Services.AddBizBusiness();
+            builder.Services.AddBizBusiness(builder.Configuration);
+            builder.Services.AddAppRealtime();
             builder.Services.AddSingleton<GiaLapSuCo>();
             builder.Services.AddSingleton<DongHoThu>();
             builder.Services.AddSingleton<TimeProvider>(services => services.GetRequiredService<DongHoThu>());
@@ -110,6 +122,18 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<ILoTrinhThanhVienRepository, InMemoryLoTrinhThanhVienRepository>();
             builder.Services.AddScoped<ICuocTroChuyenRepository, InMemoryCuocTroChuyenRepository>();
             builder.Services.AddScoped<ITinNhanRepository, InMemoryTinNhanRepository>();
+            builder.Services.AddSingleton<InMemoryCuocGoiThanhVienStore>();
+            builder.Services.AddScoped<ICuocGoiRepository, InMemoryCuocGoiRepository>();
+            builder.Services.Configure<GymBase.BLBiz.BLCuocGoi.LiveKitOptions>(o =>
+            {
+                o.Url = "wss://fake.livekit.test";
+                o.ApiKey = WebhookApiKey;
+                o.ApiSecret = WebhookApiSecret;
+            });
+            builder.Services.AddSingleton<FakePhongGoi>();
+            builder.Services.AddSingleton<GymBase.ModuleContracts.CuocGoi.IPhongGoi>(sp => sp.GetRequiredService<FakePhongGoi>());
+            builder.Services.AddSingleton<FakeChuongGoi>();
+            builder.Services.AddSingleton<GymBase.ModuleContracts.CuocGoi.IChuongGoi>(sp => sp.GetRequiredService<FakeChuongGoi>());
             builder.Services.AddScoped<IThongBaoRepository, InMemoryThongBaoRepository>();
             builder.Services.AddScoped<ICaiDatThongBaoRepository, InMemoryCaiDatThongBaoRepository>();
             builder.Services.AddScoped<ThongBaoService>();
@@ -127,10 +151,29 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<GymBase.ModuleContracts.ThongBao.IThongBaoTao, GymBase.BLThongBao.BLThongBao.ThongBaoService>();
             builder.Services.AddScoped<IDanhMucRepository, InMemoryDanhMucRepository>();
 
+            if (mySqlConnectionString is not null)
+            {
+                DungMySqlThat(builder.Services, mySqlConnectionString);
+            }
+
+            cauHinhThem?.Invoke(builder.Services);
             var app = builder.Build();
             app.UseAppApi();
+            app.MapAppRealtime();
+            app.MapLiveKitWebhook();
             await app.StartAsync();
             return app;
+        }
+
+        /// <summary>Đăng ký sau cùng nên thắng các bản trong bộ nhớ ở trên.</summary>
+        private static void DungMySqlThat(IServiceCollection services, string connectionString)
+        {
+            services.AddDbContext<GymBase.Persistence.AppDbContext>(
+                options => GymBase.Persistence.PersistenceServiceCollectionExtensions.ConfigureMySql(options, connectionString));
+            services.AddScoped<IGiaoDich, GymBase.Persistence.EfGiaoDich>();
+            GymBase.DLAuth.MySql.AuthDataExtensions.AddAuthData(services);
+            GymBase.DLBiz.MySql.BizDataExtensions.AddBizData(services);
+            GymBase.DLThongBao.MySql.ThongBaoDataExtensions.AddThongBaoData(services);
         }
 
         /// <summary>
@@ -192,6 +235,9 @@ namespace GymBase.IntegrationTests.Controllers
     {
         [HttpGet("rule")]
         public IActionResult Rule() => throw new BusinessRuleException("Gói tập đã hết hạn.", "MEMBERSHIP_EXPIRED");
+
+        [HttpGet("limit")]
+        public IActionResult Limit() => throw new TooManyRequestsException("Gửi quá nhanh.", "MESSAGE_RATE_LIMITED", 60);
 
         [HttpGet("boom")]
         public IActionResult Boom() => throw new InvalidOperationException("Chuỗi kết nối bí mật");

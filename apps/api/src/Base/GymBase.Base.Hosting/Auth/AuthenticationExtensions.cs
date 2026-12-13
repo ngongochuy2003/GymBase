@@ -18,6 +18,24 @@ public static class AuthenticationExtensions
 
     private const int AuthRequestsPerMinute = 20;
 
+    /// <summary>Tiền tố đường hub. WebSocket không gửi được header nên chỉ các đường này được đưa token qua query.</summary>
+    public const string HubPathPrefix = "/hubs/";
+
+    /// <summary>Lấy token từ query <c>access_token</c> cho request tới hub, khi request không mang header Authorization.</summary>
+    private static Task ReadHubTokenAsync(MessageReceivedContext context)
+    {
+        var request = context.Request;
+        if (request.Path.StartsWithSegments(HubPathPrefix.TrimEnd('/'))
+            && string.IsNullOrEmpty(request.Headers.Authorization)
+            && request.Query.TryGetValue("access_token", out var token)
+            && !string.IsNullOrEmpty(token))
+        {
+            context.Token = token;
+        }
+
+        return Task.CompletedTask;
+    }
+
     /// <summary>
     /// Chữ ký và hạn của token đã đúng; còn phải kiểm tra phiên của token chưa bị thu hồi và tài khoản chưa bị khóa,
     /// nếu không token cũ vẫn dùng được tới khi hết hạn (15 phút) sau đăng xuất hoặc khóa tài khoản.
@@ -68,7 +86,11 @@ public static class AuthenticationExtensions
                 NameClaimType = JwtClaimNames.UserName,
                 RoleClaimType = JwtClaimNames.Role,
             };
-            options.Events = new JwtBearerEvents { OnTokenValidated = ValidateSessionAsync };
+            options.Events = new JwtBearerEvents
+            {
+                OnMessageReceived = ReadHubTokenAsync,
+                OnTokenValidated = ValidateSessionAsync,
+            };
         });
 
         // Policy theo hồ sơ cần IQuyenHanProvider (BLBiz đăng ký); chỉ được gọi khi endpoint dùng policy đó.

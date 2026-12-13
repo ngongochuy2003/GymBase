@@ -227,7 +227,7 @@
     },
     {
       "label": "Dev: đổi IP LAN",
-      "detail": "Hỏi IP rồi ghi vào apps/mobile/.env và user-secret Storage:PublicServiceUrl (MinIO). Sau đó chạy lại API và Expo (xóa cache)",
+      "detail": "Hỏi IP rồi ghi vào apps/mobile/.env, user-secret Storage:PublicServiceUrl (MinIO), LiveKit:Url và LIVEKIT_NODE_IP của deploy/development (tạo lại container livekit nếu đang chạy). Sau đó chạy lại API và Expo (xóa cache)",
       "type": "process",
       "command": "node",
       "args": [

@@ -88,7 +88,7 @@ khỏi menu (`"hide": true`); xóa dòng đó trong `tasks.json` nếu muốn th
 | `API: test` | Chạy toàn bộ test (Unit, Integration, Architecture) |
 | **`Dev: API + Expo`** | Build API, rồi chạy song song `GymBase.API` (5020) và Expo (8081). Dùng khi làm app mobile |
 | **`Dev: API + Expo (LAN)`** | Như `Dev: API + Expo` nhưng API nghe `0.0.0.0:5020`, dùng cho điện thoại thật (mục 5). Chỉ bật khi cần, vì mọi máy cùng mạng gọi được API |
-| `Dev: đổi IP LAN` | Hỏi IP rồi ghi `apps/mobile/.env` và user-secret `Storage:PublicServiceUrl` (MinIO). Dùng khi chuyển mạng, sau đó chạy lại API và Expo (xóa cache) |
+| `Dev: đổi IP LAN` | Hỏi IP rồi ghi `apps/mobile/.env`, user-secret `Storage:PublicServiceUrl` (MinIO), user-secret `LiveKit:Url` và `LIVEKIT_NODE_IP` trong `deploy/development/.env` (tạo lại container `livekit` nếu đang chạy). Dùng khi chuyển mạng, sau đó chạy lại API và Expo (xóa cache) |
 | `Mobile: chạy Expo` | `pnpm mobile`. Trong terminal của task nhấn `a` (Android), `w` (web), `r` (reload) |
 | `Mobile: chạy Expo (xóa cache)` | Như trên kèm `-c`, dùng khi app hiển thị code cũ hoặc lỗi bundle lạ |
 | `Mobile: kiểm tra (lint + typecheck + test)` | `pnpm mobile:check` |

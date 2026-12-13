@@ -435,6 +435,7 @@ public sealed class TepTinService(
         {
             LoaiFile.Anh => _options.MaxImagesPerDay,
             LoaiFile.Video => _options.MaxVideosPerDay,
+            LoaiFile.AmThanh => _options.MaxAudiosPerDay,
             _ => _options.MaxDocumentsPerDay,
         };
         if (homNay.Count(t => FilePolicy.PhanLoai(t.loai_mime) == loai) + them > toiDa)

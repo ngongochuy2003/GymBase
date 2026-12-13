@@ -20,6 +20,9 @@ public enum BusinessErrorKind
 
     /// <summary>HTTP 422.</summary>
     BusinessRule,
+
+    /// <summary>HTTP 429.</summary>
+    TooManyRequests,
 }
 
 /// <summary>

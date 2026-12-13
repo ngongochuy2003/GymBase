@@ -13,7 +13,8 @@ public sealed class LoTrinhTaoValidator : AppValidator<LoTrinhTaoDto>
 {
     public const int SoTuanNhoNhat = 4;
     public const int SoTuanLonNhat = 24;
-    internal const int ThanhVienToiDa = 100;
+    /// <summary>49 học viên cộng PT là 50 người, mức tối đa của Nhóm chat (docs/architecture/nhan-tin-goi-dien.md, mục 3).</summary>
+    internal const int ThanhVienToiDa = 49;
     private const int CanNangToiThieu = 20;
     private const int CanNangToiDa = 300;
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { TextInput } from '@/components/ui/font-text';
 import { useRouter } from 'expo-router';
@@ -139,11 +140,7 @@ function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto
   })();
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ paddingTop: insets.top }}
-    >
+    <KeyboardAvoider className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <DauManCheckIn
         tieuDe="Ghi cân nặng"
         phuDe={`Lộ trình: ${du.ten_lo_trinh}`}
@@ -258,6 +255,6 @@ function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto
           noiDung="Cân nặng được ghi thẳng vào tiến độ của bạn, không cần PT duyệt. Ảnh cân nặng chỉ PT xem khi bạn chọn Cho PT xem. Lần ghi này cũng cập nhật cân nặng ở hồ sơ; nếu bạn bật công khai chỉ số, cân nặng này hiện theo hồ sơ."
         />
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }

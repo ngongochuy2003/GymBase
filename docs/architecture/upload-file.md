@@ -1,6 +1,6 @@
 # Upload file: thiết kế chi tiết
 
-> **Ngày viết:** 24/11/2026 · **Trạng thái:** đã triển khai (upload hai bước, bài viết gắn `file_ids`, URL đọc ký sẵn, job dọn file, xử lý ảnh nền); chưa làm: ảnh xem trước của video, kiểm duyệt Rekognition, rate limit riêng cho file, lifecycle `tmp/` và SSE ở bucket, xin lại URL xem khi hết hạn · **Đối chiếu code:** 30fb1e8 · **Cập nhật:** 01/12/2026 (ảnh cơ thể và ảnh cân nặng: policy xem và nối upload ở mobile; ảnh check-in bữa ăn, buổi tập: policy xem và nối upload ở mobile); 30/11/2026 (thêm mục đích upload `lo_trinh`; chuyển và gỡ file của nháp lộ trình); 24/11/2026 (mobile kiểm dung lượng, thu ảnh theo cạnh dài 1600px, nén video, blurhash và cache theo `file_id` cho ảnh bài viết, xóa cache khi đăng xuất; rà soát lại toàn bộ với code)
+> **Ngày viết:** 24/11/2026 · **Trạng thái:** đã triển khai (upload hai bước, bài viết gắn `file_ids`, URL đọc ký sẵn, job dọn file, xử lý ảnh nền); chưa làm: ảnh xem trước của video, kiểm duyệt Rekognition, rate limit riêng cho file, lifecycle `tmp/` và SSE ở bucket, xin lại URL xem khi hết hạn · **Đối chiếu code:** 30fb1e8 · **Cập nhật:** 11/12/2026 (thêm mục đích upload `tin_nhan_anh`, `tin_nhan_video`, `tin_nhan_ghi_am`); 01/12/2026 (ảnh cơ thể và ảnh cân nặng: policy xem và nối upload ở mobile; ảnh check-in bữa ăn, buổi tập: policy xem và nối upload ở mobile); 30/11/2026 (thêm mục đích upload `lo_trinh`; chuyển và gỡ file của nháp lộ trình); 24/11/2026 (mobile kiểm dung lượng, thu ảnh theo cạnh dài 1600px, nén video, blurhash và cache theo `file_id` cho ảnh bài viết, xóa cache khi đăng xuất; rà soát lại toàn bộ với code)
 
 Quyết định và lý do: [ADR-0003](../adr/0003-upload-file-presigned-minio-s3.md). Tài liệu này mô tả cách làm. Bảng `tep_tin`
 và vòng đời file: [database/diagrams/02-tep-tin.md](../../database/diagrams/02-tep-tin.md).
@@ -234,6 +234,9 @@ Chủ file xóa file chưa gắn vào đâu (ví dụ người dùng bỏ ảnh 
 | `progress` (ảnh cơ thể) | ảnh | ảnh | 10MB | chủ chọn: `rieng_tu` hoặc `cho_pt` |
 | `check_in` (bữa ăn, buổi tập) | ảnh, video | ảnh; mp4, quicktime | 10MB / 100MB | người gửi và người quản lý lộ trình của check-in |
 | `lo_trinh` (ảnh món, ảnh bài tập) | ảnh | ảnh | 10MB | người quản lý và thành viên của lộ trình |
+| `tin_nhan_anh` | ảnh | ảnh | 10MB | người trong cuộc trò chuyện; Nhóm chat chỉ từ lúc vào; tin thu hồi thì chỉ người gửi |
+| `tin_nhan_video` | video | mp4, quicktime | 100MB | như `tin_nhan_anh` |
+| `tin_nhan_ghi_am` | ghi âm | audio/mp4 (m4a) | 10MB, 100 tệp mỗi ngày | như `tin_nhan_anh` |
 | `chung_chi_pt` | PDF | application/pdf | 10MB | chủ hồ sơ và vai trò được phép (xem [ho-so.md](../api/ho-so.md)) |
 | `gym_photo` | ảnh | ảnh | 10MB | chưa rõ, xác nhận khi làm |
 

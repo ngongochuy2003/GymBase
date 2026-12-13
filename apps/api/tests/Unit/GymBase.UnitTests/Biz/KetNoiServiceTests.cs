@@ -20,6 +20,12 @@ public sealed class KetNoiServiceTests
             Requests.Add(request);
             return Task.FromResult(Guid.CreateVersion7());
         }
+
+        public Task<int> BLHuyChoGuiAsync(IReadOnlyCollection<Guid> taiKhoanIds, string maChongTrung, CancellationToken ct = default) =>
+            Task.FromResult(0);
+
+        public Task<int> BLHuyChoGuiTheoDoiTuongAsync(Guid taiKhoanId, string loaiDoiTuong, Guid doiTuongId, CancellationToken ct = default) =>
+            Task.FromResult(0);
     }
 
     private sealed class TestCurrentUser : ICurrentUser
@@ -47,6 +53,11 @@ public sealed class KetNoiServiceTests
         public FakeThongBaoTao ThongBao { get; } = new();
         public KetNoiService Service { get; }
 
+        public GhiNhanCuocGoiChan CuocGoiChan { get; } = new();
+        public InMemoryStore<cuoc_tro_chuyen> HoiThoaiStore { get; } = new();
+        public InMemoryThanhVienHoiThoaiStore NhomThanhVienStore { get; } = new();
+        public InMemoryStore<lo_trinh> LoTrinhStore { get; } = new();
+
         public Fixture()
         {
             Service = new KetNoiService(
@@ -54,8 +65,10 @@ public sealed class KetNoiServiceTests
                 new InMemoryTheoDoiRepository(TheoDoiStore),
                 new InMemoryChanTaiKhoanRepository(ChanStore),
                 LoTrinhTvRepo,
+                new InMemoryCuocTroChuyenRepository(HoiThoaiStore, NhomThanhVienStore, LoTrinhStore),
                 new InMemoryHoSoNguoiDungRepository(HoSoStore, ChiSoStore),
                 ThongBao,
+                CuocGoiChan,
                 new NoOpGiaoDich(),
                 CurrentUser,
                 Time);
@@ -188,9 +201,32 @@ public sealed class KetNoiServiceTests
         Assert.False(sauChan.duoc_theo_doi);
         Assert.True(sauChan.da_chan);
         Assert.Equal(1, f.LoTrinhTvRepo.SoLanChamDut);
+        Assert.Equal([(a, b)], f.CuocGoiChan.DaGoi);
 
         f.CurrentUser.UserId = b;
         await Assert.ThrowsAsync<ForbiddenException>(() => f.Service.BLGuiLoiMoiKetBanAsync(a, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ChanPt_HocVienRoiNhomChat_VaDuocBaoChoCuocGoiDeDuoiKhoiPhong()
+    {
+        var f = new Fixture();
+        var pt = f.SeedHoSo("HLV", LoaiNguoiDung.pt);
+        var hocVien = f.SeedHoSo("Hoc vien");
+        var khac = f.SeedHoSo("Hoc vien khac");
+        var loTrinh = new lo_trinh { Id = Guid.CreateVersion7(), pt_id = pt, loai_lo_trinh = LoaiLoTrinh.nhom };
+        f.LoTrinhStore.TryAdd(loTrinh);
+        var nhom = new cuoc_tro_chuyen { Id = Guid.CreateVersion7(), loai_cuoc_tro_chuyen = LoaiCuocTroChuyen.nhom, lo_trinh_id = loTrinh.Id };
+        f.HoiThoaiStore.TryAdd(nhom);
+        foreach (var id in new[] { pt, hocVien, khac })
+        {
+            f.NhomThanhVienStore.Add(new thanh_vien_cuoc_tro_chuyen { cuoc_tro_chuyen_id = nhom.Id, tai_khoan_id = id });
+        }
+
+        f.CurrentUser.UserId = pt;
+        await f.Service.BLChanTaiKhoanAsync(hocVien, CancellationToken.None);
+
+        Assert.Equal([(nhom.Id, hocVien)], f.CuocGoiChan.DaDuoiKhiRoiNhom);
     }
 
     [Fact]

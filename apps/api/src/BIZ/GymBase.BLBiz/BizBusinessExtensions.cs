@@ -2,6 +2,7 @@ using GymBase.Base.Auth;
 using GymBase.BLBiz.BaiViet;
 using GymBase.BLBiz.BLCheckIn;
 using GymBase.BLBiz.BLChiSo;
+using GymBase.BLBiz.BLCuocGoi;
 using GymBase.BLBiz.BLGoiDichVu;
 using GymBase.BLBiz.BLLoTrinh;
 using GymBase.BLBiz.BLHoSo;
@@ -12,7 +13,10 @@ using GymBase.BLBiz.BLPt;
 using GymBase.BLBiz.BLQuyenHan;
 using GymBase.BLBiz.BLTienDo;
 using GymBase.BLBiz.BLTruyCap;
+using GymBase.ModuleContracts.CuocGoi;
+using GymBase.ModuleContracts.NhanTin;
 using GymBase.ModuleContracts.TepTin;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -22,16 +26,35 @@ namespace GymBase.BLBiz;
 public static class BizBusinessExtensions
 {
     /// <summary>Đăng ký nghiệp vụ của nhóm Biz. Repository của DL.Biz.MySql đăng ký bằng <c>AddBizData</c>.</summary>
-    public static IServiceCollection AddBizBusiness(this IServiceCollection services)
+    public static IServiceCollection AddBizBusiness(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<BaiVietService>();
         services.AddScoped<IFileTruyCapPolicy, BaiVietFileTruyCapPolicy>();
+        services.AddScoped<IFileTruyCapPolicy, TinNhanFileTruyCapPolicy>();
         services.AddScoped<QuyenHanService>();
         services.AddScoped<IQuyenHanProvider>(provider => provider.GetRequiredService<QuyenHanService>());
         services.AddScoped<TruyCapService>();
         services.AddScoped<HoSoService>();
         services.AddScoped<KetNoiService>();
+        services.AddOptions<NhanTinOptions>()
+            .Bind(configuration.GetSection(NhanTinOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.AddScoped<NhanTinService>();
+        services.AddScoped<TinNhanCuocGoiService>();
+        services.AddOptions<CuocGoiOptions>()
+            .Bind(configuration.GetSection(CuocGoiOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddScoped<CuocGoiService>();
+        services.AddScoped<ICuocGoiDongKhiChan>(sp => sp.GetRequiredService<CuocGoiService>());
+        services.AddSingleton<TinhTrangLiveKit>();
+        services.AddScoped<CuocGoiDoiChieuService>();
+        services.AddScoped<LiveKitWebhookService>();
+        AddPhongGoi(services, configuration);
+        services.AddScoped<NhomChatService>();
+        services.AddScoped<INhomChatLoTrinh>(provider => provider.GetRequiredService<NhomChatService>());
+        services.AddScoped<NhomChatDongBoService>();
         services.AddScoped<PtService>();
         services.AddScoped<KetBanService>();
         services.AddScoped<GoiDichVuService>();
@@ -56,12 +79,29 @@ public static class BizBusinessExtensions
         return services;
     }
 
+    /// <summary>Chọn cổng phòng gọi: LiveKit khi mục <c>LiveKit</c> có khóa, ngược lại bản tạm không cấp được token thật.</summary>
+    private static void AddPhongGoi(IServiceCollection services, IConfiguration configuration)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.Configure<LiveKitOptions>(configuration.GetSection(LiveKitOptions.SectionName));
+        var livekit = configuration.GetSection(LiveKitOptions.SectionName).Get<LiveKitOptions>() ?? new LiveKitOptions();
+        if (livekit.DaCauHinh)
+        {
+            services.AddHttpClient<IPhongGoi, LiveKitPhongGoi>(client => client.Timeout = TimeSpan.FromSeconds(10));
+        }
+        else
+        {
+            services.AddSingleton<IPhongGoi, PhongGoiTam>();
+        }
+    }
+
     /// <summary>Job nền của nhóm Biz. Tách khỏi <see cref="AddBizBusiness"/> để host test không tự chạy job.</summary>
     public static IServiceCollection AddBizWorkers(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
         services.AddHostedService<DongLoTrinhWorker>();
         services.AddHostedService<LoTrinhNhacGioWorker>();
+        services.AddHostedService<CuocGoiWorker>();
         return services;
     }
 }

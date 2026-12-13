@@ -32,6 +32,7 @@ public sealed class StorageOptions
     public long MaxImageBytes { get; set; } = 10 * 1024 * 1024;
     public long MaxDocumentBytes { get; set; } = 10 * 1024 * 1024;
     public long MaxVideoBytes { get; set; } = 100 * 1024 * 1024;
+    public long MaxAudioBytes { get; set; } = 10 * 1024 * 1024;
 
     /// <summary>Số file đang chờ tải lên (<c>cho_tai_len</c>) tối đa của một tài khoản.</summary>
     public int MaxPendingUploads { get; set; } = 20;
@@ -40,6 +41,7 @@ public sealed class StorageOptions
     public int MaxImagesPerDay { get; set; } = 50;
     public int MaxVideosPerDay { get; set; } = 10;
     public int MaxDocumentsPerDay { get; set; } = 5;
+    public int MaxAudiosPerDay { get; set; } = 100;
     public long MaxBytesPerDay { get; set; } = 500L * 1024 * 1024;
 
     /// <summary>Worker xử lý ảnh nền quét việc mới mỗi bao nhiêu giây.</summary>

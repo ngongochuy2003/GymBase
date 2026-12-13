@@ -5,9 +5,11 @@ using GymBase.DLBiz.Contract.DLChanTaiKhoan;
 using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
 using GymBase.DLBiz.Contract.DLKetBan;
 using GymBase.DLBiz.Contract.DLLoTrinh;
+using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.DLBiz.Contract.DLTheoDoi;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
+using GymBase.ModuleContracts.CuocGoi;
 using GymBase.ModuleContracts.ThongBao;
 
 namespace GymBase.BLBiz.BLKetNoi;
@@ -20,8 +22,10 @@ public sealed class KetNoiService(
     ITheoDoiRepository theoDoiRepository,
     IChanTaiKhoanRepository chanRepository,
     ILoTrinhThanhVienRepository loTrinhThanhVienRepository,
+    ICuocTroChuyenRepository cuocTroChuyenRepository,
     IHoSoNguoiDungRepository hoSoRepository,
     IThongBaoTao thongBaoTao,
+    ICuocGoiDongKhiChan cuocGoiDongKhiChan,
     IGiaoDich giaoDich,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
@@ -278,6 +282,7 @@ public sealed class KetNoiService(
             ?? throw new NotFoundException("Không tìm thấy hồ sơ người dùng.", BizErrorCodes.ProfileNotFound);
 
         var now = UtcNow;
+        IReadOnlyList<ThanhVienVuaRoi> nguoiVuaRoiNhom = [];
         await giaoDich.ExecuteAsync(
             async ct =>
             {
@@ -307,8 +312,23 @@ public sealed class KetNoiService(
                     now,
                     "Chặn tài khoản",
                     ct);
+
+                // Bị chấm dứt khỏi lộ trình thì cũng mất Nhóm chat của lộ trình đó: không xem, không nhắn, không nhận push.
+                var daRoi = await cuocTroChuyenRepository.DLRoiNhomGiuaHaiTaiKhoanAsync(userId, mucTieuId, now, ct);
+                nguoiVuaRoiNhom = daRoi;
+                foreach (var nguoi in daRoi)
+                {
+                    await thongBaoTao.BLHuyChoGuiTheoDoiTuongAsync(nguoi.TaiKhoanId, "tin_nhan", nguoi.CuocTroChuyenId, ct);
+                }
             },
             cancellationToken);
+
+        // Sau COMMIT: cuộc gọi đang có giữa hai người bị đóng, người bị chặn bị đuổi khỏi phòng.
+        await cuocGoiDongKhiChan.BLDongKhiChanAsync(userId, mucTieuId, cancellationToken);
+        foreach (var nguoi in nguoiVuaRoiNhom)
+        {
+            await cuocGoiDongKhiChan.BLDuoiKhiRoiNhomAsync(nguoi.CuocTroChuyenId, nguoi.TaiKhoanId, cancellationToken);
+        }
 
         return await LayTrangThaiGiuaHaiNguoiAsync(userId, mucTieuId, cancellationToken);
     }

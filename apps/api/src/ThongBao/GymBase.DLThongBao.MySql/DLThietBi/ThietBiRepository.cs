@@ -16,6 +16,12 @@ public sealed class ThietBiRepository(AppDbContext db) : BaseRepository<thiet_bi
             .Where(t => t.tai_khoan_id == taiKhoanId && t.dang_hoat_dong && t.push_token != null)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<thiet_bi>> DLFindActiveWithTokenAsync(IReadOnlyCollection<Guid> taiKhoanIds, CancellationToken ct = default) =>
+        await Set
+            .AsNoTracking()
+            .Where(t => taiKhoanIds.Contains(t.tai_khoan_id) && t.dang_hoat_dong && t.push_token != null)
+            .ToListAsync(ct);
+
     public async Task DLClearPushTokenAsync(Guid thietBiId, CancellationToken ct = default) =>
         await Set
             .Where(t => t.Id == thietBiId)

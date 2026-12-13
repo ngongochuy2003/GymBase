@@ -1,31 +1,59 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import { useColorScheme } from 'nativewind';
 import { type Href, useRouter } from 'expo-router';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { Alert, Keyboard, Pressable, View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { FlatList } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  kieuDongCuocGoi,
+  layBoDieuKhienCuocGoi,
+  layThongTinThamGia,
+  useCuocGoi,
+  useCuocGoiDangDienRa,
+  type LoaiCuocGoi,
+} from '@/features/cuoc-goi';
 import { EmptyState, LoadingState } from '@/shared/components/ui';
 import { UserAvatar } from '@/shared/components/user-avatar';
+import { palette } from '@/shared/theme/palette';
 import { useTheme } from '@/shared/theme/theme';
+import { DinhKemSheet, type NguonDinhKem } from '../components/dinh-kem-sheet';
+import { NhomChatSheet } from '../components/nhom-chat-sheet';
+import { TepDinhKem } from '../components/tep-dinh-kem';
+import { ThanhGhiAm } from '../components/thanh-ghi-am';
+import { ThaoTacTinSheet } from '../components/thao-tac-tin-sheet';
+import { chonTep } from '../logic/chon-tep';
 import {
+  useDatChuong,
+  useGuiTinNhan,
   useHoiThoai,
+  useIdHoiThoaiMoi,
+  useTaiTinCu,
+  useThanhVienNhom,
+  useTinDangGui,
   useTinNhanActions,
   useTinNhanTrongHoiThoai,
+  useTuDongDaDoc,
 } from '../hooks/use-tin-nhan';
-import type { TinNhan } from '../types';
+import {
+  laNhomChat,
+  nguoiDaXemTin,
+  tenNguoiGui,
+  thuTuCuoi,
+  tinDaXemCuoi,
+} from '../logic/dong-bo-tin';
+import type { TinDangGui, TinNhan } from '../types';
 
 type Props = {
   cuocTroChuyenId?: string;
   nguoiNhanId?: string;
 };
 
-function taoClientUuid(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
+function canhBaoDangBan(batDauDuoc: boolean) {
+  if (!batDauDuoc)
+    Alert.alert('Đang trong cuộc gọi', 'Hãy kết thúc cuộc gọi hiện tại trước khi gọi tiếp.');
 }
 
 function formatGio(iso: string): string {
@@ -34,27 +62,168 @@ function formatGio(iso: string): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+type DongChat = { loai: 'tin'; tin: TinNhan } | { loai: 'dang_gui'; tin: TinDangGui };
+
+const TIN_THU_HOI = 'Tin nhắn đã được thu hồi';
+
+/** Các cảm xúc dưới một tin; bấm để thả cùng loại hoặc bỏ của mình. */
+function DongCamXuc({ tin, onTha }: { tin: TinNhan; onTha?: (tin: TinNhan, camXuc: string | null) => void }) {
+  if (!tin.cam_xuc?.length || tin.da_xoa) return null;
+  return (
+    <View className="flex-row flex-wrap gap-1">
+      {tin.cam_xuc.map((c) => (
+        <Pressable
+          key={c.cam_xuc}
+          disabled={!onTha}
+          accessibilityRole="button"
+          onPress={() => onTha?.(tin, c.cua_toi ? null : c.cam_xuc)}
+          className={`rounded-full border px-2 py-0.5 ${
+            c.cua_toi ? 'border-primary bg-secondary' : 'border-border bg-card'
+          }`}
+        >
+          <Text className="text-xs text-foreground">{`${c.cam_xuc} ${c.so_luong}`}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Dòng cuộc gọi (loại `cuoc_goi`): căn giữa, ghi lại kết quả như "Cuộc gọi video 5 phút" hoặc "Cuộc gọi nhỡ". */
+function DongCuocGoi({ tin }: { tin: TinNhan }) {
+  const { icon, loi } = kieuDongCuocGoi(tin.noi_dung);
+  const mau = palette[useColorScheme().colorScheme === 'dark' ? 'dark' : 'light'];
+  return (
+    <View className="flex-row items-center gap-2 self-center rounded-full border border-border bg-card px-3.5 py-1.5">
+      <Ionicons name={icon} size={14} color={loi ? mau.error : mau.muted} />
+      <Text className={`text-xs ${loi ? 'text-destructive' : 'text-muted-foreground'}`}>
+        {tin.noi_dung}
+      </Text>
+      <Text className="text-[11px] text-muted-foreground">{formatGio(tin.ngay_gui)}</Text>
+    </View>
+  );
+}
+
 function BongBongTinNhan({
-  item,
+  dong,
   doiPhuongTen,
   doiPhuongAnhId,
-  laTinCuoiCuaToi,
+  trangThaiCuoi,
+  tenNguoiGui,
+  chiDoc,
+  onMoDaXem,
+  onGiu,
+  onTha,
+  onGuiLai,
+  onBo,
 }: {
-  item: TinNhan;
-  doiPhuongTen?: string;
+  dong: DongChat;
+  doiPhuongTen?: string | null;
   doiPhuongAnhId?: string | null;
-  laTinCuoiCuaToi: boolean;
+  /** Dòng trạng thái dưới tin cuối của tôi, hoặc tin đã xem cuối. */
+  trangThaiCuoi?: string;
+  /** Có trong Nhóm chat: tên hiện trên tin của người khác. */
+  tenNguoiGui?: string;
+  /** Nhóm chỉ đọc: không giữ tin để thao tác được. */
+  chiDoc?: boolean;
+  /** Bấm dòng trạng thái của tôi để xem ai đã xem (chỉ trong nhóm). */
+  onMoDaXem?: (tin: TinNhan) => void;
+  /** Giữ một tin để thả cảm xúc hoặc thu hồi. */
+  onGiu: (tin: TinNhan) => void;
+  /** Không có khi hội thoại chưa cho thả cảm xúc. */
+  onTha?: (tin: TinNhan, camXuc: string | null) => void;
+  onGuiLai: () => void;
+  onBo: (maTinNhanClient: string) => void;
 }) {
+  if (dong.loai === 'dang_gui') {
+    const loi = dong.tin.trang_thai === 'loi';
+    return (
+      <View className="max-w-[78%] items-end gap-1 self-end">
+        {dong.tin.tep ? (
+          <View className={loi ? 'opacity-60' : 'opacity-80'}>
+            <TepDinhKem loai={dong.tin.tep.loai} uri={dong.tin.tep.uri} />
+          </View>
+        ) : (
+          <View
+            className={`rounded-2xl bg-primary px-3.5 py-2.5 ${loi ? 'opacity-60' : 'opacity-80'}`}
+          >
+            <Text className="text-sm leading-5 text-primary-foreground">{dong.tin.noi_dung}</Text>
+          </View>
+        )}
+        {loi ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Gửi lại" onPress={onGuiLai}>
+            <Text className="px-1 text-[11px] text-destructive">
+              {dong.tin.ly_do
+                ? `${dong.tin.ly_do} Bấm để gửi lại`
+                : 'Gửi lỗi. Bấm để gửi lại'}
+            </Text>
+          </Pressable>
+        ) : (
+          <Text className="px-1 text-[11px] text-muted-foreground">
+            {dong.tin.phan_tram && !dong.tin.tep_tin_id
+              ? `Đang gửi... ${dong.tin.phan_tram}%`
+              : 'Đang gửi...'}
+          </Text>
+        )}
+        {loi && dong.tin.tep ? (
+          // Tệp có thể lỗi mãi (quá hạn mức, sai định dạng): cho bỏ để không chặn các tin sau.
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Bỏ tệp này"
+            onPress={() => onBo(dong.tin.ma_tin_nhan_client)}
+          >
+            <Text className="px-1 text-[11px] text-muted-foreground">Bỏ tệp này</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  }
+
+  const item = dong.tin;
+  if (item.loai_tin_nhan === 'cuoc_goi') return <DongCuocGoi tin={item} />;
   if (item.la_cua_toi) {
     return (
       <View className="max-w-[78%] items-end gap-1 self-end">
-        <View className="rounded-2xl bg-primary px-3.5 py-2.5">
-          <Text className="text-sm leading-5 text-primary-foreground">{item.noi_dung}</Text>
-        </View>
-        {laTinCuoiCuaToi ? (
-          <Text className="px-1 text-[11px] text-muted-foreground">
-            Đã xem {formatGio(item.ngay_gui)}
-          </Text>
+        {item.tep_tin_id && item.loai_tep ? (
+          <TepDinhKem
+            loai={item.loai_tep}
+            fileId={item.tep_tin_id}
+            onGiu={chiDoc ? undefined : () => onGiu(item)}
+          />
+        ) : null}
+        {item.noi_dung || item.da_xoa ? (
+          <Pressable
+            disabled={item.da_xoa || chiDoc}
+            onLongPress={() => onGiu(item)}
+            accessibilityHint={item.da_xoa ? undefined : 'Giữ để thả cảm xúc hoặc thu hồi'}
+            className={
+              item.da_xoa
+                ? 'rounded-2xl border border-border bg-card px-3.5 py-2.5'
+                : 'rounded-2xl bg-primary px-3.5 py-2.5'
+            }
+          >
+            <Text
+              className={
+                item.da_xoa
+                  ? 'text-sm italic leading-5 text-muted-foreground'
+                  : 'text-sm leading-5 text-primary-foreground'
+              }
+            >
+              {item.da_xoa ? TIN_THU_HOI : item.noi_dung}
+            </Text>
+          </Pressable>
+        ) : null}
+        <DongCamXuc tin={item} onTha={onTha} />
+        {trangThaiCuoi && onMoDaXem ? (
+          <Pressable
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Xem ai đã xem"
+            onPress={() => onMoDaXem(item)}
+          >
+            <Text className="px-1 text-[11px] text-muted-foreground">{trangThaiCuoi}</Text>
+          </Pressable>
+        ) : trangThaiCuoi ? (
+          <Text className="px-1 text-[11px] text-muted-foreground">{trangThaiCuoi}</Text>
         ) : null}
       </View>
     );
@@ -68,8 +237,37 @@ function BongBongTinNhan({
         sizeClassName="h-7 w-7"
         textClassName="text-xs font-bold text-secondary-foreground"
       />
-      <View className="rounded-2xl border border-border bg-card px-3.5 py-2.5">
-        <Text className="text-sm leading-5 text-card-foreground">{item.noi_dung}</Text>
+      <View className="shrink gap-1">
+        {tenNguoiGui ? (
+          <Text className="px-1 text-[11px] font-semibold text-muted-foreground" numberOfLines={1}>
+            {tenNguoiGui}
+          </Text>
+        ) : null}
+        {item.tep_tin_id && item.loai_tep ? (
+          <TepDinhKem
+            loai={item.loai_tep}
+            fileId={item.tep_tin_id}
+            onGiu={onTha ? () => onGiu(item) : undefined}
+          />
+        ) : null}
+        {item.noi_dung || item.da_xoa ? (
+          <Pressable
+            disabled={item.da_xoa || !onTha}
+            onLongPress={() => onGiu(item)}
+            className="rounded-2xl border border-border bg-card px-3.5 py-2.5"
+          >
+            <Text
+              className={
+                item.da_xoa
+                  ? 'text-sm italic leading-5 text-muted-foreground'
+                  : 'text-sm leading-5 text-card-foreground'
+              }
+            >
+              {item.da_xoa ? TIN_THU_HOI : item.noi_dung}
+            </Text>
+          </Pressable>
+        ) : null}
+        <DongCamXuc tin={item} onTha={onTha} />
       </View>
     </View>
   );
@@ -79,54 +277,132 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
   const router = useRouter();
   const { colors } = useTheme();
   const [noiDung, setNoiDung] = useState('');
-  const [activeId, setActiveId] = useState<string | undefined>(cuocTroChuyenId);
+  const [moDinhKem, setMoDinhKem] = useState(false);
+  const [dangGhiAm, setDangGhiAm] = useState(false);
+  const [sheet, setSheet] = useState<
+    { loai: 'thanh_vien' } | { loai: 'da_xem'; tin: TinNhan } | null
+  >(null);
+  // Khóa hàng đợi gửi giữ nguyên suốt vòng đời màn, kể cả khi tin đầu tạo ra hội thoại.
+  const khoa = cuocTroChuyenId ?? `moi:${nguoiNhanId ?? ''}`;
+  const idMoiTao = useIdHoiThoaiMoi(khoa);
+  const activeId = cuocTroChuyenId ?? idMoiTao;
 
   const { data: hoiThoai, isLoading: loadingHoiThoai } = useHoiThoai(activeId);
   const { data: tinNhans, isLoading: loadingTinNhan } = useTinNhanTrongHoiThoai(activeId);
+  const { taiTinCu } = useTaiTinCu(activeId);
+  const dangGui = useTinDangGui(khoa);
+  const guiTin = useGuiTinNhan(khoa);
   const actions = useTinNhanActions();
+  const laNhom = laNhomChat(hoiThoai);
+  const chiDoc = laNhom && (hoiThoai?.chi_doc ?? false);
+  const thanhViens = useThanhVienNhom(activeId, laNhom);
+  const datChuong = useDatChuong();
+  const trangThaiGoi = useCuocGoi();
 
-  useEffect(() => {
-    if (activeId) {
-      actions.danhDauDaDoc.mutate(activeId);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeId]);
+  const danhSachTin = useMemo(() => tinNhans ?? [], [tinNhans]);
+  useTuDongDaDoc(activeId, thuTuCuoi(danhSachTin.filter((t) => !t.la_cua_toi && !t.da_xoa)));
 
-  const dangCho = hoiThoai?.trang_thai_hoi_thoai === 'dang_cho';
-  const biTuChoi = hoiThoai?.trang_thai_hoi_thoai === 'tu_choi';
-  const biChan = hoiThoai?.bi_chan ?? false;
+  // Nhóm chat không có tin nhắn chờ, chặn hay từ chối: chỉ có "chỉ đọc" khi lộ trình đã đóng.
+  const dangCho = !laNhom && hoiThoai?.trang_thai_hoi_thoai === 'dang_cho';
+  const biTuChoi = !laNhom && hoiThoai?.trang_thai_hoi_thoai === 'tu_choi';
+  const biChan = !laNhom && (hoiThoai?.bi_chan ?? false);
   const laNguoiKhoiTao = hoiThoai?.la_nguoi_khoi_tao ?? true;
-  const daGuiTinCho = dangCho && laNguoiKhoiTao && (tinNhans?.length ?? 0) >= 1;
-  const khoaNhap = biChan || biTuChoi || (dangCho && !laNguoiKhoiTao) || daGuiTinCho;
+  const daGuiTinCho = dangCho && laNguoiKhoiTao && danhSachTin.length + dangGui.length >= 1;
+  const khoaNhap = chiDoc || biChan || biTuChoi || (dangCho && !laNguoiKhoiTao) || daGuiTinCho;
   const choPhepMedia =
-    !dangCho && !biChan && !biTuChoi && hoiThoai?.trang_thai_hoi_thoai === 'da_chap_nhan';
+    !chiDoc &&
+    !dangCho &&
+    !biChan &&
+    !biTuChoi &&
+    hoiThoai?.trang_thai_hoi_thoai === 'da_chap_nhan';
+  const tenHoiThoai = laNhom ? hoiThoai?.ten_nhom : hoiThoai?.doi_phuong_ten;
+  const tatChuong = hoiThoai?.tat_thong_bao ?? false;
+  const doiChuong = () => {
+    if (activeId) datChuong.mutate({ id: activeId, tat: !tatChuong });
+  };
 
   const handleGui = () => {
     const text = noiDung.trim();
-    if (!text || khoaNhap || actions.guiTinNhan.isPending) return;
+    if (!text || khoaNhap) return;
+    setNoiDung('');
+    guiTin.gui(dich(), text);
+  };
 
-    actions.guiTinNhan.mutate(
-      {
-        cuoc_tro_chuyen_id: activeId,
-        nguoi_nhan_id: activeId ? undefined : nguoiNhanId,
-        ma_tin_nhan_client: taoClientUuid(),
-        noi_dung: text,
-      },
-      {
-        onSuccess: (tin) => {
-          setNoiDung('');
-          if (!activeId) {
-            setActiveId(tin.cuoc_tro_chuyen_id);
-          }
-        },
-        onError: () => {
-          Alert.alert(
-            'Không thể gửi tin nhắn',
-            'Vui lòng kiểm tra trạng thái kết nối hoặc tin nhắn chờ.',
-          );
-        },
-      },
+  const [tinDangGiu, setTinDangGiu] = useState<TinNhan | null>(null);
+  const tha = (tin: TinNhan, camXuc: string | null) =>
+    actions.thaCamXuc.mutate(
+      { tinNhanId: tin.id, camXuc },
+      { onError: () => Alert.alert('Không thả được cảm xúc', 'Vui lòng thử lại sau.') },
     );
+
+  const dich = () =>
+    activeId ? { cuoc_tro_chuyen_id: activeId } : { nguoi_nhan_id: nguoiNhanId };
+
+  const handleDinhKem = async (nguon: NguonDinhKem) => {
+    if (nguon === 'ghi_am') {
+      if (trangThaiGoi.pha !== 'khong') {
+        Alert.alert('Đang trong cuộc gọi', 'Hãy kết thúc cuộc gọi trước khi ghi âm.');
+        return;
+      }
+      setDangGhiAm(true);
+      return;
+    }
+    const { tep, loi } = await chonTep(nguon);
+    if (loi) Alert.alert('Không gửi được', loi);
+    if (tep) guiTin.guiTep(dich(), tep);
+  };
+
+  const handleThuHoi = (tin: TinNhan) => {
+    Alert.alert(
+      'Thu hồi tin nhắn',
+      'Mọi người trong cuộc trò chuyện sẽ thấy tin này đã được thu hồi.',
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Thu hồi',
+          style: 'destructive',
+          onPress: () =>
+            actions.thuHoi.mutate(tin.id, {
+              onError: () => Alert.alert('Không thể thu hồi', 'Vui lòng thử lại sau.'),
+            }),
+        },
+      ],
+    );
+  };
+
+  const choPhepGoi = choPhepMedia && Boolean(activeId && hoiThoai);
+  const goi = (loai: LoaiCuocGoi) => {
+    if (!activeId || !choPhepGoi) return;
+    void layBoDieuKhienCuocGoi()
+      .batDau({
+        cuocTroChuyenId: activeId,
+        tenDoiPhuong: (laNhom ? hoiThoai?.ten_nhom : hoiThoai?.doi_phuong_ten) ?? 'Cuộc gọi',
+        loai,
+      })
+      .then(canhBaoDangBan);
+  };
+
+  // Nhóm đang có cuộc gọi: người lỡ chuông, tắt chuông hoặc đã rời bấm Tham gia.
+  const cuocNhom = useCuocGoiDangDienRa(activeId, laNhom && !chiDoc).data;
+  const thamGia = laNhom ? layThongTinThamGia(cuocNhom, trangThaiGoi) : null;
+  const bamThamGia = () => {
+    if (!activeId || !thamGia) return;
+    void layBoDieuKhienCuocGoi()
+      .thamGia({
+        maCuocGoi: thamGia.maCuocGoi,
+        cuocTroChuyenId: activeId,
+        ten: hoiThoai?.ten_nhom ?? 'Cuộc gọi nhóm',
+        loai: thamGia.loai,
+      })
+      .then(canhBaoDangBan);
+  };
+
+  const moThongTin = () => {
+    if (laNhom) {
+      setSheet({ loai: 'thanh_vien' });
+      return;
+    }
+    moHoSoDoiPhuong();
   };
 
   const moHoSoDoiPhuong = () => {
@@ -138,8 +414,29 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
     } as unknown as Href);
   };
 
-  const danhSachTin = tinNhans ?? [];
-  const lastMineId = [...danhSachTin].reverse().find((t) => t.la_cua_toi)?.id;
+  // Danh sách đảo ngược (mới nhất ở đáy): tin đang gửi nằm dưới cùng, rồi tới tin mới nhất.
+  const dongChat = useMemo<DongChat[]>(
+    () => [
+      ...[...dangGui].reverse().map((tin) => ({ loai: 'dang_gui' as const, tin })),
+      ...[...danhSachTin].reverse().map((tin) => ({ loai: 'tin' as const, tin })),
+    ],
+    [dangGui, danhSachTin],
+  );
+  const tinMoiNhatCuaToi = [...danhSachTin].reverse().find((t) => t.la_cua_toi && !t.da_xoa);
+  const tinDaXem = laNhom ? undefined : tinDaXemCuoi(danhSachTin, hoiThoai?.doi_phuong_doc_den);
+  // "Đã xem" ở tin cuối mà đối phương đã xem; tin mới hơn chưa xem thì dưới nó là "Đã gửi".
+  // Trong nhóm, dưới tin cuối của tôi là "Đã xem bởi N" (N là số người đã xem tin đó).
+  const trangThaiCuaTin = (id: string): string | undefined => {
+    if (dangGui.length > 0) return undefined;
+    if (laNhom) {
+      if (id !== tinMoiNhatCuaToi?.id) return undefined;
+      const soNguoi = nguoiDaXemTin(thanhViens.data ?? [], tinMoiNhatCuaToi).length;
+      return soNguoi > 0 ? `Đã xem bởi ${soNguoi}` : 'Đã gửi';
+    }
+    if (id === tinDaXem?.id) return `Đã xem ${formatGio(hoiThoai?.doi_phuong_doc_den ?? '')}`;
+    if (id === tinMoiNhatCuaToi?.id) return 'Đã gửi';
+    return undefined;
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom', 'left', 'right']}>
@@ -154,49 +451,103 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </Pressable>
 
-        <Pressable onPress={moHoSoDoiPhuong} className="flex-1 flex-row items-center gap-2.5">
-          <UserAvatar
-            fileId={hoiThoai?.doi_phuong_anh_id}
-            ten={hoiThoai?.doi_phuong_ten}
-            sizeClassName="h-10 w-10"
-          />
+        <Pressable onPress={moThongTin} className="flex-1 flex-row items-center gap-2.5">
+          {laNhom ? (
+            <View className="h-10 w-10 items-center justify-center rounded-full bg-secondary">
+              <Ionicons name="people" size={20} color={colors.primary} />
+            </View>
+          ) : (
+            <UserAvatar
+              fileId={hoiThoai?.doi_phuong_anh_id}
+              ten={hoiThoai?.doi_phuong_ten}
+              sizeClassName="h-10 w-10"
+            />
+          )}
           <View className="flex-1">
             <Text className="text-base font-bold text-card-foreground" numberOfLines={1}>
-              {hoiThoai?.doi_phuong_ten ?? 'Cuộc trò chuyện'}
+              {tenHoiThoai ?? 'Cuộc trò chuyện'}
             </Text>
-            <View className="flex-row items-center gap-1">
-              <View className="h-2 w-2 rounded-full bg-primary" />
+            {laNhom ? (
               <Text className="text-xs text-muted-foreground">
-                {dangCho ? 'Tin nhắn chờ' : 'Đang hoạt động'}
+                {hoiThoai?.so_thanh_vien ?? 0} thành viên{chiDoc ? ' · Chỉ đọc' : ''}
               </Text>
-            </View>
+            ) : (
+              <View className="flex-row items-center gap-1">
+                <View className="h-2 w-2 rounded-full bg-primary" />
+                <Text className="text-xs text-muted-foreground">
+                  {dangCho ? 'Tin nhắn chờ' : 'Đang hoạt động'}
+                </Text>
+              </View>
+            )}
           </View>
         </Pressable>
 
         <View className="flex-row items-center gap-1">
+          {laNhom ? (
+            <Pressable
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={tatChuong ? 'Bật chuông nhóm' : 'Tắt chuông nhóm'}
+              disabled={datChuong.isPending}
+              onPress={doiChuong}
+              className="h-9 w-9 items-center justify-center rounded-full"
+            >
+              <Ionicons
+                name={tatChuong ? 'notifications-off-outline' : 'notifications-outline'}
+                size={21}
+                color={colors.text}
+              />
+            </Pressable>
+          ) : null}
           <Pressable
             hitSlop={8}
-            onPress={() => Alert.alert('Gọi thoại', 'Tính năng gọi thoại sẽ sớm ra mắt.')}
-            className="h-9 w-9 items-center justify-center rounded-full"
+            accessibilityRole="button"
+            accessibilityLabel="Gọi thoại"
+            disabled={!choPhepGoi}
+            onPress={() => goi('thoai')}
+            className={`h-9 w-9 items-center justify-center rounded-full ${choPhepGoi ? '' : 'opacity-40'}`}
           >
             <Ionicons name="call-outline" size={20} color={colors.text} />
           </Pressable>
           <Pressable
             hitSlop={8}
-            onPress={() => Alert.alert('Gọi video', 'Tính năng gọi video sẽ sớm ra mắt.')}
-            className="h-9 w-9 items-center justify-center rounded-full"
+            accessibilityRole="button"
+            accessibilityLabel="Gọi video"
+            disabled={!choPhepGoi}
+            onPress={() => goi('video')}
+            className={`h-9 w-9 items-center justify-center rounded-full ${choPhepGoi ? '' : 'opacity-40'}`}
           >
             <Ionicons name="videocam-outline" size={21} color={colors.text} />
           </Pressable>
           <Pressable
             hitSlop={8}
-            onPress={moHoSoDoiPhuong}
+            accessibilityLabel={laNhom ? 'Thành viên nhóm' : 'Thông tin'}
+            onPress={moThongTin}
             className="h-9 w-9 items-center justify-center rounded-full"
           >
             <Ionicons name="information-circle-outline" size={21} color={colors.text} />
           </Pressable>
         </View>
       </View>
+
+      {thamGia ? (
+        <View className="flex-row items-center gap-3 border-b border-border bg-card px-4 py-2.5">
+          <Ionicons
+            name={thamGia.loai === 'video' ? 'videocam' : 'call'}
+            size={18}
+            color={colors.primary}
+          />
+          <Text className="flex-1 text-sm text-card-foreground">{thamGia.nhan}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Tham gia cuộc gọi nhóm"
+            onPress={bamThamGia}
+            className="rounded-full bg-primary px-4 py-1.5"
+          >
+            <Text className="text-xs font-semibold text-primary-foreground">Tham gia</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       {dangCho && !laNguoiKhoiTao && activeId ? (
         <View className="gap-2 border-b border-border bg-card px-4 py-3">
@@ -239,112 +590,160 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
         </View>
       ) : null}
 
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoider className="flex-1">
         <View className="flex-1">
-          {loadingHoiThoai || loadingTinNhan ? (
+          {(loadingHoiThoai && Boolean(activeId)) || loadingTinNhan ? (
             <View className="flex-1 px-4 pt-4">
               <LoadingState />
             </View>
           ) : (
             <FlatList
-              data={danhSachTin}
-              keyExtractor={(item) => item.id}
+              data={dongChat}
+              inverted
+              keyExtractor={(dong) =>
+                dong.loai === 'tin' ? dong.tin.id : `dang-gui-${dong.tin.ma_tin_nhan_client}`
+              }
               contentContainerClassName="gap-2.5 p-4"
+              onEndReached={() => void taiTinCu()}
+              onEndReachedThreshold={0.5}
               renderItem={({ item }) => (
                 <BongBongTinNhan
-                  item={item}
-                  doiPhuongTen={hoiThoai?.doi_phuong_ten}
-                  doiPhuongAnhId={hoiThoai?.doi_phuong_anh_id}
-                  laTinCuoiCuaToi={item.id === lastMineId}
+                  dong={item}
+                  doiPhuongTen={
+                    laNhom && item.loai === 'tin'
+                      ? tenNguoiGui(thanhViens.data, item.tin.nguoi_gui_id)
+                      : hoiThoai?.doi_phuong_ten
+                  }
+                  doiPhuongAnhId={
+                    laNhom && item.loai === 'tin'
+                      ? (thanhViens.data?.find((tv) => tv.tai_khoan_id === item.tin.nguoi_gui_id)
+                          ?.anh_dai_dien_tep_tin_id ?? null)
+                      : hoiThoai?.doi_phuong_anh_id
+                  }
+                  tenNguoiGui={
+                    laNhom && item.loai === 'tin'
+                      ? tenNguoiGui(thanhViens.data, item.tin.nguoi_gui_id)
+                      : undefined
+                  }
+                  chiDoc={chiDoc}
+                  onMoDaXem={laNhom ? (tin) => setSheet({ loai: 'da_xem', tin }) : undefined}
+                  trangThaiCuoi={item.loai === 'tin' ? trangThaiCuaTin(item.tin.id) : undefined}
+                  onGiu={setTinDangGiu}
+                  onTha={choPhepMedia ? tha : undefined}
+                  onGuiLai={guiTin.guiLai}
+                  onBo={guiTin.bo}
                 />
               )}
               ListEmptyComponent={
-                <EmptyState message="Hãy gửi tin nhắn đầu tiên để bắt đầu trò chuyện." />
+                // Danh sách đảo ngược nên lật lại phần trống cho đúng chiều.
+                <View className="-scale-y-100">
+                  <EmptyState message="Hãy gửi tin nhắn đầu tiên để bắt đầu trò chuyện." />
+                </View>
               }
             />
           )}
         </View>
 
-        {/* Thanh nhập tin nhắn giống Figma */}
-        <View className="flex-row items-center gap-1.5 border-t border-border bg-card px-2.5 py-2.5">
-          <Pressable
-            disabled={!choPhepMedia}
-            onPress={() =>
-              Alert.alert('Đính kèm', 'Tính năng đính kèm sẽ mở khi hội thoại được chấp nhận.')
-            }
-            className={`h-8 w-8 items-center justify-center rounded-full ${
-              choPhepMedia ? '' : 'opacity-40'
-            }`}
-          >
-            <Ionicons name="add-circle" size={24} color={colors.primary} />
-          </Pressable>
-          <Pressable
-            disabled={!choPhepMedia}
-            onPress={() =>
-              Alert.alert('Máy ảnh', 'Tính năng chụp ảnh gửi tin nhắn sẽ sớm được cập nhật.')
-            }
-            className={`h-8 w-8 items-center justify-center rounded-full ${
-              choPhepMedia ? '' : 'opacity-40'
-            }`}
-          >
-            <Ionicons name="camera-outline" size={20} color={colors.text} />
-          </Pressable>
-          <Pressable
-            disabled={!choPhepMedia}
-            onPress={() =>
-              Alert.alert('Thư viện ảnh', 'Tính năng gửi ảnh/video sẽ mở khi hội thoại được chấp nhận.')
-            }
-            className={`h-8 w-8 items-center justify-center rounded-full ${
-              choPhepMedia ? '' : 'opacity-40'
-            }`}
-          >
-            <Ionicons name="image-outline" size={20} color={colors.text} />
-          </Pressable>
-          <Pressable
-            disabled={!choPhepMedia}
-            onPress={() => Alert.alert('Ghi âm', 'Tính năng tin nhắn thoại sẽ sớm ra mắt.')}
-            className={`h-8 w-8 items-center justify-center rounded-full ${
-              choPhepMedia ? '' : 'opacity-40'
-            }`}
-          >
-            <Ionicons name="mic-outline" size={20} color={colors.text} />
-          </Pressable>
-
-          <View className="flex-1 flex-row items-center rounded-full border border-border bg-background px-3 py-1.5">
-            <TextInput
-              editable={!khoaNhap}
-              value={noiDung}
-              onChangeText={setNoiDung}
-              placeholder={
-                biChan
-                  ? 'Không thể nhắn tin'
-                  : daGuiTinCho
-                    ? 'Đang chờ chấp nhận...'
-                    : 'Nhắn tin'
-              }
-              placeholderTextColor={colors.muted}
-              className="flex-1 text-sm text-foreground"
-              multiline
-            />
-            <Ionicons name="happy-outline" size={20} color={colors.muted} />
+        {chiDoc ? (
+          <View className="border-t border-border bg-secondary px-4 py-3">
+            <Text className="text-center text-xs text-secondary-foreground">
+              Lộ trình đã kết thúc, nhóm chỉ còn để đọc lại.
+            </Text>
           </View>
+        ) : dangGhiAm && trangThaiGoi.pha === 'khong' ? (
+          <ThanhGhiAm
+            onGui={(tep) => guiTin.guiTep(dich(), tep)}
+            onDong={() => setDangGhiAm(false)}
+          />
+        ) : (
+          /* Thanh nhập tin nhắn giống Figma */
+          <View className="flex-row items-end gap-1.5 border-t border-border bg-card px-2.5 py-2.5">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Đính kèm"
+              disabled={!choPhepMedia}
+              onPress={() => {
+                Keyboard.dismiss();
+                setMoDinhKem(true);
+              }}
+              className={`mb-0.5 h-9 w-9 items-center justify-center rounded-full ${
+                choPhepMedia ? '' : 'opacity-40'
+              }`}
+            >
+              <Ionicons name="add-circle" size={24} color={colors.primary} />
+            </Pressable>
 
-          <Pressable
-            disabled={khoaNhap || !noiDung.trim() || actions.guiTinNhan.isPending}
-            onPress={handleGui}
-            className="h-9 w-9 items-center justify-center rounded-full"
-          >
-            <Ionicons
-              name="send"
-              size={19}
-              color={khoaNhap || !noiDung.trim() ? colors.muted : colors.primary}
-            />
-          </Pressable>
-        </View>
-      </KeyboardAvoidingView>
+            <View className="flex-1 flex-row items-end rounded-3xl border border-border bg-background px-3 py-1.5">
+              <TextInput
+                editable={!khoaNhap}
+                value={noiDung}
+                onChangeText={setNoiDung}
+                placeholder={
+                  biChan ? 'Không thể nhắn tin' : daGuiTinCho ? 'Đang chờ chấp nhận...' : 'Nhắn tin'
+                }
+                placeholderTextColor={colors.muted}
+                // Cao dần theo số dòng, quá khoảng năm dòng thì cuộn trong ô.
+                className="max-h-32 flex-1 text-sm text-foreground"
+                multiline
+              />
+              <Ionicons name="happy-outline" size={20} color={colors.muted} />
+            </View>
+
+            <Pressable
+              accessibilityLabel="Gửi"
+              disabled={khoaNhap || !noiDung.trim()}
+              onPress={handleGui}
+              className="h-9 w-9 items-center justify-center rounded-full"
+            >
+              <Ionicons
+                name="send"
+                size={19}
+                color={khoaNhap || !noiDung.trim() ? colors.muted : colors.primary}
+              />
+            </Pressable>
+          </View>
+        )}
+      </KeyboardAvoider>
+
+      <ThaoTacTinSheet
+        visible={tinDangGiu !== null}
+        daTha={tinDangGiu?.cam_xuc?.find((c) => c.cua_toi)?.cam_xuc}
+        onTha={choPhepMedia && tinDangGiu ? (camXuc) => tha(tinDangGiu, camXuc) : undefined}
+        onThuHoi={tinDangGiu?.la_cua_toi ? () => handleThuHoi(tinDangGiu) : undefined}
+        onClose={() => setTinDangGiu(null)}
+      />
+
+      <DinhKemSheet
+        visible={moDinhKem}
+        onClose={() => setMoDinhKem(false)}
+        onChon={(nguon) => void handleDinhKem(nguon)}
+      />
+
+      {laNhom ? (
+        <NhomChatSheet
+          visible={sheet !== null}
+          onClose={() => setSheet(null)}
+          tieuDe={
+            sheet?.loai === 'da_xem'
+              ? 'Đã xem bởi'
+              : `Thành viên (${thanhViens.data?.length ?? hoiThoai?.so_thanh_vien ?? 0})`
+          }
+          thanhViens={
+            sheet?.loai === 'da_xem'
+              ? nguoiDaXemTin(thanhViens.data ?? [], sheet.tin)
+              : thanhViens.data
+          }
+          dangTai={thanhViens.isLoading}
+          loi={thanhViens.isError}
+          onThuLai={() => void thanhViens.refetch()}
+          khiRong="Chưa có ai xem tin này."
+          chuong={
+            sheet?.loai === 'thanh_vien'
+              ? { tat: tatChuong, onDoi: doiChuong, dangDoi: datChuong.isPending }
+              : undefined
+          }
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

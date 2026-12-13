@@ -1,12 +1,6 @@
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
@@ -347,11 +341,7 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
         : null);
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ paddingTop: insets.top }}
-    >
+    <KeyboardAvoider className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <DauMan
         tieuDe="Tạo lộ trình"
         onQuayLai={thoat}
@@ -566,6 +556,6 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
       </View>
       {moNhapTu ? <NhapTuLoTrinh onDong={() => setMoNhapTu(false)} onNhap={nhapNoiDung} /> : null}
       {tao.isPending ? <DangTaoLoTrinh {...tao.tienDo} /> : null}
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }

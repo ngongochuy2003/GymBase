@@ -1,5 +1,12 @@
 import { getMobClient } from '@/core/api/mobile-client';
-import type { CuocTroChuyen, GuiTinNhanInput, NhomHoiThoai, TinNhan } from '../types';
+import type {
+  CuocTroChuyen,
+  GuiTinNhanInput,
+  KetQuaTaiBu,
+  NhomHoiThoai,
+  ThanhVienNhom,
+  TinNhan,
+} from '../types';
 
 export const tinNhanApi = {
   async layDanhSachHoiThoai(nhom?: NhomHoiThoai): Promise<CuocTroChuyen[]> {
@@ -21,11 +28,34 @@ export const tinNhanApi = {
     return data;
   },
 
-  async layTinNhan(cuocTroChuyenId: string, limit = 30): Promise<TinNhan[]> {
+  /** Lịch sử theo số thứ tự: `truocThuTu` rỗng là trang mới nhất; kết quả tăng dần. */
+  async layTinNhan(cuocTroChuyenId: string, limit = 30, truocThuTu?: number): Promise<TinNhan[]> {
     const { data } = await getMobClient().get<TinNhan[]>(
       `/tin-nhan/hoi-thoai/${cuocTroChuyenId}/tin-nhan`,
-      { params: { limit } },
+      { params: { limit, truoc_thu_tu: truocThuTu } },
     );
+    return data;
+  },
+
+  /** Các tin đổi sau số thay đổi `sau` (tin mới, thu hồi), tăng dần theo số thay đổi. */
+  async taiBu(cuocTroChuyenId: string, sau: number, gioiHan = 100): Promise<KetQuaTaiBu> {
+    const { data } = await getMobClient().get<KetQuaTaiBu>(
+      `/tin-nhan/hoi-thoai/${cuocTroChuyenId}/thay-doi`,
+      { params: { sau, gioi_han: gioiHan } },
+    );
+    return data;
+  },
+
+  async thuHoi(tinNhanId: string): Promise<TinNhan> {
+    const { data } = await getMobClient().post<TinNhan>(`/tin-nhan/${tinNhanId}/thu-hoi`);
+    return data;
+  },
+
+  /** `camXuc` null là bỏ cảm xúc đã thả. */
+  async thaCamXuc(tinNhanId: string, camXuc: string | null): Promise<TinNhan> {
+    const { data } = await getMobClient().post<TinNhan>(`/tin-nhan/${tinNhanId}/cam-xuc`, {
+      cam_xuc: camXuc,
+    });
     return data;
   },
 
@@ -46,6 +76,16 @@ export const tinNhanApi = {
       `/tin-nhan/hoi-thoai/${id}/tu-choi`,
     );
     return data;
+  },
+
+  /** Thành viên Nhóm chat kèm mốc đã xem của từng người. */
+  async layThanhVienNhom(id: string): Promise<ThanhVienNhom[]> {
+    const { data } = await getMobClient().get<ThanhVienNhom[]>(`/tin-nhan/hoi-thoai/${id}/thanh-vien`);
+    return data;
+  },
+
+  async datTatThongBao(id: string, tat: boolean): Promise<void> {
+    await getMobClient().post(`/tin-nhan/hoi-thoai/${id}/${tat ? 'tat-thong-bao' : 'bat-thong-bao'}`);
   },
 
   async danhDauDaDoc(id: string): Promise<void> {

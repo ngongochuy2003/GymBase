@@ -1,13 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { useOptionalSession } from '@/core/auth/session';
@@ -255,10 +248,7 @@ export function CommentBottomSheet({
       <View testID="comment-sheet-container" style={styles.modalOverlay}>
         <Pressable testID="comment-modal-backdrop" style={styles.backdrop} onPress={onClose} />
 
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.sheetContainer}
-        >
+        <KeyboardAvoider style={styles.sheetContainer}>
           {/* Thanh kéo handle bar */}
           <View style={styles.handleBarContainer}>
             <View style={styles.handleBar} />
@@ -436,7 +426,9 @@ export function CommentBottomSheet({
               </View>
             </View>
           </View>
-        </KeyboardAvoidingView>
+          {/* Khoảng đáy của bảng: đặt trong khung vì khung né bàn phím tự ghi đè padding đáy của nó. */}
+          <View className={Platform.OS === 'ios' ? undefined : 'h-[12px]'} />
+        </KeyboardAvoider>
       </View>
     </Modal>
   );
@@ -457,7 +449,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: theme.radius.card,
     maxHeight: '85%',
     height: '80%',
-    paddingBottom: Platform.OS === 'ios' ? 24 : 12,
   },
   handleBarContainer: {
     alignItems: 'center',

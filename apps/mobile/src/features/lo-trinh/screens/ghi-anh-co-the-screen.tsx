@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -74,11 +75,7 @@ function FormAnhCoThe({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDt
   };
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ paddingTop: insets.top }}
-    >
+    <KeyboardAvoider className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <DauManCheckIn
         tieuDe="Ghi ảnh cơ thể"
         phuDe={`Lộ trình: ${du.ten_lo_trinh}`}
@@ -170,6 +167,6 @@ function FormAnhCoThe({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDt
           noiDung="Ảnh được ghi thẳng vào tiến độ của bạn, không cần PT duyệt. Chế độ xem do bạn chọn ở trên."
         />
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }

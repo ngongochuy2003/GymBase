@@ -1,6 +1,9 @@
 # Thông báo: thiết kế chi tiết
 
-> **Ngày viết:** 25/11/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, `FcmPushSender`, nhắc ăn, nhắc tập, nhắc cân nặng và ảnh cơ thể đặt lịch trên máy, màn thông báo và chuông ở header); chưa làm: thử `FcmPushSender` với Firebase thật, cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được, iOS, transaction chung với nghiệp vụ sinh thông báo, dọn dòng `thong_bao` cũ · **Cập nhật:** 02/12/2026 · **Đối chiếu code:** 2de123b
+> **Ngày viết:** 25/11/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, `FcmPushSender`, nhắc ăn, nhắc tập, nhắc cân nặng và ảnh cơ thể đặt lịch trên máy, màn thông báo và chuông ở header); chưa làm: thử `FcmPushSender` với Firebase thật, cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được, iOS, transaction chung với nghiệp vụ sinh thông báo, dọn dòng `thong_bao` cũ · **Cập nhật:** 09/12/2026 · **Đối chiếu code:** fa247f9
+
+Loại `tin_nhan` không nằm trong hộp thư (danh sách, đếm chưa đọc, đọc tất cả đều bỏ qua); nó chỉ là push, xem [ADR-6](../adr/0006-push-tin-nhan-hien-noi-dung.md).
+Người nhận đã tắt loại này trong cài đặt thông báo thì `ThongBaoService` không tạo dòng, để không sinh dòng chỉ-hộp-thư mà không ai thấy.
 
 Quyết định và lý do: [ADR-2](../adr/0002-thong-bao-day-bang-fcm-truc-tiep-outbox.md). Tài liệu này mô tả cách làm. Cách thiết lập Firebase,
 chạy thử và xử lý sự cố: [thong-bao-fcm.md](../onboarding/thong-bao-fcm.md). Bảng `thong_bao`, `thiet_bi`:

@@ -171,12 +171,12 @@ của framework. Client không nên hiện `errors` của các lỗi này cho ng
 | 409 | `IN_USE` | Dữ liệu bị xung đột | Không xóa được vì bản ghi đang được bảng khác tham chiếu | Xóa người dùng đã có dữ liệu |
 | 409 | `CONCURRENCY_CONFLICT` | Dữ liệu bị xung đột | Bản ghi đã bị người khác sửa trước, client cần tải lại | Hai người cùng sửa một hội viên |
 | 422 | `BUSINESS_RULE` | Không thực hiện được | Dữ liệu đúng định dạng nhưng vi phạm quy tắc nghiệp vụ | Gia hạn gói tập đã hủy |
+| 429 | `TOO_MANY_REQUESTS` | Thao tác quá nhanh | Vượt giới hạn số lần thao tác trong một khoảng thời gian; có thể kèm header `Retry-After` (giây). Mã chi tiết ví dụ `MESSAGE_RATE_LIMITED` | Gửi quá 30 tin trong 60 giây |
 | 500 | `INTERNAL_ERROR` | Lỗi hệ thống | Lỗi không lường trước, kể cả lỗi DB. `detail` luôn là câu chung chung | Mất kết nối MySQL |
 
 Mã HTTP khác do framework trả (405 sai method, 415 sai Content-Type…) có `code` = `HTTP_<mã>`, ví
 dụ `HTTP_405`, `detail` = "Yêu cầu không hợp lệ.". Mã 5xx khác 500 cũng chỉ có câu chung chung.
-Khi cần, có thể thêm mã riêng như 429 `TOO_MANY_REQUESTS` (giới hạn số lần gọi, ví dụ đăng nhập sai
-nhiều lần) hoặc 503 `SERVICE_UNAVAILABLE` (bảo trì).
+Rate limit đăng nhập theo IP do middleware trả 429 trần (chưa qua exception này). Khi cần, có thể thêm mã riêng như 503 `SERVICE_UNAVAILABLE` (bảo trì).
 
 **Tại sao lỗi nhập liệu là 400 chứ không phải 422?** `[ApiController]` của ASP.NET Core tự trả 400
 khi body sai. Dùng 400 cho mọi lỗi nhập liệu thì lỗi do framework bắt và lỗi do FluentValidation
@@ -236,6 +236,7 @@ Thêm mã mới thì thêm một dòng vào bảng này, cùng commit với code
 | `ConflictException` | 409 | `DUPLICATE` |
 | `ConcurrencyException` | 409 | `CONCURRENCY_CONFLICT` |
 | `BusinessRuleException` | 422 | `BUSINESS_RULE` |
+| `TooManyRequestsException` | 429 | `TOO_MANY_REQUESTS` (kèm `Retry-After` nếu có) |
 | Exception khác | 500 | `INTERNAL_ERROR` |
 
 - Tất cả kế thừa `BusinessException`, có `Kind` (loại lỗi), `Code`, `Message` (thành `detail`) và

@@ -20,11 +20,15 @@ internal sealed class FakeFileLienKet : IFileLienKet
 
     public Exception? Throw { get; set; }
 
+    /// <summary>Chạy trong lúc gắn tệp, để giả lập thay đổi xảy ra giữa chừng giao dịch.</summary>
+    public Action? KhiGan { get; set; }
+
     public Task BLGanAsync(
         Guid nguoiDungId, IReadOnlyCollection<Guid> fileIds, string loaiDoiTuong, Guid doiTuongId,
         IReadOnlyCollection<string> mucDichChoPhep, CancellationToken ct = default)
     {
         if (Throw != null) throw Throw;
+        KhiGan?.Invoke();
         Calls.Add((nguoiDungId, fileIds, loaiDoiTuong, doiTuongId, mucDichChoPhep));
         return Task.CompletedTask;
     }

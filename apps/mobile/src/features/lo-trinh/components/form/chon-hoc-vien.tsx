@@ -1,6 +1,7 @@
 import { useColorScheme } from 'nativewind';
 import { useState } from 'react';
 import { Modal, Pressable, View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { FlatList } from '@/components/ui/scroll';
 import { TextInput } from '@/components/ui/font-text';
 import { Button } from '@/components/ui/button';
@@ -148,56 +149,58 @@ function BangChon({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onDong}>
-      <Pressable
-        accessibilityLabel="Đóng"
-        onPress={onDong}
-        className="flex-1 justify-end bg-black/40"
-      >
-        <Pressable className="max-h-[75%] rounded-t-3xl bg-background px-5 pb-8 pt-5">
-          <Text className="text-lg font-bold text-foreground">Học viên tham gia</Text>
-          <Text className="pb-2 text-sm text-muted-foreground">
-            Chỉ hiện người đã kết bạn với bạn. Chọn một người cho lộ trình đơn, nhiều người cho lộ
-            trình nhóm.
-          </Text>
-          <TextInput
-            accessibilityLabel="Tìm bạn theo tên"
-            value={tuKhoa}
-            onChangeText={setTuKhoa}
-            placeholder="Tìm theo tên"
-            placeholderTextColor={colors.muted}
-            className="rounded-xl border border-border bg-background px-3 py-2 text-base text-foreground"
-          />
-          <FlatList
-            testID="danh-sach-ban-be"
-            data={banBe}
-            keyExtractor={(n) => n.id}
-            keyboardShouldPersistTaps="handled"
-            onEndReached={taiThem}
-            onEndReachedThreshold={0.5}
-            ListHeaderComponent={
-              <DongNguoi nguoi={toi} chon={chonToi} khoa={chonBan} onBat={() => bat(toi)} />
-            }
-            renderItem={({ item }) => (
-              <DongNguoi
-                nguoi={item}
-                phu={item.tenNguoiDung ? `@${item.tenNguoiDung}` : undefined}
-                chon={daCo(item.id)}
-                khoa={chonToi}
-                onBat={() => bat(item)}
-              />
-            )}
-            ListFooterComponent={cuoiDanhSach() ?? undefined}
-          />
-          <Button
-            shape="pill"
-            accessibilityLabel="Xong"
-            onPress={onDong}
-            className="mt-4 min-h-0 border-0 px-0 py-3"
-          >
-            <Text>Xong{daChon.length > 0 ? ` (${daChon.length})` : ''}</Text>
-          </Button>
+      <KeyboardAvoider className="flex-1">
+        <Pressable
+          accessibilityLabel="Đóng"
+          onPress={onDong}
+          className="flex-1 justify-end bg-black/40"
+        >
+          <Pressable className="max-h-[75%] rounded-t-3xl bg-background px-5 pb-8 pt-5">
+            <Text className="text-lg font-bold text-foreground">Học viên tham gia</Text>
+            <Text className="pb-2 text-sm text-muted-foreground">
+              Chỉ hiện người đã kết bạn với bạn. Chọn một người cho lộ trình đơn, nhiều người cho lộ
+              trình nhóm.
+            </Text>
+            <TextInput
+              accessibilityLabel="Tìm bạn theo tên"
+              value={tuKhoa}
+              onChangeText={setTuKhoa}
+              placeholder="Tìm theo tên"
+              placeholderTextColor={colors.muted}
+              className="rounded-xl border border-border bg-background px-3 py-2 text-base text-foreground"
+            />
+            <FlatList
+              testID="danh-sach-ban-be"
+              data={banBe}
+              keyExtractor={(n) => n.id}
+              keyboardShouldPersistTaps="handled"
+              onEndReached={taiThem}
+              onEndReachedThreshold={0.5}
+              ListHeaderComponent={
+                <DongNguoi nguoi={toi} chon={chonToi} khoa={chonBan} onBat={() => bat(toi)} />
+              }
+              renderItem={({ item }) => (
+                <DongNguoi
+                  nguoi={item}
+                  phu={item.tenNguoiDung ? `@${item.tenNguoiDung}` : undefined}
+                  chon={daCo(item.id)}
+                  khoa={chonToi}
+                  onBat={() => bat(item)}
+                />
+              )}
+              ListFooterComponent={cuoiDanhSach() ?? undefined}
+            />
+            <Button
+              shape="pill"
+              accessibilityLabel="Xong"
+              onPress={onDong}
+              className="mt-4 min-h-0 border-0 px-0 py-3"
+            >
+              <Text>Xong{daChon.length > 0 ? ` (${daChon.length})` : ''}</Text>
+            </Button>
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </KeyboardAvoider>
     </Modal>
   );
 }

@@ -67,6 +67,17 @@ public sealed class ConcurrencyException(
     public const string DefaultDetail = "Dữ liệu đã bị người khác thay đổi. Vui lòng tải lại rồi thử lại.";
 }
 
+/// <summary>
+/// 429 <see cref="ErrorCodes.TooManyRequests"/>: vượt giới hạn số lần thao tác trong một khoảng thời gian.
+/// <paramref name="retryAfterSeconds"/> (nếu có) được trả ở header <c>Retry-After</c>.
+/// </summary>
+public sealed class TooManyRequestsException(
+    string detail, string code = ErrorCodes.TooManyRequests, int? retryAfterSeconds = null)
+    : BusinessException(BusinessErrorKind.TooManyRequests, code, detail, null)
+{
+    public int? RetryAfterSeconds { get; } = retryAfterSeconds;
+}
+
 /// <summary>422 <see cref="ErrorCodes.BusinessRule"/>: đúng định dạng nhưng vi phạm quy tắc nghiệp vụ.</summary>
 public sealed class BusinessRuleException(string detail, string code = ErrorCodes.BusinessRule)
     : BusinessException(BusinessErrorKind.BusinessRule, code, detail, null);
