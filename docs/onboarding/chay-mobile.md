@@ -1,5 +1,7 @@
 # Chạy app mobile với backend
 
+> **Ngày viết:** 13/11/2026 · **Trạng thái:** đã triển khai · **Đối chiếu code:** 932eb05 · **Cập nhật:** 13/12/2026
+
 Hướng dẫn từ máy mới đến lúc đăng nhập được trong app. Chi tiết về API (route, lỗi thường gặp) ở
 [cach-chay-api.md](../api/cach-chay-api.md); tổng quan mobile ở [apps/mobile/README.md](../../apps/mobile/README.md).
 
@@ -7,6 +9,7 @@ Hướng dẫn từ máy mới đến lúc đăng nhập được trong app. Chi
 
 - Node 24.13.0 (hoặc 22.13 trở lên) và pnpm 10.34.9. Cài thư viện một lần ở thư mục gốc repo: `pnpm install`.
 - .NET 10 SDK và MySQL 8.4 đang chạy.
+- Docker, để chạy MinIO (lưu file tải lên) và LiveKit (gọi thoại, video).
 - Android Studio với một Android Emulator (ví dụ Pixel 6a, API 35), hoặc Expo Go trên điện thoại thật cùng mạng Wi-Fi.
 
 ## 1. Chuẩn bị backend (làm một lần)
@@ -32,6 +35,47 @@ UPDATE tai_khoan SET vai_tro = 'Admin' WHERE email = '<email-vừa-đăng-ký>';
 Nếu DB cũ có tài khoản mẫu, migration `EmailLaDinhDanhDangNhap` đã cấp email dạng `<tên-đăng-nhập>@gymbase.local` cho các
 tài khoản chưa có email. Tài khoản mẫu không có mật khẩu thật nên không đăng nhập được; dùng tài khoản Admin vừa tạo.
 
+### MinIO và LiveKit (Docker)
+
+API chạy tay trên máy, còn MinIO và LiveKit chạy bằng [compose dev](../../deploy/development/README.md). Tạo
+`deploy/development/.env` từ `.env.example`: điền mật khẩu MySQL và `Jwt__SigningKey` (compose bắt buộc có, kể cả khi chỉ bật hai
+dịch vụ này), rồi thêm:
+
+```text
+# MinIO nghe đúng cổng mà API chạy tay dùng (appsettings.json), mở cho điện thoại trong cùng mạng
+MINIO_BIND=0.0.0.0
+MINIO_PORT=9000
+MINIO_CONSOLE_PORT=9001
+# IP LAN của máy này (ip -4 addr hoặc ipconfig)
+LIVEKIT_NODE_IP=<IP-máy-tính>
+# LiveKit trong Docker gọi webhook về API chạy trên máy
+LIVEKIT_WEBHOOK_URL=http://host.docker.internal:5020/webhooks/livekit
+```
+
+```bash
+# Tại thư mục gốc repo. Container tự bật lại cùng Docker ở các lần sau.
+docker compose -f deploy/development/compose.yml up -d minio livekit
+```
+
+Khai báo LiveKit cho API, chạy tại `apps/api` (khóa dev mặc định của compose):
+
+```bash
+dotnet user-secrets set "LiveKit:Url" "ws://<IP-máy-tính>:7880" --project src/Host/GymBase.API
+dotnet user-secrets set "LiveKit:ApiKey" "devkey" --project src/Host/GymBase.API
+dotnet user-secrets set "LiveKit:ApiSecret" "devsecret-chi-dung-khi-thu-o-may-dev-0123456789" --project src/Host/GymBase.API
+```
+
+App tải và xem file thẳng từ MinIO nên thiết bị phải với tới được địa chỉ API đưa ra. Emulator và điện thoại thật cần đặt thêm
+`Storage:PublicServiceUrl` (web, iOS Simulator không cần):
+
+```bash
+# Tại apps/api. Emulator: http://10.0.2.2:9000; điện thoại thật: http://<IP-máy-tính>:9000
+dotnet user-secrets set "Storage:PublicServiceUrl" "http://<IP-máy-tính>:9000" --project src/Host/GymBase.API
+```
+
+Đừng bật cùng lúc MinIO của `infrastructure/docker/docker-compose.minio.yml` (trùng cổng 9000). Đừng chạy `docker compose down -v`
+trong `deploy/development`: lệnh đó xóa cả file đã tải lên.
+
 ## 2. Cấu hình app
 
 Tạo `apps/mobile/.env` từ `.env.example`:
@@ -54,6 +98,13 @@ EXPO_PUBLIC_API_URL=http://10.0.2.2:5020
   để trống thì dùng URL giữ chỗ.
 - Biến `EXPO_PUBLIC_*` được nhúng lúc build. Đổi `.env` xong phải chạy lại Expo với cache sạch (`pnpm --filter @gymbase/mobile start -c`, hoặc task
   `Mobile: chạy Expo (xóa cache)`), nếu không app vẫn dùng giá trị cũ.
+
+### Đổi mạng (IP máy tính thay đổi)
+
+Chạy task **`Dev: đổi IP LAN`** (hoặc `node scripts/set-lan-ip.mjs <IP>` tại thư mục gốc repo). Task ghi IP mới vào
+`apps/mobile/.env`, `Storage:PublicServiceUrl`, `LiveKit:Url`, `LIVEKIT_NODE_IP` và tạo lại container `livekit` nếu đang chạy.
+Sau đó chạy lại API và Expo với cache sạch. Task đặt địa chỉ cho **điện thoại thật**; dùng lại emulator thì đổi
+`EXPO_PUBLIC_API_URL` về `http://10.0.2.2:5020`.
 
 ## 3. Chạy
 
@@ -147,7 +198,7 @@ npx expo prebuild --platform android      # áp config plugin LiveKit, WebRTC, e
 pnpm mobile:android                       # build và cài dev client lên máy hoặc emulator
 ```
 
-- **Backend:** đặt `LiveKit:Url` là địa chỉ máy thật tới được (ví dụ `ws://192.168.1.13:7880`, LiveKit dev chạy bằng `deploy/development/compose.yml`), cùng `LiveKit:ApiKey`, `LiveKit:ApiSecret`. Chuông khi tắt app cần `ThongBao:PushProvider = FCM` và service account (thong-bao-fcm.md mục 7); thiếu thì chỉ chuông khi app đang mở (qua SignalR).
+- **Backend:** đặt `LiveKit:Url` là địa chỉ máy thật tới được (ví dụ `ws://192.168.1.13:7880`), cùng `LiveKit:ApiKey`, `LiveKit:ApiSecret` (mục 1, "MinIO và LiveKit"). API phải nghe trên `0.0.0.0` (task `Dev: API + Expo (LAN)`) để nhận webhook từ LiveKit. Chuông khi tắt app cần `ThongBao:PushProvider = FCM` và service account (thong-bao-fcm.md mục 7); thiếu thì chỉ chuông khi app đang mở (qua SignalR).
 - **Thử:** hai máy, hai tài khoản đã là bạn bè và đã nhắn tin được. Mở khung chat, bấm biểu tượng điện thoại hoặc camera ở đầu màn. Máy kia thấy màn gọi đến của hệ điều hành, kể cả khi đã vuốt tắt app. Cho phép micro, camera khi được hỏi.
 - **Emulator:** gọi thoại thử được (micro ảo); video cần camera ảo. Âm thanh, chuông khi tắt app và đổi mạng nên thử trên máy thật.
 - iOS: chưa làm (cần VoIP push và Apple Developer).
@@ -165,4 +216,5 @@ pnpm mobile:android                       # build và cài dev client lên máy 
 | Bấm gọi không có gì xảy ra, hoặc app báo thiếu module native | Đang chạy Expo Go hoặc dev client cũ chưa prebuild lại sau khi thêm thư viện gọi (mục 7) |
 | Nút Google báo "cần bản dev build" | Đang chạy trong Expo Go; build và mở bản dev build (mục 6) |
 | Nút Google báo "chưa được cấu hình" | Thiếu `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` trong `.env` (build lại hoặc chạy Metro với `-c`) |
+| Tải ảnh, video lên hoặc xem file bị lỗi | MinIO chưa chạy, hoặc `Storage:PublicServiceUrl` sai với thiết bị hay còn IP cũ (mục 1 và "Đổi mạng") |
 | `/health` trả `Unhealthy` | MySQL chưa chạy, sai connection string, hoặc chưa chạy `dotnet ef database update` |
