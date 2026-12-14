@@ -398,20 +398,8 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
   };
 
   const moThongTin = () => {
-    if (laNhom) {
-      setSheet({ loai: 'thanh_vien' });
-      return;
-    }
-    moHoSoDoiPhuong();
-  };
-
-  const moHoSoDoiPhuong = () => {
-    const targetId = hoiThoai?.doi_phuong_id ?? nguoiNhanId;
-    if (!targetId) return;
-    router.push({
-      pathname: '/ho-so',
-      params: { taiKhoanId: targetId },
-    } as unknown as Href);
+    if (!activeId) return;
+    router.push({ pathname: '/thong-tin-chat', params: { id: activeId } } as unknown as Href);
   };
 
   // Danh sách đảo ngược (mới nhất ở đáy): tin đang gửi nằm dưới cùng, rồi tới tin mới nhất.
@@ -521,7 +509,7 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
           </Pressable>
           <Pressable
             hitSlop={8}
-            accessibilityLabel={laNhom ? 'Thành viên nhóm' : 'Thông tin'}
+            accessibilityLabel="Thông tin cuộc trò chuyện"
             onPress={moThongTin}
             className="h-9 w-9 items-center justify-center rounded-full"
           >

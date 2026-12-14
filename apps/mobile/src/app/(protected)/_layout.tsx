@@ -68,6 +68,7 @@ export default function ProtectedLayout() {
         <Stack.Screen name="danh-sach-ket-noi" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="tin-nhan" />
         <Stack.Screen name="chat" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="thong-tin-chat" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen
           name="cuoc-goi"
           options={{ animation: 'slide_from_bottom', gestureEnabled: false }}
