@@ -209,7 +209,6 @@ export function DanhSachTinNhanScreen() {
 
       <View className="flex-1">
         <View className="gap-3 px-4 pb-2 pt-1">
-          <Text className="text-2xl font-bold text-foreground">Tin nhắn</Text>
 
           {/* Thanh tìm kiếm */}
           <View className="flex-row items-center gap-2 rounded-full border border-border bg-card px-3.5 py-2">
