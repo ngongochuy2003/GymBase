@@ -10,7 +10,8 @@
 --   Đức Anh (101)   -> Khánh Vy (117)     lời nhắn chờ chấp nhận (Khánh Vy là người gửi)
 --   Nhóm "Hội tập sáng Q7"                5 thành viên (101, 102, 111, 112, 117), 9 tin có ảnh và video
 --
--- Chỉ xóa và tạo lại dữ liệu có ID tiền tố 00000000-5eed-; tin nhắn và cuộc trò chuyện khác không bị đụng tới. Ngày gửi tính từ
+-- Chỉ xóa và tạo lại dữ liệu có ID tiền tố 00000000-5eed-. Hai cuộc trò chuyện có sẵn từ seed lộ trình/thử tay (Minh Khôi và Minh Quân; Nhóm
+-- "Nhóm tăng cơ 12 tuần") chỉ được thay các tin rác ("Hi", "a", "aa") bằng nội dung thật và thêm tin mới; tin nhắn khác không bị đụng tới. Ngày gửi tính từ
 -- hôm nay. Chạy lại được nhiều lần. Sau đó nạp ảnh, video, ghi âm: node database/scripts/nap-anh-seed-tin-nhan.mjs
 -- (chưa nạp thì tin có tệp hiện ô trống). Worker nền của API tự tạo ảnh xem trước cho các tệp này.
 
@@ -138,4 +139,51 @@ JOIN (SELECT cuoc_tro_chuyen_id, MAX(thu_tu) AS cuoi, MAX(ngay_gui) AS ngay FROM
 SET c.thu_tu_cuoi = t.cuoi, c.ngay_cap_nhat = t.ngay;
 
 DROP TEMPORARY TABLE tmp_tin;
+
+-- 7. Hai cuộc trò chuyện có sẵn: thay tin rác bằng nội dung thật rồi thêm tin mới (tìm theo mã đôi và lộ trình, nên không phụ thuộc Id sinh ngẫu nhiên)
+SET @c_quan = (SELECT Id FROM cuoc_tro_chuyen WHERE ma_hoi_thoai_doi = CONCAT(@minh_khoi, '|', @quan));
+SET @c_nhom = (SELECT Id FROM cuoc_tro_chuyen WHERE lo_trinh_id = CONCAT(@p, '000000000202'));
+
+UPDATE tin_nhan SET noi_dung = 'Chào Quân, chào mừng em vào lộ trình tăng cơ. Mình bắt đầu từ tuần này nhé.'
+WHERE cuoc_tro_chuyen_id = @c_quan AND thu_tu = 1 AND noi_dung = 'Hi';
+UPDATE tin_nhan SET noi_dung = 'Chào cả nhóm, hôm nay mình bắt đầu tuần 2 nhé!'
+WHERE cuoc_tro_chuyen_id = @c_nhom AND thu_tu = 1 AND noi_dung = 'aa';
+UPDATE tin_nhan SET noi_dung = 'Chào mừng các bạn. Tuần này tập ngực và vai vào thứ Hai, thứ Tư, thứ Sáu.'
+WHERE cuoc_tro_chuyen_id = @c_nhom AND thu_tu = 2 AND noi_dung = 'a';
+UPDATE tin_nhan SET noi_dung = 'Mọi người nhớ check-in sau mỗi buổi để mình theo dõi tiến độ.'
+WHERE cuoc_tro_chuyen_id = @c_nhom AND thu_tu = 3 AND noi_dung = 'a';
+
+SET @max_quan = (SELECT COALESCE(MAX(thu_tu), 0) FROM tin_nhan WHERE cuoc_tro_chuyen_id = @c_quan);
+SET @max_nhom = (SELECT COALESCE(MAX(thu_tu), 0) FROM tin_nhan WHERE cuoc_tro_chuyen_id = @c_nhom);
+
+-- [cuộc (6 = Minh Quân, 7 = Nhóm tăng cơ), số thứ tự mới, người gửi, nội dung, số phút trước]
+CREATE TEMPORARY TABLE tmp_them (cuoc INT, n INT, gui VARCHAR(36), noi_dung TEXT, phut INT) DEFAULT CHARSET = utf8mb4;
+INSERT INTO tmp_them VALUES
+  (6, 1, @quan,      'Dạ em chào thầy, em đã xem lịch tập rồi ạ.', 2000),
+  (6, 2, @minh_khoi, 'Tốt. Buổi đầu em tập nhẹ thôi, tập trung vào kỹ thuật.', 1990),
+  (6, 3, @quan,      'Em nên ăn gì trước khi tập hả thầy?', 1980),
+  (6, 4, @minh_khoi, 'Ăn nhẹ trước khoảng 1 tiếng: chuối hoặc yến mạch, và uống đủ nước.', 1975),
+  (6, 5, @quan,      'Dạ, em cảm ơn thầy!', 1970),
+  (7, 1, @mai_anh,   'Em đã tập xong buổi sáng, cảm giác khá ổn ạ.', 1500),
+  (7, 2, @minh_khoi, 'Giỏi lắm! Nhớ giãn cơ sau buổi tập nhé.', 1490),
+  (7, 3, @khanh_vy,  'Em hơi đau vai sau bài đẩy tạ, có sao không thầy?', 900),
+  (7, 4, @minh_khoi, 'Đau nhẹ là bình thường. Nếu đau nhói thì dừng bài đó và báo mình nhé.', 880),
+  (7, 5, @mai_anh,   'Mình cũng bị hôm đầu, vài ngày là hết thôi bạn.', 870);
+
+INSERT INTO tin_nhan
+  (Id, cuoc_tro_chuyen_id, nguoi_gui_id, ma_tin_nhan_client, loai_tin_nhan, noi_dung, tra_loi_tin_nhan_id, ngay_gui, ngay_xoa,
+   thu_tu, thu_tu_thay_doi, cuoc_goi_id, loai_tep, tep_tin_id)
+SELECT CONCAT(@p, LPAD(71000 + t.cuoc * 100 + t.n, 12, '0')), IF(t.cuoc = 6, @c_quan, @c_nhom), t.gui, UUID(), 'van_ban',
+       t.noi_dung, NULL, @bay_gio - INTERVAL t.phut MINUTE, NULL,
+       t.n + IF(t.cuoc = 6, @max_quan, @max_nhom), t.n + IF(t.cuoc = 6, @max_quan, @max_nhom), NULL, NULL, NULL
+FROM tmp_them t
+WHERE IF(t.cuoc = 6, @c_quan, @c_nhom) IS NOT NULL;
+
+UPDATE cuoc_tro_chuyen c
+JOIN (SELECT cuoc_tro_chuyen_id, MAX(thu_tu) AS cuoi, MAX(ngay_gui) AS ngay FROM tin_nhan
+      WHERE cuoc_tro_chuyen_id IN (@c_quan, @c_nhom) GROUP BY cuoc_tro_chuyen_id) t ON t.cuoc_tro_chuyen_id = c.Id
+SET c.thu_tu_cuoi = t.cuoi, c.ngay_cap_nhat = t.ngay;
+
+DROP TEMPORARY TABLE tmp_them;
+
 COMMIT;
