@@ -22,6 +22,8 @@ SET @khanh_vy = CONCAT(@p, '000000000117'), @hong_nhung = CONCAT(@p, '0000000001
 START TRANSACTION;
 
 -- 0. Dọn bài viết cũ
+-- Xóa bình luận trả lời trước, vì khóa ngoại tự tham chiếu không cho xóa bình luận cha trước.
+DELETE FROM tuong_tac_bai_viet WHERE tuong_tac_cha_id IS NOT NULL;
 DELETE FROM tuong_tac_bai_viet;
 DELETE FROM tep_tin WHERE loai_doi_tuong = 'bai_viet';
 DELETE FROM bai_viet;

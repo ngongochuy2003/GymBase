@@ -55,6 +55,14 @@ public sealed class TepTinXuLyService(
             return;
         }
 
+        if (!FilePolicy.CoTheXuLyNen(hienTai.loai_mime))
+        {
+            // Loại tệp worker không xử lý (PDF, ghi âm, HEIC): để nguyên, tuyệt đối không xóa.
+            hienTai.trang_thai_xu_ly = TrangThaiXuLyTepTin.khong_can;
+            await tepTins.DLUpdateAsync(hienTai, ct);
+            return;
+        }
+
         var storage = storageResolver.Resolve(hienTai.s3_bucket);
         if (hienTai.loai_mime.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
         {

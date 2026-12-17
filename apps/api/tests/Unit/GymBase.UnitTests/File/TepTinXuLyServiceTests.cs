@@ -116,6 +116,12 @@ public sealed class TepTinXuLyServiceTests
     {
         var khongCan = await ThemAsync(MauAnh.Tao(8, 8), xuLy: TrangThaiXuLyTepTin.khong_can);
         var xong = await ThemAsync(MauAnh.Tao(8, 8), xuLy: TrangThaiXuLyTepTin.xong);
+        // Đã có ảnh xem trước thì không làm bù nữa.
+        foreach (var t in new[] { khongCan, xong })
+        {
+            t.co_anh_xem_truoc = true;
+            await _repo.DLUpdateAsync(t, default);
+        }
 
         Assert.Equal(0, await Service().BLXuLyTepChoXuLyAsync());
 
@@ -226,6 +232,48 @@ public sealed class TepTinXuLyServiceTests
         Assert.False(sau.co_anh_xem_truoc);
         Assert.Equal(TrangThaiXuLyTepTin.loi, sau.trang_thai_xu_ly);
         Assert.Equal(TrangThaiTepTin.da_tai_len, sau.trang_thai);
+        Assert.True(_storage.Objects.ContainsKey(tep.s3_key));
+    }
+
+    [Fact]
+    public async Task NonProcessableFile_IsNeverDeleted()
+    {
+        var pdf = new byte[] { 0x25, 0x50, 0x44, 0x46 };
+        var tep = await ThemAsync(pdf, "application/pdf", TrangThaiXuLyTepTin.cho_xu_ly);
+
+        await Service().BLXuLyTepChoXuLyAsync();
+
+        var sau = await LayAsync(tep);
+        Assert.Equal(TrangThaiXuLyTepTin.khong_can, sau.trang_thai_xu_ly);
+        Assert.Equal(TrangThaiTepTin.da_tai_len, sau.trang_thai);
+        Assert.True(_storage.Objects.ContainsKey(tep.s3_key));
+    }
+
+    [Theory]
+    [InlineData("image/jpeg", TrangThaiXuLyTepTin.xong)]
+    [InlineData("video/mp4", TrangThaiXuLyTepTin.khong_can)]
+    public async Task OldFilesWithoutPreview_AreBackfilled(string mime, TrangThaiXuLyTepTin trangThaiCu)
+    {
+        var data = mime.StartsWith("video/") ? new byte[] { 1, 2, 3 } : MauAnh.Tao(600, 400);
+        var tep = await ThemAsync(data, mime, trangThaiCu);
+
+        var daXuLy = await Service().BLXuLyTepChoXuLyAsync();
+
+        Assert.Equal(1, daXuLy);
+        Assert.True((await LayAsync(tep)).co_anh_xem_truoc);
+        Assert.True(_storage.Objects.ContainsKey(FilePolicy.KeyAnhXemTruoc(tep.s3_key)));
+        Assert.Equal(0, await Service().BLXuLyTepChoXuLyAsync());
+    }
+
+    [Fact]
+    public async Task BackfillFailure_DoesNotRetryForever_AndKeepsFile()
+    {
+        _khungHinhVideo = null;
+        var tep = await ThemAsync([1, 2, 3], "video/mp4", TrangThaiXuLyTepTin.khong_can);
+
+        Assert.Equal(1, await Service().BLXuLyTepChoXuLyAsync());
+        Assert.Equal(0, await Service().BLXuLyTepChoXuLyAsync());
+
         Assert.True(_storage.Objects.ContainsKey(tep.s3_key));
     }
 }

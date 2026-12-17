@@ -30,7 +30,11 @@ public sealed class InMemoryTepTinRepository : InMemoryBaseRepository<tep_tin>, 
     {
         var list = Store.All()
             .Where(t => t.trang_thai_xu_ly == TrangThaiXuLyTepTin.cho_xu_ly
-                        || (t.trang_thai_xu_ly == TrangThaiXuLyTepTin.dang_xu_ly && t.ngay_bat_dau_xu_ly < nhanTruoc))
+                        || (t.trang_thai_xu_ly == TrangThaiXuLyTepTin.dang_xu_ly && t.ngay_bat_dau_xu_ly < nhanTruoc)
+                        || (!t.co_anh_xem_truoc
+                            && t.trang_thai is TrangThaiTepTin.da_tai_len or TrangThaiTepTin.da_lien_ket
+                            && t.trang_thai_xu_ly is TrangThaiXuLyTepTin.khong_can or TrangThaiXuLyTepTin.xong
+                            && t.loai_mime is "image/jpeg" or "image/png" or "image/webp" or "video/mp4" or "video/quicktime"))
             .OrderBy(t => t.ngay_tao)
             .Take(soLuong)
             .ToList();

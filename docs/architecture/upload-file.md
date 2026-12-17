@@ -274,8 +274,8 @@ Hàng đợi là chính cột `trang_thai_xu_ly` của `tep_tin` (không có b�
    (thiếu ffmpeg, video hỏng) thì `trang_thai_xu_ly = loi`, video vẫn xem được, chỉ thiếu ảnh xem trước.
 4. Ảnh quá lớn hoặc hỏng: xóa object, `trang_thai = loi`, `trang_thai_xu_ly = loi`; job dọn file xóa dòng sau 60 phút. Lỗi bất ngờ (kho, bộ nhớ):
    `trang_thai_xu_ly = loi`, tệp vẫn xem được nhưng chưa bỏ EXIF (ghi log mức lỗi).
-5. Image Docker của API cài `ffmpeg` (`infrastructure/docker/Dockerfile.api`); máy dev cần có `ffmpeg` trong PATH. Migration `ThemAnhXemTruocTepTin` xếp ảnh và video đã có vào hàng đợi
-   để worker tạo ảnh xem trước. **Chưa làm:** kiểm duyệt: gọi
+5. Image Docker của API cài `ffmpeg` (`infrastructure/docker/Dockerfile.api`); máy dev cần có `ffmpeg` trong PATH. Ảnh và video có từ trước (`co_anh_xem_truoc = false`, trạng thái `khong_can` hoặc `xong`) được worker tự làm bù, migration không đổi trạng thái
+   (bản API cũ còn chạy lúc migrate sẽ nhặt nhầm video và xóa mất). Worker chỉ xử lý ảnh JPEG, PNG, WebP và video MP4, MOV; loại khác để nguyên, không bao giờ xóa. **Chưa làm:** kiểm duyệt: gọi
    Rekognition như một tác vụ tiếp theo, vi phạm thì `bi_go` và gỡ khỏi đối tượng gắn; ảnh riêng tư có thể bỏ qua để tiết kiệm phí.
 
 **Job dọn file** (`TepTinDonDepWorker`, mỗi 10 phút, tối đa 200 tệp mỗi lượt): xóa object (key tạm và key chính) rồi dòng của tệp `cho_tai_len` hoặc

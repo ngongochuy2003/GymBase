@@ -17,10 +17,8 @@ namespace GymBase.Persistence.Migrations
                 nullable: false,
                 defaultValue: false);
 
-            // Xếp ảnh và video đã có vào hàng đợi để worker tạo ảnh xem trước (ảnh được mã hóa lại một lần nữa, không đổi nội dung).
-            migrationBuilder.Sql(@"UPDATE tep_tin SET trang_thai_xu_ly = 'cho_xu_ly'
-                WHERE trang_thai IN ('da_tai_len', 'da_lien_ket')
-                  AND loai_mime IN ('image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime')");
+            // Không đổi trạng thái xử lý của tệp cũ ở đây: worker tự làm bù ảnh xem trước cho tệp chưa có (co_anh_xem_truoc = false),
+            // để bản API cũ còn chạy lúc migrate không nhặt nhầm video và xóa mất.
         }
 
         /// <inheritdoc />

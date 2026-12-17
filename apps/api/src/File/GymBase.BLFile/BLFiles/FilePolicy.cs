@@ -67,6 +67,10 @@ public static class FilePolicy
             ? TrangThaiXuLyTepTin.cho_xu_ly
             : TrangThaiXuLyTepTin.khong_can;
 
+    /// <summary>Loại tệp worker nền xử lý được: ảnh JPEG, PNG, WebP và video MP4, MOV.</summary>
+    public static bool CoTheXuLyNen(string mime) =>
+        mime is "image/jpeg" or "image/png" or "image/webp" or "video/mp4" or "video/quicktime";
+
     /// <summary>Key của ảnh xem trước nhỏ đi kèm một tệp ảnh hoặc video.</summary>
     public static string KeyAnhXemTruoc(string s3Key) => $"{s3Key}.thumb.jpg";
 
