@@ -20,3 +20,7 @@ Không có credentials riêng: dùng `minioadmin` mặc định của MinIO dev,
 ## `nap-anh-seed-bai-viet.mjs`
 
 Nạp 11 ảnh và 2 video mẫu (dựng bằng ffmpeg từ ba ảnh Pexels) lên MinIO cho seed `database/seeds/03-bai-viet.sql` (chỉ dùng ở máy dev). Điều kiện trước: đã chạy seed 01 và 03, MinIO đang chạy, có `ffmpeg` trong PATH. Chạy từ gốc repo: `node database/scripts/nap-anh-seed-bai-viet.mjs`. Chạy lại an toàn (ghi đè cùng khóa); cấu hình MinIO như script lộ trình.
+
+## `nap-anh-seed-tin-nhan.mjs`
+
+Nạp 4 ảnh, 2 video và 1 ghi âm mẫu (dựng bằng ffmpeg) lên MinIO cho seed `database/seeds/04-tin-nhan.sql` (chỉ dùng ở máy dev). Điều kiện trước: đã chạy seed 01 và 04, MinIO đang chạy, có `ffmpeg` trong PATH. Chạy từ gốc repo: `node database/scripts/nap-anh-seed-tin-nhan.mjs`. Chạy lại an toàn (ghi đè cùng khóa). Sau khi API chạy, worker nền tự tạo ảnh xem trước cho các tệp này.
