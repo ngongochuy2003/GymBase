@@ -1570,6 +1570,11 @@ namespace GymBase.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("varchar(16)");
 
+                    b.Property<bool>("co_anh_xem_truoc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("doi_tuong_id")
                         .HasMaxLength(36)
                         .HasColumnType("varchar(36)");

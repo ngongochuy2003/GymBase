@@ -22,6 +22,7 @@ public static class FileBusinessExtensions
 
         // 2. Image Processing
         services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
+        services.AddSingleton<IVideoThumbnailer, FfmpegVideoThumbnailer>();
 
         // 3. Storage Providers
         services.AddSingleton<LocalFileStorage>();

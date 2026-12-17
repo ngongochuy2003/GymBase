@@ -1,6 +1,6 @@
 # Upload file: thiết kế chi tiết
 
-> **Ngày viết:** 24/11/2026 · **Trạng thái:** đã triển khai (upload hai bước, bài viết gắn `file_ids`, URL đọc ký sẵn, job dọn file, xử lý ảnh nền); chưa làm: ảnh xem trước của video, kiểm duyệt Rekognition, rate limit riêng cho file, lifecycle `tmp/` và SSE ở bucket, tự thử lại khi URL hết hạn giữa chừng · **Đối chiếu code:** 30fb1e8 · **Cập nhật:** 17/12/2026 (lấy URL tệp theo lô, avatar cache theo `file_id`; ảnh thu về cạnh dài 1280px, JPEG 0.8; ngưỡng nén video 8MB); 11/12/2026 (thêm mục đích upload `tin_nhan_anh`, `tin_nhan_video`, `tin_nhan_ghi_am`); 01/12/2026 (ảnh cơ thể và ảnh cân nặng: policy xem và nối upload ở mobile; ảnh check-in bữa ăn, buổi tập: policy xem và nối upload ở mobile); 30/11/2026 (thêm mục đích upload `lo_trinh`; chuyển và gỡ file của nháp lộ trình); 24/11/2026 (mobile kiểm dung lượng, thu ảnh theo cạnh dài 1600px, nén video, blurhash và cache theo `file_id` cho ảnh bài viết, xóa cache khi đăng xuất; rà soát lại toàn bộ với code)
+> **Ngày viết:** 24/11/2026 · **Trạng thái:** đã triển khai (upload hai bước, bài viết gắn `file_ids`, URL đọc ký sẵn, job dọn file, xử lý ảnh nền); chưa làm: ảnh xem trước trong bảng tin (bài viết vẫn dùng ảnh 1280px), kiểm duyệt Rekognition, rate limit riêng cho file, lifecycle `tmp/` và SSE ở bucket, tự thử lại khi URL hết hạn giữa chừng · **Đối chiếu code:** 30fb1e8 · **Cập nhật:** 17/12/2026 (ảnh xem trước nhỏ `.thumb.jpg` cho ảnh và video, cột `co_anh_xem_truoc`, `thumbnail_url` trong URL đọc; lấy URL tệp theo lô, avatar cache theo `file_id`; ảnh thu về cạnh dài 1280px, JPEG 0.8; ngưỡng nén video 8MB); 11/12/2026 (thêm mục đích upload `tin_nhan_anh`, `tin_nhan_video`, `tin_nhan_ghi_am`); 01/12/2026 (ảnh cơ thể và ảnh cân nặng: policy xem và nối upload ở mobile; ảnh check-in bữa ăn, buổi tập: policy xem và nối upload ở mobile); 30/11/2026 (thêm mục đích upload `lo_trinh`; chuyển và gỡ file của nháp lộ trình); 24/11/2026 (mobile kiểm dung lượng, thu ảnh theo cạnh dài 1600px, nén video, blurhash và cache theo `file_id` cho ảnh bài viết, xóa cache khi đăng xuất; rà soát lại toàn bộ với code)
 
 Quyết định và lý do: [ADR-0003](../adr/0003-upload-file-presigned-minio-s3.md). Tài liệu này mô tả cách làm. Bảng `tep_tin`
 và vòng đời file: [database/diagrams/02-tep-tin.md](../../database/diagrams/02-tep-tin.md).
@@ -18,7 +18,7 @@ Mobile ──(1) upload-url / (3) confirm / url──▶ API ──▶ MySQL (te
 | `FilesController` (mob) | Các endpoint bên dưới (xin upload, confirm, lấy URL, lấy nhiều URL, xóa); chỉ gọi BL |
 | `TepTinService` (`ITepTinService`, `GymBase.BLFile`) | Luật nghiệp vụ: whitelist mục đích, giới hạn, quyền, chuyển trạng thái |
 | `IFileStorage` / `S3FileStorage` | Presigned POST (upload) và GET, copy, đọc đầu object, xóa |
-| `IFileUrlProvider` (`ModuleContracts`) | Biến `file_id` thành URL đọc đã kiểm quyền, theo lô (bài viết, hồ sơ gọi vào); sau này thêm CDN ở đây. Ảnh xem trước của video chưa làm |
+| `IFileUrlProvider` (`ModuleContracts`) | Biến `file_id` thành URL đọc đã kiểm quyền, theo lô (bài viết, hồ sơ gọi vào); sau này thêm CDN ở đây. Ảnh xem trước (`thumbnail_url`) do worker tạo, xem mục 6 |
 | `IImageProcessor` | Bỏ EXIF, xoay đúng chiều, kiểm kích thước điểm ảnh, tính blurhash |
 | Worker xử lý file | Quét cột `trang_thai_xu_ly` của `tep_tin`, xử lý ảnh/video, (sau này) kiểm duyệt |
 | Job dọn file (`TepTinDonDepWorker`) | Xóa file mồ côi và `loi` |
@@ -206,7 +206,7 @@ thì file công khai xem được, file riêng tư chỉ chủ xem được.
 - Chủ file xem được file của mình khi đã `da_tai_len`, kể cả chưa liên kết. Người khác không xem được file chưa liên kết. File `cho_tai_len` hoặc `loi` không cấp URL cho ai, kể cả chủ.
 - Chỉ file `da_tai_len` và `da_lien_ket` được cấp URL (`bi_go` chưa có trong `TrangThaiTepTin`; `da_xoa` không cấp).
 - `POST /urls` nhận danh sách `file_id`, trả `{ "data": [...] }` (danh sách `FileUrlDto`: `file_id`, `url`, hạn, `loai_mime`, `blurhash`); file không được phép thì vắng mặt trong `data` (không báo lý do để khỏi lộ sự tồn tại). Danh sách (bài viết, check-in) dựng sẵn URL trong response để client khỏi gọi thêm. Bài viết kèm `hinh_anh_meta` (cùng thứ tự với `hinh_anh_urls`): mỗi phần tử có `file_id` và `blurhash` của tệp; nội dung ngoài (URL http/https của dữ liệu mẫu) thì cả hai để trống. Tạo presigned URL chỉ tính chữ ký cục bộ nên rẻ; phần tốn là kiểm quyền, nên kiểm theo lô.
-- Mỗi file chỉ có một bản để đọc. Video sẽ có thêm URL ảnh xem trước (`thumbnail_url`) khi worker tạo xong; **chưa làm**, `FileUrlDto` chưa có trường này.
+- Mỗi file chỉ có một bản để đọc. `FileUrlDto` có thêm `thumbnail_url` khi `tep_tin.co_anh_xem_truoc = true` (cùng hạn và cùng quyền xem với tệp chính); tệp chưa có ảnh xem trước thì trường này null và app dùng bản chính.
 - Không ghi URL presigned vào log (API, nginx, công cụ theo dõi lỗi).
 
 ### 3.4 Liên kết
@@ -251,7 +251,7 @@ trong `tep_tin` chỉ còn là gợi ý (công khai hay không); quyền thật 
 - MinIO dev: chạy trong `deploy/development/compose.yml` (S3 ở cổng 9100, giao diện 9101) hoặc riêng bằng `infrastructure/docker/docker-compose.minio.yml` (cổng 9000, 9001); bucket `gymbase-files` tự tạo ở lần tải lên đầu. **URL presigned phải dùng host mà
   điện thoại với tới được** (IP máy dev, không phải `localhost` hay tên service trong Docker), nên cần `PublicServiceUrl`
   tách khỏi `ServiceUrl` nội bộ nếu hai cái khác nhau. Xem [chay-mobile.md](../onboarding/chay-mobile.md).
-- Key tạm: `tmp/{file_id}` (chỉ để upload). Key chính: `{muc_dich}/{yyyy}/{MM}/{file_id}{đuôi theo MIME}`, ví dụ `post/2026/11/{file_id}.jpg` (đuôi để app đoán ảnh hay video theo URL); ảnh xem trước của video (chưa làm) dự kiến là `{file_id}.thumb.jpg`.
+- Key tạm: `tmp/{file_id}` (chỉ để upload). Key chính: `{muc_dich}/{yyyy}/{MM}/{file_id}{đuôi theo MIME}`, ví dụ `post/2026/11/{file_id}.jpg` (đuôi để app đoán ảnh hay video theo URL); ảnh xem trước (ảnh thu nhỏ hoặc khung hình đầu của video) là `{s3_key}.thumb.jpg`, xóa cùng tệp chính.
   Không đưa tên file người dùng vào key. **Chưa làm:** lifecycle rule xóa `tmp/` sau 1 ngày làm lớp phòng thủ thứ hai
   bên cạnh job dọn file (hiện chỉ có job dọn).
 - Bucket private; không bật public read. File "công khai" vẫn đọc qua presigned.
@@ -268,11 +268,14 @@ Hàng đợi là chính cột `trang_thai_xu_ly` của `tep_tin` (không có b�
    bằng cập nhật có điều kiện (`cho_xu_ly` sang `dang_xu_ly`, kèm mốc `ngay_bat_dau_xu_ly`), nên nhiều instance không xử lý trùng; việc
    `dang_xu_ly` quá 10 phút coi như worker đã chết và được nhận lại.
 3. Ảnh: từ chối nếu quá 8192px mỗi cạnh hoặc 36MP (kiểm từ header trước khi cấp bộ nhớ, chống ảnh nén bom); xoay đúng chiều theo EXIF
-   (cả 8 hướng), mã hóa lại không kèm metadata (EXIF, GPS), ghi đè cùng key chính, lưu `blurhash` và dung lượng mới. Không tạo bản thu nhỏ: app
-   đã nén xuống cạnh dài 1280px trước khi gửi, và mỗi file chỉ có một bản.
+   (cả 8 hướng), mã hóa lại không kèm metadata (EXIF, GPS), ghi đè cùng key chính, lưu `blurhash` và dung lượng mới. Tạo thêm bản xem trước JPEG cạnh dài
+   480px, chất lượng 75 (`AnhXemTruocCanhDaiPx`, `AnhXemTruocChatLuong`), lưu ở `{s3_key}.thumb.jpg`, đặt `co_anh_xem_truoc`. Bản chính vẫn là ảnh 1280px do app nén.
+   Video: lấy khung hình ở giây 0,5 (video ngắn hơn thì khung đầu) bằng `ffmpeg` (`FfmpegVideoThumbnailer`, `Storage:FfmpegPath`, timeout 30 giây), video giữ nguyên. Lỗi
+   (thiếu ffmpeg, video hỏng) thì `trang_thai_xu_ly = loi`, video vẫn xem được, chỉ thiếu ảnh xem trước.
 4. Ảnh quá lớn hoặc hỏng: xóa object, `trang_thai = loi`, `trang_thai_xu_ly = loi`; job dọn file xóa dòng sau 60 phút. Lỗi bất ngờ (kho, bộ nhớ):
    `trang_thai_xu_ly = loi`, tệp vẫn xem được nhưng chưa bỏ EXIF (ghi log mức lỗi).
-5. **Chưa làm:** ảnh xem trước của video (cần ffmpeg trong image Docker của API, `infrastructure/docker/Dockerfile.api`), kiểm duyệt: gọi
+5. Image Docker của API cài `ffmpeg` (`infrastructure/docker/Dockerfile.api`); máy dev cần có `ffmpeg` trong PATH. Migration `ThemAnhXemTruocTepTin` xếp ảnh và video đã có vào hàng đợi
+   để worker tạo ảnh xem trước. **Chưa làm:** kiểm duyệt: gọi
    Rekognition như một tác vụ tiếp theo, vi phạm thì `bi_go` và gỡ khỏi đối tượng gắn; ảnh riêng tư có thể bỏ qua để tiết kiệm phí.
 
 **Job dọn file** (`TepTinDonDepWorker`, mỗi 10 phút, tối đa 200 tệp mỗi lượt): xóa object (key tạm và key chính) rồi dòng của tệp `cho_tai_len` hoặc
@@ -287,6 +290,8 @@ Giữ `useFileUpload` và `uploadMultipartFile` làm điểm vào (đổi tên `
 1. **Chuẩn bị tệp** (`prepareFile` trong `file-uploader.ts`):
    - Ảnh: nén bằng `expo-image-manipulator`, thu nhỏ theo **cạnh dài tối đa 1280px** (chỉ thu nhỏ, ảnh nhỏ hơn không bị phóng to), JPEG 0.8, bỏ EXIF.
      Điện thoại hiển thị ảnh rộng chừng 1080px nên 1280px đủ nét (`CANH_DAI_ANH_TOI_DA_PX`).
+   - Ảnh xem trước: `useFileUrl(fileId, 'nho')` dùng cho avatar, bong bóng chat, lưới Ảnh, video và ô xem trước ở màn thông tin; bấm phóng to mới dùng bản chính. Cache expo-image
+     của bản nhỏ có khóa `{file_id}.nho`. Video trong chat và lưới dùng `thumbnail_url` làm ảnh bìa (`PostVideoPlayer poster`); chỗ chưa có (bảng tin) vẫn tự lấy khung hình đầu trên máy.
    - Video: trên bản dev build, video lớn hơn 8MB hoặc chưa biết dung lượng được nén bằng `react-native-compressor` (`video-compressor.ts`, cạnh dài
      1280px tức 720p, bỏ metadata GPS). Không có thư viện (Expo Go) hoặc nén lỗi hoặc bản nén không nhỏ hơn thì gửi bản gốc.
    - Kiểm dung lượng sau bước trên, trước khi xin URL: ảnh và PDF tối đa 10MB, video 100MB (`DUNG_LUONG_TOI_DA_BYTE`); quá thì ném `UploadError`

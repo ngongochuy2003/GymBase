@@ -52,4 +52,10 @@ public sealed class tep_tin : BaseEntity
 
     /// <summary>Chuỗi blurhash của ảnh, để app vẽ bản mờ trong lúc tải ảnh. Có sau khi xử lý nền xong.</summary>
     public string? blurhash { get; set; }
+
+    /// <summary>
+    /// Đã có ảnh xem trước nhỏ (ảnh thu nhỏ, hoặc khung hình đầu của video) ở key <c>{s3_key}.thumb.jpg</c>. Tệp cũ hoặc tệp
+    /// xử lý lỗi thì false và app dùng bản gốc.
+    /// </summary>
+    public bool co_anh_xem_truoc { get; set; }
 }

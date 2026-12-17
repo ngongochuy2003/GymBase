@@ -384,6 +384,22 @@ public class TepTinServiceTests
     }
 
     [Fact]
+    public async Task LayUrls_ReturnsThumbnailUrlOnlyWhenPreviewExists()
+    {
+        var svc = Service();
+        var coAnh = await UploadVaConfirmAsync(svc, _userId, "post", "image/jpeg", Jpeg);
+        var chuaCo = await UploadVaConfirmAsync(svc, _userId, "post", "image/jpeg", Jpeg);
+        var tep = (await _repo.DLGetByIdAsync(coAnh, default))!;
+        tep.co_anh_xem_truoc = true;
+        await _repo.DLUpdateAsync(tep, default);
+
+        var urls = await svc.BLLayUrlsAsync(_userId, [coAnh, chuaCo], default);
+
+        Assert.Contains(".thumb.jpg?", urls[coAnh].ThumbnailUrl);
+        Assert.Null(urls[chuaCo].ThumbnailUrl);
+    }
+
+    [Fact]
     public async Task LayUrls_OwnerSeesOwnFilesWithoutAskingPolicy()
     {
         var policy = new FakeTruyCapPolicy(nameof(LoaiDoiTuongTepTin.nhat_ky_hoat_dong), (_, _) => new HashSet<Guid>());

@@ -33,6 +33,7 @@ public sealed class TepTinConfiguration : IEntityTypeConfiguration<tep_tin>
         builder.Property(e => e.trang_thai).AsEnumString(20);
         builder.Property(e => e.trang_thai_xu_ly).AsEnumString(16).HasDefaultValue(TrangThaiXuLyTepTin.khong_can);
         builder.Property(e => e.blurhash).HasMaxLength(64);
+        builder.Property(e => e.co_anh_xem_truoc).HasDefaultValue(false);
 
         builder.HasIndex(e => e.s3_key).IsUnique();
         builder.HasIndex(e => new { e.loai_doi_tuong, e.doi_tuong_id });
