@@ -82,6 +82,7 @@ export type HoSo = {
   cho_phep_ket_ban?: boolean;
   cho_phep_theo_doi?: boolean;
   chung_chi_thanh_tich?: ChungChiThanhTichItem[] | null;
+  khu_vuc_cap_tren?: string | null;
 };
 
 export type TienDoHoSo = {
@@ -93,10 +94,13 @@ export type TienDoHoSo = {
 
 export type BaiVietHoSoItem = {
   id: string;
-  noi_dung: string;
+  noi_dung?: string | null;
   chu_de?: string | null;
+  hinh_anh_urls?: string[];
   so_luot_thich?: number;
   so_binh_luan?: number;
+  da_thich?: boolean;
+  ngay_dang?: string | null;
   ngay_tao: string;
 };
 

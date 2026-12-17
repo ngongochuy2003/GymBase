@@ -214,11 +214,13 @@ export function FeedScreen() {
 
   const handleOpenPostDetail = useCallback(
     (post: FeedPostData) => {
+      // Không truyền postJson qua URL params vì Expo Router tự decodeURIComponent làm hỏng
+      // ký tự %2B / %2F / %3D trong chữ ký (Signature) của presigned URL MinIO/S3 (gây lỗi 403).
+      // PostDetailScreen sẽ đọc bản gốc nguyên vẹn từ TanStack Query cache (FEED_QUERY_KEY) ở 0ms.
       router.push({
         pathname: '/(protected)/post-detail',
         params: {
           postId: post.id,
-          postJson: JSON.stringify(post),
         },
       });
     },

@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/ui/font-text';
+import { Ionicons } from '@expo/vector-icons';
+import { Modal, Platform, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text } from '@/components/ui/font-text';
 import { isVideoUrl } from '@/shared/file';
-import { Icon } from '@/shared/icons';
-import { useThemeColors } from '@/shared/theme/theme';
-import { theme } from '@/shared/theme/tokens';
+import { useTheme } from '@/shared/theme/theme';
 import { PostVideoPlayer, RemoteImage } from '@/shared/ui-kit';
 import type { MediaItem } from '../types';
 
@@ -14,25 +13,39 @@ export interface MediaGridProps {
   max?: number;
   onAdd(): void;
   onRemove(id: string): void;
+  onEdit?(item: MediaItem): void;
   /** Ghi đè cách vẽ một thumbnail. */
   renderItem?(item: MediaItem, remove: () => void): React.ReactNode;
 }
 
-export function MediaGrid({ items, max = 10, onAdd, onRemove, renderItem }: MediaGridProps) {
+function dinhDangThoiLuong(durationMs?: number): string {
+  if (!durationMs || durationMs <= 0) return 'VIDEO';
+  // Một số nền tảng trả giây nếu < 1000, hoặc mili giây; chuẩn hóa về giây.
+  const tongGiay = durationMs > 1000 ? Math.round(durationMs / 1000) : Math.round(durationMs);
+  const phut = Math.floor(tongGiay / 60);
+  const giay = tongGiay % 60;
+  return `${phut}:${giay.toString().padStart(2, '0')}`;
+}
+
+export function MediaGrid({ items, onRemove, onEdit, renderItem }: MediaGridProps) {
   const [previewVideoUri, setPreviewVideoUri] = useState<string | null>(null);
-  const { colors, isDark } = useThemeColors();
-  const tileBg = isDark ? colors.background : theme.colors.surfaceMuted;
+  const { colors } = useTheme();
+
+  if (items.length === 0) return null;
 
   return (
-    <View style={styles.grid}>
-      {items.map((item) => {
+    <View className="flex-row flex-wrap gap-2.5">
+      {items.map((item, index) => {
         const remove = () => onRemove(item.id);
         if (renderItem) return <View key={item.id}>{renderItem(item, remove)}</View>;
 
         const isVideo = item.type === 'video' || isVideoUrl(item.uri);
 
         return (
-          <View key={item.id} style={[styles.tile, { backgroundColor: tileBg }]}>
+          <View
+            key={item.id}
+            className="relative aspect-square w-[48.5%] overflow-hidden rounded-2xl bg-secondary"
+          >
             {/* Nội dung Media Thumbnail */}
             {isVideo && Platform.OS === 'web' ? (
               // @ts-ignore: React Native Web video element
@@ -41,7 +54,7 @@ export function MediaGrid({ items, max = 10, onAdd, onRemove, renderItem }: Medi
                 preload="metadata"
                 muted
                 playsInline
-                style={styles.webVideoThumbnail}
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
             ) : isVideo ? (
               <PostVideoPlayer
@@ -49,60 +62,70 @@ export function MediaGrid({ items, max = 10, onAdd, onRemove, renderItem }: Medi
                 aspectRatio={undefined}
                 autoPlay={false}
                 loop={false}
-                style={styles.fill}
+                style={{ width: '100%', height: '100%' }}
               />
             ) : (
-              <RemoteImage uri={item.uri} accessibilityLabel="Ảnh đã chọn" style={styles.fill} />
+              <RemoteImage
+                uri={item.uri}
+                accessibilityLabel="Ảnh đã chọn"
+                style={{ width: '100%', height: '100%' }}
+              />
             )}
 
-            {/* Lớp phủ tương tác cho Video: Bấm vào để xem trước video */}
-            {isVideo && (
+            {/* Badge góc trên trái: 1/3 cho ảnh hoặc 0:15 cho video */}
+            <View className="absolute left-2 top-2 flex-row items-center gap-1 rounded-full bg-black/60 px-2.5 py-1">
+              <Ionicons
+                name={isVideo ? 'videocam-outline' : 'image-outline'}
+                size={13}
+                color={colors.onPrimary}
+              />
+              <Text className="text-[11px] font-semibold text-primary-foreground">
+                {isVideo ? dinhDangThoiLuong(item.durationMs) : `${index + 1}/${items.length}`}
+              </Text>
+            </View>
+
+            {/* Nút Play giữa khung cho Video */}
+            {isVideo ? (
               <Pressable
                 testID={`preview-video-${item.id}`}
                 accessibilityRole="button"
                 accessibilityLabel="Xem trước video đã chọn"
                 onPress={() => setPreviewVideoUri(item.uri)}
-                style={styles.videoOverlay}
+                className="absolute inset-0 items-center justify-center"
               >
-                <View style={styles.playBadge}>
-                  <Icon name="play" size={20} color={theme.colors.onPrimary} />
-                </View>
-                <View style={styles.videoLabel}>
-                  <Text style={styles.videoLabelText}>VIDEO</Text>
+                <View className="h-11 w-11 items-center justify-center rounded-full bg-black/55">
+                  <Ionicons name="play" size={20} color={colors.onPrimary} />
                 </View>
               </Pressable>
-            )}
+            ) : null}
 
-            {/* Nút Xóa */}
+            {/* Nút Xóa tròn trắng góc trên phải */}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={isVideo ? 'Xóa video' : 'Xóa ảnh'}
               onPress={remove}
               hitSlop={8}
-              style={styles.remove}
+              className="absolute right-2 top-2 z-10 h-7 w-7 items-center justify-center rounded-full bg-card"
             >
-              <Icon name="close" size={16} color={theme.colors.onPrimary} />
+              <Ionicons name="close" size={16} color={colors.text} />
+            </Pressable>
+
+            {/* Nút Chỉnh sửa góc dưới trái */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Chỉnh sửa media"
+              onPress={() => onEdit?.(item)}
+              className="absolute bottom-2 left-2 z-10 flex-row items-center gap-1 rounded-full bg-black/60 px-2.5 py-1"
+            >
+              <Ionicons name="pencil-outline" size={12} color={colors.onPrimary} />
+              <Text className="text-[11px] font-medium text-primary-foreground">Chỉnh sửa</Text>
             </Pressable>
           </View>
         );
       })}
 
-      {/* Nút Thêm ảnh/video */}
-      {items.length < max ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Thêm ảnh/video"
-          onPress={onAdd}
-          style={[styles.tile, styles.add, { backgroundColor: tileBg, borderColor: colors.border }]}
-        >
-          <Icon name="add-square" size={32} color={colors.muted} />
-          <Text style={[styles.addText, { color: colors.muted }]}>Thêm ảnh/video</Text>
-          <Text style={[styles.addText, { color: colors.muted }]}>(tối đa {max})</Text>
-        </Pressable>
-      ) : null}
-
       {/* Modal Xem trước Video đã chọn */}
-      {previewVideoUri && (
+      {previewVideoUri ? (
         <Modal
           visible={Boolean(previewVideoUri)}
           transparent
@@ -110,152 +133,35 @@ export function MediaGrid({ items, max = 10, onAdd, onRemove, renderItem }: Medi
           onRequestClose={() => setPreviewVideoUri(null)}
           statusBarTranslucent
         >
-          <View style={styles.modalBackdrop}>
-            <SafeAreaView style={styles.modalSafeArea}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Xem trước video</Text>
+          <View className="flex-1 justify-center bg-black/90">
+            <SafeAreaView className="flex-1 justify-between">
+              <View className="flex-row items-center justify-between px-4 py-3">
+                <Text className="text-base font-bold text-primary-foreground">Xem trước video</Text>
                 <Pressable
                   testID="close-video-preview"
                   accessibilityRole="button"
                   accessibilityLabel="Đóng xem trước"
                   onPress={() => setPreviewVideoUri(null)}
                   hitSlop={12}
-                  style={styles.modalCloseBtn}
+                  className="h-9 w-9 items-center justify-center rounded-full bg-black/60"
                 >
-                  <Icon name="close" size={24} color={theme.colors.onPrimary} />
+                  <Ionicons name="close" size={22} color={colors.onPrimary} />
                 </Pressable>
               </View>
 
-              <View style={styles.modalPlayerContainer}>
+              <View className="flex-1 items-center justify-center px-4 pb-6">
                 <PostVideoPlayer
                   uri={previewVideoUri}
                   aspectRatio={undefined}
                   autoPlay={true}
                   loop={true}
-                  style={styles.modalVideoPlayer}
+                  style={{ width: '100%', height: '80%', maxHeight: 520, borderRadius: 16 }}
                 />
               </View>
             </SafeAreaView>
           </View>
         </Modal>
-      )}
+      ) : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.md },
-  tile: {
-    width: '46%',
-    aspectRatio: 1.38,
-    borderRadius: theme.radius.image,
-    overflow: 'hidden',
-    position: 'relative',
-    backgroundColor: theme.colors.surfaceMuted,
-  },
-  fill: { width: '100%', height: '100%' },
-  webVideoThumbnail: {
-    width: '100%',
-    height: '100%',
-    objectFit: 'cover',
-    backgroundColor: theme.colors.surfaceMuted,
-  },
-  videoOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  playBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.colors.overlay,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  videoLabel: {
-    position: 'absolute',
-    bottom: theme.spacing.sm,
-    left: theme.spacing.sm,
-    backgroundColor: theme.colors.overlay,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  videoLabelText: {
-    fontSize: theme.font.size.xs,
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.onPrimary,
-    letterSpacing: 0.5,
-  },
-  remove: {
-    position: 'absolute',
-    top: theme.spacing.sm,
-    right: theme.spacing.sm,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: theme.colors.overlay,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 10,
-  },
-  add: {
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  addText: { fontSize: theme.font.size.sm, color: theme.colors.muted },
-
-  // Modal styles
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.92)',
-    justifyContent: 'center',
-  },
-  modalSafeArea: {
-    flex: 1,
-    justifyContent: 'space-between',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.md,
-  },
-  modalTitle: {
-    fontSize: theme.font.size.md,
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.onPrimary,
-  },
-  modalCloseBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: theme.colors.overlay,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalPlayerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: theme.spacing.md,
-    paddingBottom: theme.spacing.xl,
-  },
-  modalVideoPlayer: {
-    width: '100%',
-    height: '80%',
-    maxHeight: 520,
-    borderRadius: theme.radius.image,
-  },
-});
