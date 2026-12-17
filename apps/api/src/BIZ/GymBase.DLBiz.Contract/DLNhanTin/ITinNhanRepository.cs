@@ -33,6 +33,17 @@ public interface ITinNhanRepository : IBaseRepository<tin_nhan>
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Tin ảnh hoặc video chưa thu hồi, mới nhất trước (giảm dần theo thu_tu); <paramref name="truocThuTu"/> là mốc
+    /// phân trang. Chỉ tin có <c>thu_tu</c> lớn hơn <paramref name="thuTuVao"/>.
+    /// </summary>
+    Task<IReadOnlyList<tin_nhan>> DLGetTepAnhVideoAsync(
+        Guid cuocTroChuyenId,
+        int limit,
+        long? truocThuTu,
+        long thuTuVao,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Các tin (kể cả đã xóa) có thu_tu_thay_doi lớn hơn <paramref name="sau"/>, tăng dần theo thu_tu_thay_doi,
     /// tối đa <paramref name="limit"/> dòng; chỉ tin có <c>thu_tu</c> lớn hơn <paramref name="thuTuVao"/>.
     /// </summary>

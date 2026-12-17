@@ -247,6 +247,27 @@ public sealed class NhanTinService(
         return await ThanhDtoAsync(rows, userId, cancellationToken);
     }
 
+    /// <summary>Ảnh và video của cuộc trò chuyện, mới nhất trước, phân trang theo <c>thu_tu</c>.</summary>
+    public async Task<IReadOnlyList<TinNhanDto>> BLLayTepTinAsync(
+        Guid cuocTroChuyenId,
+        int limit,
+        long? truocThuTu,
+        CancellationToken cancellationToken)
+    {
+        var userId = TaiKhoanIdHienTai();
+        var thanhVien = await cuocTroChuyenRepository.DLFindThanhVienAsync(cuocTroChuyenId, userId, cancellationToken)
+            ?? throw new ForbiddenException("Bạn không thuộc cuộc trò chuyện này.");
+
+        var rows = await tinNhanRepository.DLGetTepAnhVideoAsync(
+            cuocTroChuyenId,
+            limit <= 0 ? SoTinMacDinh : limit,
+            truocThuTu,
+            thanhVien.thu_tu_vao,
+            cancellationToken);
+
+        return await ThanhDtoAsync(rows, userId, cancellationToken);
+    }
+
     public async Task<ThayDoiTinNhanDto> BLTaiBuTinNhanAsync(
         Guid cuocTroChuyenId,
         long sau,

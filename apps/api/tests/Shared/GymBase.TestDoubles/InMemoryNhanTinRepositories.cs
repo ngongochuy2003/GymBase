@@ -256,6 +256,28 @@ public sealed class InMemoryTinNhanRepository(
         Task.FromResult(Store.All().FirstOrDefault(
             t => t.nguoi_gui_id == nguoiGuiId && t.ma_tin_nhan_client == maTinNhanClient));
 
+    public Task<IReadOnlyList<tin_nhan>> DLGetTepAnhVideoAsync(
+        Guid cuocTroChuyenId,
+        int limit,
+        long? truocThuTu,
+        long thuTuVao,
+        CancellationToken cancellationToken)
+    {
+        var query = Store.All().Where(t =>
+            t.cuoc_tro_chuyen_id == cuocTroChuyenId
+            && t.thu_tu > thuTuVao
+            && t.ngay_xoa == null
+            && t.tep_tin_id != null
+            && (t.loai_tep == LoaiTepTinNhan.anh || t.loai_tep == LoaiTepTinNhan.video));
+        if (truocThuTu.HasValue)
+        {
+            query = query.Where(t => t.thu_tu < truocThuTu.Value);
+        }
+
+        IReadOnlyList<tin_nhan> result = query.OrderByDescending(t => t.thu_tu).Take(Math.Clamp(limit, 1, 100)).ToList();
+        return Task.FromResult(result);
+    }
+
     public Task<IReadOnlyList<tin_nhan>> DLGetTheoCuocTroChuyenAsync(
         Guid cuocTroChuyenId,
         int limit,

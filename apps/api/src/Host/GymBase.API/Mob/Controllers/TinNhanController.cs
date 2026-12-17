@@ -46,6 +46,14 @@ public sealed class TinNhanController(NhanTinService nhanTinService) : BaseApiCo
         CancellationToken cancellationToken = default) =>
         Ok(await nhanTinService.BLLayTinNhanAsync(id, limit, truoc_thu_tu, cancellationToken));
 
+    [HttpGet("hoi-thoai/{id:guid}/tep-tin")]
+    public async Task<ActionResult<IReadOnlyList<TinNhanDto>>> LayTepTin(
+        Guid id,
+        [FromQuery] int limit = 0,
+        [FromQuery] long? truoc_thu_tu = null,
+        CancellationToken cancellationToken = default) =>
+        Ok(await nhanTinService.BLLayTepTinAsync(id, limit, truoc_thu_tu, cancellationToken));
+
     [HttpGet("hoi-thoai/{id:guid}/thay-doi")]
     public async Task<ActionResult<ThayDoiTinNhanDto>> TaiBu(
         Guid id,

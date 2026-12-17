@@ -414,6 +414,7 @@ App gọi khi mở hội thoại, kết nối lại, quay lại foreground, th�
 | `GET tin-nhan/hoi-thoai/{id}/thanh-vien` | Thành viên Nhóm chat kèm `ngay_doc_den` của từng người (ai đã xem) | đã làm |
 | `GET tin-nhan/hoi-thoai/{id}/tin-nhan?truoc_thu_tu=` | Lịch sử | sửa (đang dùng `truoc_ngay`) |
 | `GET tin-nhan/hoi-thoai/{id}/thay-doi` | Tải bù | mới |
+| `GET tin-nhan/hoi-thoai/{id}/tep-tin?limit=&truoc_thu_tu=` | Ảnh, video chưa thu hồi, mới nhất trước, phân trang theo `thu_tu` | mới |
 | `POST tin-nhan/gui` | Gửi | sửa (gắn file) |
 | `POST tin-nhan/{id}/thu-hoi` | Thu hồi | đã làm |
 | `POST tin-nhan/{id}/cam-xuc` | Thả, đổi, bỏ (`cam_xuc` null) cảm xúc: ❤️ 👍 😆 😮 😢 😡 | đã làm |
