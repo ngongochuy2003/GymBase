@@ -1,6 +1,6 @@
 # Upload file: thiết kế chi tiết
 
-> **Ngày viết:** 24/11/2026 · **Trạng thái:** đã triển khai (upload hai bước, bài viết gắn `file_ids`, URL đọc ký sẵn, job dọn file, xử lý ảnh nền); chưa làm: ảnh xem trước của video, kiểm duyệt Rekognition, rate limit riêng cho file, lifecycle `tmp/` và SSE ở bucket, xin lại URL xem khi hết hạn · **Đối chiếu code:** 30fb1e8 · **Cập nhật:** 11/12/2026 (thêm mục đích upload `tin_nhan_anh`, `tin_nhan_video`, `tin_nhan_ghi_am`); 01/12/2026 (ảnh cơ thể và ảnh cân nặng: policy xem và nối upload ở mobile; ảnh check-in bữa ăn, buổi tập: policy xem và nối upload ở mobile); 30/11/2026 (thêm mục đích upload `lo_trinh`; chuyển và gỡ file của nháp lộ trình); 24/11/2026 (mobile kiểm dung lượng, thu ảnh theo cạnh dài 1600px, nén video, blurhash và cache theo `file_id` cho ảnh bài viết, xóa cache khi đăng xuất; rà soát lại toàn bộ với code)
+> **Ngày viết:** 24/11/2026 · **Trạng thái:** đã triển khai (upload hai bước, bài viết gắn `file_ids`, URL đọc ký sẵn, job dọn file, xử lý ảnh nền); chưa làm: ảnh xem trước của video, kiểm duyệt Rekognition, rate limit riêng cho file, lifecycle `tmp/` và SSE ở bucket, xin lại URL xem khi hết hạn · **Đối chiếu code:** 30fb1e8 · **Cập nhật:** 17/12/2026 (ảnh thu về cạnh dài 1280px, JPEG 0.8; ngưỡng nén video 8MB); 11/12/2026 (thêm mục đích upload `tin_nhan_anh`, `tin_nhan_video`, `tin_nhan_ghi_am`); 01/12/2026 (ảnh cơ thể và ảnh cân nặng: policy xem và nối upload ở mobile; ảnh check-in bữa ăn, buổi tập: policy xem và nối upload ở mobile); 30/11/2026 (thêm mục đích upload `lo_trinh`; chuyển và gỡ file của nháp lộ trình); 24/11/2026 (mobile kiểm dung lượng, thu ảnh theo cạnh dài 1600px, nén video, blurhash và cache theo `file_id` cho ảnh bài viết, xóa cache khi đăng xuất; rà soát lại toàn bộ với code)
 
 Quyết định và lý do: [ADR-0003](../adr/0003-upload-file-presigned-minio-s3.md). Tài liệu này mô tả cách làm. Bảng `tep_tin`
 và vòng đời file: [database/diagrams/02-tep-tin.md](../../database/diagrams/02-tep-tin.md).
@@ -269,7 +269,7 @@ Hàng đợi là chính cột `trang_thai_xu_ly` của `tep_tin` (không có b�
    `dang_xu_ly` quá 10 phút coi như worker đã chết và được nhận lại.
 3. Ảnh: từ chối nếu quá 8192px mỗi cạnh hoặc 36MP (kiểm từ header trước khi cấp bộ nhớ, chống ảnh nén bom); xoay đúng chiều theo EXIF
    (cả 8 hướng), mã hóa lại không kèm metadata (EXIF, GPS), ghi đè cùng key chính, lưu `blurhash` và dung lượng mới. Không tạo bản thu nhỏ: app
-   đã nén xuống cạnh dài 1600px trước khi gửi, và mỗi file chỉ có một bản.
+   đã nén xuống cạnh dài 1280px trước khi gửi, và mỗi file chỉ có một bản.
 4. Ảnh quá lớn hoặc hỏng: xóa object, `trang_thai = loi`, `trang_thai_xu_ly = loi`; job dọn file xóa dòng sau 60 phút. Lỗi bất ngờ (kho, bộ nhớ):
    `trang_thai_xu_ly = loi`, tệp vẫn xem được nhưng chưa bỏ EXIF (ghi log mức lỗi).
 5. **Chưa làm:** ảnh xem trước của video (cần ffmpeg trong image Docker của API, `infrastructure/docker/Dockerfile.api`), kiểm duyệt: gọi
@@ -285,9 +285,9 @@ Nếu CPU xử lý ảnh chen vào API thì tách worker thành tiến trình ri
 Giữ `useFileUpload` và `uploadMultipartFile` làm điểm vào (đổi tên `uploadFile` khi sửa các nơi gọi), đổi bên trong:
 
 1. **Chuẩn bị tệp** (`prepareFile` trong `file-uploader.ts`):
-   - Ảnh: nén bằng `expo-image-manipulator`, thu nhỏ theo **cạnh dài tối đa 1600px** (chỉ thu nhỏ, ảnh nhỏ hơn không bị phóng to), JPEG 0.9, bỏ EXIF.
-     Điện thoại hiển thị ảnh rộng chừng 1080 đến 1440px nên 1600px đủ nét (`CANH_DAI_ANH_TOI_DA_PX`).
-   - Video: trên bản dev build, video lớn hơn 20MB hoặc chưa biết dung lượng được nén bằng `react-native-compressor` (`video-compressor.ts`, cạnh dài
+   - Ảnh: nén bằng `expo-image-manipulator`, thu nhỏ theo **cạnh dài tối đa 1280px** (chỉ thu nhỏ, ảnh nhỏ hơn không bị phóng to), JPEG 0.8, bỏ EXIF.
+     Điện thoại hiển thị ảnh rộng chừng 1080px nên 1280px đủ nét (`CANH_DAI_ANH_TOI_DA_PX`).
+   - Video: trên bản dev build, video lớn hơn 8MB hoặc chưa biết dung lượng được nén bằng `react-native-compressor` (`video-compressor.ts`, cạnh dài
      1280px tức 720p, bỏ metadata GPS). Không có thư viện (Expo Go) hoặc nén lỗi hoặc bản nén không nhỏ hơn thì gửi bản gốc.
    - Kiểm dung lượng sau bước trên, trước khi xin URL: ảnh và PDF tối đa 10MB, video 100MB (`DUNG_LUONG_TOI_DA_BYTE`); quá thì ném `UploadError`
      mã `FILE_TOO_LARGE` (status 413), không gọi API. Ảnh được kiểm theo dung lượng sau khi nén.
@@ -324,7 +324,7 @@ check-in và ảnh cơ thể dùng cách này khi có API trả `hinh_anh_meta` 
 4. Xóa code cũ: `FileService`, `FileMigrationService`, `GetContent`, endpoint đọc legacy, controller web cũ.
 5. Worker xử lý ảnh (EXIF, blurhash).
 6. Job dọn file mồ côi.
-7. Mobile: kiểm dung lượng ảnh, PDF, video trước khi xin URL; thu ảnh theo cạnh dài 1600px; nén video bằng `react-native-compressor`; composer loại video quá lớn
+7. Mobile: kiểm dung lượng ảnh, PDF, video trước khi xin URL; thu ảnh theo cạnh dài 1280px; nén video bằng `react-native-compressor`; composer loại video quá lớn
    ngay lúc chọn và hiện câu báo lỗi `FILE_TOO_LARGE`.
 8. Bài viết trả `hinh_anh_meta` (`file_id`, `blurhash`); mobile dùng blurhash làm placeholder, cache ảnh theo `file_id` và xóa cache khi đăng xuất (cho ảnh bài viết).
 

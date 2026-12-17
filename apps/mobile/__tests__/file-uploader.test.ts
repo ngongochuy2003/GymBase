@@ -117,30 +117,30 @@ describe('uploadMultipartFile (xin form, gửi lên storage, xác nhận)', () =
   it('nén ảnh trước khi gửi', async () => {
     await uploadMultipartFile('file:///original.jpg', 'progress');
 
-    // Chưa biết kích thước ảnh gốc thì thu theo chiều rộng 1600.
-    expect(manipulate).toHaveBeenCalledWith('file:///original.jpg', [{ resize: { width: 1600 } }], {
-      compress: 0.9,
+    // Chưa biết kích thước ảnh gốc thì thu theo chiều rộng 1280.
+    expect(manipulate).toHaveBeenCalledWith('file:///original.jpg', [{ resize: { width: 1280 } }], {
+      compress: 0.8,
       format: 'jpeg',
     });
   });
 
-  describe('thu nhỏ ảnh theo cạnh dài 1600px', () => {
+  describe('thu nhỏ ảnh theo cạnh dài 1280px', () => {
     const voiKichThuoc = (width: number, height: number) =>
       setCustomManipulator({ manipulateAsync: manipulate, getSize: async () => ({ width, height }) });
 
     it('ảnh ngang: thu theo chiều rộng', async () => {
       voiKichThuoc(4000, 3000);
       await uploadMultipartFile('file:///ngang.jpg', 'post');
-      expect(manipulate.mock.calls[0]![1]).toEqual([{ resize: { width: 1600 } }]);
+      expect(manipulate.mock.calls[0]![1]).toEqual([{ resize: { width: 1280 } }]);
     });
 
-    it('ảnh dọc: thu theo chiều cao, để cạnh dài đúng 1600', async () => {
+    it('ảnh dọc: thu theo chiều cao, để cạnh dài đúng 1280', async () => {
       voiKichThuoc(3000, 4000);
       await uploadMultipartFile('file:///doc.jpg', 'post');
-      expect(manipulate.mock.calls[0]![1]).toEqual([{ resize: { height: 1600 } }]);
+      expect(manipulate.mock.calls[0]![1]).toEqual([{ resize: { height: 1280 } }]);
     });
 
-    it('ảnh đã nhỏ hơn 1600px: không phóng to, vẫn mã hóa lại để bỏ EXIF', async () => {
+    it('ảnh đã nhỏ hơn 1280px: không phóng to, vẫn mã hóa lại để bỏ EXIF', async () => {
       voiKichThuoc(1200, 900);
       await uploadMultipartFile('file:///nho.jpg', 'post');
       expect(manipulate.mock.calls[0]![1]).toEqual([]);
@@ -149,7 +149,7 @@ describe('uploadMultipartFile (xin form, gửi lên storage, xác nhận)', () =
     it('đọc kích thước lỗi thì quay về thu theo chiều rộng', async () => {
       setCustomManipulator({ manipulateAsync: manipulate, getSize: async () => Promise.reject(new Error('x')) });
       await uploadMultipartFile('file:///loi.jpg', 'post');
-      expect(manipulate.mock.calls[0]![1]).toEqual([{ resize: { width: 1600 } }]);
+      expect(manipulate.mock.calls[0]![1]).toEqual([{ resize: { width: 1280 } }]);
     });
   });
 
@@ -172,8 +172,8 @@ describe('uploadMultipartFile (xin form, gửi lên storage, xác nhận)', () =
       expect(storageCalls()[0]![1].parts.at(-1)![1]).toMatchObject({ uri: 'file:///cache/nen.mp4', type: 'video/mp4' });
     });
 
-    it('không nén video nhỏ (từ 20MB trở xuống)', async () => {
-      await uploadMultipartFile('file:///clips/nho.mp4', 'post', { sizeBytes: 20 * MB });
+    it('không nén video nhỏ (từ 8MB trở xuống)', async () => {
+      await uploadMultipartFile('file:///clips/nho.mp4', 'post', { sizeBytes: 8 * MB });
 
       expect(compress).not.toHaveBeenCalled();
     });
