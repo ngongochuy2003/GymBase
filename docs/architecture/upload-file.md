@@ -1,6 +1,6 @@
 # Upload file: thiết kế chi tiết
 
-> **Ngày viết:** 24/11/2026 · **Trạng thái:** đã triển khai (upload hai bước, bài viết gắn `file_ids`, URL đọc ký sẵn, job dọn file, xử lý ảnh nền); chưa làm: ảnh xem trước của video, kiểm duyệt Rekognition, rate limit riêng cho file, lifecycle `tmp/` và SSE ở bucket, xin lại URL xem khi hết hạn · **Đối chiếu code:** 30fb1e8 · **Cập nhật:** 17/12/2026 (ảnh thu về cạnh dài 1280px, JPEG 0.8; ngưỡng nén video 8MB); 11/12/2026 (thêm mục đích upload `tin_nhan_anh`, `tin_nhan_video`, `tin_nhan_ghi_am`); 01/12/2026 (ảnh cơ thể và ảnh cân nặng: policy xem và nối upload ở mobile; ảnh check-in bữa ăn, buổi tập: policy xem và nối upload ở mobile); 30/11/2026 (thêm mục đích upload `lo_trinh`; chuyển và gỡ file của nháp lộ trình); 24/11/2026 (mobile kiểm dung lượng, thu ảnh theo cạnh dài 1600px, nén video, blurhash và cache theo `file_id` cho ảnh bài viết, xóa cache khi đăng xuất; rà soát lại toàn bộ với code)
+> **Ngày viết:** 24/11/2026 · **Trạng thái:** đã triển khai (upload hai bước, bài viết gắn `file_ids`, URL đọc ký sẵn, job dọn file, xử lý ảnh nền); chưa làm: ảnh xem trước của video, kiểm duyệt Rekognition, rate limit riêng cho file, lifecycle `tmp/` và SSE ở bucket, tự thử lại khi URL hết hạn giữa chừng · **Đối chiếu code:** 30fb1e8 · **Cập nhật:** 17/12/2026 (lấy URL tệp theo lô, avatar cache theo `file_id`; ảnh thu về cạnh dài 1280px, JPEG 0.8; ngưỡng nén video 8MB); 11/12/2026 (thêm mục đích upload `tin_nhan_anh`, `tin_nhan_video`, `tin_nhan_ghi_am`); 01/12/2026 (ảnh cơ thể và ảnh cân nặng: policy xem và nối upload ở mobile; ảnh check-in bữa ăn, buổi tập: policy xem và nối upload ở mobile); 30/11/2026 (thêm mục đích upload `lo_trinh`; chuyển và gỡ file của nháp lộ trình); 24/11/2026 (mobile kiểm dung lượng, thu ảnh theo cạnh dài 1600px, nén video, blurhash và cache theo `file_id` cho ảnh bài viết, xóa cache khi đăng xuất; rà soát lại toàn bộ với code)
 
 Quyết định và lý do: [ADR-0003](../adr/0003-upload-file-presigned-minio-s3.md). Tài liệu này mô tả cách làm. Bảng `tep_tin`
 và vòng đời file: [database/diagrams/02-tep-tin.md](../../database/diagrams/02-tep-tin.md).
@@ -309,8 +309,12 @@ Giữ `useFileUpload` và `uploadMultipartFile` làm điểm vào (đổi tên `
 
 Hiển thị ảnh: `RemoteImage` dùng `expo-image` cho ảnh có `file_id` hoặc blurhash, với `cacheKey = file_id` và `placeholder` là blurhash; ảnh khác giữ
 `Image` của React Native. API bài viết trả `hinh_anh_meta` (mục 3.3); `mapBaiVietDtoToFeedPost` nhớ thông tin theo đúng URL ký (`ghiNhoThongTinAnh`,
-tối đa 1000 URL, bỏ mục cũ nhất) để `RemoteImage` tự tra, các màn hình không phải truyền xuống từng ảnh. URL lấy từ response danh sách; việc
-xin lại URL khi hết hạn rồi thử một lần **chưa làm** (hiện ảnh lỗi thì hiện nền xám). Không lưu URL presigned vào store lâu dài; lưu `file_id`. Đăng xuất gọi `xoaCacheAnh`: xóa cache ảnh của
+tối đa 1000 URL, bỏ mục cũ nhất) để `RemoteImage` tự tra, các màn hình không phải truyền xuống từng ảnh. URL lấy từ response danh sách.
+
+Ảnh, video chỉ có `file_id` (tin nhắn, hồ sơ, avatar): `useFileUrl` gọi `layUrlTep` (`shared/file/file-url.ts`), gộp mọi yêu cầu cùng nhịp (20ms) thành một lần
+`POST /files/urls` (tối đa 100 tệp mỗi lần), nên màn có hàng chục ảnh chỉ tốn một request; kết quả cũng ghi `file_id` và blurhash vào `ghiNhoThongTinAnh`. Cache của
+`useFileUrl` hết hạn theo `het_han` của URL (trừ 30 giây, tối đa 5 phút) nên URL sắp hết hạn được xin lại khi màn dựng lại. `UserAvatar` dùng `RemoteImage`
+nên avatar cache theo `file_id`. Ảnh đang hiển thị mà URL hết hạn giữa chừng thì vẫn hiện nền xám, chưa tự thử lại. Không lưu URL presigned vào store lâu dài; lưu `file_id`. Đăng xuất gọi `xoaCacheAnh`: xóa cache ảnh của
 expo-image (bộ nhớ và đĩa) cùng thông tin đã nhớ, để máy dùng chung không còn ảnh riêng tư của người trước. Hiện mới áp dụng cho ảnh bài viết; ảnh
 check-in và ảnh cơ thể dùng cách này khi có API trả `hinh_anh_meta` tương ứng.
 
