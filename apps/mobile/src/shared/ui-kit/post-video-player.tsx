@@ -23,6 +23,8 @@ export interface PostVideoPlayerProps {
   /** Giữ lâu trên khung video (ví dụ thu hồi tin nhắn). */
   onLongPress?(): void;
   accessibilityLabel?: string;
+  /** Ảnh bìa do server tạo; có thì dùng, không thì tự lấy khung hình đầu trên máy. */
+  poster?: string;
 }
 
 /**
@@ -65,6 +67,7 @@ export function PostVideoPlayer({
   onPress,
   onLongPress,
   accessibilityLabel = 'Video bài viết',
+  poster,
 }: PostVideoPlayerProps) {
   const [isPlaying, setIsPlaying] = useState(autoPlay);
   const [isMuted, setIsMuted] = useState(true);
@@ -144,7 +147,9 @@ export function PostVideoPlayer({
     }
   }, [isMuted, player, resetHideTimer]);
 
-  const anhBia = useAnhBiaVideo(player);
+  // Có ảnh bìa từ server thì khỏi tạo khung hình trên máy.
+  const anhBiaMay = useAnhBiaVideo(poster ? null : player);
+  const anhBia = poster ? { uri: resolveMediaUrl(poster) ?? poster } : anhBiaMay;
 
   return (
     <View

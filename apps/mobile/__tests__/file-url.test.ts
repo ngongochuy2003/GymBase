@@ -32,6 +32,22 @@ describe('layUrlTep', () => {
     expect(a.hetHanMs).toBeGreaterThan(Date.now());
   });
 
+  it('trả thêm URL ảnh xem trước khi server có', async () => {
+    post.mockResolvedValue({
+      data: {
+        data: [
+          { file_id: 'a', url: 'http://s/a.jpg', thumbnail_url: 'http://s/a.jpg.thumb.jpg', het_han: het(), loai_mime: 'image/jpeg' },
+          { file_id: 'b', url: 'http://s/b.jpg', het_han: het(), loai_mime: 'image/jpeg' },
+        ],
+      },
+    });
+
+    const [a, b] = await Promise.all([layUrlTep('a'), layUrlTep('b')]);
+
+    expect(a.thumbnailUrl).toBe('http://s/a.jpg.thumb.jpg');
+    expect(b.thumbnailUrl).toBeUndefined();
+  });
+
   it('tệp vắng trong kết quả thì từ chối riêng tệp đó', async () => {
     post.mockResolvedValue({
       data: { data: [{ file_id: 'a', url: 'http://s/a.jpg', het_han: het(), loai_mime: 'image/jpeg' }] },

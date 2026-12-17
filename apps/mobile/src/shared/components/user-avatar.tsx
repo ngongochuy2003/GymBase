@@ -8,8 +8,8 @@ import { RemoteImage } from '@/shared/ui-kit/remote-image';
 const BIEN_AN_TOAN_MS = 30_000;
 const TOI_DA_SONG_MS = 5 * 60_000;
 
-/** Lấy URL hiển thị cho một `file_id` đã tải lên backend (gộp lô qua `POST /files/urls`); xin lại khi URL sắp hết hạn. */
-export function useFileUrl(fileId?: string | null): string | undefined {
+/** Lấy URL hiển thị cho một `file_id` (`kich` = 'nho' để lấy ảnh xem trước nhỏ khi có) đã tải lên backend (gộp lô qua `POST /files/urls`); xin lại khi URL sắp hết hạn. */
+export function useFileUrl(fileId?: string | null, kich: 'goc' | 'nho' = 'goc'): string | undefined {
   const { data } = useQuery({
     queryKey: ['file-url', fileId],
     enabled: Boolean(fileId),
@@ -21,7 +21,8 @@ export function useFileUrl(fileId?: string | null): string | undefined {
     retry: false,
     queryFn: () => layUrlTep(fileId!),
   });
-  return data?.url;
+  // Bản nhỏ chưa có (tệp cũ, hoặc server chưa xử lý xong) thì dùng bản gốc.
+  return kich === 'nho' ? (data?.thumbnailUrl ?? data?.url) : data?.url;
 }
 
 type UserAvatarProps = {
@@ -38,7 +39,7 @@ export function UserAvatar({
   sizeClassName = 'h-12 w-12',
   textClassName = 'text-base font-bold text-secondary-foreground',
 }: UserAvatarProps) {
-  const avatarUrl = useFileUrl(fileId);
+  const avatarUrl = useFileUrl(fileId, 'nho');
   const chuCaiDau = ten?.trim().charAt(0).toUpperCase() || '?';
 
   return (
@@ -46,7 +47,7 @@ export function UserAvatar({
       className={`${sizeClassName} items-center justify-center overflow-hidden rounded-full bg-secondary`}
     >
       {avatarUrl ? (
-        <RemoteImage circle uri={avatarUrl} media={fileId ? { fileId } : undefined} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
+        <RemoteImage circle uri={avatarUrl} media={fileId ? { fileId: `${fileId}.nho` } : undefined} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
       ) : (
         <Text className={textClassName}>{chuCaiDau}</Text>
       )}

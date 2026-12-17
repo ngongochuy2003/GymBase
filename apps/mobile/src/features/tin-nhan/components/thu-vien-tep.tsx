@@ -3,8 +3,7 @@ import { Modal, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFileUrl } from '@/shared/components/user-avatar';
 import { Image as ExpoImage } from 'expo-image';
-import { useVideoPlayer } from 'expo-video';
-import { PostVideoPlayer, useAnhBiaVideo } from '@/shared/ui-kit/post-video-player';
+import { PostVideoPlayer } from '@/shared/ui-kit/post-video-player';
 import { RemoteImage } from '@/shared/ui-kit/remote-image';
 import { useThemeColors } from '@/shared/theme/theme';
 import type { TinNhan } from '../types';
@@ -14,8 +13,9 @@ const DAY_KHUNG = { width: '100%', height: '100%' } as const;
 /** Ô vuông xem trước một tệp; bấm để phóng to (ảnh) hoặc phát (video). */
 export function OThuVien({ tep, className }: { tep: TinNhan; className?: string }) {
   const [mo, setMo] = useState(false);
-  const url = useFileUrl(tep.tep_tin_id ?? undefined);
   const fileId = tep.tep_tin_id ?? undefined;
+  const url = useFileUrl(fileId);
+  const urlNho = useFileUrl(fileId, 'nho');
   return (
     <>
       <Pressable
@@ -25,9 +25,9 @@ export function OThuVien({ tep, className }: { tep: TinNhan; className?: string 
         className={`aspect-square overflow-hidden rounded-lg bg-secondary ${className ?? ''}`}
       >
         {tep.loai_tep === 'anh' ? (
-          <RemoteImage uri={url} media={fileId ? { fileId } : undefined} style={DAY_KHUNG} />
+          <RemoteImage uri={urlNho} media={fileId ? { fileId: `${fileId}.nho` } : undefined} style={DAY_KHUNG} />
         ) : (
-          <ThuNhoVideo url={url} />
+          <ThuNhoVideo anh={urlNho !== url ? urlNho : undefined} />
         )}
       </Pressable>
       <Modal visible={mo} transparent animationType="fade" onRequestClose={() => setMo(false)}>
@@ -46,7 +46,7 @@ export function OThuVien({ tep, className }: { tep: TinNhan; className?: string 
               />
             </View>
           ) : url ? (
-            <PostVideoPlayer uri={url} aspectRatio={1} loop={false} accessibilityLabel="Video" />
+            <PostVideoPlayer uri={url} poster={urlNho !== url ? urlNho : undefined} aspectRatio={1} loop={false} accessibilityLabel="Video" />
           ) : null}
         </Pressable>
       </Modal>
@@ -54,14 +54,12 @@ export function OThuVien({ tep, className }: { tep: TinNhan; className?: string 
   );
 }
 
-/** Ô video trong lưới: khung hình đầu của video, kèm icon camera; chưa có thì chỉ nền và icon. */
-function ThuNhoVideo({ url }: { url?: string }) {
+/** Ô video trong lưới: ảnh bìa do server tạo (nếu có) kèm nút play. */
+function ThuNhoVideo({ anh }: { anh?: string }) {
   const { colors } = useThemeColors();
-  const player = useVideoPlayer(url ?? null);
-  const anh = useAnhBiaVideo(player);
   return (
     <View className="flex-1 items-center justify-center">
-      {anh ? <ExpoImage source={anh} contentFit="cover" style={DAY_KHUNG} /> : null}
+      {anh ? <ExpoImage source={{ uri: anh }} contentFit="cover" style={DAY_KHUNG} /> : null}
       <View className="absolute h-9 w-9 items-center justify-center rounded-full bg-primary">
         <Ionicons name="play" size={18} color={colors.onPrimary} />
       </View>

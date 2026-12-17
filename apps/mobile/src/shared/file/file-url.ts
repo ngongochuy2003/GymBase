@@ -5,6 +5,8 @@ import { ghiNhoThongTinAnh } from './image-cache';
 /** URL đọc của một tệp, kèm lúc hết hạn để biết khi nào cần xin lại. */
 export interface UrlTep {
   url: string;
+  /** Ảnh xem trước nhỏ (ảnh thu nhỏ, hoặc khung hình đầu của video); không có thì dùng `url`. */
+  thumbnailUrl?: string;
   hetHanMs: number;
 }
 
@@ -13,6 +15,7 @@ interface FileUrlResponse {
   url: string;
   het_han: string;
   blurhash?: string | null;
+  thumbnail_url?: string | null;
 }
 
 /** Gộp các yêu cầu trong khoảng này thành một lần gọi API. */
@@ -45,7 +48,10 @@ async function guiLo(ids: string[]) {
       }
       // App cache ảnh theo file_id (URL ký đổi mỗi lần) và hiện blurhash lúc tải.
       ghiNhoThongTinAnh(url, { fileId: id, blurhash: m.blurhash ?? undefined });
-      const ket = { url, hetHanMs: Date.parse(m.het_han) };
+      const thumbnailUrl = resolveMediaUrl(m.thumbnail_url ?? undefined);
+      // Bản nhỏ cache riêng (khóa khác) để không đè bản gốc.
+      if (thumbnailUrl) ghiNhoThongTinAnh(thumbnailUrl, { fileId: `${id}.nho`, blurhash: m.blurhash ?? undefined });
+      const ket: UrlTep = { url, thumbnailUrl, hetHanMs: Date.parse(m.het_han) };
       for (const c of cho) c.resolve(ket);
     }
   } catch (loi) {
