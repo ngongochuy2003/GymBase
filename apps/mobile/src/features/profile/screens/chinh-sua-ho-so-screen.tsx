@@ -263,8 +263,12 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
       !hoSo.hinh_thuc_huan_luyen,
   );
 
-  const [maTinh, setMaTinh] = useState<string | null>(null);
-  const [maPhuong, setMaPhuong] = useState<string | null>(null);
+  const [maTinh, setMaTinh] = useState<string | null>(
+    hoSo.khu_vuc_cap_tren ?? hoSo.khu_vuc_hoat_dong ?? null,
+  );
+  const [maPhuong, setMaPhuong] = useState<string | null>(
+    hoSo.khu_vuc_cap_tren ? (hoSo.khu_vuc_hoat_dong ?? null) : null,
+  );
 
   const [mucTieuTapLuyen, setMucTieuTapLuyen] = useState(hoSo.muc_tieu_tap_luyen ?? '');
   const [trinhDoTap, setTrinhDoTap] = useState(hoSo.trinh_do_tap ?? '');

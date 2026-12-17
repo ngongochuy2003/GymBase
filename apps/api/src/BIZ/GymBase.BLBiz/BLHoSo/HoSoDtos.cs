@@ -133,7 +133,8 @@ public sealed record HoSoDto(
     string che_do_hien_thi = "cong_khai",
     bool cho_phep_ket_ban = true,
     bool cho_phep_theo_doi = true,
-    IReadOnlyList<ChungChiThanhTichItem>? chung_chi_thanh_tich = null);
+    IReadOnlyList<ChungChiThanhTichItem>? chung_chi_thanh_tich = null,
+    string? khu_vuc_cap_tren = null);
 
 /// <summary>
 /// Hồ sơ hiển thị khi xem trang cá nhân của một tài khoản (chính chủ hoặc người khác).

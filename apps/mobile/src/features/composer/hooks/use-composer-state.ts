@@ -81,6 +81,7 @@ export function useComposerState({
         type: isVideo ? 'video' : 'image',
         mimeType: asset.mimeType ?? (isVideo ? 'video/mp4' : 'image/jpeg'),
         sizeBytes: asset.fileSize,
+        durationMs: isVideo && typeof asset.duration === 'number' ? asset.duration : undefined,
       };
     });
 

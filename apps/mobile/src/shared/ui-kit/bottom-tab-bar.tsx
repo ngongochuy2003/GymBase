@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/ui/font-text';
+import { Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text } from '@/components/ui/font-text';
 import { Icon } from '../icons';
+import { useHuyHieuTab } from '../navigation/tab-badge';
 import { useThemeColors } from '../theme/theme';
-import { theme } from '../theme/tokens';
 
 export interface TabItem {
   id: string;
@@ -12,7 +12,7 @@ export interface TabItem {
   icon: string;
   /** Icon khi đang chọn (ví dụ bản đặc). */
   activeIcon?: string;
-  /** Nút giữa nổi, tròn xanh. */
+  /** Nút giữa nổi, bo góc xanh đậm. */
   isCenter?: boolean;
   badge?: boolean;
   /** Đường dẫn điều hướng; không có thì tab chưa có màn hình. */
@@ -26,22 +26,20 @@ export interface BottomTabBarProps {
   renderIcon?(tab: TabItem, active: boolean, color: string): ReactNode;
 }
 
+/** Thanh tab dưới đồng bộ 100% giao diện (màu, kích thước, nút giữa, badge) với `MainTabBar`. */
 export function BottomTabBar({ tabs, activeId, onChange, renderIcon }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const bottomInset = insets.bottom;
-  // iOS: vùng vạch Home đã đủ làm khoảng đệm; Android giữ thêm 8 phía trên thanh điều hướng.
-  const paddingBottom = Platform.OS === 'ios' ? Math.max(bottomInset, 8) : 8 + bottomInset;
   const { colors } = useThemeColors();
+  const soTinChuaDoc = useHuyHieuTab('messages');
 
   return (
     <View
-      style={[
-        styles.bar,
-        { backgroundColor: colors.surface },
-        // 56 = chiều cao 64 trừ khoảng đệm dưới mặc định 8.
-        bottomInset > 0 && { paddingBottom, height: 56 + paddingBottom },
-      ]}
       accessibilityRole="tablist"
+      className="flex-row items-center justify-around border-t border-border bg-card px-4 pt-2"
+      // iOS: vùng vạch Home đã đủ làm khoảng đệm; Android giữ thêm 8 phía trên thanh điều hướng.
+      style={{
+        paddingBottom: Platform.OS === 'ios' ? Math.max(insets.bottom, 8) : 8 + insets.bottom,
+      }}
     >
       {tabs.map((tab) => {
         const active = tab.id === activeId;
@@ -51,6 +49,8 @@ export function BottomTabBar({ tabs, activeId, onChange, renderIcon }: BottomTab
             ? colors.primary
             : colors.muted;
         const iconName = active && tab.activeIcon ? tab.activeIcon : tab.icon;
+        const showMessageCount = tab.id === 'messages' && soTinChuaDoc > 0;
+
         return (
           <Pressable
             key={tab.id}
@@ -58,10 +58,10 @@ export function BottomTabBar({ tabs, activeId, onChange, renderIcon }: BottomTab
             accessibilityLabel={tab.label}
             accessibilityState={{ selected: active }}
             onPress={() => onChange?.(tab)}
-            style={styles.item}
+            className="flex-1 items-center justify-center gap-1"
           >
             {tab.isCenter ? (
-              <View style={styles.center}>
+              <View className="h-11 w-11 items-center justify-center rounded-2xl bg-primary-dark">
                 {renderIcon ? (
                   renderIcon(tab, active, color)
                 ) : (
@@ -76,9 +76,28 @@ export function BottomTabBar({ tabs, activeId, onChange, renderIcon }: BottomTab
                   ) : (
                     <Icon name={iconName} size={24} color={color} />
                   )}
-                  {tab.badge ? <View style={styles.badge} /> : null}
+                  {showMessageCount ? (
+                    <View
+                      accessibilityLabel={`${soTinChuaDoc} tin chưa đọc`}
+                      className="absolute -right-2.5 -top-1.5 h-4 min-w-[16px] items-center justify-center rounded-full bg-destructive px-1"
+                    >
+                      <Text className="text-[10px] font-bold text-destructive-foreground">
+                        {soTinChuaDoc > 99 ? '99+' : soTinChuaDoc}
+                      </Text>
+                    </View>
+                  ) : tab.badge ? (
+                    <View className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-destructive" />
+                  ) : null}
                 </View>
-                <Text style={[styles.label, { color }]}>{tab.label}</Text>
+                <Text
+                  className={
+                    active
+                      ? 'text-xs font-medium text-primary'
+                      : 'text-xs font-medium text-muted-foreground'
+                  }
+                >
+                  {tab.label}
+                </Text>
               </>
             )}
           </Pressable>
@@ -87,40 +106,3 @@ export function BottomTabBar({ tabs, activeId, onChange, renderIcon }: BottomTab
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  bar: {
-    height: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    backgroundColor: theme.colors.card,
-    paddingTop: 7,
-    paddingBottom: 8,
-    paddingHorizontal: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: -3 },
-    elevation: 8,
-  },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  label: { fontSize: 11.5, fontWeight: theme.font.weight.medium },
-  center: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: '#455442',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badge: {
-    position: 'absolute',
-    top: -2,
-    right: -4,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#E5484D',
-  },
-});

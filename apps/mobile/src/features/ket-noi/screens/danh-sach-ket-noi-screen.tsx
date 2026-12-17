@@ -10,7 +10,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/shared/components/ui';
 import { useTheme } from '@/shared/theme/theme';
 import { DongKetNoi } from '../components/dong-ket-noi';
 import { useDanhSachKetNoi } from '../hooks/use-ket-noi';
-import type { TabKetNoi, VaiTroKetNoiFilter } from '../types';
+import { laVaiTroPt, type TabKetNoi, type VaiTroKetNoiFilter } from '../types';
 
 type Props = {
   initialTab?: TabKetNoi;
@@ -49,7 +49,7 @@ export function DanhSachKetNoiScreen({ initialTab = 'ban-be', taiKhoanId }: Prop
     let ptCount = 0;
     let hvCount = 0;
     for (const item of list) {
-      if (item.loai_nguoi_dung === 'pt' || item.loai_nguoi_dung === 'ca_hai') {
+      if (laVaiTroPt(item.loai_nguoi_dung)) {
         ptCount += 1;
       } else {
         hvCount += 1;

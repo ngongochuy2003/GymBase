@@ -23,4 +23,8 @@ public interface IDanhMucTraCuu
 
     /// <summary>Tên hiển thị đầy đủ (gồm tên cấp trên nếu có, ví dụ "Hà Nội · Ba Đình").</summary>
     Task<string?> BLTimTenDayDuTheoIdAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Mã của mục cấp trên (ví dụ mã tỉnh/thành của một phường/xã); null nếu mục là cấp cao nhất.</summary>
+    Task<string?> BLTimMaCapTrenTheoIdAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult<string?>(null);
 }

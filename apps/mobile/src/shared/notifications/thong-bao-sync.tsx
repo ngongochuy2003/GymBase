@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { duongDanCuaThongBaoAsync, thongBaoTuPhanHoi, type TraCuuDieuHuong } from './dieu-huong';
 import { THONG_BAO_QUERY_KEY } from './hooks';
 import { gopLanGoi } from './gop-lan-goi';
-import { layNotificationAdapter, type PhanHoiThongBao } from './notification-adapter';
+import { layNotificationAdapter, type NotificationSubscription, type PhanHoiThongBao } from './notification-adapter';
 import { setupNotificationChannelsAsync, xinQuyenThongBaoAsync } from './notification-service';
 import { dongBoThietBiAsync } from './thiet-bi';
 
@@ -69,19 +69,28 @@ export function ThongBaoSync({ traCuu }: { traCuu?: Partial<TraCuuDieuHuong> } =
         if (dangChay && phanHoi && ma !== undefined && ma !== phanHoiCuoiDaMo) moMan(phanHoi);
       })
       .catch(() => undefined);
-    const dangKy = adapter
-      ? [
+    const dangKy: (NotificationSubscription | undefined)[] = [];
+    if (adapter) {
+      // Expo Go từ SDK 53 bỏ remote push trên Android và ném lỗi khi gọi addPushTokenListener;
+      // bắt lỗi để không sập app và vẫn giữ các listener cho thông báo local bên dưới.
+      try {
+        dangKy.push(
           adapter.addPushTokenListener((token) => {
             if (typeof token?.data === 'string' && token.data === tokenDaGui) return;
             dongBo();
           }),
-          adapter.addNotificationReceivedListener(lamMoi),
-          adapter.addNotificationResponseReceivedListener((phanHoi) => {
-            lamMoi();
-            moMan(phanHoi);
-          }),
-        ]
-      : [];
+        );
+      } catch {
+        // Không hỗ trợ remote push token listener (ví dụ chạy trên Expo Go Android).
+      }
+      dangKy.push(
+        adapter.addNotificationReceivedListener(lamMoi),
+        adapter.addNotificationResponseReceivedListener((phanHoi) => {
+          lamMoi();
+          moMan(phanHoi);
+        }),
+      );
+    }
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         lamMoi();

@@ -28,6 +28,7 @@ export interface PostImageProps {
 /** Khung hiển thị ảnh bài viết tự thích ứng tỷ lệ, thu nhỏ vừa vặn không phóng to cắt xén. */
 export function PostImage({ uri }: PostImageProps) {
   const [aspectRatio, setAspectRatio] = useState<number | undefined>(undefined);
+  const { colors, isDark } = useThemeColors();
 
   const applyDimensions = useCallback((width: number, height: number) => {
     if (width > 0 && height > 0) {
@@ -84,7 +85,14 @@ export function PostImage({ uri }: PostImageProps) {
   return (
     <View
       testID="post-image-container"
-      style={[styles.imageContainer, { aspectRatio: aspectRatio ?? DEFAULT_POST_ASPECT_RATIO }]}
+      style={[
+        styles.imageContainer,
+        {
+          aspectRatio: aspectRatio ?? DEFAULT_POST_ASPECT_RATIO,
+          backgroundColor: colors.surface,
+        },
+        !isDark && { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+      ]}
     >
       <RemoteImage
         uri={uri}
@@ -110,6 +118,10 @@ export interface PostMediaCarouselProps {
  */
 export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselProps) {
   const { width: windowWidth } = useWindowDimensions();
+  const { colors, isDark } = useThemeColors();
+  const lightMediaBorder = !isDark
+    ? { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border }
+    : undefined;
   if (!images || images.length === 0) return null;
 
   // 1 media: Chiếm 100% chiều ngang cột nội dung
@@ -160,7 +172,7 @@ export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselPro
             <View
               key={`${uri}-${index}`}
               testID={`post-video-container-${index}`}
-              style={[styles.carouselItemWrapper, { width: itemWidth }]}
+              style={[styles.carouselItemWrapper, { width: itemWidth }, lightMediaBorder]}
             >
               <PostVideoPlayer
                 uri={uri}
@@ -178,7 +190,7 @@ export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselPro
             accessibilityLabel={`Xem ảnh bài viết ${index + 1}`}
             onPress={() => onImagePress?.(index)}
             disabled={!onImagePress}
-            style={[styles.carouselItemWrapper, { width: itemWidth }]}
+            style={[styles.carouselItemWrapper, { width: itemWidth }, lightMediaBorder]}
           >
             <RemoteImage
               uri={uri}
@@ -200,6 +212,10 @@ export interface PostMediaGridProps {
 
 /** Hiển thị lưới ảnh/video bài viết (chế độ grid). */
 export function PostMediaGrid({ images, onImagePress }: PostMediaGridProps) {
+  const { colors, isDark } = useThemeColors();
+  const lightMediaBorder = !isDark
+    ? { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border }
+    : undefined;
   if (!images || images.length === 0) return null;
 
   // 1 ảnh: dùng PostImage tự điều chỉnh tỷ lệ
@@ -219,7 +235,7 @@ export function PostMediaGrid({ images, onImagePress }: PostMediaGridProps) {
   // 2 ảnh: chia dọc khung làm 2, mỗi ảnh chiếm 50% chiều ngang
   if (images.length === 2) {
     return (
-      <View testID="post-media-grid-2" style={styles.grid2Container}>
+      <View testID="post-media-grid-2" style={[styles.grid2Container, lightMediaBorder]}>
         <Pressable
           testID="post-image-pressable-0"
           onPress={() => onImagePress?.(0)}
@@ -243,7 +259,7 @@ export function PostMediaGrid({ images, onImagePress }: PostMediaGridProps) {
   // 3 ảnh: ảnh đầu to hơn 2 ảnh sau
   if (images.length === 3) {
     return (
-      <View testID="post-media-grid-3" style={styles.grid3Container}>
+      <View testID="post-media-grid-3" style={[styles.grid3Container, lightMediaBorder]}>
         <Pressable
           testID="post-image-pressable-0"
           onPress={() => onImagePress?.(0)}
@@ -277,7 +293,7 @@ export function PostMediaGrid({ images, onImagePress }: PostMediaGridProps) {
   // Từ 4 ảnh trở lên: chia khung làm 4 phần (lưới 2x2)
   const remainingCount = images.length - 4;
   return (
-    <View testID="post-media-grid-4" style={styles.grid4Container}>
+    <View testID="post-media-grid-4" style={[styles.grid4Container, lightMediaBorder]}>
       <View style={styles.grid4Row}>
         <Pressable
           testID="post-image-pressable-0"
@@ -739,7 +755,6 @@ const styles = StyleSheet.create({
   carouselImage: {
     width: '100%',
     height: '100%',
-    borderRadius: 16,
   },
   // Grid truyền thống
   singleImagePressable: {
@@ -754,7 +769,7 @@ const styles = StyleSheet.create({
   },
   imageContainer: {
     width: '100%',
-    backgroundColor: '#0a0a0a',
+    backgroundColor: 'transparent',
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
@@ -763,14 +778,13 @@ const styles = StyleSheet.create({
   image: {
     width: '100%',
     height: '100%',
-    borderRadius: 16,
   },
   grid2Container: {
     width: '100%',
     aspectRatio: 1,
     flexDirection: 'row',
     gap: 2,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: 'transparent',
     overflow: 'hidden',
     borderRadius: 16,
   },
@@ -784,7 +798,7 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     flexDirection: 'row',
     gap: 2,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: 'transparent',
     overflow: 'hidden',
     borderRadius: 16,
   },
@@ -810,7 +824,7 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     flexDirection: 'column',
     gap: 2,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: 'transparent',
     overflow: 'hidden',
     borderRadius: 16,
   },

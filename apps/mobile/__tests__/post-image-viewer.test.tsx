@@ -99,4 +99,126 @@ describe('PostImageViewer Fullscreen Lightbox & Gestures', () => {
     await fireEvent.press(closeBtn);
     expect(onCloseMock).toHaveBeenCalledTimes(1);
   });
+
+  it('chạm 1 lần vào ảnh sẽ ẩn overlay (header, nội dung, action), chạm lại sẽ hiện lại', async () => {
+    await render(
+      <PostImageViewer
+        visible={true}
+        images={sampleImages}
+        initialIndex={0}
+        onClose={jest.fn()}
+        post={{
+          id: 'p1',
+          author: { name: 'Minh Lê' },
+          timeLabel: '6 phút',
+          content: 'Nội dung bài viết mẫu',
+        }}
+        likeCount={4}
+        commentCount={1}
+      />,
+    );
+
+    expect(screen.getByTestId('post-image-viewer-bottom-overlay').props.pointerEvents).toBe(
+      'box-none',
+    );
+    expect(screen.getByText('Nội dung bài viết mẫu')).toBeTruthy();
+
+    // Chạm lần 1 -> fade ẩn overlay (pointerEvents = none)
+    await fireEvent.press(screen.getByTestId('post-image-viewer-tap-toggle'));
+    expect(
+      screen.getByTestId('post-image-viewer-bottom-overlay', { includeHiddenElements: true }).props
+        .pointerEvents,
+    ).toBe('none');
+    expect(
+      screen.getByTestId('post-image-viewer-top-overlay', { includeHiddenElements: true }).props
+        .pointerEvents,
+    ).toBe('none');
+
+    // Chạm lần 2 -> fade hiện lại overlay
+    await fireEvent.press(screen.getByTestId('post-image-viewer-tap-toggle'));
+    expect(screen.getByTestId('post-image-viewer-bottom-overlay').props.pointerEvents).toBe(
+      'box-none',
+    );
+    expect(screen.getByTestId('post-image-viewer-top-overlay').props.pointerEvents).toBe(
+      'box-none',
+    );
+  });
+
+  it('bấm dấu 3 chấm khi xem ảnh mở popup lựa chọn như thiết kế', async () => {
+    await render(
+      <PostImageViewer visible={true} images={sampleImages} initialIndex={0} onClose={jest.fn()} />,
+    );
+
+    await fireEvent.press(screen.getByTestId('post-image-viewer-more'));
+    expect(screen.getByText('Lưu ảnh')).toBeTruthy();
+    expect(screen.getByText('Sao chép ảnh')).toBeTruthy();
+    expect(screen.getByText('Chia sẻ')).toBeTruthy();
+    expect(screen.getByText('Báo cáo ảnh')).toBeTruthy();
+    expect(screen.getByText('Bật thông báo')).toBeTruthy();
+    expect(screen.getByText('Hủy')).toBeTruthy();
+  });
+
+  it('xem chi tiết video: dừng video hiện tua ±5s, phóng to ẩn hết action, dấu 3 chấm mở menu', async () => {
+    await render(
+      <PostImageViewer
+        visible={true}
+        images={['https://cdn.gymbase.vn/clip.mp4']}
+        initialIndex={0}
+        onClose={jest.fn()}
+        post={{
+          id: 'v1',
+          author: { name: 'Aganov' },
+          timeLabel: '2 phút',
+          content: 'Full AP Karthus',
+        }}
+        likeCount={1300}
+        commentCount={19}
+        shareCount={2}
+      />,
+    );
+
+    expect(screen.getByTestId('post-video-viewer-container')).toBeTruthy();
+    expect(screen.getByTestId('post-video-viewer-chrome').props.pointerEvents).toBe('box-none');
+    expect(screen.getByText('2')).toBeTruthy();
+    // Khi đang phát: ẩn thanh thời gian + loa + mở rộng và cụm nút giữa
+    expect(
+      screen.getByTestId('post-video-viewer-paused-bar', { includeHiddenElements: true }).props
+        .pointerEvents,
+    ).toBe('none');
+    expect(
+      screen.getByTestId('post-video-viewer-center-controls', { includeHiddenElements: true }).props
+        .pointerEvents,
+    ).toBe('none');
+
+    // Chạm dừng video -> hiện tua ngược 5s, phát, tua tiếp 5s và thanh thời gian + loa + mở rộng
+    await fireEvent.press(screen.getByTestId('post-video-viewer-tap'));
+    expect(screen.getByTestId('post-video-viewer-center-controls').props.pointerEvents).toBe(
+      'box-none',
+    );
+    expect(screen.getByTestId('post-video-viewer-paused-bar').props.pointerEvents).toBe('box-none');
+    expect(screen.getByTestId('post-video-viewer-chrome').props.pointerEvents).toBe('box-none');
+    expect(screen.getByTestId('post-video-viewer-rewind-5')).toBeTruthy();
+    expect(screen.getByTestId('post-video-viewer-forward-5')).toBeTruthy();
+
+    // Bấm phóng to -> fade ẩn hết action khác, hiện nút thu nhỏ
+    await fireEvent.press(screen.getByTestId('post-video-viewer-expand'));
+    expect(
+      screen.getByTestId('post-video-viewer-chrome', { includeHiddenElements: true }).props
+        .pointerEvents,
+    ).toBe('none');
+    expect(screen.getByTestId('post-video-viewer-collapse')).toBeTruthy();
+
+    // Bấm thu nhỏ -> fade hiện lại các action
+    await fireEvent.press(screen.getByTestId('post-video-viewer-collapse'));
+    expect(screen.getByTestId('post-video-viewer-chrome').props.pointerEvents).toBe('box-none');
+
+    // Bấm dấu 3 chấm -> hiện menu lựa chọn
+    await fireEvent.press(screen.getByTestId('post-video-viewer-more'));
+    expect(screen.getByText('Quan tâm')).toBeTruthy();
+    expect(screen.getByText('Không quan tâm')).toBeTruthy();
+    expect(screen.getByText('Lưu thước phim')).toBeTruthy();
+    expect(screen.getByText('Kiểm soát hoạt động phát lại')).toBeTruthy();
+    expect(screen.getByText('Báo cáo thước phim')).toBeTruthy();
+    expect(screen.getByText('Lựa chọn khác')).toBeTruthy();
+  });
 });

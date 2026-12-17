@@ -40,4 +40,15 @@ public sealed class DanhMucTraCuu(IDanhMucRepository danhMucRepository) : IDanhM
 
         return muc.ten;
     }
+
+    public async Task<string?> BLTimMaCapTrenTheoIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var muc = await danhMucRepository.DLGetByIdAsync(id, cancellationToken);
+        if (muc?.danh_muc_cap_tren_id is not { } chaId)
+        {
+            return null;
+        }
+
+        return (await danhMucRepository.DLGetByIdAsync(chaId, cancellationToken))?.ma;
+    }
 }

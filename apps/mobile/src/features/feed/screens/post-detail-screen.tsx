@@ -7,7 +7,7 @@ import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-que
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeColors } from '@/shared/theme/theme';
 import { theme } from '@/shared/theme/tokens';
-import { SubHeader } from '@/shared/ui-kit';
+import { SubHeader, useToast } from '@/shared/ui-kit';
 import { feedRepository, type FeedPageResult } from '../api/feed-api';
 import { postActionTemplates } from '../config/feed-config';
 import { FEED_QUERY_KEY, useToggleLikeMutation } from '../hooks/use-feed-posts';
@@ -38,10 +38,10 @@ export function PostDetailScreen({
 }: PostDetailScreenProps = {}) {
   const router = useRouter();
   const { colors } = useThemeColors();
-  const searchParams = useLocalSearchParams<{ postId?: string; postJson?: string }>();
+  const searchParams = useLocalSearchParams<{ postId?: string; id?: string; postJson?: string }>();
   const queryClient = useQueryClient();
 
-  const targetPostId = propPostId ?? searchParams.postId;
+  const targetPostId = propPostId ?? searchParams.postId ?? searchParams.id;
 
   // 1. Phục hồi post từ param postJson nếu có
   const parsedPostFromJson = useMemo<FeedPostData | null>(() => {
@@ -55,31 +55,33 @@ export function PostDetailScreen({
     return null;
   }, [searchParams.postJson]);
 
-  // 2. Tra cứu post từ TanStack Query cache của bảng tin (Feed) để hiển thị tức thì (0ms)
+  // 1. Tra cứu post từ TanStack Query cache của bảng tin (Feed) để hiển thị tức thì (0ms)
+  // Ưu tiên cache trước postJson vì URL params của Expo Router có thể decode làm hỏng Signature của presigned URL.
   const cachedPost = useMemo<FeedPostData | null>(() => {
     if (propInitialPost) return propInitialPost;
-    if (parsedPostFromJson) return parsedPostFromJson;
-    if (!targetPostId) return null;
-
-    const allQueries = queryClient.getQueriesData<InfiniteData<FeedPageResult>>({
-      queryKey: FEED_QUERY_KEY,
-    });
-    for (const [, queryData] of allQueries) {
-      if (!queryData?.pages) continue;
-      for (const page of queryData.pages) {
-        const found = page.posts.find((p) => p.id === targetPostId);
-        if (found) return found;
+    if (targetPostId) {
+      const allQueries = queryClient.getQueriesData<InfiniteData<FeedPageResult>>({
+        queryKey: FEED_QUERY_KEY,
+      });
+      for (const [, queryData] of allQueries) {
+        if (!queryData?.pages) continue;
+        for (const page of queryData.pages) {
+          const found = page.posts.find((p) => p.id === targetPostId);
+          if (found) return found;
+        }
       }
     }
+    if (parsedPostFromJson) return parsedPostFromJson;
     return null;
   }, [propInitialPost, parsedPostFromJson, targetPostId, queryClient]);
 
-  // 3. Tự động đồng bộ với backend nếu cần
+  // 2. Tự động đồng bộ bản mới nhất từ backend (dùng placeholderData để hiển thị 0ms từ cache
+  // nhưng vẫn tự làm mới presigned URL nếu URL trong cache sắp hết hạn)
   const { data: fetchedPost, isLoading } = useQuery({
     queryKey: ['post-detail', targetPostId],
     queryFn: () => (targetPostId ? feedRepository.getPostById(targetPostId) : null),
     enabled: Boolean(targetPostId),
-    initialData: cachedPost ?? undefined,
+    placeholderData: cachedPost ?? undefined,
   });
 
   const post = fetchedPost ?? cachedPost ?? propInitialPost ?? parsedPostFromJson;
@@ -88,6 +90,7 @@ export function PostDetailScreen({
   const [isLikedOverride, setIsLikedOverride] = useState<boolean | undefined>(undefined);
   const { mutate: toggleLike } = useToggleLikeMutation();
   const { isSaved, toggleSave } = useSavedPosts();
+  const { toast, show: showToast } = useToast();
 
   // State quản lý bình luận
   const [isCommentVisible, setIsCommentVisible] = useState(false);
@@ -252,12 +255,45 @@ export function PostDetailScreen({
           </View>
         )}
 
-        {/* Modal xem chi tiết ảnh toàn màn hình có zoom và swipe */}
+        {/* Modal xem chi tiết ảnh & video toàn màn hình */}
         <PostImageViewer
           visible={isViewerVisible}
           images={images}
           initialIndex={selectedImageIndex}
           onClose={() => setIsViewerVisible(false)}
+          post={post}
+          isLiked={
+            isLikedOverride !== undefined
+              ? isLikedOverride
+              : (post?.initialActive?.like ?? false)
+          }
+          likeCount={
+            (() => {
+              const initialLike = post?.initialActive?.like ?? false;
+              const currentLike = isLikedOverride !== undefined ? isLikedOverride : initialLike;
+              const base = post?.counts?.like ?? 0;
+              return base + (currentLike === initialLike ? 0 : currentLike ? 1 : -1);
+            })()
+          }
+          commentCount={post?.counts?.comment ?? 0}
+          shareCount={post?.counts?.share ?? 0}
+          isSaved={post ? isSaved(post.id) : false}
+          onLike={handleToggleLike}
+          onComment={() => {
+            setIsViewerVisible(false);
+            setIsCommentVisible(true);
+          }}
+          onToggleSave={() => {
+            if (!post) return;
+            const nextSaved = !isSaved(post.id);
+            void toggleSave(post.id);
+            showToast(nextSaved ? 'Đã lưu bài viết' : 'Đã bỏ lưu bài viết');
+          }}
+          onAuthorPress={() => {
+            setIsViewerVisible(false);
+            handleOpenAuthorProfile();
+          }}
+          onNotify={showToast}
         />
 
         {/* Modal bình luận dạng BottomSheet */}
@@ -266,6 +302,7 @@ export function PostDetailScreen({
           post={post}
           onClose={() => setIsCommentVisible(false)}
         />
+        {toast}
       </View>
     </SafeAreaView>
   );
