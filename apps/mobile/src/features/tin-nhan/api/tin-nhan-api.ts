@@ -46,6 +46,15 @@ export const tinNhanApi = {
     return data;
   },
 
+  /** Ảnh và video của hội thoại, mới nhất trước; `truocThuTu` là mốc phân trang (lấy các tệp cũ hơn). */
+  async layTepTin(cuocTroChuyenId: string, limit = 30, truocThuTu?: number): Promise<TinNhan[]> {
+    const { data } = await getMobClient().get<TinNhan[]>(
+      `/tin-nhan/hoi-thoai/${cuocTroChuyenId}/tep-tin`,
+      { params: { limit, truoc_thu_tu: truocThuTu } },
+    );
+    return data;
+  },
+
   async thuHoi(tinNhanId: string): Promise<TinNhan> {
     const { data } = await getMobClient().post<TinNhan>(`/tin-nhan/${tinNhanId}/thu-hoi`);
     return data;

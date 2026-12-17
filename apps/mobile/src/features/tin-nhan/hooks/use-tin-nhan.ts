@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { uploadMultipartFile } from '@/shared/file/file-uploader';
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { tinNhanApi } from '../api/tin-nhan-api';
 import { gopTin } from '../logic/dong-bo-tin';
 import {
@@ -80,6 +80,33 @@ export function useThanhVienNhom(id: string | undefined, bat: boolean) {
     queryKey: tinNhanKeys.thanhViens(id ?? ''),
     queryFn: () => tinNhanApi.layThanhVienNhom(id!),
     enabled: Boolean(id) && bat,
+  });
+}
+
+/** Số ảnh, video xem trước ở màn thông tin. */
+export const SO_TEP_XEM_TRUOC = 4;
+const SO_TEP_MOT_TRANG = 30;
+
+/** Vài ảnh, video mới nhất của hội thoại, cho phần xem trước ở màn thông tin. */
+export function useTepXemTruoc(id?: string) {
+  return useQuery({
+    queryKey: [...tinNhanKeys.tepTins(id ?? ''), 'xem-truoc'],
+    queryFn: () => tinNhanApi.layTepTin(id!, SO_TEP_XEM_TRUOC),
+    enabled: Boolean(id),
+    staleTime: 0,
+  });
+}
+
+/** Toàn bộ ảnh, video của hội thoại, mới nhất trước, tải thêm khi cuộn xuống. */
+export function useTatCaTep(id?: string) {
+  return useInfiniteQuery({
+    queryKey: [...tinNhanKeys.tepTins(id ?? ''), 'tat-ca'],
+    queryFn: ({ pageParam }) => tinNhanApi.layTepTin(id!, SO_TEP_MOT_TRANG, pageParam),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (trang) =>
+      trang.length < SO_TEP_MOT_TRANG ? undefined : trang[trang.length - 1]?.thu_tu,
+    enabled: Boolean(id),
+    staleTime: 0,
   });
 }
 

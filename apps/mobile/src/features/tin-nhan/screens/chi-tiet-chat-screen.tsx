@@ -645,7 +645,7 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
           />
         ) : (
           /* Thanh nhập tin nhắn giống Figma */
-          <View className="flex-row items-end gap-1.5 border-t border-border bg-card px-2.5 py-2.5">
+          <View className="flex-row items-center gap-1.5 border-t border-border bg-card px-2.5 py-2.5">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Đính kèm"
@@ -654,14 +654,14 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
                 Keyboard.dismiss();
                 setMoDinhKem(true);
               }}
-              className={`mb-0.5 h-9 w-9 items-center justify-center rounded-full ${
+              className={`h-9 w-9 items-center justify-center rounded-full ${
                 choPhepMedia ? '' : 'opacity-40'
               }`}
             >
               <Ionicons name="add-circle" size={24} color={colors.primary} />
             </Pressable>
 
-            <View className="flex-1 flex-row items-end rounded-3xl border border-border bg-background px-3 py-1.5">
+            <View className="flex-1 flex-row items-center rounded-3xl border border-border bg-background px-3 py-1.5">
               <TextInput
                 editable={!khoaNhap}
                 value={noiDung}

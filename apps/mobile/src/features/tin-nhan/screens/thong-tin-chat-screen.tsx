@@ -6,7 +6,8 @@ import { Text } from '@/components/ui/font-text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { UserAvatar } from '@/shared/components/user-avatar';
 import { useThemeColors } from '@/shared/theme/theme';
-import { useDatChuong, useHoiThoai, useThanhVienNhom } from '../hooks/use-tin-nhan';
+import { OThuVien } from '../components/thu-vien-tep';
+import { useDatChuong, useHoiThoai, useTepXemTruoc, useThanhVienNhom } from '../hooks/use-tin-nhan';
 import { laNhomChat } from '../logic/dong-bo-tin';
 
 export function ThongTinChatScreen({ cuocTroChuyenId }: { cuocTroChuyenId?: string }) {
@@ -17,6 +18,8 @@ export function ThongTinChatScreen({ cuocTroChuyenId }: { cuocTroChuyenId?: stri
   const laNhom = laNhomChat(hoiThoai);
   const thanhViens = useThanhVienNhom(cuocTroChuyenId, laNhom);
   const ten = laNhom ? hoiThoai?.ten_nhom : hoiThoai?.doi_phuong_ten;
+  const tep = useTepXemTruoc(cuocTroChuyenId).data ?? [];
+  const moTep = () => router.push({ pathname: '/tep-chat', params: { id: cuocTroChuyenId } } as unknown as Href);
   const tatChuong = hoiThoai?.tat_thong_bao ?? false;
   const moHoSo = () => {
     if (!hoiThoai?.doi_phuong_id) return;
@@ -67,6 +70,23 @@ export function ThongTinChatScreen({ cuocTroChuyenId }: { cuocTroChuyenId?: stri
             <Ionicons name={tatChuong ? 'notifications-off-outline' : 'notifications-outline'} size={24} color={colors.muted} />
             <Text className="flex-1 text-base text-card-foreground">Thông báo</Text>
             <Text className="text-sm text-muted-foreground">{tatChuong ? 'Đã tắt' : 'Đang bật'}</Text>
+          </View>
+          <View className="border-b border-border py-5">
+            <Pressable accessibilityRole="button" accessibilityLabel="Xem tất cả ảnh và video" onPress={moTep} className="flex-row items-center gap-4">
+              <Ionicons name="images-outline" size={24} color={colors.muted} />
+              <Text className="flex-1 text-base text-card-foreground">Ảnh, video</Text>
+              <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+            </Pressable>
+            {tep.length > 0 ? (
+              <View className="mt-4 flex-row gap-2">
+                {tep.slice(0, 4).map((t) => (
+                  <OThuVien key={t.id} tep={t} className="flex-1" />
+                ))}
+                {Array.from({ length: Math.max(0, 4 - tep.length) }).map((_, i) => (
+                  <View key={`trong-${i}`} className="flex-1" />
+                ))}
+              </View>
+            ) : null}
           </View>
           {laNhom ? (
             <View className="gap-4 py-5">

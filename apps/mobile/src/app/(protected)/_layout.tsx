@@ -70,6 +70,7 @@ export default function ProtectedLayout() {
         <Stack.Screen name="chat" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="thong-tin-chat" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen
+        <Stack.Screen name="tep-chat" options={{ animation: 'slide_from_right' }} />
           name="cuoc-goi"
           options={{ animation: 'slide_from_bottom', gestureEnabled: false }}
         />
