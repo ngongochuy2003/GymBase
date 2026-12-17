@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "packageManager": "pnpm@10.34.9",
-  "engines": { "node": "^22.13.0 || ^24.3.0" },
+  "engines": {
+    "node": "^22.13.0 || ^24.3.0"
+  },
   "description": "GymBase monorepo: mobile, API and future web application",
   "scripts": {
     "check:repo": "node scripts/check-repo.mjs",
@@ -12,5 +14,10 @@
     "mobile:android": "pnpm --filter @gymbase/mobile android",
     "mobile:android:dev": "pnpm --filter @gymbase/mobile android:dev",
     "mobile:check": "pnpm --filter @gymbase/mobile check"
+  },
+  "dependencies": {
+    "expo": "~58.0.23",
+    "react": "19.3.0",
+    "react-native": "0.88.1"
   }
 }

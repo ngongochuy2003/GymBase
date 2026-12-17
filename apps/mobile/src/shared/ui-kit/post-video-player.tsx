@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Icon } from '@/shared/icons';
+import { useThemeColors } from '@/shared/theme/theme';
 import { theme } from '@/shared/theme/tokens';
 import { resolveMediaUrl } from '@/core/config/api-origin';
 
@@ -37,6 +38,7 @@ export function PostVideoPlayer({
   const [isMuted, setIsMuted] = useState(true);
   const [showControls, setShowControls] = useState(true);
   const hideControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { colors, isDark } = useThemeColors();
 
   const resolvedUri = useMemo(() => resolveMediaUrl(uri) ?? uri, [uri]);
 
@@ -116,6 +118,7 @@ export function PostVideoPlayer({
       style={[
         styles.container,
         aspectRatio ? { aspectRatio } : undefined,
+        !isDark && { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
         style,
       ]}
     >

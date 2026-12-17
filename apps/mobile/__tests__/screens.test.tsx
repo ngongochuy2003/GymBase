@@ -61,14 +61,29 @@ describe('ScreenRenderer', () => {
 
 describe('ComposerScreen', () => {
   test('starts without sample media and lets the user edit a real post', async () => {
-    await render(<AppProviders><ComposerScreen /></AppProviders>);
+    await render(
+      <AppProviders>
+        <ComposerScreen />
+      </AppProviders>,
+    );
+    expect(screen.getByText('Bài viết mới')).toBeTruthy();
     expect(screen.queryByLabelText('Xóa ảnh')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Tập luyện' }).props.accessibilityState.selected).toBe(true);
+
+    // Chọn chủ đề trong bottom sheet "Khác"
+    await fireEvent.press(screen.getByRole('button', { name: 'Khác' }));
+    expect(screen.getByRole('button', { name: 'Tập luyện' }).props.accessibilityState.selected).toBe(
+      true,
+    );
     await fireEvent.press(screen.getByRole('button', { name: 'Meal prep' }));
-    expect(screen.getByRole('button', { name: 'Meal prep' }).props.accessibilityState.selected).toBe(true);
+
+    // Đổi quyền xem qua pill cạnh tên tác giả
+    await fireEvent.press(screen.getByRole('button', { name: 'Quyền xem: Công khai' }));
     await fireEvent.press(screen.getByRole('radio', { name: 'Chỉ người theo dõi' }));
     expect(screen.getByLabelText('Quyền xem: Chỉ người theo dõi')).toBeTruthy();
+
+    // Nhập nội dung và chèn hashtag
     await fireEvent.changeText(screen.getByLabelText('Nội dung bài viết'), 'Hôm nay tập chân');
-    expect(screen.getByLabelText('Nội dung bài viết').props.value).toBe('Hôm nay tập chân');
+    await fireEvent.press(screen.getByRole('button', { name: 'Hashtag' }));
+    expect(screen.getByLabelText('Nội dung bài viết').props.value).toBe('Hôm nay tập chân #');
   });
 });

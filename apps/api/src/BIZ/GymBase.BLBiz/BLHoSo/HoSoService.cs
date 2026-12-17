@@ -532,5 +532,8 @@ public sealed class HoSoService(
             hoSo.che_do_hien_thi.ToString(),
             hoSo.cho_phep_ket_ban,
             hoSo.cho_phep_theo_doi,
-            chungChiThanhTich);
+            chungChiThanhTich,
+            hoSo.khu_vuc_hoat_dong_id is { } kvId
+                ? await danhMucTraCuu.BLTimMaCapTrenTheoIdAsync(kvId, cancellationToken)
+                : null);
 }

@@ -468,7 +468,7 @@ public sealed class KetNoiService(
                 continue;
             }
 
-            if (roleFilter is "hoc_vien" && hoSo.loai_nguoi_dung is not (LoaiNguoiDung.hoc_vien or LoaiNguoiDung.ca_hai))
+            if (roleFilter is "hoc_vien" && hoSo.loai_nguoi_dung is not LoaiNguoiDung.hoc_vien)
             {
                 continue;
             }
@@ -513,7 +513,7 @@ public sealed class KetNoiService(
                 id,
                 hoSo.ten_hien_thi,
                 hoSo.ten_nguoi_dung,
-                hoSo.loai_nguoi_dung,
+                hoSo.loai_nguoi_dung.ToString(),
                 hoSo.anh_dai_dien_tep_tin_id,
                 trangThaiKetBan,
                 loiMoiId,

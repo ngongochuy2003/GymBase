@@ -11,6 +11,7 @@ import { useKetNoiActions, useTrangThaiKetNoi } from '@/features/ket-noi';
 import { useLoTrinhDeMoi, useMoiVaoLoTrinh } from '@/features/lo-trinh';
 import { MainTabBar } from '@/shared/components/main-tab-bar';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/ui';
+import { resolveMediaUrl } from '@/shared/file';
 import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
 import { useTheme } from '@/shared/theme/theme';
 import { type ChungChiThanhTichItem, profileApi } from '../api/profile-api';
@@ -51,29 +52,64 @@ const TEN_TRINH_DO_MAC_DINH: Record<string, string> = {
   nang_cao: 'Nâng cao',
 };
 
+function SectionHeader({
+  title,
+  rightIcon,
+  onRightPress,
+  rightLabel,
+}: {
+  title: string;
+  rightIcon?: keyof typeof Ionicons.glyphMap;
+  onRightPress?: () => void;
+  rightLabel?: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View className="flex-row items-center justify-between">
+      <View className="flex-row items-center gap-2">
+        <View className="h-4 w-1 rounded-full bg-primary" />
+        <Text className="text-[15px] font-bold text-card-foreground">{title}</Text>
+      </View>
+      {rightIcon ? (
+        onRightPress ? (
+          <Pressable
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={rightLabel ?? title}
+            onPress={onRightPress}
+            className="h-7 w-7 items-center justify-center rounded-full"
+          >
+            <Ionicons name={rightIcon} size={18} color={colors.muted} />
+          </Pressable>
+        ) : (
+          <Ionicons name={rightIcon} size={18} color={colors.muted} />
+        )
+      ) : null}
+    </View>
+  );
+}
+
 function TheChungChi({ item }: { item: ChungChiThanhTichItem }) {
   const { colors } = useTheme();
   const anhUrl = useFileUrl(item.tep_tin_id);
+  if (anhUrl) {
+    return (
+      <View className="h-20 w-32 overflow-hidden rounded-xl bg-secondary">
+        <Image source={{ uri: anhUrl }} resizeMode="cover" className="h-full w-full" />
+      </View>
+    );
+  }
   return (
-    <View className="w-28 items-center gap-1 rounded-xl border border-border bg-background p-2">
-      {anhUrl ? (
-        <Image
-          source={{ uri: anhUrl }}
-          resizeMode="cover"
-          className="h-12 w-full rounded-lg bg-secondary"
-        />
-      ) : (
-        <View className="h-12 w-full items-center justify-center rounded-lg bg-secondary">
-          <Ionicons name="document-text-outline" size={22} color={colors.primary} />
-        </View>
-      )}
+    <View className="h-20 w-32 items-center justify-center gap-1 rounded-xl border border-border bg-secondary px-2">
+      <Ionicons name="ribbon-outline" size={20} color={colors.primary} />
       <Text className="text-center text-[11px] font-semibold text-foreground" numberOfLines={1}>
         {item.ten}
       </Text>
-      <Text className="text-[10px] text-muted-foreground" numberOfLines={1}>
-        {item.noi_cap}
-        {item.nam ? ` · ${item.nam}` : ''}
-      </Text>
+      {item.noi_cap ? (
+        <Text className="text-[10px] text-muted-foreground" numberOfLines={1}>
+          {item.noi_cap}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -188,95 +224,92 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
     ]);
   };
 
-  const headerView = isRootTab ? (
-    <View className="flex-row items-center justify-between px-4 py-3">
-      <View className="h-9 w-9" />
-      <Text className="text-lg font-bold text-foreground">Trang cá nhân</Text>
-      <Pressable
-        hitSlop={8}
-        accessibilityLabel="Cài đặt"
-        onPress={handleCaiDat}
-        className="h-9 w-9 items-center justify-center rounded-full"
-      >
-        <Ionicons name="settings-outline" size={22} color={colors.text} />
-      </Pressable>
-    </View>
-  ) : (
-    <View className="flex-row items-center justify-between px-4 py-2.5">
-      <Pressable
-        hitSlop={8}
-        accessibilityLabel="Quay lại"
-        onPress={() => router.back()}
-        className="h-9 w-9 items-center justify-center rounded-full"
-      >
-        <Ionicons name="chevron-back" size={24} color={colors.text} />
-      </Pressable>
+  const handleChiaSe = () => {
+    if (hoSo) {
+      void Share.share({
+        message: `Xem hồ sơ ${hoSo.ten_hien_thi} trên GymBase`,
+      });
+    }
+  };
 
-      <View className="flex-row items-center gap-2">
+  const handleTuyChon = () => {
+    if (!hoSo) return;
+    if (hoSo.la_chinh_chu) {
+      handleCaiDat();
+      return;
+    }
+    Alert.alert(hoSo.ten_hien_thi, 'Tùy chọn hồ sơ', [
+      ...(coTheThemVaoLoTrinh
+        ? [
+            {
+              text: 'Thêm vào lộ trình',
+              onPress: () => setMoChonLoTrinh(true),
+            },
+          ]
+        : []),
+      ...(trangThai?.trang_thai_ket_ban === 'ban_be'
+        ? [
+            {
+              text: 'Hủy kết bạn',
+              onPress: () => ketNoiActions.huyKetBan.mutate(hoSo.tai_khoan_id),
+            },
+          ]
+        : []),
+      {
+        text: 'Chặn tài khoản',
+        style: 'destructive' as const,
+        onPress: () => {
+          Alert.alert(
+            'Xác nhận chặn',
+            `Chặn ${hoSo.ten_hien_thi} sẽ hủy kết bạn, xóa theo dõi hai chiều và chấm dứt các lộ trình đang chạy giữa hai bên.`,
+            [
+              { text: 'Hủy', style: 'cancel' },
+              {
+                text: 'Chặn',
+                style: 'destructive',
+                onPress: () =>
+                  ketNoiActions.chanTaiKhoan.mutate(hoSo.tai_khoan_id, {
+                    onSuccess: () => router.back(),
+                  }),
+              },
+            ],
+          );
+        },
+      },
+      { text: 'Đóng', style: 'cancel' },
+    ]);
+  };
+
+  const headerView = (
+    <View className="flex-row items-center justify-between bg-card px-4 py-2.5">
+      <View className="w-20 flex-row items-center">
+        {!isRootTab ? (
+          <Pressable
+            hitSlop={8}
+            accessibilityLabel="Quay lại"
+            onPress={() => router.back()}
+            className="h-9 w-9 items-center justify-center rounded-full"
+          >
+            <Ionicons name="chevron-back" size={24} color={colors.text} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      <Text className="text-[17px] font-bold text-foreground">Hồ sơ cá nhân</Text>
+
+      <View className="w-20 flex-row items-center justify-end gap-1">
         <Pressable
           hitSlop={8}
           accessibilityLabel="Chia sẻ"
-          onPress={() => {
-            if (hoSo) {
-              void Share.share({
-                message: `Xem hồ sơ ${hoSo.ten_hien_thi} trên GymBase`,
-              });
-            }
-          }}
+          onPress={handleChiaSe}
           className="h-9 w-9 items-center justify-center rounded-full"
         >
           <Ionicons name="arrow-redo-outline" size={21} color={colors.text} />
         </Pressable>
         <Pressable
           hitSlop={8}
-          accessibilityLabel="Tùy chọn"
-          onPress={() => {
-            if (!hoSo) return;
-            if (hoSo.la_chinh_chu) {
-              handleCaiDat();
-              return;
-            }
-            Alert.alert(hoSo.ten_hien_thi, 'Tùy chọn hồ sơ', [
-              ...(coTheThemVaoLoTrinh
-                ? [
-                    {
-                      text: 'Thêm vào lộ trình',
-                      onPress: () => setMoChonLoTrinh(true),
-                    },
-                  ]
-                : []),
-              ...(trangThai?.trang_thai_ket_ban === 'ban_be'
-                ? [
-                    {
-                      text: 'Hủy kết bạn',
-                      onPress: () => ketNoiActions.huyKetBan.mutate(hoSo.tai_khoan_id),
-                    },
-                  ]
-                : []),
-              {
-                text: 'Chặn tài khoản',
-                style: 'destructive' as const,
-                onPress: () => {
-                  Alert.alert(
-                    'Xác nhận chặn',
-                    `Chặn ${hoSo.ten_hien_thi} sẽ hủy kết bạn, xóa theo dõi hai chiều và chấm dứt các lộ trình đang chạy giữa hai bên.`,
-                    [
-                      { text: 'Hủy', style: 'cancel' },
-                      {
-                        text: 'Chặn',
-                        style: 'destructive',
-                        onPress: () =>
-                          ketNoiActions.chanTaiKhoan.mutate(hoSo.tai_khoan_id, {
-                            onSuccess: () => router.back(),
-                          }),
-                      },
-                    ],
-                  );
-                },
-              },
-              { text: 'Đóng', style: 'cancel' },
-            ]);
-          }}
+          accessibilityLabel={isRootTab ? 'Cài đặt' : 'Tùy chọn'}
+          onPress={isRootTab ? handleCaiDat : handleTuyChon}
           className="h-9 w-9 items-center justify-center rounded-full"
         >
           <Ionicons name="ellipsis-horizontal" size={21} color={colors.text} />
@@ -449,243 +482,251 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
           { key: 'tien_do', label: 'Tiến độ', icon: 'stats-chart-outline' },
         ];
 
-  const dungTabGachChan = !laViewPt && !hoSo.la_chinh_chu;
-
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={['top', 'left', 'right']}>
+    <SafeAreaView className="flex-1 bg-card" edges={['top', 'left', 'right']}>
       {headerView}
 
-      <ScrollView className="flex-1" contentContainerClassName="pb-8">
-        {/* Ảnh bìa + Avatar bên trái + Nút Chỉnh sửa hồ sơ ở góc phải bên dưới ảnh background */}
-        <View className="px-4">
-          <View className="relative h-32 w-full items-center justify-center overflow-hidden rounded-2xl bg-secondary">
-            {coverUrl ? (
-              <Image
-                source={{ uri: coverUrl }}
-                resizeMode="cover"
-                className="absolute inset-0 h-full w-full"
-              />
-            ) : (
-              <Ionicons name="barbell-outline" size={40} color={colors.muted} />
-            )}
-          </View>
-
-          <View className="-mt-10 flex-row items-end justify-between px-2">
-            <View className="relative h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-background bg-card">
-              {avatarUrl ? (
-                <Image source={{ uri: avatarUrl }} resizeMode="cover" className="h-full w-full" />
+      <ScrollView className="flex-1 bg-background" contentContainerClassName="pb-8">
+        {/* Khối đầu trang nền trắng giống thiết kế */}
+        <View className="bg-card pt-1">
+          {/* Ảnh bìa + Avatar chồng góc dưới trái + Nút Chỉnh sửa hồ sơ góc phải */}
+          <View className="px-4">
+            <View className="relative h-36 w-full items-center justify-center overflow-hidden rounded-2xl bg-secondary">
+              {coverUrl ? (
+                <Image
+                  source={{ uri: coverUrl }}
+                  resizeMode="cover"
+                  className="absolute inset-0 h-full w-full"
+                />
               ) : (
-                <Text className="text-2xl font-bold text-card-foreground">{chuCaiDau}</Text>
+                <Ionicons name="barbell-outline" size={40} color={colors.muted} />
               )}
+            </View>
+
+            <View className="-mt-12 flex-row items-end justify-between pl-2">
+              <View className="relative h-24 w-24">
+                <View className="h-full w-full items-center justify-center overflow-hidden rounded-full border-4 border-card bg-secondary">
+                  {avatarUrl ? (
+                    <Image source={{ uri: avatarUrl }} resizeMode="cover" className="h-full w-full" />
+                  ) : (
+                    <Text className="text-2xl font-bold text-card-foreground">{chuCaiDau}</Text>
+                  )}
+                </View>
+                {hoSo.la_chinh_chu ? (
+                  <Pressable
+                    onPress={() => router.push('/chinh-sua-ho-so' as unknown as Href)}
+                    accessibilityLabel="Đổi ảnh đại diện"
+                    className="absolute bottom-0 right-0 h-7 w-7 items-center justify-center rounded-full border border-border bg-card"
+                  >
+                    <Ionicons name="camera-outline" size={14} color={colors.text} />
+                  </Pressable>
+                ) : null}
+              </View>
+
               {hoSo.la_chinh_chu ? (
                 <Pressable
                   onPress={() => router.push('/chinh-sua-ho-so' as unknown as Href)}
-                  accessibilityLabel="Đổi ảnh đại diện"
-                  className="absolute bottom-0 right-0 h-6 w-6 items-center justify-center rounded-full border border-border bg-card"
+                  className="mb-1 flex-row items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2"
                 >
-                  <Ionicons name="camera-outline" size={13} color={colors.text} />
+                  <Ionicons name="pencil-outline" size={14} color={colors.text} />
+                  <Text className="text-xs font-semibold text-foreground">Chỉnh sửa hồ sơ</Text>
                 </Pressable>
               ) : null}
             </View>
-
-            {hoSo.la_chinh_chu ? (
-              <Pressable
-                onPress={() => router.push('/chinh-sua-ho-so' as unknown as Href)}
-                className="mb-1 flex-row items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5"
-              >
-                <Ionicons name="pencil-outline" size={14} color={colors.text} />
-                <Text className="text-xs font-semibold text-foreground">Chỉnh sửa hồ sơ</Text>
-              </Pressable>
-            ) : null}
           </View>
-        </View>
 
-        {/* Tên, badge PT, @username, và dòng thông tin căn đều 2 bên lề */}
-        <View className="mt-2.5 gap-1.5 px-4">
-          <View className="flex-row items-center gap-2">
-            <Text className="text-xl font-bold text-foreground">{hoSo.ten_hien_thi}</Text>
-            <View
-              className={`rounded-full px-2.5 py-0.5 ${laViewPt ? 'bg-primary' : 'bg-primary/15'}`}
-            >
-              <Text
-                className={`text-xs font-bold ${
-                  laViewPt ? 'text-primary-foreground' : 'text-primary'
-                }`}
+          {/* Tên, badge vai trò, @username, bio ngắn và dòng metadata PT */}
+          <View className="mt-3 gap-1.5 px-4">
+            <View className="flex-row flex-wrap items-center gap-2">
+              <Text className="text-2xl font-bold text-foreground">{hoSo.ten_hien_thi}</Text>
+              <View
+                className={`rounded-full px-3 py-0.5 ${laViewPt ? 'bg-primary' : 'bg-primary/15'}`}
               >
-                {laViewPt ? 'PT' : 'Học viên'}
+                <Text
+                  className={`text-xs font-bold ${
+                    laViewPt ? 'text-primary-foreground' : 'text-primary'
+                  }`}
+                >
+                  {laViewPt ? 'PT' : 'Học viên'}
+                </Text>
+              </View>
+            </View>
+
+            {hoSo.ten_nguoi_dung ? (
+              <Text className="text-sm text-muted-foreground">@{hoSo.ten_nguoi_dung}</Text>
+            ) : null}
+
+            {hoSo.gioi_thieu ? (
+              <Text className="mt-0.5 text-sm leading-5 text-foreground" numberOfLines={2}>
+                {hoSo.gioi_thieu}
               </Text>
-            </View>
-          </View>
+            ) : null}
 
-          {hoSo.ten_nguoi_dung ? (
-            <Text className="text-sm text-muted-foreground">@{hoSo.ten_nguoi_dung}</Text>
-          ) : null}
+            {/* Dòng thông tin sao đánh giá / xác minh / khu vực chỉ hiển thị cho PT */}
+            {laViewPt ? (
+              <View className="mt-1.5 flex-row flex-wrap items-center gap-3">
+                <View className="flex-row items-center gap-1">
+                  {/* TODO(DANH_GIA): nối API điểm đánh giá trung bình và số lượng đánh giá PT. */}
+                  <Ionicons name="star" size={14} color={colors.warning} />
+                  <Text className="text-xs font-bold text-foreground">0.0</Text>
+                  <Text className="text-xs text-muted-foreground">(0)</Text>
+                </View>
 
-          {hoSo.gioi_thieu ? (
-            <Text className="text-sm leading-5 text-foreground">{hoSo.gioi_thieu}</Text>
-          ) : null}
-
-          {/* Dòng thông tin sao đánh giá / xác minh / khu vực chỉ hiển thị cho PT */}
-          {laViewPt ? (
-            <View className="mt-1 flex-row items-center justify-between gap-2">
-              <View className="flex-row items-center gap-1">
-                {/* TODO(DANH_GIA): nối API điểm đánh giá trung bình và số lượng đánh giá PT. */}
-                <Ionicons name="star" size={14} color={colors.warning} />
-                <Text className="text-xs font-bold text-foreground">0.0</Text>
-                <Text className="text-xs text-muted-foreground">(0)</Text>
-              </View>
-
-              <View className="flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5">
-                <Ionicons
-                  name={xacMinh.verified ? 'checkmark-circle' : 'time-outline'}
-                  size={13}
-                  color={xacMinh.verified ? colors.primary : colors.muted}
-                />
-                <Text
-                  className={`text-xs font-semibold ${
-                    xacMinh.verified ? 'text-primary' : 'text-muted-foreground'
+                <View
+                  className={`flex-row items-center gap-1 rounded-full px-2.5 py-1 ${
+                    xacMinh.verified ? 'bg-primary/15' : 'bg-secondary'
                   }`}
                 >
-                  {xacMinh.label}
-                </Text>
+                  <Ionicons
+                    name={xacMinh.verified ? 'shield-checkmark' : 'shield-checkmark-outline'}
+                    size={13}
+                    color={xacMinh.verified ? colors.primary : colors.muted}
+                  />
+                  <Text
+                    className={`text-xs font-medium ${
+                      xacMinh.verified ? 'text-primary' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {xacMinh.label}
+                  </Text>
+                </View>
+
+                <View className="flex-1 flex-row items-center gap-1">
+                  <Ionicons name="location-outline" size={14} color={colors.muted} />
+                  <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={1}>
+                    {tenKhuVuc}
+                  </Text>
+                </View>
               </View>
-
-              <View className="flex-row items-center gap-1">
-                <Ionicons name="location-outline" size={14} color={colors.muted} />
-                <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-                  {tenKhuVuc}
-                </Text>
-              </View>
-            </View>
-          ) : null}
-        </View>
-
-        {/* Hàng 4 cột thống kê */}
-        <View className="mx-4 mt-4 flex-row border-y border-border py-3">
-          <Pressable
-            className="flex-1 items-center border-r border-border"
-            onPress={() => setTab('bai_viet')}
-          >
-            <Text className="text-base font-bold text-foreground">
-              {(hoSo.so_bai_viet ?? 0).toLocaleString('vi-VN')}
-            </Text>
-            <Text className="text-[11px] text-muted-foreground">Bài viết</Text>
-          </Pressable>
-          <Pressable
-            className="flex-1 items-center border-r border-border"
-            onPress={() => moKetNoi('nguoi-theo-doi')}
-          >
-            <Text className="text-base font-bold text-foreground">
-              {hoSo.so_nguoi_theo_doi.toLocaleString('vi-VN')}
-            </Text>
-            <Text className="text-[11px] text-muted-foreground">Người theo dõi</Text>
-          </Pressable>
-          <Pressable
-            className="flex-1 items-center border-r border-border"
-            onPress={() => moKetNoi('dang-theo-doi')}
-          >
-            <Text className="text-base font-bold text-foreground">
-              {hoSo.so_dang_theo_doi.toLocaleString('vi-VN')}
-            </Text>
-            <Text className="text-[11px] text-muted-foreground">Đang theo dõi</Text>
-          </Pressable>
-          <Pressable className="flex-1 items-center" onPress={() => moKetNoi('ban-be')}>
-            <Text className="text-base font-bold text-foreground">
-              {hoSo.so_ban_be.toLocaleString('vi-VN')}
-            </Text>
-            <Text className="text-[11px] text-muted-foreground">Bạn bè</Text>
-          </Pressable>
-        </View>
-
-        {/* Hàng 3 nút hành động khi xem người khác */}
-        {!hoSo.la_chinh_chu && trangThai ? (
-          <View className="mt-3.5 gap-2 px-4">
-            <View className="flex-row gap-2">
-              <Pressable
-                disabled={ketNoiBusy}
-                onPress={handleNutKetBan}
-                className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5 ${
-                  nutKetBanChinh ? 'bg-primary' : 'border border-border bg-card'
-                }`}
-              >
-                <Ionicons
-                  name={
-                    trangThai.trang_thai_ket_ban === 'ban_be'
-                      ? 'people-outline'
-                      : 'person-add-outline'
-                  }
-                  size={15}
-                  color={nutKetBanChinh ? colors.onPrimary : colors.text}
-                />
-                <Text
-                  className={`text-xs font-semibold ${
-                    nutKetBanChinh ? 'text-primary-foreground' : 'text-foreground'
-                  }`}
-                >
-                  {labelKetBan}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                disabled={ketNoiBusy}
-                onPress={() =>
-                  trangThai.dang_theo_doi
-                    ? ketNoiActions.boTheoDoi.mutate(hoSo.tai_khoan_id)
-                    : ketNoiActions.theoDoi.mutate(hoSo.tai_khoan_id)
-                }
-                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-border bg-card py-2.5"
-              >
-                <Ionicons
-                  name={trangThai.dang_theo_doi ? 'checkmark-outline' : 'radio-outline'}
-                  size={15}
-                  color={colors.text}
-                />
-                <Text className="text-xs font-semibold text-foreground">
-                  {trangThai.dang_theo_doi ? 'Đang theo dõi' : 'Theo dõi'}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() =>
-                  router.push({
-                    pathname: '/chat',
-                    params: { nguoiNhanId: hoSo.tai_khoan_id },
-                  } as unknown as Href)
-                }
-                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-border bg-card py-2.5"
-              >
-                <Ionicons name="chatbubble-outline" size={15} color={colors.text} />
-                <Text className="text-xs font-semibold text-foreground">Nhắn tin</Text>
-              </Pressable>
-            </View>
-
-            {coTheThemVaoLoTrinh ? (
-              <Pressable
-                onPress={() => setMoChonLoTrinh(true)}
-                className="items-center rounded-xl border border-primary bg-card py-2"
-              >
-                <Text className="text-xs font-semibold text-primary">Thêm vào lộ trình</Text>
-              </Pressable>
             ) : null}
           </View>
-        ) : null}
 
-        {/* Thanh tab nội dung */}
-        {dungTabGachChan ? (
-          <View className="mt-4 flex-row border-b border-border px-4">
+          {/* Hàng 4 cột thống kê */}
+          <View className="mt-4 flex-row px-2 py-2.5">
+            <Pressable
+              className="flex-1 items-center border-r border-border/60"
+              onPress={() => setTab('bai_viet')}
+            >
+              <Text className="text-base font-bold text-foreground">
+                {(hoSo.so_bai_viet ?? 0).toLocaleString('vi-VN')}
+              </Text>
+              <Text className="mt-0.5 text-[11px] text-muted-foreground">Bài viết</Text>
+            </Pressable>
+            <Pressable
+              className="flex-1 items-center border-r border-border/60"
+              onPress={() => moKetNoi('nguoi-theo-doi')}
+            >
+              <Text className="text-base font-bold text-foreground">
+                {hoSo.so_nguoi_theo_doi.toLocaleString('vi-VN')}
+              </Text>
+              <Text className="mt-0.5 text-[11px] text-muted-foreground">Người theo dõi</Text>
+            </Pressable>
+            <Pressable
+              className="flex-1 items-center border-r border-border/60"
+              onPress={() => moKetNoi('dang-theo-doi')}
+            >
+              <Text className="text-base font-bold text-foreground">
+                {hoSo.so_dang_theo_doi.toLocaleString('vi-VN')}
+              </Text>
+              <Text className="mt-0.5 text-[11px] text-muted-foreground">Đang theo dõi</Text>
+            </Pressable>
+            <Pressable className="flex-1 items-center" onPress={() => moKetNoi('ban-be')}>
+              <Text className="text-base font-bold text-foreground">
+                {hoSo.so_ban_be.toLocaleString('vi-VN')}
+              </Text>
+              <Text className="mt-0.5 text-[11px] text-muted-foreground">Bạn bè</Text>
+            </Pressable>
+          </View>
+
+          {/* Hàng nút hành động dạng pill khi xem người khác */}
+          {!hoSo.la_chinh_chu && trangThai ? (
+            <View className="mt-2 gap-2.5 px-4 pb-2">
+              <View className="flex-row gap-2">
+                <Pressable
+                  disabled={ketNoiBusy}
+                  onPress={handleNutKetBan}
+                  className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-full py-2.5 ${
+                    nutKetBanChinh ? 'bg-primary' : 'border border-border bg-card'
+                  }`}
+                >
+                  <Ionicons
+                    name={
+                      trangThai.trang_thai_ket_ban === 'ban_be'
+                        ? 'people-outline'
+                        : 'person-add-outline'
+                    }
+                    size={16}
+                    color={nutKetBanChinh ? colors.onPrimary : colors.text}
+                  />
+                  <Text
+                    className={`text-xs font-semibold ${
+                      nutKetBanChinh ? 'text-primary-foreground' : 'text-foreground'
+                    }`}
+                  >
+                    {labelKetBan}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  disabled={ketNoiBusy}
+                  onPress={() =>
+                    trangThai.dang_theo_doi
+                      ? ketNoiActions.boTheoDoi.mutate(hoSo.tai_khoan_id)
+                      : ketNoiActions.theoDoi.mutate(hoSo.tai_khoan_id)
+                  }
+                  className="flex-1 flex-row items-center justify-center gap-1.5 rounded-full border border-border bg-card py-2.5"
+                >
+                  <Ionicons
+                    name={trangThai.dang_theo_doi ? 'checkmark-outline' : 'person-outline'}
+                    size={16}
+                    color={colors.text}
+                  />
+                  <Text className="text-xs font-semibold text-foreground">
+                    {trangThai.dang_theo_doi ? 'Đang theo dõi' : 'Theo dõi'}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/chat',
+                      params: { nguoiNhanId: hoSo.tai_khoan_id },
+                    } as unknown as Href)
+                  }
+                  className="flex-1 flex-row items-center justify-center gap-1.5 rounded-full border border-border bg-card py-2.5"
+                >
+                  <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.text} />
+                  <Text className="text-xs font-semibold text-foreground">Nhắn tin</Text>
+                </Pressable>
+              </View>
+
+              {coTheThemVaoLoTrinh ? (
+                <Pressable
+                  onPress={() => setMoChonLoTrinh(true)}
+                  className="flex-row items-center justify-center gap-2 rounded-full border border-primary bg-card py-2.5"
+                >
+                  <Ionicons name="map-outline" size={16} color={colors.primary} />
+                  <Text className="text-sm font-semibold text-foreground">Thêm vào lộ trình</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* Thanh tab gạch chân thống nhất */}
+          <View className="mt-2 flex-row border-b border-border px-4">
             {tabs.map((item) => {
               const active = tab === item.key;
               return (
                 <Pressable
                   key={item.key}
                   onPress={() => setTab(item.key)}
-                  className={`flex-1 items-center border-b-2 py-2.5 ${
+                  className={`flex-1 items-center border-b-2 py-3 ${
                     active ? 'border-primary' : 'border-transparent'
                   }`}
                 >
                   <Text
-                    className={`text-sm font-semibold ${
-                      active ? 'text-primary' : 'text-muted-foreground'
+                    className={`text-sm ${
+                      active ? 'font-bold text-primary' : 'font-medium text-muted-foreground'
                     }`}
                   >
                     {item.label}
@@ -694,81 +735,60 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
               );
             })}
           </View>
-        ) : (
-          <View className="mt-4 flex-row gap-2 px-4">
-            {tabs.map((item) => {
-              const active = tab === item.key;
-              return (
-                <Pressable
-                  key={item.key}
-                  onPress={() => setTab(item.key)}
-                  className={`flex-1 items-center gap-1 rounded-xl border py-2.5 ${
-                    active ? 'border-primary bg-card' : 'border-border bg-card'
-                  }`}
-                >
-                  <Ionicons
-                    name={item.icon}
-                    size={18}
-                    color={active ? colors.primary : colors.muted}
-                  />
-                  <Text
-                    className={`text-xs font-semibold ${
-                      active ? 'text-primary' : 'text-muted-foreground'
-                    }`}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
+        </View>
 
-        {/* Nội dung tab */}
-        <View className="gap-4 p-4">
+        {/* Nội dung tab trên nền xám nhạt */}
+        <View className="gap-3.5 p-4">
           {tab === 'ho_so' && laViewPt ? (
             <>
-              <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-                <Text className="text-base font-bold text-card-foreground">Thông tin PT</Text>
-                <View className="gap-2.5">
+              <View className="gap-3.5 rounded-2xl bg-card p-4">
+                <SectionHeader title="Thông tin PT" />
+                <View className="gap-3">
                   <View className="flex-row items-center gap-2.5">
-                    <Ionicons name="calendar-outline" size={16} color={colors.primary} />
-                    <Text className="w-24 text-xs text-muted-foreground">Kinh nghiệm</Text>
-                    <Text className="flex-1 text-sm font-medium text-card-foreground">
+                    <Ionicons name="calendar-outline" size={17} color={colors.primary} />
+                    <Text className="w-24 text-[13px] text-muted-foreground">Kinh nghiệm</Text>
+                    <Text className="flex-1 text-[13px] font-semibold text-card-foreground">
                       {hoSo.so_nam_kinh_nghiem ?? 0} năm
                     </Text>
                   </View>
 
                   <View className="flex-row items-start gap-2.5">
-                    <Ionicons name="fitness-outline" size={16} color={colors.primary} />
-                    <Text className="w-24 text-xs text-muted-foreground">Chuyên môn</Text>
-                    <Text className="flex-1 text-sm font-medium text-card-foreground">
+                    <Ionicons name="fitness-outline" size={17} color={colors.primary} />
+                    <Text className="w-24 text-[13px] text-muted-foreground">Chuyên môn</Text>
+                    <Text className="flex-1 text-[13px] font-semibold text-card-foreground">
                       {chuyenMonText}
                     </Text>
                   </View>
 
                   <View className="flex-row items-center gap-2.5">
-                    <Ionicons name="location-outline" size={16} color={colors.primary} />
-                    <Text className="w-24 text-xs text-muted-foreground">Khu vực</Text>
-                    <Text className="flex-1 text-sm font-medium text-card-foreground">
+                    <Ionicons name="location-outline" size={17} color={colors.primary} />
+                    <Text className="w-24 text-[13px] text-muted-foreground">Khu vực</Text>
+                    <Text className="flex-1 text-[13px] font-semibold text-card-foreground">
                       {tenKhuVuc}
                     </Text>
                   </View>
 
                   <View className="flex-row items-center gap-2.5">
-                    <Ionicons name="videocam-outline" size={16} color={colors.primary} />
-                    <Text className="w-24 text-xs text-muted-foreground">Hình thức</Text>
-                    <Text className="flex-1 text-sm font-medium text-card-foreground">
+                    <Ionicons name="videocam-outline" size={17} color={colors.primary} />
+                    <Text className="w-24 text-[13px] text-muted-foreground">Hình thức</Text>
+                    <Text className="flex-1 text-[13px] font-semibold text-card-foreground">
                       {nhanHinhThuc(hoSo.hinh_thuc_huan_luyen)}
                     </Text>
                   </View>
                 </View>
               </View>
 
-              <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-                <Text className="text-base font-bold text-card-foreground">
-                  Chứng chỉ & thành tích
-                </Text>
+              <View className="gap-3.5 rounded-2xl bg-card p-4">
+                <SectionHeader
+                  title="Chứng chỉ & thành tích"
+                  rightIcon="chevron-forward"
+                  onRightPress={
+                    hoSo.la_chinh_chu
+                      ? () => router.push('/chinh-sua-ho-so' as unknown as Href)
+                      : undefined
+                  }
+                  rightLabel="Xem chứng chỉ và thành tích"
+                />
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -780,7 +800,7 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
                   {hoSo.la_chinh_chu ? (
                     <Pressable
                       onPress={() => router.push('/chinh-sua-ho-so' as unknown as Href)}
-                      className="h-24 w-24 items-center justify-center rounded-xl border border-dashed border-primary bg-secondary p-2.5"
+                      className="h-20 w-28 items-center justify-center rounded-xl border border-dashed border-primary bg-secondary p-2.5"
                     >
                       <Text className="text-xs font-bold text-primary">+ Thêm</Text>
                     </Pressable>
@@ -792,6 +812,13 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
                 </ScrollView>
               </View>
 
+              {hoSo.gioi_thieu ? (
+                <View className="gap-2.5 rounded-2xl bg-card p-4">
+                  <SectionHeader title="Giới thiệu" />
+                  <Text className="text-sm leading-5 text-card-foreground">{hoSo.gioi_thieu}</Text>
+                </View>
+              ) : null}
+
               {(() => {
                 const lk = parseLienKet(hoSo.lien_ket);
                 const items = [
@@ -801,10 +828,8 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
                 ].filter((x): x is NonNullable<typeof x> => x !== null);
                 if (items.length === 0) return null;
                 return (
-                  <View className="gap-2.5 rounded-2xl border border-border bg-card p-4">
-                    <Text className="text-base font-bold text-card-foreground">
-                      Liên kết & liên hệ
-                    </Text>
+                  <View className="gap-2.5 rounded-2xl bg-card p-4">
+                    <SectionHeader title="Liên kết & liên hệ" />
                     {items.map((it) => (
                       <View key={it.icon} className="flex-row items-center gap-2.5">
                         <Ionicons name={it.icon} size={16} color={colors.primary} />
@@ -821,23 +846,30 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
 
           {tab === 'ho_so' && !laViewPt ? (
             <>
-              <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-                <Text className="text-base font-bold text-card-foreground">
-                  {hoSo.la_chinh_chu ? 'Thông tin cá nhân' : 'Thông tin cơ bản'}
-                </Text>
-                <View className="gap-2.5">
+              <View className="gap-3.5 rounded-2xl bg-card p-4">
+                <SectionHeader
+                  title={hoSo.la_chinh_chu ? 'Thông tin cơ bản' : 'Thông tin cơ bản'}
+                  rightIcon={hoSo.la_chinh_chu ? 'pencil-outline' : undefined}
+                  onRightPress={
+                    hoSo.la_chinh_chu
+                      ? () => router.push('/chinh-sua-ho-so' as unknown as Href)
+                      : undefined
+                  }
+                  rightLabel="Chỉnh sửa thông tin cơ bản"
+                />
+                <View className="gap-3">
                   <View className="flex-row items-center gap-2.5">
-                    <Ionicons name="calendar-outline" size={16} color={colors.primary} />
-                    <Text className="w-24 text-xs text-muted-foreground">Mục tiêu</Text>
-                    <Text className="flex-1 text-sm font-medium text-card-foreground">
+                    <Ionicons name="disc-outline" size={17} color={colors.text} />
+                    <Text className="w-24 text-[13px] text-muted-foreground">Mục tiêu</Text>
+                    <Text className="flex-1 text-[13px] font-semibold text-card-foreground">
                       {mucTieuTen}
                     </Text>
                   </View>
 
                   <View className="flex-row items-center gap-2.5">
-                    <Ionicons name="resize-outline" size={16} color={colors.primary} />
-                    <Text className="w-24 text-xs text-muted-foreground">Chiều cao</Text>
-                    <Text className="flex-1 text-sm font-medium text-card-foreground">
+                    <Ionicons name="resize-outline" size={17} color={colors.text} />
+                    <Text className="w-24 text-[13px] text-muted-foreground">Chiều cao</Text>
+                    <Text className="flex-1 text-[13px] font-semibold text-card-foreground">
                       {hoSo.chi_so_co_the?.chieu_cao_cm != null
                         ? `${hoSo.chi_so_co_the.chieu_cao_cm} cm`
                         : hoSo.la_chinh_chu || hoSo.cong_khai_chi_so
@@ -847,9 +879,9 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
                   </View>
 
                   <View className="flex-row items-center gap-2.5">
-                    <Ionicons name="speedometer-outline" size={16} color={colors.primary} />
-                    <Text className="w-24 text-xs text-muted-foreground">Cân nặng</Text>
-                    <Text className="flex-1 text-sm font-medium text-card-foreground">
+                    <Ionicons name="speedometer-outline" size={17} color={colors.text} />
+                    <Text className="w-24 text-[13px] text-muted-foreground">Cân nặng</Text>
+                    <Text className="flex-1 text-[13px] font-semibold text-card-foreground">
                       {hoSo.chi_so_co_the?.can_nang_kg != null
                         ? `${hoSo.chi_so_co_the.can_nang_kg} kg`
                         : hoSo.la_chinh_chu || hoSo.cong_khai_chi_so
@@ -860,9 +892,9 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
 
                   {hoSo.la_chinh_chu ? (
                     <View className="flex-row items-center gap-2.5">
-                      <Ionicons name="pulse-outline" size={16} color={colors.primary} />
-                      <Text className="w-24 text-xs text-muted-foreground">Thể trạng</Text>
-                      <Text className="flex-1 text-sm font-medium text-card-foreground">
+                      <Ionicons name="pulse-outline" size={17} color={colors.text} />
+                      <Text className="w-24 text-[13px] text-muted-foreground">Thể trạng</Text>
+                      <Text className="flex-1 text-[13px] font-semibold text-card-foreground">
                         {trinhDoTen}
                       </Text>
                     </View>
@@ -870,50 +902,69 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
                 </View>
               </View>
 
-              <View className="gap-2.5">
-                <Text className="text-base font-bold text-foreground">
-                  {hoSo.la_chinh_chu ? 'Tiến độ của tôi' : 'Tiến độ gần đây'}
-                </Text>
+              <View className="gap-3.5 rounded-2xl bg-card p-4">
+                <SectionHeader
+                  title={hoSo.la_chinh_chu ? 'Tiến độ gần đây' : 'Tiến độ gần đây'}
+                  rightIcon="chevron-forward"
+                  onRightPress={() => setTab('tien_do')}
+                  rightLabel="Xem chi tiết tiến độ"
+                />
                 {hoSo.tien_do ? (
                   <View className="flex-row gap-2.5">
-                    <View className="flex-1 items-center gap-1 rounded-2xl border border-border bg-secondary p-3">
-                      <Ionicons name="speedometer-outline" size={18} color={colors.primary} />
-                      <Text className="text-base font-bold text-foreground">
-                        {hoSo.tien_do.can_nang_hien_tai_kg != null
-                          ? `${hoSo.tien_do.can_nang_hien_tai_kg} kg`
-                          : '--'}
-                      </Text>
-                      <Text className="text-[11px] font-semibold text-primary">
+                    <View className="flex-1 items-center gap-1 rounded-2xl bg-success/10 px-2 py-3.5">
+                      <Ionicons name="speedometer-outline" size={20} color={colors.text} />
+                      <Text className="mt-1 text-[15px] font-bold text-primary">
                         {hoSo.tien_do.chenh_lech_can_nang_kg != null
                           ? `${hoSo.tien_do.chenh_lech_can_nang_kg > 0 ? '+' : ''}${hoSo.tien_do.chenh_lech_can_nang_kg} kg`
-                          : 'Cân nặng'}
+                          : hoSo.tien_do.can_nang_hien_tai_kg != null
+                            ? `${hoSo.tien_do.can_nang_hien_tai_kg} kg`
+                            : '--'}
                       </Text>
+                      <Text className="text-xs text-muted-foreground">Cân nặng</Text>
                     </View>
-                    <View className="flex-1 items-center gap-1 rounded-2xl border border-border bg-secondary p-3">
-                      <Ionicons name="stats-chart-outline" size={18} color={colors.primary} />
-                      <Text className="text-base font-bold text-foreground">
+                    <View className="flex-1 items-center gap-1 rounded-2xl bg-warning/10 px-2 py-3.5">
+                      <Ionicons name="fitness-outline" size={20} color={colors.text} />
+                      <Text className="mt-1 text-[15px] font-bold text-primary">
                         {hoSo.tien_do.so_lan_do} lần
                       </Text>
-                      <Text className="text-[11px] text-muted-foreground">Đã ghi chỉ số</Text>
+                      <Text className="text-xs text-muted-foreground">Đã ghi chỉ số</Text>
                     </View>
-                    <View className="flex-1 items-center gap-1 rounded-2xl border border-border bg-secondary p-3">
-                      <Ionicons name="time-outline" size={18} color={colors.primary} />
-                      <Text className="text-base font-bold text-foreground">
+                    <View className="flex-1 items-center gap-1 rounded-2xl bg-info/10 px-2 py-3.5">
+                      <Ionicons name="calendar-outline" size={20} color={colors.text} />
+                      <Text className="mt-1 text-[15px] font-bold text-primary">
                         {hoSo.tien_do.so_tuan_theo_doi} tuần
                       </Text>
-                      <Text className="text-[11px] text-muted-foreground">Theo dõi</Text>
+                      <Text className="text-xs text-muted-foreground">Đã tập</Text>
                     </View>
                   </View>
                 ) : (
-                  <View className="rounded-2xl border border-border bg-card p-3.5">
-                    <Text className="text-xs text-muted-foreground">
-                      {hoSo.la_chinh_chu || hoSo.cong_khai_chi_so
-                        ? 'Chưa có dữ liệu đo chỉ số cơ thể.'
-                        : 'Chỉ số tiến độ đang ở chế độ riêng tư.'}
-                    </Text>
-                  </View>
+                  <Text className="text-xs text-muted-foreground">
+                    {hoSo.la_chinh_chu || hoSo.cong_khai_chi_so
+                      ? 'Chưa có dữ liệu đo chỉ số cơ thể.'
+                      : 'Chỉ số tiến độ đang ở chế độ riêng tư.'}
+                  </Text>
                 )}
               </View>
+
+              <Pressable
+                onPress={() => router.navigate('/route' as Href)}
+                className="gap-3 rounded-2xl bg-card p-4"
+              >
+                <SectionHeader title="Lộ trình đang tham gia" rightIcon="chevron-forward" />
+                <View className="flex-row items-center gap-3">
+                  <View className="h-12 w-12 items-center justify-center rounded-xl bg-secondary">
+                    <Ionicons name="barbell-outline" size={22} color={colors.primary} />
+                  </View>
+                  <View className="flex-1 gap-0.5">
+                    <Text className="text-sm font-semibold text-card-foreground">
+                      Xem lộ trình tập luyện
+                    </Text>
+                    <Text className="text-xs text-muted-foreground">
+                      Mở tab Lộ trình để theo dõi lịch tập và tiến độ tuần
+                    </Text>
+                  </View>
+                </View>
+              </Pressable>
             </>
           ) : null}
 
@@ -989,27 +1040,83 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
               <LoadingState />
             ) : (baiViets ?? []).length > 0 ? (
               <View className="gap-3">
-                {(baiViets ?? []).map((bv) => (
-                  <Pressable
-                    key={bv.id}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/post-detail',
-                        params: { id: bv.id },
-                      } as unknown as Href)
-                    }
-                    className="gap-1.5 rounded-2xl border border-border bg-card p-4"
-                  >
-                    <Text className="text-sm leading-5 text-card-foreground" numberOfLines={3}>
-                      {bv.noi_dung}
-                    </Text>
-                    <View className="flex-row items-center gap-3 pt-1">
-                      <Text className="text-xs text-muted-foreground">
-                        {bv.so_luot_thich ?? 0} thích • {bv.so_binh_luan ?? 0} bình luận
-                      </Text>
-                    </View>
-                  </Pressable>
-                ))}
+                {(baiViets ?? []).map((bv) => {
+                  const anhDauTien = bv.hinh_anh_urls?.[0]
+                    ? resolveMediaUrl(bv.hinh_anh_urls[0])
+                    : undefined;
+                  const soAnh = bv.hinh_anh_urls?.length ?? 0;
+                  const ngayHienThi = bv.ngay_dang ?? bv.ngay_tao;
+                  const moChiTiet = () =>
+                    router.push({
+                      pathname: '/post-detail',
+                      params: { postId: bv.id },
+                    } as unknown as Href);
+
+                  return (
+                    <Pressable
+                      key={bv.id}
+                      onPress={moChiTiet}
+                      className="gap-2.5 rounded-2xl bg-card p-4"
+                    >
+                      <View className="flex-row items-center justify-between gap-2">
+                        <Text className="text-xs text-muted-foreground">
+                          {ngayHienThi
+                            ? new Date(ngayHienThi).toLocaleDateString('vi-VN')
+                            : ''}
+                        </Text>
+                        <View className="flex-row items-center gap-1">
+                          <Text className="text-xs font-medium text-primary">Xem chi tiết</Text>
+                          <Ionicons name="chevron-forward" size={14} color={colors.primary} />
+                        </View>
+                      </View>
+
+                      {bv.noi_dung ? (
+                        <Text
+                          className="text-sm leading-5 text-card-foreground"
+                          numberOfLines={4}
+                        >
+                          {bv.noi_dung}
+                        </Text>
+                      ) : null}
+
+                      {anhDauTien ? (
+                        <View className="relative h-44 w-full overflow-hidden rounded-xl bg-secondary">
+                          <Image
+                            source={{ uri: anhDauTien }}
+                            resizeMode="cover"
+                            className="h-full w-full"
+                          />
+                          {soAnh > 1 ? (
+                            <View className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2.5 py-0.5">
+                              <Text className="text-xs font-semibold text-primary-foreground">
+                                +{soAnh - 1} ảnh
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
+                      ) : null}
+
+                      <View className="flex-row items-center gap-5 border-t border-border/60 pt-2.5">
+                        <View className="flex-row items-center gap-1.5">
+                          <Ionicons
+                            name={bv.da_thich ? 'heart' : 'heart-outline'}
+                            size={16}
+                            color={bv.da_thich ? colors.error : colors.muted}
+                          />
+                          <Text className="text-xs font-medium text-muted-foreground">
+                            {(bv.so_luot_thich ?? 0).toLocaleString('vi-VN')} thích
+                          </Text>
+                        </View>
+                        <View className="flex-row items-center gap-1.5">
+                          <Ionicons name="chatbubble-outline" size={15} color={colors.muted} />
+                          <Text className="text-xs font-medium text-muted-foreground">
+                            {(bv.so_binh_luan ?? 0).toLocaleString('vi-VN')} bình luận
+                          </Text>
+                        </View>
+                      </View>
+                    </Pressable>
+                  );
+                })}
               </View>
             ) : (
               <EmptyState message="Chưa có bài viết nào được đăng." />
