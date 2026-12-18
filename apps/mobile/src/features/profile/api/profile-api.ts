@@ -1,4 +1,5 @@
 import { getMobClient } from '@/core/api/mobile-client';
+import { ghiNhoThongTinAnh, resolveMediaUrl, type ImageMeta } from '@/shared/file';
 
 /**
  * Body của `PUT /api/v1/mob/ho-so` (docs/api/ho-so.md). Khối nào có tùy vai trò: `hoc_vien` gửi khối học viên, `pt` gửi khối
@@ -97,6 +98,7 @@ export type BaiVietHoSoItem = {
   noi_dung?: string | null;
   chu_de?: string | null;
   hinh_anh_urls?: string[];
+  hinh_anh_meta?: ImageMeta[] | null;
   so_luot_thich?: number;
   so_binh_luan?: number;
   da_thich?: boolean;
@@ -154,6 +156,16 @@ export const profileApi = {
       `/baiviet/cua-tai-khoan/${taiKhoanId}`,
       { params: { limit } },
     );
+    // Ghi nhớ file_id và blurhash để RemoteImage ăn disk cache (expo-image) tức thì, không tải lại khi URL ký đổi.
+    for (const item of data) {
+      item.hinh_anh_urls?.forEach((url, index) => {
+        const resolved = resolveMediaUrl(url);
+        const meta = item.hinh_anh_meta?.[index];
+        if (resolved && meta) {
+          ghiNhoThongTinAnh(resolved, meta);
+        }
+      });
+    }
     return data;
   },
   async save(input: HoSoLuuInput): Promise<HoSo> {

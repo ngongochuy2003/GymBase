@@ -117,6 +117,7 @@ export function PostVideoPlayer({
       accessibilityLabel={accessibilityLabel}
       style={[
         styles.container,
+        { backgroundColor: isDark ? colors.background : colors.surface },
         aspectRatio ? { aspectRatio } : undefined,
         !isDark && { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
         style,

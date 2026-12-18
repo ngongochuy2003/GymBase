@@ -172,7 +172,11 @@ export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselPro
             <View
               key={`${uri}-${index}`}
               testID={`post-video-container-${index}`}
-              style={[styles.carouselItemWrapper, { width: itemWidth }, lightMediaBorder]}
+              style={[
+              styles.carouselItemWrapper,
+              { width: itemWidth, backgroundColor: colors.surface },
+              lightMediaBorder,
+            ]}
             >
               <PostVideoPlayer
                 uri={uri}
@@ -190,7 +194,11 @@ export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselPro
             accessibilityLabel={`Xem ảnh bài viết ${index + 1}`}
             onPress={() => onImagePress?.(index)}
             disabled={!onImagePress}
-            style={[styles.carouselItemWrapper, { width: itemWidth }, lightMediaBorder]}
+            style={[
+              styles.carouselItemWrapper,
+              { width: itemWidth, backgroundColor: colors.surface },
+              lightMediaBorder,
+            ]}
           >
             <RemoteImage
               uri={uri}
