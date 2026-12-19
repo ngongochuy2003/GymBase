@@ -34,4 +34,19 @@ public interface ITepTinRepository : IBaseRepository<tep_tin>
     /// <summary>Các tệp đã gắn (<c>da_lien_ket</c>) vào một đối tượng với một mục đích, mới nhất trước.</summary>
     Task<IReadOnlyList<tep_tin>> DLFindLinkedAsync(
         LoaiDoiTuongTepTin loaiDoiTuong, Guid doiTuongId, string mucDich, CancellationToken ct = default);
+
+    /// <summary>Tất cả tệp đang gắn vào một đối tượng (mọi mục đích), dùng kiểm tra bài viết nhiều tệp đã duyệt hết chưa.</summary>
+    Task<IReadOnlyList<tep_tin>> DLFindByObjectAsync(
+        LoaiDoiTuongTepTin loaiDoiTuong, Guid doiTuongId, CancellationToken ct = default);
+
+    /// <summary>Lọc tệp theo danh sách trạng thái kiểm duyệt (dùng cho hàng chờ Admin).</summary>
+    Task<IReadOnlyList<tep_tin>> DLFindByModerationStatusesAsync(
+        IReadOnlyCollection<TrangThaiKiemDuyet> trangThais,
+        string? loaiMedia,
+        CheDoTruyCap? cheDoTruyCap,
+        int toiDa,
+        CancellationToken ct = default);
+
+    /// <summary>Đếm số lượng tệp theo từng trạng thái kiểm duyệt (dùng cho thống kê Admin).</summary>
+    Task<IReadOnlyDictionary<TrangThaiKiemDuyet, int>> DLCountByModerationStatusAsync(CancellationToken ct = default);
 }

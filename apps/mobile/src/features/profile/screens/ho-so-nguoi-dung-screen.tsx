@@ -11,9 +11,10 @@ import { useKetNoiActions, useTrangThaiKetNoi } from '@/features/ket-noi';
 import { useLoTrinhDeMoi, useMoiVaoLoTrinh } from '@/features/lo-trinh';
 import { MainTabBar } from '@/shared/components/main-tab-bar';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/ui';
-import { resolveMediaUrl } from '@/shared/file';
+import { isVideoUrl, resolveMediaUrl } from '@/shared/file';
 import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
 import { useTheme } from '@/shared/theme/theme';
+import { PostVideoPlayer, RemoteImage } from '@/shared/ui-kit';
 import { type ChungChiThanhTichItem, profileApi } from '../api/profile-api';
 import {
   parseLienKet,
@@ -1044,6 +1045,8 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
                   const anhDauTien = bv.hinh_anh_urls?.[0]
                     ? resolveMediaUrl(bv.hinh_anh_urls[0])
                     : undefined;
+                  const metaDauTien = bv.hinh_anh_meta?.[0];
+                  const laVideo = Boolean(anhDauTien && isVideoUrl(anhDauTien));
                   const soAnh = bv.hinh_anh_urls?.length ?? 0;
                   const ngayHienThi = bv.ngay_dang ?? bv.ngay_tao;
                   const moChiTiet = () =>
@@ -1080,16 +1083,32 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
                       ) : null}
 
                       {anhDauTien ? (
-                        <View className="relative h-44 w-full overflow-hidden rounded-xl bg-secondary">
-                          <Image
-                            source={{ uri: anhDauTien }}
-                            resizeMode="cover"
-                            className="h-full w-full"
-                          />
+                        <View
+                          className={`relative h-44 w-full items-center justify-center overflow-hidden rounded-xl ${
+                            laVideo ? 'bg-black' : 'bg-secondary'
+                          }`}
+                        >
+                          {laVideo ? (
+                            <PostVideoPlayer
+                              uri={anhDauTien}
+                              autoPlay={false}
+                              loop={false}
+                              aspectRatio={4 / 5}
+                              onPress={moChiTiet}
+                              style={{ width: undefined, height: '100%', borderRadius: 0 }}
+                            />
+                          ) : (
+                            <RemoteImage
+                              uri={anhDauTien}
+                              media={metaDauTien}
+                              resizeMode="cover"
+                              style={{ width: '100%', height: '100%', borderRadius: 0 }}
+                            />
+                          )}
                           {soAnh > 1 ? (
                             <View className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2.5 py-0.5">
                               <Text className="text-xs font-semibold text-primary-foreground">
-                                +{soAnh - 1} ảnh
+                                +{soAnh - 1} {laVideo ? 'tệp' : 'ảnh'}
                               </Text>
                             </View>
                           ) : null}

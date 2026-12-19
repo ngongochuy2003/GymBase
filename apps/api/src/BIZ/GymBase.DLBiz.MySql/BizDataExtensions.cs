@@ -1,4 +1,5 @@
 using GymBase.DLBiz.Contract;
+using GymBase.DLBiz.Contract.DLBaoCao;
 using GymBase.DLBiz.Contract.DLChanTaiKhoan;
 using GymBase.DLBiz.Contract.DLCuocGoi;
 using GymBase.DLBiz.Contract.DLChiSoCoThe;
@@ -9,6 +10,7 @@ using GymBase.DLBiz.Contract.DLKetBan;
 using GymBase.DLBiz.Contract.DLNhatKyHoatDong;
 using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.DLBiz.Contract.DLTheoDoi;
+using GymBase.DLBiz.MySql.DLBaoCao;
 using GymBase.DLBiz.MySql.DLChanTaiKhoan;
 using GymBase.DLBiz.MySql.DLCuocGoi;
 using GymBase.DLBiz.MySql.DLChiSoCoThe;
@@ -46,6 +48,7 @@ public static class BizDataExtensions
         services.AddScoped<ICuocTroChuyenRepository, CuocTroChuyenRepository>();
         services.AddScoped<ITinNhanRepository, TinNhanRepository>();
         services.AddScoped<ICuocGoiRepository, CuocGoiRepository>();
+        services.AddScoped<IBaoCaoViPhamRepository, BaoCaoViPhamRepository>();
         return services;
     }
 }

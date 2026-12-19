@@ -5,6 +5,7 @@ import { ScrollView } from '@/components/ui/scroll';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { useOptionalSession } from '@/core/auth/session';
 import { Icon } from '@/shared/icons';
+import { useThemeColors } from '@/shared/theme/theme';
 import { theme } from '@/shared/theme/tokens';
 import { RemoteImage } from '@/shared/ui-kit';
 import { formatRelativeTimeVi, type BinhLuanDto } from '../api/feed-api';
@@ -40,6 +41,7 @@ const CommentItem = memo(function CommentItem({
   isReply = false,
   onReplyPress,
 }: CommentItemProps) {
+  const { colors } = useThemeColors();
   const [liked, setLiked] = useState(false);
   const [disliked, setDisliked] = useState(false);
   const [likeCount, setLikeCount] = useState(0);
@@ -77,11 +79,13 @@ const CommentItem = memo(function CommentItem({
       <View style={styles.commentBody}>
         {/* Hàng tên & thời gian & nút tùy chọn */}
         <View style={styles.commentHeader}>
-          <Text style={styles.authorName} numberOfLines={1}>
+          <Text style={[styles.authorName, { color: colors.text }]} numberOfLines={1}>
             {comment.ten_nguoi_dung}
           </Text>
-          <Text style={styles.timeDot}> · </Text>
-          <Text style={styles.timeLabel}>{formatRelativeTimeVi(comment.ngay_tao)}</Text>
+          <Text style={[styles.timeDot, { color: colors.muted }]}> · </Text>
+          <Text style={[styles.timeLabel, { color: colors.muted }]}>
+            {formatRelativeTimeVi(comment.ngay_tao)}
+          </Text>
           <View style={styles.spacer} />
           <Pressable
             accessibilityRole="button"
@@ -89,12 +93,12 @@ const CommentItem = memo(function CommentItem({
             hitSlop={8}
             style={styles.moreButton}
           >
-            <Icon name="more" size={theme.iconSize.sm} color={theme.colors.muted} />
+            <Icon name="more" size={theme.iconSize.sm} color={colors.muted} />
           </Pressable>
         </View>
 
         {/* Nội dung bình luận */}
-        <Text style={styles.commentContent}>{comment.noi_dung}</Text>
+        <Text style={[styles.commentContent, { color: colors.text }]}>{comment.noi_dung}</Text>
 
         {/* Hàng action tương tác bên dưới comment */}
         <View style={styles.commentActions}>
@@ -108,7 +112,7 @@ const CommentItem = memo(function CommentItem({
             <Icon
               name={liked ? 'thumbs-up-filled' : 'thumbs-up'}
               size={theme.iconSize.xs + 2}
-              color={liked ? theme.colors.primary : theme.colors.muted}
+              color={liked ? colors.primary : colors.muted}
             />
           </Pressable>
 
@@ -122,7 +126,7 @@ const CommentItem = memo(function CommentItem({
             <Icon
               name={disliked ? 'thumbs-down-filled' : 'thumbs-down'}
               size={theme.iconSize.xs + 2}
-              color={disliked ? theme.colors.text : theme.colors.muted}
+              color={disliked ? colors.text : colors.muted}
             />
           </Pressable>
 
@@ -134,7 +138,7 @@ const CommentItem = memo(function CommentItem({
             hitSlop={6}
             style={styles.commentActionBtn}
           >
-            <Text style={styles.replyButtonText}>Trả lời</Text>
+            <Text style={[styles.replyButtonText, { color: colors.muted }]}>Trả lời</Text>
           </Pressable>
 
           {likeCount > 0 ? (
@@ -142,7 +146,7 @@ const CommentItem = memo(function CommentItem({
               <View style={styles.thumbMiniBadge}>
                 <Icon name="thumbs-up-filled" size={10} color="#FFFFFF" />
               </View>
-              <Text style={styles.reactionCountText}>{likeCount}</Text>
+              <Text style={[styles.reactionCountText, { color: colors.muted }]}>{likeCount}</Text>
             </View>
           ) : null}
         </View>
@@ -157,6 +161,7 @@ export function CommentBottomSheet({
   onClose,
   currentUserAvatar,
 }: CommentBottomSheetProps) {
+  const { colors, isDark } = useThemeColors();
   const session = useOptionalSession();
   const user = session?.user;
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -237,6 +242,8 @@ export function CommentBottomSheet({
   const userAvatarUri =
     currentUserAvatar ?? (user as unknown as { anh_dai_dien_url?: string })?.anh_dai_dien_url;
 
+  const mutedSurfaceBg = isDark ? colors.background : theme.colors.surfaceMuted;
+
   return (
     <Modal
       testID="comment-bottom-sheet-modal"
@@ -248,15 +255,15 @@ export function CommentBottomSheet({
       <View testID="comment-sheet-container" style={styles.modalOverlay}>
         <Pressable testID="comment-modal-backdrop" style={styles.backdrop} onPress={onClose} />
 
-        <KeyboardAvoider style={styles.sheetContainer}>
+        <KeyboardAvoider style={[styles.sheetContainer, { backgroundColor: colors.surface }]}>
           {/* Thanh kéo handle bar */}
           <View style={styles.handleBarContainer}>
-            <View style={styles.handleBar} />
+            <View style={[styles.handleBar, { backgroundColor: colors.border }]} />
           </View>
 
           {/* Header Modal */}
           <View style={styles.header}>
-            <Text style={styles.headerTitle}>Bình luận</Text>
+            <Text style={[styles.headerTitle, { color: colors.text }]}>Bình luận</Text>
             <Pressable
               testID="comment-modal-close-button"
               accessibilityRole="button"
@@ -265,37 +272,45 @@ export function CommentBottomSheet({
               hitSlop={8}
               style={styles.closeButton}
             >
-              <Icon name="close" size={theme.iconSize.sm + 2} color={theme.colors.text} />
+              <Icon name="close" size={theme.iconSize.sm + 2} color={colors.text} />
             </Pressable>
           </View>
 
-          {/* 1. Hàng thống kê tương tác: Like (4,2K), bình luận (182), chia sẻ (6) + reaction icon cụm tròn */}
-          <View style={styles.statsBar}>
+          {/* 1. Hàng thống kê tương tác: Like, bình luận, chia sẻ + reaction icon cụm tròn */}
+          <View style={[styles.statsBar, { borderBottomColor: colors.border }]}>
             <View style={styles.statsLeft}>
               <View style={styles.statItem}>
                 <Icon
                   name="thumbs-up-filled"
                   size={theme.iconSize.xs + 2}
-                  color={theme.colors.muted}
+                  color={colors.muted}
                 />
-                <Text style={styles.statText}>{formatStatsCount(totalLikes)}</Text>
+                <Text style={[styles.statText, { color: colors.muted }]}>
+                  {formatStatsCount(totalLikes)}
+                </Text>
               </View>
               <View style={styles.statItem}>
-                <Icon name="comment" size={theme.iconSize.xs + 2} color={theme.colors.muted} />
-                <Text style={styles.statText}>{formatStatsCount(totalComments)}</Text>
+                <Icon name="comment" size={theme.iconSize.xs + 2} color={colors.muted} />
+                <Text style={[styles.statText, { color: colors.muted }]}>
+                  {formatStatsCount(totalComments)}
+                </Text>
               </View>
               <View style={styles.statItem}>
-                <Icon name="send" size={theme.iconSize.xs + 2} color={theme.colors.muted} />
-                <Text style={styles.statText}>6</Text>
+                <Icon name="send" size={theme.iconSize.xs + 2} color={colors.muted} />
+                <Text style={[styles.statText, { color: colors.muted }]}>6</Text>
               </View>
             </View>
 
             {/* Cụm icon reaction xếp chồng giống trong ảnh: Like xanh + Tim đỏ */}
             <View style={styles.reactionIconsGroup}>
-              <View style={[styles.reactionBubble, styles.bubbleBlue]}>
+              <View
+                style={[styles.reactionBubble, styles.bubbleBlue, { borderColor: colors.surface }]}
+              >
                 <Icon name="thumbs-up-filled" size={11} color="#FFFFFF" />
               </View>
-              <View style={[styles.reactionBubble, styles.bubbleRed]}>
+              <View
+                style={[styles.reactionBubble, styles.bubbleRed, { borderColor: colors.surface }]}
+              >
                 <Icon name="heart-filled" size={11} color="#FFFFFF" />
               </View>
             </View>
@@ -309,10 +324,10 @@ export function CommentBottomSheet({
               onPress={handleToggleFilter}
               style={styles.filterButton}
             >
-              <Text style={styles.filterText}>
+              <Text style={[styles.filterText, { color: colors.text }]}>
                 {filter === 'relevant' ? 'Phù hợp nhất' : 'Mới nhất'}
               </Text>
-              <Icon name="chevron-down" size={theme.iconSize.xs} color={theme.colors.text} />
+              <Icon name="chevron-down" size={theme.iconSize.xs} color={colors.text} />
             </Pressable>
           </View>
 
@@ -326,13 +341,17 @@ export function CommentBottomSheet({
           >
             {isLoading && comments.length === 0 ? (
               <View style={styles.centered}>
-                <ActivityIndicator size="small" color={theme.colors.primary} />
-                <Text style={styles.loadingText}>Đang tải bình luận...</Text>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={[styles.loadingText, { color: colors.muted }]}>
+                  Đang tải bình luận...
+                </Text>
               </View>
             ) : groupedComments.rootComments.length === 0 ? (
               <View style={styles.emptyContainer}>
-                <Text style={styles.emptyText}>Chưa có bình luận nào.</Text>
-                <Text style={styles.emptySubText}>
+                <Text style={[styles.emptyText, { color: colors.text }]}>
+                  Chưa có bình luận nào.
+                </Text>
+                <Text style={[styles.emptySubText, { color: colors.muted }]}>
                   Hãy là người đầu tiên chia sẻ suy nghĩ của bạn!
                 </Text>
               </View>
@@ -358,9 +377,18 @@ export function CommentBottomSheet({
 
           {/* 4. Thanh đang trả lời (nếu có) */}
           {replyingTo ? (
-            <View testID="replying-bar" style={styles.replyingBar}>
-              <Text style={styles.replyingText} numberOfLines={1}>
-                Đang trả lời <Text style={styles.replyingName}>@{replyingTo.ten_nguoi_dung}</Text>
+            <View
+              testID="replying-bar"
+              style={[
+                styles.replyingBar,
+                { backgroundColor: mutedSurfaceBg, borderTopColor: colors.border },
+              ]}
+            >
+              <Text style={[styles.replyingText, { color: colors.muted }]} numberOfLines={1}>
+                Đang trả lời{' '}
+                <Text style={[styles.replyingName, { color: colors.primary }]}>
+                  @{replyingTo.ten_nguoi_dung}
+                </Text>
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -368,22 +396,32 @@ export function CommentBottomSheet({
                 onPress={handleCancelReply}
                 hitSlop={6}
               >
-                <Icon name="close" size={theme.iconSize.xs} color={theme.colors.muted} />
+                <Icon name="close" size={theme.iconSize.xs} color={colors.muted} />
               </Pressable>
             </View>
           ) : null}
 
           {/* 5. Ô nhập bình luận cố định ở đáy */}
-          <View style={styles.inputContainer}>
+          <View
+            style={[
+              styles.inputContainer,
+              { backgroundColor: colors.surface, borderTopColor: colors.border },
+            ]}
+          >
             <RemoteImage uri={userAvatarUri} circle style={styles.inputAvatar} />
 
-            <View style={styles.inputBox}>
+            <View
+              style={[
+                styles.inputBox,
+                { backgroundColor: mutedSurfaceBg, borderColor: colors.border },
+              ]}
+            >
               <TextInput
                 ref={inputRef}
                 testID="comment-text-input"
-                style={styles.textInput}
+                style={[styles.textInput, { color: colors.text }]}
                 placeholder="Viết bình luận..."
-                placeholderTextColor={theme.colors.muted}
+                placeholderTextColor={colors.muted}
                 value={inputText}
                 onChangeText={setInputText}
                 multiline
@@ -394,13 +432,13 @@ export function CommentBottomSheet({
               <View style={styles.inputToolbar}>
                 <View style={styles.toolbarIcons}>
                   <Pressable hitSlop={6} style={styles.toolIconBtn}>
-                    <Icon name="sparkles" size={theme.iconSize.sm} color={theme.colors.muted} />
+                    <Icon name="sparkles" size={theme.iconSize.sm} color={colors.muted} />
                   </Pressable>
                   <Pressable hitSlop={6} style={styles.toolIconBtn}>
-                    <Icon name="happy" size={theme.iconSize.sm} color={theme.colors.muted} />
+                    <Icon name="happy" size={theme.iconSize.sm} color={colors.muted} />
                   </Pressable>
                   <Pressable hitSlop={6} style={styles.toolIconBtn}>
-                    <Icon name="camera" size={theme.iconSize.sm} color={theme.colors.muted} />
+                    <Icon name="camera" size={theme.iconSize.sm} color={colors.muted} />
                   </Pressable>
                 </View>
 
@@ -414,12 +452,12 @@ export function CommentBottomSheet({
                   style={[styles.sendButton, Boolean(inputText.trim()) && styles.sendButtonActive]}
                 >
                   {isSubmitting ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <ActivityIndicator size="small" color={colors.primary} />
                   ) : (
                     <Icon
                       name="send-filled"
                       size={theme.iconSize.sm}
-                      color={inputText.trim() ? theme.colors.primary : theme.colors.muted}
+                      color={inputText.trim() ? colors.primary : colors.muted}
                     />
                   )}
                 </Pressable>

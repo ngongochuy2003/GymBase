@@ -32,4 +32,7 @@ public sealed class tai_khoan : BaseAuditableEntity
     /// để hiện onboarding. Tài khoản tạo mới mặc định true.
     /// </summary>
     public bool is_dang_nhap_lan_dau { get; set; } = true;
+
+    /// <summary>Thời điểm người dùng đồng ý Điều khoản cộng đồng UGC (UTC). Null nếu chưa xác nhận.</summary>
+    public DateTime? ngay_dong_y_dieu_khoan { get; set; }
 }

@@ -51,7 +51,7 @@ export function RemoteImage({
   media,
 }: RemoteImageProps) {
   const { colors, isDark } = useThemeColors();
-  const placeholderBg = isDark ? colors.border : theme.colors.placeholder;
+  const placeholderBg = isDark ? colors.surface : colors.background;
   const [failedUri, setFailedUri] = useState<string | undefined>(undefined);
   const resolvedUri = resolveMediaUrl(uri);
   const radius = circle ? theme.radius.chip : theme.radius.image;
@@ -88,7 +88,8 @@ export function RemoteImage({
         placeholder={meta.blurhash ? { blurhash: meta.blurhash } : undefined}
         placeholderContentFit={CONTENT_FIT[resizeMode]}
         contentFit={CONTENT_FIT[resizeMode]}
-        transition={200}
+        cachePolicy="memory-disk"
+        transition={0}
         onError={(event) => handleError(event.error)}
         // Người gọi đang nhận sự kiện kiểu React Native (`nativeEvent.source`), nên đổi lại cho khớp.
         onLoad={(event) =>
@@ -111,6 +112,7 @@ export function RemoteImage({
       accessibilityLabel={accessibilityLabel}
       source={{ uri: resolvedUri }}
       resizeMode={resizeMode}
+      fadeDuration={0}
       onError={(event) => handleError(event.nativeEvent?.error)}
       onLoad={onLoad}
       style={[

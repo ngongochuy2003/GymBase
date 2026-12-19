@@ -27,4 +27,10 @@ public sealed class bao_cao_vi_pham : BaseEntity
     public DateTime ngay_tao { get; set; }
 
     public DateTime? ngay_xu_ly { get; set; }
+
+    /// <summary>Ghi chú kết quả xử lý của quản trị viên.</summary>
+    public string? ghi_chu_xu_ly { get; set; }
+
+    /// <summary>Đánh dấu báo cáo mức độ nghiêm trọng cần ưu tiên hàng đầu và ẩn khẩn cấp.</summary>
+    public bool muc_do_nghiem_trong { get; set; }
 }

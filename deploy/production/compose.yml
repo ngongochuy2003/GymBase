@@ -62,6 +62,22 @@ services:
       retries: 10
       start_period: 30s
 
+  # Dịch vụ AI kiểm duyệt ảnh & video nội bộ (Falconsai CPU + FFmpeg, chạy offline).
+  # Phân bổ cho server V1 (4-8 vCPU, 16 GB RAM): tối đa 2.5 vCPU, 3 GB RAM để không ảnh hưởng API/MySQL.
+  moderation-ai:
+    build:
+      context: ../../services/moderation-ai
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    logging: *logging
+    cpus: "${MODERATION_CPU_LIMIT:-2.0}"
+    mem_limit: ${MODERATION_MEM_LIMIT:-3g}
+    environment:
+      MODERATION_INTERNAL_API_KEY: ${MODERATION_INTERNAL_API_KEY:?đặt MODERATION_INTERNAL_API_KEY trong .env}
+      MODERATION_TORCH_NUM_THREADS: ${MODERATION_TORCH_NUM_THREADS:-2}
+    volumes:
+      - ../../services/moderation-ai/model_cache:/app/model_cache:ro
+
   api:
     build:
       context: ../../apps/api
@@ -85,6 +101,10 @@ services:
       Storage__ForcePathStyle: ${S3_FORCE_PATH_STYLE:-false}
       # appsettings.json mặc định true để dev; production luôn tắt.
       Storage__AllowAnonymousForDev: "false"
+      Storage__RequireModerationBeforePublish: ${MODERATION_ENABLED:-true}
+      Moderation__ServiceUrl: http://moderation-ai:8090
+      Moderation__InternalApiKey: ${MODERATION_INTERNAL_API_KEY:?đặt MODERATION_INTERNAL_API_KEY trong .env}
+      Moderation__WorkerEnabled: ${MODERATION_ENABLED:-true}
       Notification__SimulateMode: ${NOTIFICATION_SIMULATE_MODE:-true}
     depends_on:
       mysql:

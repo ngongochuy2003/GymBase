@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+model_cache/
+benchmark_data/
+benchmark_results/
+.pytest_cache/
