@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -11,17 +11,22 @@ namespace GymBase.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropCheckConstraint(
-                name: "CK_tep_tin_trang_thai",
-                table: "tep_tin");
+            //migrationBuilder.DropCheckConstraint(
+            //    name: "CK_tep_tin_trang_thai",
+            //    table: "tep_tin");
 
-            migrationBuilder.DropCheckConstraint(
-                name: "CK_lich_su_chinh_sua_hanh_dong",
-                table: "lich_su_chinh_sua");
+            //migrationBuilder.DropCheckConstraint(
+            //    name: "CK_lich_su_chinh_sua_hanh_dong",
+            //    table: "lich_su_chinh_sua");
 
-            migrationBuilder.DropCheckConstraint(
-                name: "CK_lich_su_chinh_sua_loai_doi_tuong",
-                table: "lich_su_chinh_sua");
+            //migrationBuilder.DropCheckConstraint(
+            //    name: "CK_lich_su_chinh_sua_loai_doi_tuong",
+            //    table: "lich_su_chinh_sua");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_bao_cao_vi_pham_nguoi_bao_cao_id_loai_doi_tuong_doi_tuong_id",
+                table: "bao_cao_vi_pham",
+                columns: new[] { "nguoi_bao_cao_id", "loai_doi_tuong", "doi_tuong_id" });
 
             migrationBuilder.DropIndex(
                 name: "IX_bao_cao_vi_pham_nguoi_bao_cao_id",
@@ -274,10 +279,6 @@ namespace GymBase.Persistence.Migrations
                 table: "ho_so_nguoi_dung",
                 column: "anh_dai_dien_cho_duyet_tep_tin_id");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_bao_cao_vi_pham_nguoi_bao_cao_id_loai_doi_tuong_doi_tuong_id",
-                table: "bao_cao_vi_pham",
-                columns: new[] { "nguoi_bao_cao_id", "loai_doi_tuong", "doi_tuong_id" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_bao_cao_vi_pham_trang_thai_muc_do_nghiem_trong_ngay_tao",
