@@ -8,4 +8,6 @@ public enum LoaiDoiTuongLichSu
     lo_trinh,
     lich_nhiem_vu,
     bao_cao_vi_pham,
+    tep_tin,
+    khieu_nai_kiem_duyet,
 }

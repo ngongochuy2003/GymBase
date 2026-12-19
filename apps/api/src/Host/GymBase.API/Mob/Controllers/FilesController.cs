@@ -2,6 +2,7 @@ using System.Security.Claims;
 using GymBase.Base.Exceptions;
 using GymBase.Base.Hosting;
 using GymBase.BLFile.BLFiles;
+using GymBase.BLFile.BLKiemDuyet;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,7 +13,7 @@ namespace GymBase.API.Mob.Controllers;
 /// byte của file không đi qua API. Xem docs/architecture/upload-file.md.
 /// </summary>
 [Authorize]
-public sealed class FilesController(ITepTinService tepTinService) : BaseApiController
+public sealed class FilesController(ITepTinService tepTinService, IKiemDuyetService kiemDuyetService) : BaseApiController
 {
     private Guid NguoiDungId =>
         Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub"), out var id)
@@ -49,4 +50,15 @@ public sealed class FilesController(ITepTinService tepTinService) : BaseApiContr
         await tepTinService.BLXoaAsync(NguoiDungId, id, ct);
         return NoContent();
     }
+
+    /// <summary>Tra cứu trạng thái kiểm duyệt của tệp (chỉ chủ sở hữu tệp).</summary>
+    [HttpGet("{id:guid}/status")]
+    public async Task<ActionResult<TrangThaiKiemDuyetDto>> LayTrangThaiKiemDuyet(Guid id, CancellationToken ct) =>
+        Ok(await kiemDuyetService.BLLayTrangThaiAsync(NguoiDungId, id, ct));
+
+    /// <summary>Gửi yêu cầu xem xét lại (khiếu nại) khi tệp bị từ chối hoặc gỡ bỏ.</summary>
+    [HttpPost("{id:guid}/appeal")]
+    public async Task<ActionResult<KhieuNaiKetQuaDto>> GuiKhieuNai(
+        Guid id, [FromBody] GuiKhieuNaiRequestDto request, CancellationToken ct) =>
+        Ok(await kiemDuyetService.BLGuiKhieuNaiAsync(NguoiDungId, id, request, ct));
 }

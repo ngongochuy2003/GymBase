@@ -23,4 +23,7 @@ public static class FileErrorCodes
 
     /// <summary>422: file không ở trạng thái cho phép thao tác (đã lỗi, đã xóa).</summary>
     public const string InvalidState = "FILE_INVALID_STATE";
+
+    /// <summary>422: hàng đợi kiểm duyệt đang quá tải, tạm dừng nhận video mới.</summary>
+    public const string ModerationQueueOverloaded = "MODERATION_QUEUE_OVERLOADED";
 }
