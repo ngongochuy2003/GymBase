@@ -3,7 +3,8 @@ import { Modal, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFileUrl } from '@/shared/components/user-avatar';
 import { Image as ExpoImage } from 'expo-image';
-import { PostVideoPlayer } from '@/shared/ui-kit/post-video-player';
+import { useVideoPlayer } from 'expo-video';
+import { PostVideoPlayer, useAnhBiaVideo } from '@/shared/ui-kit/post-video-player';
 import { RemoteImage } from '@/shared/ui-kit/remote-image';
 import { useThemeColors } from '@/shared/theme/theme';
 import type { TinNhan } from '../types';
@@ -27,7 +28,7 @@ export function OThuVien({ tep, className }: { tep: TinNhan; className?: string 
         {tep.loai_tep === 'anh' ? (
           <RemoteImage uri={urlNho} media={fileId ? { fileId: `${fileId}.nho` } : undefined} style={DAY_KHUNG} />
         ) : (
-          <ThuNhoVideo anh={urlNho !== url ? urlNho : undefined} />
+          <ThuNhoVideo anh={urlNho !== url ? urlNho : undefined} url={url} />
         )}
       </Pressable>
       <Modal visible={mo} transparent animationType="fade" onRequestClose={() => setMo(false)}>
@@ -54,15 +55,26 @@ export function OThuVien({ tep, className }: { tep: TinNhan; className?: string 
   );
 }
 
-/** Ô video trong lưới: ảnh bìa do server tạo (nếu có) kèm nút play. */
-function ThuNhoVideo({ anh }: { anh?: string }) {
+/** Ô video trong lưới: ảnh bìa do server tạo; chưa có thì lấy khung hình đầu trên máy. Kèm nút play. */
+function ThuNhoVideo({ anh, url }: { anh?: string; url?: string }) {
   const { colors } = useThemeColors();
   return (
     <View className="flex-1 items-center justify-center">
-      {anh ? <ExpoImage source={{ uri: anh }} contentFit="cover" style={DAY_KHUNG} /> : null}
+      {anh ? (
+        <ExpoImage source={{ uri: anh }} contentFit="cover" style={DAY_KHUNG} />
+      ) : (
+        <KhungHinhTrenMay url={url} />
+      )}
       <View className="absolute h-9 w-9 items-center justify-center rounded-full bg-primary">
         <Ionicons name="play" size={18} color={colors.onPrimary} />
       </View>
     </View>
   );
+}
+
+/** Dự phòng khi server chưa có ảnh bìa: tạo player chỉ để lấy khung hình đầu. */
+function KhungHinhTrenMay({ url }: { url?: string }) {
+  const player = useVideoPlayer(url ?? null);
+  const anh = useAnhBiaVideo(player);
+  return anh ? <ExpoImage source={anh} contentFit="cover" style={DAY_KHUNG} /> : null;
 }
