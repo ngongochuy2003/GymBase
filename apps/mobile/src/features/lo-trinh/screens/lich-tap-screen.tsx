@@ -191,13 +191,11 @@ export function LichTapScreen() {
               {lich.dangTai ? <Text variant="muted" className="pb-1 text-center">Đang tải…</Text> : null}
               <LuoiTuan
                 cacNgay={tuan}
-                ngayChon={ngayChon}
                 homNay={homNay}
                 buoi={lich.buoi ?? []}
                 trangThai={trangThai}
                 gioCuon={Number(bayGio.gio.slice(0, 2))}
                 lenhCuon={lenhCuon}
-                onChonNgay={setNgayChon}
                 onMoChiTiet={setChiTiet}
                 onDoi={(b, dich) => thucHienDoi(b, dich, false)}
                 onBaoLoi={(thongBaoLoi) => thongBao.hien(thongBaoLoi)}

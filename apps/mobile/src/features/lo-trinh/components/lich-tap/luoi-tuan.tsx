@@ -50,27 +50,23 @@ function nhanTrongO(buoi: BuoiLichTapDto): string {
  */
 export function LuoiTuan({
   cacNgay,
-  ngayChon,
   homNay,
   buoi,
   trangThai,
   gioCuon,
   lenhCuon,
-  onChonNgay,
   onMoChiTiet,
   onDoi,
   onBaoLoi,
 }: {
   /** Bảy ngày T2–CN `yyyy-MM-dd`. */
   cacNgay: readonly string[];
-  ngayChon: string;
   homNay: string;
   buoi: readonly BuoiLichTapDto[];
   trangThai(b: BuoiLichTapDto): TrangThaiBuoi;
   /** Giờ (0 đến 23) cần cuộn tới khi mở và mỗi khi `lenhCuon` đổi. */
   gioCuon: number;
   lenhCuon: number;
-  onChonNgay(ngay: string): void;
   onMoChiTiet(buoi: readonly BuoiLichTapDto[]): void;
   /** Thả buổi vào một ô hợp lệ: dời sang ngày và giờ này. */
   onDoi(buoi: BuoiLichTapDto, dich: ODich): void;
@@ -192,31 +188,23 @@ export function LuoiTuan({
     <View className="flex-1">
       <View className="flex-row border-b border-border pb-1">
         <View className="w-12" />
-        {cacNgay.map((ngay, i) => {
-          const chon = ngay === ngayChon;
-          return (
-            <Pressable
-              key={ngay}
-              accessibilityRole="button"
-              accessibilityLabel={`Cột ngày ${dinhDang(ngay)}`}
-              accessibilityState={{ selected: chon }}
-              onPress={() => onChonNgay(ngay)}
-              className="flex-1 items-center gap-0.5 py-1"
+        {cacNgay.map((ngay, i) => (
+          <View
+            key={ngay}
+            accessibilityLabel={`Cột ngày ${dinhDang(ngay)}`}
+            className="flex-1 items-center gap-0.5 py-1"
+          >
+            <Text className="text-xs text-muted-foreground">{THU_NGAN[i]}</Text>
+            <View
+              className={cn(
+                'h-8 w-8 items-center justify-center rounded-full',
+                ngay === homNay && 'border border-primary',
+              )}
             >
-              <Text className="text-xs text-muted-foreground">{THU_NGAN[i]}</Text>
-              <View
-                className={cn(
-                  'h-8 w-8 items-center justify-center rounded-full',
-                  chon ? 'bg-primary' : ngay === homNay && 'border border-primary',
-                )}
-              >
-                <Text className={cn('text-sm font-semibold', chon ? 'text-primary-foreground' : 'text-foreground')}>
-                  {Number(ngay.slice(8, 10))}
-                </Text>
-              </View>
-            </Pressable>
-          );
-        })}
+              <Text className="text-sm font-semibold text-foreground">{Number(ngay.slice(8, 10))}</Text>
+            </View>
+          </View>
+        ))}
       </View>
 
       {keo ? (

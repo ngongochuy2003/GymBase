@@ -224,9 +224,8 @@ describe('PT xem lịch tuần', () => {
     await fireEvent.press(screen.getByLabelText('Ngày 16/12/2026'));
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Tuần' }));
-    expect(screen.getByLabelText('Cột ngày 16/12/2026').props.accessibilityState).toMatchObject({ selected: true });
+    expect(await screen.findByText('Tuần 14/12 – 20/12')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Tuần sau'));
-    await fireEvent.press(screen.getByLabelText('Cột ngày 23/12/2026'));
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Tháng' }));
     expect(await screen.findByText('Thứ 4, 23/12')).toBeTruthy();
