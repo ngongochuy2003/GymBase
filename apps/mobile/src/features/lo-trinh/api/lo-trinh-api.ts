@@ -368,7 +368,7 @@ export type BuoiLichTapDto = {
   dong_id: string;
   ten_lo_trinh: string;
   loai_lo_trinh: 'don' | 'nhom';
-  trang_thai_lo_trinh: string;
+  trang_thai_lo_trinh: TrangThaiLoTrinh | 'tam_dung';
   ten_buoi: string;
   nhom_co: string | null;
   gio_bat_dau: string;

@@ -1,3 +1,5 @@
+using GymBase.BLBiz.BLLoTrinh;
+
 namespace GymBase.BLBiz.BLLichTap;
 
 /// <summary>Các buổi tập của PT trong một khoảng ngày, xếp theo ngày rồi giờ bắt đầu.</summary>
@@ -20,4 +22,4 @@ public sealed record BuoiLichTapDto(
     string gio_bat_dau,
     string gio_ket_thuc,
     int thoi_luong_phut,
-    IReadOnlyList<GymBase.BLBiz.BLLoTrinh.NguoiDto> hoc_vien);
+    IReadOnlyList<NguoiDto> hoc_vien);

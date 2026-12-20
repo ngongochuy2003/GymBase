@@ -137,7 +137,7 @@ describe('PT xem lịch tháng', () => {
   test('chạm ngày trống thì xóa danh sách của ngày cũ, hiện 0 buổi; quay lại thì có lại', async () => {
     gaLapLichTap(NGAY_18);
     await ve(<LichTapScreen />);
-    await screen.findByText('Hôm nay, 18/12');
+    await screen.findByText('4 buổi tập · 4 học viên');
 
     await fireEvent.press(screen.getByLabelText('Ngày 17/12/2026'));
 
@@ -158,9 +158,7 @@ describe('PT xem lịch tháng', () => {
       buoi('2026-12-12', '11:00', '12:00', [['b', 'Đàm Dung']]),
     ]);
     await ve(<LichTapScreen />);
-    await screen.findByText('Hôm nay, 18/12');
-
-    expect(screen.getByLabelText('Ngày 04/12/2026, 1 buổi')).toBeTruthy();
+    expect(await screen.findByLabelText('Ngày 04/12/2026, 1 buổi')).toBeTruthy();
     expect(screen.getByLabelText('Ngày 12/12/2026, 2 buổi')).toBeTruthy();
     expect(screen.getByLabelText('Ngày 17/12/2026')).toBeTruthy();
 
@@ -253,6 +251,21 @@ describe('PT xem lịch tháng', () => {
     expect(await screen.findByText('2 buổi tập · 2 học viên')).toBeTruthy();
     expect(within(dongCuaGio('19:00 – 20:00')).getByText('Nhóm sức mạnh')).toBeTruthy();
     expect(within(dongCuaGio('19:00 – 20:00')).getByText('Chiều · 2 học viên')).toBeTruthy();
+  });
+
+  test('lộ trình nhóm chỉ còn một thành viên vẫn hiện tên lộ trình, không hiện tên học viên', async () => {
+    gaLapLichTap([
+      buoi('2026-12-18', '19:00', '20:00', [['a', 'Mai Anh']], {
+        loai_lo_trinh: 'nhom',
+        ten_lo_trinh: 'Nhóm sức mạnh',
+        ten_buoi: 'Chiều',
+      }),
+    ]);
+    await ve(<LichTapScreen />);
+
+    expect(await screen.findByText('Nhóm sức mạnh')).toBeTruthy();
+    expect(screen.queryByText('Mai Anh')).toBeNull();
+    expect(screen.getByText('Chiều · 1 học viên')).toBeTruthy();
   });
 
   test('nút quay lại về màn trước', async () => {

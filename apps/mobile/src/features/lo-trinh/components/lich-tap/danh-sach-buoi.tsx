@@ -11,10 +11,10 @@ const CHU_TRANG_THAI: Record<TrangThaiBuoi, string> = {
   sap_toi: 'Sắp tới',
 };
 
-/** Lộ trình nhóm hiện tên lộ trình kèm số học viên; lộ trình đơn hiện tên học viên. */
+/** Lộ trình nhóm hiện tên lộ trình kèm số học viên (kể cả khi chỉ còn một người); lộ trình đơn hiện tên học viên. */
 function nguoiCuaBuoi(buoi: BuoiLichTapDto) {
   const [dau] = buoi.hoc_vien;
-  if (buoi.hoc_vien.length === 1 && dau) {
+  if (buoi.loai_lo_trinh === 'don' && buoi.hoc_vien.length === 1 && dau) {
     return { ten: dau.ten_hien_thi, phu: buoi.ten_buoi, anh: dau.anh_dai_dien_url ?? undefined };
   }
   const nguoi = buoi.hoc_vien.length > 0 ? `${buoi.hoc_vien.length} học viên` : 'Chưa có học viên';
@@ -34,7 +34,7 @@ export function DanhSachBuoi({
       {buoi.map((b) => {
         const { ten, phu, anh } = nguoiCuaBuoi(b);
         const tt = trangThai(b);
-        const daDong = b.trang_thai_lo_trinh !== 'dang_hoat_dong';
+        const daDong = b.trang_thai_lo_trinh === 'hoan_thanh' || b.trang_thai_lo_trinh === 'that_bai';
         return (
           <View
             key={b.dong_id}

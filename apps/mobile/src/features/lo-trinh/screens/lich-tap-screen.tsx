@@ -13,7 +13,7 @@ import { DanhSachBuoi } from '../components/lich-tap/danh-sach-buoi';
 import { LuoiThang } from '../components/lich-tap/luoi-thang';
 import { useLichTap } from '../hooks/use-lich-tap';
 import { luoiThang, ngaySauKhiDoiThang, trangThaiBuoi } from '../utils/lich-thang';
-import { doiThang, homNayVietNam, nhanNgayCoThu } from '../utils/ngay';
+import { doiThang, gioHienTaiVietNam, homNayVietNam, nhanNgayCoThu } from '../utils/ngay';
 
 /** Ngày và giờ hiện tại theo giờ Việt Nam, cập nhật mỗi 30 giây để trạng thái buổi tự đổi màu. */
 function useBayGioVietNam() {
@@ -25,7 +25,7 @@ function useBayGioVietNam() {
   return useMemo(
     () => ({
       ngay: homNayVietNam(luc),
-      gio: new Date(luc.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(11, 16),
+      gio: gioHienTaiVietNam(luc),
     }),
     [luc],
   );
@@ -67,8 +67,9 @@ export function LichTapScreen() {
   const buoiCuaNgay = theoNgay.get(ngayChon) ?? [];
   const soHocVien = new Set(buoiCuaNgay.flatMap((b) => b.hoc_vien.map((h) => h.tai_khoan_id))).size;
 
-  const sangThang = (soThang: number) =>
-    setNgayChon(ngaySauKhiDoiThang(ngayChon, doiThang(thang, soThang)));
+  // `buoc` là số tháng lệch so với tháng đang xem (-1 là tháng trước, 1 là tháng sau).
+  const sangThang = (buoc: number) =>
+    setNgayChon(ngaySauKhiDoiThang(ngayChon, doiThang(thang, buoc)));
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>

@@ -178,6 +178,16 @@ public sealed class InMemoryLoTrinhRepository(
             .ThenByDescending(l => l.Id)
             .ToList());
 
+    public Task<IReadOnlyList<lo_trinh>> DLFindByPtAsync(
+        Guid ptId, DateOnly? tuNgay, DateOnly? denNgay, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<lo_trinh>>(loTrinhs.All()
+            .Where(l => l.pt_id == ptId && l.nguoi_tao_id == ptId)
+            .Where(l => tuNgay is null || l.ngay_ket_thuc is null || l.ngay_ket_thuc >= tuNgay)
+            .Where(l => denNgay is null || l.ngay_bat_dau <= denNgay)
+            .OrderByDescending(l => l.ngay_tao)
+            .ThenByDescending(l => l.Id)
+            .ToList());
+
     public Task<IReadOnlyList<lo_trinh_thanh_vien>> DLFindThanhVienAsync(
         IReadOnlyCollection<Guid> loTrinhIds, CancellationToken cancellationToken)
     {

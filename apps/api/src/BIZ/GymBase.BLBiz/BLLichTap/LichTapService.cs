@@ -33,9 +33,7 @@ public sealed class LichTapService(
         var taiKhoanId = currentUser.UserId ?? throw new UnauthorizedException();
         var (dau, cuoi) = DocKhoang(tu, den);
 
-        var cuaToi = (await loTrinhs.DLFindByNguoiTaoAsync(taiKhoanId, null, dau, cuoi, cancellationToken))
-            .Where(l => l.pt_id == taiKhoanId)
-            .ToList();
+        var cuaToi = await loTrinhs.DLFindByPtAsync(taiKhoanId, dau, cuoi, cancellationToken);
         if (cuaToi.Count == 0)
         {
             return new LichTapDto([]);
