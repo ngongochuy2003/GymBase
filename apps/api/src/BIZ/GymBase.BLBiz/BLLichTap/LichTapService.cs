@@ -103,7 +103,7 @@ public sealed class LichTapService(
     private async Task GhiLichAsync(
         lo_trinh loTrinh,
         DateOnly homNay,
-        IReadOnlyCollection<Guid> dongDong,
+        IReadOnlyCollection<Guid> dongCanDong,
         IReadOnlyCollection<lich_nhiem_vu> dongMoi,
         DateTime now,
         CancellationToken cancellationToken)
@@ -117,7 +117,7 @@ public sealed class LichTapService(
         }
 
         var thanhVien = await loTrinhs.DLFindThanhVienAsync([loTrinh.Id], cancellationToken);
-        if (!await loTrinhs.DLUpdateKeHoachAsync(loTrinh, phienBanCu, dongDong, homNay, dongMoi, cancellationToken))
+        if (!await loTrinhs.DLUpdateKeHoachAsync(loTrinh, phienBanCu, dongCanDong, homNay, dongMoi, cancellationToken))
         {
             // Phân biệt lộ trình vừa bị đóng với vừa được sửa ở máy khác.
             await LayLoTrinhAsync(loTrinh.Id, currentUser.UserId ?? throw new UnauthorizedException(), cancellationToken);

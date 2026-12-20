@@ -105,10 +105,12 @@ describe('PT xóa buổi tập từ lịch', () => {
       expect(xoa).toHaveBeenCalledWith('/lo-trinh/lt-1/buoi-tap/dong-2026-12-19', { params: { phien_ban: 3 } }),
     );
     await waitFor(() => expect(screen.queryAllByLabelText(/^Buổi 17:30/)).toHaveLength(0));
+    expect(screen.queryByLabelText('Chi tiết buổi tập')).toBeNull();
   });
 
   test.each([
     ['hôm nay', buoi('2026-12-18')],
+    ['quá khứ', buoi('2026-12-16')],
     ['lộ trình đã đóng', buoi('2026-12-19', { trang_thai_lo_trinh: 'hoan_thanh' })],
   ])('buổi của %s không có nút Xóa', async (_ten, b) => {
     gaLap([b]);

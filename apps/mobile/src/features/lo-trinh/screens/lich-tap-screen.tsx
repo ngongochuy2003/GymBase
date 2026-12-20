@@ -107,22 +107,10 @@ export function LichTapScreen() {
   };
 
   const xoa = useXoaBuoiTap();
-  const hoiXoaBuoi = (b: BuoiLichTapDto) =>
-    Alert.alert(
-      'Xóa buổi tập?',
-      `${tenDayDuCuaBuoi(b)} · ${b.ten_buoi}\n${nhanNgayCoThu(b.ngay)} · ${b.gio_bat_dau} – ${b.gio_ket_thuc}`,
-      [
-        { text: 'Hủy', style: 'cancel' },
-        { text: 'Xóa', style: 'destructive', onPress: () => xoaBuoi(b) },
-      ],
-    );
   const xoaBuoi = (b: BuoiLichTapDto) =>
     xoa.mutate(b, {
-      onSuccess: () =>
-        setChiTiet((ds) => {
-          const con = ds?.filter((x) => x.dong_id !== b.dong_id) ?? [];
-          return con.length > 0 ? con : null;
-        }),
+      // Đóng cả bảng: các buổi còn lại của lộ trình mang phiên bản cũ, xóa tiếp sẽ bị 409 oan.
+      onSuccess: () => setChiTiet(null),
       onError: (loi) => {
         if (loi instanceof ApiError && loi.status === 409) {
           setChiTiet(null);
@@ -133,6 +121,15 @@ export function LichTapScreen() {
       },
     });
 
+  const hoiXoaBuoi = (b: BuoiLichTapDto) =>
+    Alert.alert(
+      'Xóa buổi tập?',
+      `${tenDayDuCuaBuoi(b)} · ${b.ten_buoi}\n${nhanNgayCoThu(b.ngay)} · ${b.gio_bat_dau} – ${b.gio_ket_thuc}`,
+      [
+        { text: 'Hủy', style: 'cancel' },
+        { text: 'Xóa', style: 'destructive', onPress: () => xoaBuoi(b) },
+      ],
+    );
   const trangThai = (b: BuoiLichTapDto) => trangThaiBuoi(b, bayGio);
   const thongBaoLoi = (
     <View className="items-center gap-3 p-6">
