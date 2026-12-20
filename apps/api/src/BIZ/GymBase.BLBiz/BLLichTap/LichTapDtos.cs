@@ -25,3 +25,15 @@ public sealed record BuoiLichTapDto(
     int thoi_luong_phut,
     int phien_ban,
     IReadOnlyList<NguoiDto> hoc_vien);
+
+/// <summary>
+/// Dời một buổi tập sang <paramref name="ngay"/> (<c>yyyy-MM-dd</c>) và <paramref name="gio"/> (<c>HH:mm</c>, bội số của
+/// 15 phút, từ 05:00, giờ kết thúc không quá 24:00). <paramref name="phien_ban"/> là phiên bản kế hoạch lúc tải lịch.
+/// </summary>
+public sealed record DoiBuoiDto(string? ngay, string? gio, int phien_ban);
+
+/// <summary>
+/// Buổi sau khi dời là một dòng lịch mới: <paramref name="dong_id"/> để hoàn tác (dời ngược), <paramref name="phien_ban"/> là
+/// phiên bản kế hoạch mới.
+/// </summary>
+public sealed record BuoiDaDoiDto(Guid dong_id, int phien_ban);

@@ -33,6 +33,12 @@ public static class BizErrorCodes
     /// <summary>422: sửa lộ trình mà gửi ngày bắt đầu, số tuần, loại hoặc học viên.</summary>
     public const string RoadmapFieldLocked = "ROADMAP_FIELD_LOCKED";
 
+    /// <summary>422: dời buổi tập sang ngày không hợp lệ (hôm nay, quá khứ, ngoài lộ trình, ngày cuối) hoặc buổi đang ở ngày không dời được.</summary>
+    public const string ScheduleDateInvalid = "SCHEDULE_DATE_INVALID";
+
+    /// <summary>422: dời buổi tập vào ngày lộ trình đó đã có một buổi tập khác.</summary>
+    public const string ScheduleDayTaken = "SCHEDULE_DAY_TAKEN";
+
     /// <summary>422: gửi check-in lần đầu khi chưa tới hoặc đã qua khung.</summary>
     public const string CheckInOutOfWindow = "CHECK_IN_OUT_OF_WINDOW";
 

@@ -25,6 +25,8 @@ public sealed class LichTapService(
     internal const int SoNgayToiDa = 42;
 
     private const string LichVuaDuocSua = "Lịch vừa được sửa ở nơi khác.";
+    private const int GioBoiSoPhut = 15;
+    private static readonly TimeOnly GioSomNhat = new(5, 0);
     private const int ThoiLuongMacDinhPhut = 60;
     private const int PhutCuaNgay = 24 * 60;
 
@@ -91,9 +93,107 @@ public sealed class LichTapService(
     /// <exception cref="ConflictException">Lịch đã được sửa ở nơi khác sau lúc tải.</exception>
     public async Task BLXoaBuoiAsync(Guid loTrinhId, Guid dongId, int phienBan, CancellationToken cancellationToken)
     {
-        var (loTrinh, homNay, dong) = await LayBuoiSuaDuocAsync(loTrinhId, dongId, phienBan, cancellationToken);
+        var (loTrinh, homNay, dong, _) = await LayBuoiSuaDuocAsync(loTrinhId, dongId, phienBan, cancellationToken);
         var now = timeProvider.GetUtcNow().UtcDateTime;
         await GhiLichAsync(loTrinh, homNay, [dong.Id], [], now, cancellationToken);
+    }
+
+    /// <summary>
+    /// Dời một buổi tập sang ngày và giờ khác (cả sang tuần khác của lộ trình): đóng dòng cũ ở hôm nay và thêm một dòng mới
+    /// cùng nội dung, hiệu lực từ ngày mai. Hoàn tác là một lần dời ngược bằng dòng mới.
+    /// </summary>
+    /// <exception cref="ValidationFailedException">Ngày hoặc giờ sai dạng, hoặc giờ không hợp lệ.</exception>
+    /// <exception cref="ForbiddenException">Không phải người quản lý lộ trình.</exception>
+    /// <exception cref="NotFoundException">Không có lộ trình, hoặc buổi không còn trong lộ trình.</exception>
+    /// <exception cref="BusinessRuleException">
+    /// <see cref="BizErrorCodes.RoadmapClosed"/>, <see cref="BizErrorCodes.ScheduleDateInvalid"/> hoặc
+    /// <see cref="BizErrorCodes.ScheduleDayTaken"/>.
+    /// </exception>
+    /// <exception cref="ConflictException">Lịch đã được sửa ở nơi khác sau lúc tải.</exception>
+    public async Task<BuoiDaDoiDto> BLDoiBuoiAsync(
+        Guid loTrinhId, Guid dongId, DoiBuoiDto dto, CancellationToken cancellationToken)
+    {
+        var ngay = DocNgay(dto.ngay, nameof(DoiBuoiDto.ngay));
+        var gio = DocGioHopLe(dto.gio);
+        var (loTrinh, homNay, dong, ngayCu) = await LayBuoiSuaDuocAsync(loTrinhId, dongId, dto.phien_ban, cancellationToken);
+        var ngayCuoi = LoTrinhService.NgayKetThuc(loTrinh);
+        if (ngayCu >= ngayCuoi)
+        {
+            throw new BusinessRuleException(
+                "Buổi ở ngày cuối của lộ trình nên chưa dời được.", BizErrorCodes.ScheduleDateInvalid);
+        }
+
+        if (ngay <= homNay || ngay < loTrinh.ngay_bat_dau || ngay >= ngayCuoi)
+        {
+            throw new BusinessRuleException(
+                "Chỉ dời được sang ngày từ ngày mai, nằm trong lộ trình và trước ngày cuối.", BizErrorCodes.ScheduleDateInvalid);
+        }
+
+        var thoiLuong = LoTrinhService.Doc<ChiTietBuoiTap>(dong).thoi_luong_phut is > 0 and var phut ? phut : ThoiLuongMacDinhPhut;
+        if (gio.ToTimeSpan().TotalMinutes + thoiLuong > PhutCuaNgay)
+        {
+            throw new ValidationFailedException(nameof(DoiBuoiDto.gio), "Buổi tập phải kết thúc trước 24:00.");
+        }
+
+        if (ngay == ngayCu && gio == dong.gio_du_kien)
+        {
+            throw new ValidationFailedException(nameof(DoiBuoiDto.ngay), "Buổi đã ở đúng ngày và giờ này.");
+        }
+
+        var cacDong = await loTrinhs.DLFindLichAsync([loTrinhId], cancellationToken);
+        if (CoBuoiKhacTrongNgay(loTrinh, cacDong.Where(d => d.Id != dong.Id).ToList(), ngay))
+        {
+            throw new BusinessRuleException(
+                "Ngày này đã có buổi tập của lộ trình. Mỗi lộ trình chỉ có một buổi tập mỗi ngày.",
+                BizErrorCodes.ScheduleDayTaken);
+        }
+
+        var lich = LoTrinhService.Lich(loTrinh, []);
+        var moi = new lich_nhiem_vu
+        {
+            lo_trinh_id = dong.lo_trinh_id,
+            loai_nhiem_vu = dong.loai_nhiem_vu,
+            tieu_de = dong.tieu_de,
+            gio_du_kien = gio,
+            cac_thu_trong_tuan = [((int)ngay.DayOfWeek + 6) % 7 + 1],
+            mui_gio = dong.mui_gio,
+            chi_tiet = dong.chi_tiet,
+            co_nhac = dong.co_nhac,
+            nhac_truoc_phut = dong.nhac_truoc_phut,
+            trang_thai = TrangThaiNhiemVu.dang_ap_dung,
+            tuan = LichNhiemVuCalculator.BLTinhTuan(lich, ngay),
+            hieu_luc_tu = homNay.AddDays(1),
+        };
+
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        await GhiLichAsync(loTrinh, homNay, [dong.Id], [moi], now, cancellationToken);
+        return new BuoiDaDoiDto(moi.Id, loTrinh.phien_ban);
+    }
+
+    // Có buổi tập nào của các dòng còn lại rơi vào ngày đó không (cùng cách tính với lịch tập và kế hoạch).
+    private bool CoBuoiKhacTrongNgay(lo_trinh loTrinh, IReadOnlyCollection<lich_nhiem_vu> cacDong, DateOnly ngay) =>
+        LichNhiemVuCalculator
+            .BLTinhNhiemVu(
+                LoTrinhService.Lich(loTrinh, cacDong) with { ngay_dong = null },
+                new HoatDongThanhVien(DateTime.MinValue, null, [], []),
+                ngay,
+                timeProvider.GetUtcNow())
+            .Any(n => n.dong_lich.loai_nhiem_vu == LoaiNhiemVu.buoi_tap);
+
+    private static TimeOnly DocGioHopLe(string? gio)
+    {
+        if (!TimeOnly.TryParseExact(gio, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var doc))
+        {
+            throw new ValidationFailedException(nameof(DoiBuoiDto.gio), "Giờ dạng HH:mm.");
+        }
+
+        if (doc.Minute % GioBoiSoPhut != 0 || doc < GioSomNhat)
+        {
+            throw new ValidationFailedException(
+                nameof(DoiBuoiDto.gio), $"Giờ bắt đầu là bội số của {GioBoiSoPhut} phút, từ {GioSomNhat:HH\\:mm}.");
+        }
+
+        return doc;
     }
 
     /// <summary>
@@ -127,7 +227,7 @@ public sealed class LichTapService(
         await thongBao.BLBaoSuaAsync(loTrinh, thanhVien, homNay);
     }
 
-    private async Task<(lo_trinh LoTrinh, DateOnly HomNay, lich_nhiem_vu Dong)> LayBuoiSuaDuocAsync(
+    private async Task<(lo_trinh LoTrinh, DateOnly HomNay, lich_nhiem_vu Dong, DateOnly Ngay)> LayBuoiSuaDuocAsync(
         Guid loTrinhId, Guid dongId, int phienBan, CancellationToken cancellationToken)
     {
         var taiKhoanId = currentUser.UserId ?? throw new UnauthorizedException();
@@ -140,20 +240,20 @@ public sealed class LichTapService(
         // Mỗi dòng buổi tập chỉ ứng với một ngày: còn ngày nào từ ngày mai là sửa được, không thì là hôm nay hoặc quá khứ.
         var lich = LoTrinhService.Lich(loTrinh, [dong]);
         var chung = new HoatDongThanhVien(DateTime.MinValue, null, [], []);
-        var conSua = false;
-        for (var ngay = homNay.AddDays(1); ngay <= LoTrinhService.NgayKetThuc(loTrinh) && !conSua; ngay = ngay.AddDays(1))
+        DateOnly? ngayBuoi = null;
+        for (var ngay = homNay.AddDays(1); ngay <= LoTrinhService.NgayKetThuc(loTrinh) && ngayBuoi is null; ngay = ngay.AddDays(1))
         {
-            conSua = LichNhiemVuCalculator.BLTinhNhiemVu(lich, chung, ngay, timeProvider.GetUtcNow()).Count > 0;
+            ngayBuoi = LichNhiemVuCalculator.BLTinhNhiemVu(lich, chung, ngay, timeProvider.GetUtcNow()).Count > 0 ? ngay : null;
         }
 
-        if (!conSua)
+        if (ngayBuoi is not { } ngayCu)
         {
             throw new BusinessRuleException(
                 "Chỉ xóa được buổi tập từ ngày mai trở đi.", BizErrorCodes.RoadmapFieldLocked);
         }
 
         // Sau khi chắc buổi còn sửa được mới so phiên bản, để buổi đã qua luôn báo đúng lý do.
-        return phienBan == loTrinh.phien_ban ? (loTrinh, homNay, dong) : throw new ConflictException(LichVuaDuocSua);
+        return phienBan == loTrinh.phien_ban ? (loTrinh, homNay, dong, ngayCu) : throw new ConflictException(LichVuaDuocSua);
     }
 
     private async Task<lo_trinh> LayLoTrinhAsync(Guid id, Guid taiKhoanId, CancellationToken cancellationToken)

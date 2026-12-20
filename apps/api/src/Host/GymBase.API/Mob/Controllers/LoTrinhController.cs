@@ -130,6 +130,15 @@ public sealed class LoTrinhController(
         return NoContent();
     }
 
+    /// <summary>
+    /// Dời một buổi tập sang <c>ngay</c> và <c>gio</c> khác; trả dòng lịch mới (<c>dong_id</c>) và <c>phien_ban</c> mới để
+    /// hoàn tác bằng một lần dời ngược.
+    /// </summary>
+    [HttpPost("{id:guid}/buoi-tap/{dongId:guid}/doi")]
+    public async Task<ActionResult<BuoiDaDoiDto>> DoiBuoiTap(
+        Guid id, Guid dongId, [FromBody] DoiBuoiDto dto, CancellationToken cancellationToken) =>
+        Ok(await lichTapService.BLDoiBuoiAsync(id, dongId, dto, cancellationToken));
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<LoTrinhChiTietDto>> Xem(Guid id, CancellationToken cancellationToken) =>
         Ok(await loTrinhService.BLXemLoTrinhAsync(id, cancellationToken));
