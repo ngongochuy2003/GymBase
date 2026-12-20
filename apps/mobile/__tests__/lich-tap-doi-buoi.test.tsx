@@ -111,6 +111,7 @@ describe('PT dời buổi tập từ lịch', () => {
         ngay: '2026-12-19',
         gio: '17:30',
         phien_ban: 4,
+        hoan_tac: true,
       }),
     );
     expect(await screen.findByText('Đã hoàn tác')).toBeTruthy();

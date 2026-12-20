@@ -135,7 +135,7 @@ export function LichTapScreen() {
             return;
           }
           const veCu = { ...b, dong_id: daDoi.dong_id, phien_ban: daDoi.phien_ban };
-          thongBao.hien('Đã dời', () => thucHienDoi(veCu, { ngay: b.ngay, gio: b.gio_bat_dau }, true));
+          thongBao.hien('Đã dời', () => thucHienDoi(veCu, { ngay: b.ngay, gio: b.gio_bat_dau, hoanTac: true }, true));
         },
         onError: (loi) => baoLoi(loi, hoanTac ? 'Không hoàn tác được' : 'Không dời được buổi tập'),
       },

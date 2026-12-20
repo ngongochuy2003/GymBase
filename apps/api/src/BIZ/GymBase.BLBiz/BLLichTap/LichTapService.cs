@@ -1,7 +1,9 @@
 using System.Globalization;
 using GymBase.Base.Auth;
 using GymBase.Base.Entities;
+using FluentValidation;
 using GymBase.Base.Exceptions;
+using GymBase.Base.Validation;
 using GymBase.BLBiz.BLLoTrinh;
 using GymBase.BLBiz.BLTruyCap;
 using GymBase.DLBiz.Contract.DLLoTrinh;
@@ -18,6 +20,7 @@ public sealed class LichTapService(
     ILoTrinhRepository loTrinhs,
     NguoiLoTrinhService nguoiLoTrinh,
     TruyCapService truyCap,
+    IValidator<DoiBuoiDto> validator,
     LoTrinhThongBaoService thongBao,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
@@ -25,8 +28,6 @@ public sealed class LichTapService(
     internal const int SoNgayToiDa = 42;
 
     private const string LichVuaDuocSua = "Lịch vừa được sửa ở nơi khác.";
-    private const int GioBoiSoPhut = 15;
-    private static readonly TimeOnly GioSomNhat = new(5, 0);
     private const int ThoiLuongMacDinhPhut = 60;
     private const int PhutCuaNgay = 24 * 60;
 
@@ -113,8 +114,9 @@ public sealed class LichTapService(
     public async Task<BuoiDaDoiDto> BLDoiBuoiAsync(
         Guid loTrinhId, Guid dongId, DoiBuoiDto dto, CancellationToken cancellationToken)
     {
+        await validator.ValidateOrThrowAsync(dto, cancellationToken);
         var ngay = DocNgay(dto.ngay, nameof(DoiBuoiDto.ngay));
-        var gio = DocGioHopLe(dto.gio);
+        var gio = TimeOnly.ParseExact(dto.gio!, "HH:mm", CultureInfo.InvariantCulture);
         var (loTrinh, homNay, dong, ngayCu) = await LayBuoiSuaDuocAsync(loTrinhId, dongId, dto.phien_ban, cancellationToken);
         var ngayCuoi = LoTrinhService.NgayKetThuc(loTrinh);
         if (ngayCu >= ngayCuoi)
@@ -180,22 +182,6 @@ public sealed class LichTapService(
                 timeProvider.GetUtcNow())
             .Any(n => n.dong_lich.loai_nhiem_vu == LoaiNhiemVu.buoi_tap);
 
-    private static TimeOnly DocGioHopLe(string? gio)
-    {
-        if (!TimeOnly.TryParseExact(gio, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var doc))
-        {
-            throw new ValidationFailedException(nameof(DoiBuoiDto.gio), "Giờ dạng HH:mm.");
-        }
-
-        if (doc.Minute % GioBoiSoPhut != 0 || doc < GioSomNhat)
-        {
-            throw new ValidationFailedException(
-                nameof(DoiBuoiDto.gio), $"Giờ bắt đầu là bội số của {GioBoiSoPhut} phút, từ {GioSomNhat:HH\\:mm}.");
-        }
-
-        return doc;
-    }
-
     /// <summary>
     /// Đường ghi lịch dùng chung cho thao tác xóa và dời: ghi trong một transaction, chỉ khi lộ trình còn chạy và còn ở
     /// <paramref name="loTrinh"/>.phien_ban; rồi báo học viên.
@@ -235,6 +221,11 @@ public sealed class LichTapService(
         var dong = (await loTrinhs.DLFindLichAsync([loTrinhId], cancellationToken))
             .FirstOrDefault(d => d.Id == dongId && d.loai_nhiem_vu == LoaiNhiemVu.buoi_tap && d.hieu_luc_den is null)
             ?? throw new NotFoundException("Không tìm thấy buổi tập.");
+        // Mỗi dòng buổi tập chỉ ứng với một ngày (xem LoTrinhService.TaoLich); dòng lặp thì đóng cả dòng sẽ mất các ngày khác.
+        if (dong.tuan is null || dong.cac_thu_trong_tuan.Count != 1)
+        {
+            throw new BusinessRuleException("Buổi tập này lặp lại nên chưa sửa được.", BizErrorCodes.ScheduleDateInvalid);
+        }
 
         var homNay = LichNhiemVuCalculator.BLNgayVietNam(timeProvider.GetUtcNow().UtcDateTime);
         // Mỗi dòng buổi tập chỉ ứng với một ngày: còn ngày nào từ ngày mai là sửa được, không thì là hôm nay hoặc quá khứ.
