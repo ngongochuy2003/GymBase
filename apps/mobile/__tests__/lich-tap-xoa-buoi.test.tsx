@@ -106,6 +106,7 @@ describe('PT xóa buổi tập từ lịch', () => {
     );
     await waitFor(() => expect(screen.queryAllByLabelText(/^Buổi 17:30/)).toHaveLength(0));
     expect(screen.queryByLabelText('Chi tiết buổi tập')).toBeNull();
+    expect(await screen.findByText('Đã xóa buổi Upper A ngày Thứ 7, 19/12')).toBeTruthy();
   });
 
   test.each([

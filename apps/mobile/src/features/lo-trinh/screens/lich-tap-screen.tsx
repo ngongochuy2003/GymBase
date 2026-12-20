@@ -42,7 +42,9 @@ function useBayGioVietNam() {
 
 /** "Hôm nay, 18/12" hoặc "Thứ 6, 18/12". */
 function nhanNgayChon(ngay: string, homNay: string): string {
-  const [thu = '', ngayThang = ''] = nhanNgayCoThu(ngay).replace(/\/\d{4}$/, '').split(', ');
+  const [thu = '', ngayThang = ''] = nhanNgayCoThu(ngay)
+    .replace(/\/\d{4}$/, '')
+    .split(', ');
   return `${ngay === homNay ? 'Hôm nay' : thu}, ${ngayThang}`;
 }
 
@@ -56,7 +58,15 @@ const CAC_TAB = [
 const nhanTuan = (tuan: readonly string[]) =>
   `Tuần ${tuan[0]!.slice(8, 10)}/${tuan[0]!.slice(5, 7)} – ${tuan[6]!.slice(8, 10)}/${tuan[6]!.slice(5, 7)}`;
 
-function NutMuiTen({ nhan, huong, onPress }: { nhan: string; huong: 'left' | 'right'; onPress(): void }) {
+function NutMuiTen({
+  nhan,
+  huong,
+  onPress,
+}: {
+  nhan: string;
+  huong: 'left' | 'right';
+  onPress(): void;
+}) {
   const { colorScheme } = useColorScheme();
   const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
   return (
@@ -118,7 +128,10 @@ export function LichTapScreen() {
     if (loi instanceof ApiError && loi.status === 409) {
       setChiTiet(null);
       setDoi(null);
-      Alert.alert('Lịch vừa được sửa ở nơi khác', 'Lịch đã được tải lại, hãy kiểm tra rồi thử lại.');
+      Alert.alert(
+        'Lịch vừa được sửa ở nơi khác',
+        'Lịch đã được tải lại, hãy kiểm tra rồi thử lại.',
+      );
     } else {
       Alert.alert(tieuDe, loi instanceof ApiError ? loi.message : 'Vui lòng thử lại.');
     }
@@ -135,7 +148,10 @@ export function LichTapScreen() {
             return;
           }
           const veCu = { ...b, dong_id: daDoi.dong_id, phien_ban: daDoi.phien_ban };
-          thongBao.hien('Đã dời', () => thucHienDoi(veCu, { ngay: b.ngay, gio: b.gio_bat_dau, hoanTac: true }, true));
+          thongBao.hien(
+            `Đã dời ${tenDayDuCuaBuoi(b)} sang ${nhanNgayCoThu(dich.ngay).replace(/\/\d{4}$/, '')} lúc ${dich.gio}`,
+            () => thucHienDoi(veCu, { ngay: b.ngay, gio: b.gio_bat_dau, hoanTac: true }, true),
+          );
         },
         onError: (loi) => baoLoi(loi, hoanTac ? 'Không hoàn tác được' : 'Không dời được buổi tập'),
       },
@@ -143,7 +159,12 @@ export function LichTapScreen() {
   const xoaBuoi = (b: BuoiLichTapDto) =>
     xoa.mutate(b, {
       // Đóng cả bảng: các buổi còn lại của lộ trình mang phiên bản cũ, xóa tiếp sẽ bị 409 oan.
-      onSuccess: () => setChiTiet(null),
+      onSuccess: () => {
+        setChiTiet(null);
+        thongBao.hien(
+          `Đã xóa buổi ${b.ten_buoi} ngày ${nhanNgayCoThu(b.ngay).replace(/\/\d{4}$/, '')}`,
+        );
+      },
       onError: (loi) => baoLoi(loi, 'Không xóa được buổi tập'),
     });
   const hoiXoaBuoi = (b: BuoiLichTapDto) =>
@@ -188,7 +209,11 @@ export function LichTapScreen() {
             thongBaoLoi
           ) : (
             <>
-              {lich.dangTai ? <Text variant="muted" className="pb-1 text-center">Đang tải…</Text> : null}
+              {lich.dangTai ? (
+                <Text variant="muted" className="pb-1 text-center">
+                  Đang tải…
+                </Text>
+              ) : null}
               <LuoiTuan
                 cacNgay={tuan}
                 homNay={homNay}

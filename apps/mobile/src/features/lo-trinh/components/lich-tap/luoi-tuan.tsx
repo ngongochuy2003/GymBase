@@ -21,6 +21,7 @@ import {
   type ODich,
 } from '../../utils/keo-buoi';
 import { nhanNgayCoThu } from '../../utils/ngay';
+import { rung } from '../../utils/rung';
 import { tenDayDuCuaBuoi } from './chi-tiet-buoi';
 
 const THU_NGAN = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -121,6 +122,7 @@ export function LuoiTuan({
       goc.current = { x, y };
     });
     daKeo.current = false;
+    rung.nhac();
     setKeo({ buoi: b, o: null });
   };
 
@@ -136,7 +138,11 @@ export function LuoiTuan({
     const y = e.nativeEvent.pageY - goc.current.y;
     diemCuoi.current = { x, y };
     huong.current = huongTuCuon(y, hinh.current.cao);
-    setKeo({ buoi: hienTai.buoi, o: timODich(x, y, hinh.current, moi.current.cacNgay) });
+    const o = timODich(x, y, hinh.current, moi.current.cacNgay);
+    const cu = hienTai.o;
+    // Rung một nhịp mỗi lần chuyển sang ô đích hợp lệ khác, không rung khi lướt qua ô không hợp lệ.
+    if (o && (o.ngay !== cu?.ngay || o.gio !== cu?.gio) && !lyDoTuChoi(hienTai.buoi, o, moi.current.homNay)) rung.vaoO();
+    setKeo({ buoi: hienTai.buoi, o });
   };
 
   const tha = () => {
@@ -147,12 +153,18 @@ export function LuoiTuan({
     if (laOCu(b, o)) return;
     const { homNay: hom, trangThai: tt, onDoi: doi, onBaoLoi: baoLoi } = moi.current;
     if (!coTheKeo(b, tt(b), hom)) {
+      rung.tuChoi();
       baoLoi('Buổi tập đã bắt đầu');
       return;
     }
     const lyDo = lyDoTuChoi(b, o, hom);
-    if (lyDo) baoLoi(lyDo);
-    else doi(b, o);
+    if (lyDo) {
+      rung.tuChoi();
+      baoLoi(lyDo);
+    } else {
+      rung.tha();
+      doi(b, o);
+    }
   };
 
   // Kéo sát mép thì cuộn đều tay cho tới khi rời mép hoặc thả.

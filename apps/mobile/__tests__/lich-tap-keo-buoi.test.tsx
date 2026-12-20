@@ -5,6 +5,7 @@ import { ApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import type { BuoiLichTapDto } from '@/features/lo-trinh/api/lo-trinh-api';
 import { LichTapScreen } from '@/features/lo-trinh/screens/lich-tap-screen';
+import * as Haptics from 'expo-haptics';
 import { AppProviders } from '@/providers/app-providers';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -19,6 +20,13 @@ jest.mock('@/core/auth/session', () => ({
 }));
 jest.mock('@/shared/notifications', () => ({
   useThongBaoHeader: () => ({ coChuaDoc: false, moThongBao: jest.fn() }),
+}));
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Medium: 'medium' },
+  NotificationFeedbackType: { Success: 'success', Error: 'error' },
 }));
 jest.mock('@/shared/components/main-tab-bar', () => ({ MainTabBar: () => null }));
 
@@ -104,8 +112,13 @@ describe('PT kéo thả buổi tập trong lưới tuần', () => {
         phien_ban: 3,
       }),
     );
-    expect(await screen.findByText('Đã dời')).toBeTruthy();
+    expect(await screen.findByText(/^Đã dời /)).toBeTruthy();
     expect(screen.queryByLabelText('Đích kéo')).toBeNull();
+    // Nhấc một nhịp, vào ô hợp lệ một nhịp, thả thành công một nhịp; không có rung từ chối.
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+    expect(Haptics.selectionAsync).toHaveBeenCalled();
+    expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
   });
 
   test('kéo sang tuần khác: chuyển tuần rồi kéo ở tuần đó cũng gọi API với ngày của tuần đó', async () => {
@@ -140,7 +153,7 @@ describe('PT kéo thả buổi tập trong lưới tuần', () => {
 
     expect(post).not.toHaveBeenCalled();
     expect(screen.queryByLabelText('Đích kéo')).toBeNull();
-    expect(screen.queryByText('Đã dời')).toBeNull();
+    expect(screen.queryByText(/^Đã dời /)).toBeNull();
   });
 
   test.each([
@@ -205,6 +218,7 @@ describe('PT kéo thả buổi tập trong lưới tuần', () => {
 
     expect(post).not.toHaveBeenCalled();
     expect(await screen.findByText('Buổi tập đã bắt đầu')).toBeTruthy();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('error');
   });
 
   test('API từ chối thì báo đúng thông báo và không có toast Đã dời', async () => {
@@ -221,7 +235,7 @@ describe('PT kéo thả buổi tập trong lưới tuần', () => {
     await waitFor(() =>
       expect(alert).toHaveBeenLastCalledWith('Không dời được buổi tập', 'Ngày này đã có buổi tập của lộ trình.'),
     );
-    expect(screen.queryByText('Đã dời')).toBeNull();
+    expect(screen.queryByText(/^Đã dời /)).toBeNull();
   });
 
   test('nhấn giữ rồi nhả mà không kéo thì bỏ trạng thái kéo', async () => {

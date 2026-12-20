@@ -101,7 +101,7 @@ describe('PT dời buổi tập từ lịch', () => {
         phien_ban: 3,
       }),
     );
-    expect(await screen.findByText('Đã dời')).toBeTruthy();
+    expect(await screen.findByText(/^Đã dời /)).toBeTruthy();
     expect(screen.queryByLabelText('Dời buổi tập')).toBeNull();
 
     await fireEvent.press(screen.getByLabelText('Hoàn tác'));
@@ -143,7 +143,7 @@ describe('PT dời buổi tập từ lịch', () => {
     await waitFor(() =>
       expect(alert).toHaveBeenLastCalledWith('Không dời được buổi tập', 'Ngày này đã có buổi tập của lộ trình.'),
     );
-    expect(screen.queryByText('Đã dời')).toBeNull();
+    expect(screen.queryByText(/^Đã dời /)).toBeNull();
 
     loi = new ApiError('Lịch vừa được sửa ở nơi khác.', 409, 'CONFLICT');
     await fireEvent.press(bang.getByLabelText('Dời buổi'));
