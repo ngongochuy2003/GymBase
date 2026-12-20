@@ -9,6 +9,7 @@ import { Icon } from '@/shared/icons';
 import { palette } from '@/shared/theme/palette';
 import { ApiError } from '@/core/api/api-error';
 import type { BuoiLichTapDto } from '../api/lo-trinh-api';
+import { ChonKieuXem, soNgayCuaKieu, type KieuXem } from '../components/lich-tap/chon-kieu-xem';
 import { DauMan } from '../components/form/dau-man';
 import { BangDoiBuoi } from '../components/lich-tap/bang-doi-buoi';
 import { ChiTietBuoi, tenDayDuCuaBuoi } from '../components/lich-tap/chi-tiet-buoi';
@@ -54,9 +55,12 @@ const CAC_TAB = [
   { gia: 'tuan', nhan: 'Tuần' },
 ] as const;
 
-/** "Tuần 14/12 – 20/12". */
-const nhanTuan = (tuan: readonly string[]) =>
-  `Tuần ${tuan[0]!.slice(8, 10)}/${tuan[0]!.slice(5, 7)} – ${tuan[6]!.slice(8, 10)}/${tuan[6]!.slice(5, 7)}`;
+/** "Tuần 14/12 – 20/12" khi xem cả tuần, "14/12 – 16/12" khi xem 3 ngày. */
+const nhanKhung = (khung: readonly string[]) => {
+  const dm = (ngay: string) => `${ngay.slice(8, 10)}/${ngay.slice(5, 7)}`;
+  const doan = `${dm(khung[0]!)} – ${dm(khung[khung.length - 1]!)}`;
+  return khung.length === 7 ? `Tuần ${doan}` : doan;
+};
 
 function NutMuiTen({
   nhan,
@@ -83,18 +87,29 @@ function NutMuiTen({
  */
 export function LichTapScreen() {
   const insets = useSafeAreaInsets();
+  const { colorScheme } = useColorScheme();
+  const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
   const bayGio = useBayGioVietNam();
   const homNay = bayGio.ngay;
   const [tab, setTab] = useState<TabLich>('thang');
   const [ngayChon, setNgayChon] = useState(homNay);
   const [chiTiet, setChiTiet] = useState<readonly BuoiLichTapDto[] | null>(null);
   const [lenhCuon, setLenhCuon] = useState(0);
+  const [kieuXem, setKieuXem] = useState<KieuXem>('ca_tuan');
 
   const nam = Number(ngayChon.slice(0, 4));
   const soThang = Number(ngayChon.slice(5, 7));
   const thang = { nam, thang: soThang };
   const cacNgay = useMemo(() => luoiThang({ nam, thang: soThang }), [nam, soThang]);
-  const tuan = useMemo(() => tuanCuaNgay(ngayChon), [ngayChon]);
+  // Cả tuần: T2–CN chứa ngày chọn. 3 ngày: ngày chọn và hai ngày sau, nên lưới luôn bắt đầu từ ngày đang xem.
+  const soNgay = soNgayCuaKieu(kieuXem);
+  const tuan = useMemo(
+    () =>
+      soNgay === 7
+        ? tuanCuaNgay(ngayChon)
+        : Array.from({ length: soNgay }, (_, i) => congNgay(ngayChon, i)),
+    [ngayChon, soNgay],
+  );
   const khung = tab === 'thang' ? cacNgay : tuan;
   const lich = useLichTap(khung[0]!, khung[khung.length - 1]!);
 
@@ -113,7 +128,7 @@ export function LichTapScreen() {
   // `buoc` là số tháng lệch so với tháng đang xem (-1 là tháng trước, 1 là tháng sau).
   const sangThang = (buoc: number) =>
     setNgayChon(ngaySauKhiDoiThang(ngayChon, doiThang(thang, buoc)));
-  const sangTuan = (buoc: number) => setNgayChon(congNgay(ngayChon, buoc * 7));
+  const sangKhung = (buoc: number) => setNgayChon(congNgay(ngayChon, buoc * soNgay));
   const veHomNay = () => {
     setNgayChon(homNay);
     setLenhCuon((n) => n + 1);
@@ -195,15 +210,32 @@ export function LichTapScreen() {
 
       {tab === 'tuan' ? (
         <View className="flex-1 px-2">
-          <View className="flex-row items-center justify-between px-2 pb-2">
-            <NutMuiTen nhan="Tuần trước" huong="left" onPress={() => sangTuan(-1)} />
-            <Text accessibilityRole="header" className="text-lg font-bold text-foreground">
-              {nhanTuan(tuan)}
-            </Text>
-            <NutMuiTen nhan="Tuần sau" huong="right" onPress={() => sangTuan(1)} />
-            <Button variant="outline" size="sm" accessibilityLabel="Hôm nay" onPress={veHomNay}>
-              <Text>Hôm nay</Text>
-            </Button>
+          <View className="flex-row items-center justify-between gap-2 px-2 pb-2">
+            <ChonKieuXem kieu={kieuXem} onChon={setKieuXem} />
+            <View className="flex-1 flex-row items-center justify-center gap-3">
+              <NutMuiTen
+                nhan={soNgay === 7 ? 'Tuần trước' : '3 ngày trước'}
+                huong="left"
+                onPress={() => sangKhung(-1)}
+              />
+              <Text accessibilityRole="header" className="text-lg font-bold text-foreground">
+                {nhanKhung(tuan)}
+              </Text>
+              <NutMuiTen
+                nhan={soNgay === 7 ? 'Tuần sau' : '3 ngày sau'}
+                huong="right"
+                onPress={() => sangKhung(1)}
+              />
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Hôm nay"
+              hitSlop={8}
+              onPress={veHomNay}
+              className="h-9 w-9 items-center justify-center rounded-full border border-border bg-card"
+            >
+              <Icon name="calendar-today" size={20} color={colors.text} />
+            </Pressable>
           </View>
           {lich.loi ? (
             thongBaoLoi

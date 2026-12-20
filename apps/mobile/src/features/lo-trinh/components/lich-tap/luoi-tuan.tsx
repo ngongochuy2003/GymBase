@@ -18,11 +18,12 @@ import {
   type HinhLuoi,
   type ODich,
 } from '../../utils/keo-buoi';
-import { nhanNgayCoThu } from '../../utils/ngay';
+import { docNgayIso, nhanNgayCoThu } from '../../utils/ngay';
 import { rung } from '../../utils/rung';
 import { tenDayDuCuaBuoi } from './chi-tiet-buoi';
 
 const THU_NGAN = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const thuNganCua = (ngay: string) => THU_NGAN[(docNgayIso(ngay).getDay() + 6) % 7];
 const HANG_GIO = Array.from({ length: GIO_CUOI_LUOI - GIO_DAU_LUOI }, (_, i) => GIO_DAU_LUOI + i);
 const gioHang = (gio: number) => `${String(gio).padStart(2, '0')}:00`;
 const dinhDang = (iso: string) => iso.split('-').reverse().join('/');
@@ -190,13 +191,13 @@ export function LuoiTuan({
     <View className="flex-1">
       <View className="flex-row border-b border-border pb-1">
         <View className="w-12" />
-        {cacNgay.map((ngay, i) => (
+        {cacNgay.map((ngay) => (
           <View
             key={ngay}
             accessibilityLabel={`Cột ngày ${dinhDang(ngay)}`}
-            className="flex-1 items-center gap-0.5 py-1"
+            className={cn('flex-1 items-center gap-0.5 py-1', ngay === homNay && 'rounded-t-lg bg-primary/10')}
           >
-            <Text className="text-xs text-muted-foreground">{THU_NGAN[i]}</Text>
+            <Text className="text-xs text-muted-foreground">{thuNganCua(ngay)}</Text>
             <View
               className={cn(
                 'h-8 w-8 items-center justify-center rounded-full',
@@ -257,6 +258,7 @@ export function LuoiTuan({
                     accessibilityHint={laODich ? (hopLe ? 'Ô đích hợp lệ' : 'Ô đích không hợp lệ') : undefined}
                     className={cn(
                       'flex-1 border-l border-border',
+                      ngay === homNay && 'bg-primary/10',
                       laODich && (hopLe ? 'bg-primary/25' : 'bg-destructive/25'),
                     )}
                   />

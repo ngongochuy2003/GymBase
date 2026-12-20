@@ -185,6 +185,45 @@ describe('PT xem lịch tuần', () => {
     expect(chiTiet.getByText('Ngực, vai')).toBeTruthy();
   });
 
+  test('ngày hôm nay có nền xanh nhạt ở tiêu đề cột và mọi ô giờ; ngày khác thì không', async () => {
+    gaLapLichTap([]);
+    await moTuan();
+    await screen.findByText('Tuần 14/12 – 20/12');
+
+    expect(screen.getByLabelText('Cột ngày 18/12/2026').props.className).toContain('bg-primary/10');
+    expect(screen.getByLabelText('Cột ngày 17/12/2026').props.className).not.toContain('bg-primary/10');
+    expect(screen.getByLabelText('Ô 18/12/2026 09:00').props.className).toContain('bg-primary/10');
+    expect(screen.getByLabelText('Ô 17/12/2026 09:00').props.className).not.toContain('bg-primary/10');
+  });
+
+  test('kiểu xem 3 ngày: lưới 3 cột từ ngày đang xem, tải đúng khoảng, mũi tên dịch 3 ngày, tên thứ đúng', async () => {
+    const lay = gaLapLichTap([]);
+    await moTuan();
+    await screen.findByText('Tuần 14/12 – 20/12');
+
+    await fireEvent.press(screen.getByLabelText('Chọn kiểu xem'));
+    await fireEvent.press(screen.getByLabelText('3 ngày'));
+
+    expect(await screen.findByText('18/12 – 20/12')).toBeTruthy();
+    expect(lay).toHaveBeenLastCalledWith('/lo-trinh/lich-tap', {
+      params: { tu: '2026-12-18', den: '2026-12-20' },
+    });
+    expect(screen.getAllByLabelText(/^Cột ngày /)).toHaveLength(3);
+    expect(screen.getAllByLabelText(/^Ô \d\d\/\d\d\/\d{4} \d\d:00$/)).toHaveLength(3 * 19);
+    expect(within(screen.getByLabelText('Cột ngày 18/12/2026')).getByText('T6')).toBeTruthy();
+    expect(within(screen.getByLabelText('Cột ngày 20/12/2026')).getByText('CN')).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('3 ngày sau'));
+    expect(await screen.findByText('21/12 – 23/12')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Hôm nay'));
+    expect(await screen.findByText('18/12 – 20/12')).toBeTruthy();
+
+    // Quay lại cả tuần: tuần chứa ngày đang xem.
+    await fireEvent.press(screen.getByLabelText('Chọn kiểu xem'));
+    await fireEvent.press(screen.getByLabelText('Cả tuần'));
+    expect(await screen.findByText('Tuần 14/12 – 20/12')).toBeTruthy();
+  });
+
   test('nhiều buổi trùng giờ đứng cạnh nhau, đủ cả ba, không còn +N', async () => {
     gaLapLichTap([
       buoi('2026-12-17', '17:00', '17:30', [['a', 'An']]),
