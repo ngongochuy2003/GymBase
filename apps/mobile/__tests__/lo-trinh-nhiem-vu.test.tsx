@@ -27,6 +27,8 @@ jest.mock('@/shared/notifications', () => ({
   SO_NGAY_TOI_DA: 14,
   dongBoNhacGioAsync: (...doiSo: unknown[]) => mockDongBo(...doiSo),
   gopLanGoi: (chay: () => Promise<void>) => chay,
+  moKhoaNhacGio: jest.fn(),
+  huyNhacCuaNguoiKhacAsync: jest.fn(async () => undefined),
   useThongBaoHeader: () => ({ coChuaDoc: false, moThongBao: jest.fn() }),
 }));
 jest.mock('@/shared/components/main-tab-bar', () => ({ MainTabBar: () => null }));

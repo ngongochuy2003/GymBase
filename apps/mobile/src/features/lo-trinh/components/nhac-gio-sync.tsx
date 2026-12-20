@@ -1,19 +1,32 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { dongBoNhacGioAsync, gopLanGoi, SO_NGAY_TOI_DA } from '@/shared/notifications';
+import { useSession } from '@/core/auth/session';
+import {
+  dongBoNhacGioAsync,
+  gopLanGoi,
+  huyNhacCuaNguoiKhacAsync,
+  moKhoaNhacGio,
+  SO_NGAY_TOI_DA,
+} from '@/shared/notifications';
 import { useLoTrinhCuaToi } from '../hooks/use-lo-trinh-cua-toi';
 import { useNhiemVuNhieuNgay } from '../hooks/use-nhiem-vu';
 import { suKienNhacCuaLoTrinh } from '../utils/nhac-gio';
 
 type LichCacLoTrinh = Parameters<typeof suKienNhacCuaLoTrinh>[0];
 
+/** Tài khoản đang đăng nhập; `null` khi component đã gỡ. */
+let nguoiDungId: string | null = null;
+
 /** Dữ liệu mới nhất mà lần đồng bộ sắp chạy sẽ dùng; `null` khi chưa có lịch hoặc component đã gỡ (đăng xuất). */
 let dauVao: LichCacLoTrinh | null = null;
 
 /** Các lần gọi chồng nhau được gộp; mỗi lần chạy tính lại từ giờ hiện tại và dữ liệu mới nhất. */
 const dongBo = gopLanGoi(async () => {
-  if (!dauVao) return;
-  await dongBoNhacGioAsync(suKienNhacCuaLoTrinh(dauVao), { now: new Date() });
+  if (!dauVao || !nguoiDungId) return;
+  await dongBoNhacGioAsync(suKienNhacCuaLoTrinh(dauVao), {
+    now: new Date(),
+    nguoiDungId,
+  });
 });
 
 /**
@@ -23,9 +36,23 @@ const dongBo = gopLanGoi(async () => {
  * nhắc được nạp lại. Chưa tải đủ lịch (đang tải, mất mạng) thì giữ nguyên nhắc đã đặt.
  */
 export function NhacGioSync() {
+  const userId = useSession().user?.id;
   const { dangChayIds } = useLoTrinhCuaToi();
   // Thêm một ngày vì cửa sổ nhắc tính theo giờ nên lấn sang ngày thứ mười lăm.
   const lich = useNhiemVuNhieuNgay(dangChayIds, SO_NGAY_TOI_DA + 1);
+
+  // Vào nhóm đã đăng nhập hoặc đổi tài khoản: mở khóa (đăng xuất đã khóa), hủy nhắc của tài khoản trước rồi mới đồng bộ.
+  useEffect(() => {
+    if (!userId) return;
+    nguoiDungId = userId;
+    moKhoaNhacGio();
+    void huyNhacCuaNguoiKhacAsync(userId)
+      .catch(() => undefined)
+      .then(() => dongBo());
+    return () => {
+      nguoiDungId = null;
+    };
+  }, [userId]);
 
   useEffect(() => {
     dauVao = lich ?? null;
