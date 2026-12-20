@@ -357,6 +357,28 @@ export type ChiSoDto = {
   che_do_xem_anh: QuyenXemAnh;
 };
 
+/**
+ * `GET /api/v1/mob/lo-trinh/lich-tap?tu=&den=`: buổi tập của PT trong các lộ trình mình quản lý (tối đa 42 ngày). Giờ dạng
+ * `HH:mm` giờ Việt Nam, giờ kết thúc không quá `24:00`; xếp theo ngày rồi giờ bắt đầu.
+ */
+export type BuoiLichTapDto = {
+  ngay: string;
+  lo_trinh_id: string;
+  /** Mỗi dòng buổi tập là đúng một lần xuất hiện. */
+  dong_id: string;
+  ten_lo_trinh: string;
+  loai_lo_trinh: 'don' | 'nhom';
+  trang_thai_lo_trinh: string;
+  ten_buoi: string;
+  nhom_co: string | null;
+  gio_bat_dau: string;
+  gio_ket_thuc: string;
+  thoi_luong_phut: number;
+  hoc_vien: { tai_khoan_id: string; ten_hien_thi: string; anh_dai_dien_url: string | null }[];
+};
+
+export type LichTapDto = { buoi: BuoiLichTapDto[] };
+
 /** `GET /api/v1/mob/lo-trinh/{id}/chi-so/{nhiemVuId}`: nhiệm vụ cân nặng hoặc ảnh cơ thể đến hạn hôm nay. */
 export type NhiemVuChiSoDto = {
   lich_nhiem_vu_id: string;
@@ -570,6 +592,12 @@ export const loTrinhApi = {
   async nhiemVu(id: string, soNgay: number): Promise<NhiemVuDanhSachDto> {
     const { data } = await getMobClient().get<NhiemVuDanhSachDto>(`/lo-trinh/${id}/nhiem-vu`, {
       params: { so_ngay: soNgay },
+    });
+    return data;
+  },
+  async lichTap(tu: string, den: string): Promise<LichTapDto> {
+    const { data } = await getMobClient().get<LichTapDto>('/lo-trinh/lich-tap', {
+      params: { tu, den },
     });
     return data;
   },

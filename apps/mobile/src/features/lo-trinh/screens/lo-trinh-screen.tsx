@@ -290,6 +290,7 @@ export function LoTrinhScreen() {
                     giaTri={quanLy.thongKe.so_buoi_tap_hom_nay}
                     nhan="lịch tập hôm nay"
                     icon="calendar"
+                    onPress={() => router.push('/lich-tap')}
                   />
                 </View>
               ) : null}

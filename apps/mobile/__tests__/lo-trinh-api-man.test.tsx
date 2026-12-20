@@ -436,6 +436,23 @@ describe('PT-01 danh sách thật', () => {
     });
   });
 
+  test('bấm ô lịch tập hôm nay thì mở màn Lịch tập', async () => {
+    gaLapGet({
+      quanLy: () =>
+        trangQuanLy([the('a', 'Giảm mỡ 8 tuần')], {
+          so_hoc_vien: 7,
+          so_check_in_cho_duyet: 3,
+          so_buoi_tap_hom_nay: 2,
+        }),
+    });
+    await moQuanLy();
+    await screen.findByText('Giảm mỡ 8 tuần');
+
+    await fireEvent.press(screen.getByLabelText('2 lịch tập hôm nay'));
+
+    expect(mockPush).toHaveBeenCalledWith('/lich-tap');
+  });
+
   test('không có thong_ke thì ẩn ba ô; đổi trạng thái thì lọc lại trên server', async () => {
     const get = gaLapGet({ laPt: false });
     await moQuanLy();
