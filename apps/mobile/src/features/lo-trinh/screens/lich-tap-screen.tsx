@@ -199,6 +199,8 @@ export function LichTapScreen() {
                 lenhCuon={lenhCuon}
                 onChonNgay={setNgayChon}
                 onMoChiTiet={setChiTiet}
+                onDoi={(b, dich) => thucHienDoi(b, dich, false)}
+                onBaoLoi={(thongBaoLoi) => thongBao.hien(thongBaoLoi)}
               />
             </>
           )}

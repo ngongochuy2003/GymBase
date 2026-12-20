@@ -1,4 +1,5 @@
-import { type ElementRef, useEffect, useRef } from 'react';
+import { type ElementRef, useCallback, useEffect, useRef, useState } from 'react';
+import type { GestureResponderEvent, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { Pressable, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll';
 import { Text } from '@/components/ui/text';
@@ -6,11 +7,21 @@ import { cn } from '@/lib/utils';
 import type { BuoiLichTapDto } from '../../api/lo-trinh-api';
 import type { TrangThaiBuoi } from '../../utils/lich-thang';
 import { cacHangGioChiem, GIO_CUOI_LUOI, GIO_DAU_LUOI, tenNgan } from '../../utils/lich-tuan';
+import {
+  BUOC_TU_CUON,
+  CAO_HANG,
+  coTheKeo,
+  huongTuCuon,
+  laOCu,
+  lyDoTuChoi,
+  timODich,
+  type HinhLuoi,
+  type ODich,
+} from '../../utils/keo-buoi';
+import { nhanNgayCoThu } from '../../utils/ngay';
 import { tenDayDuCuaBuoi } from './chi-tiet-buoi';
 
 const THU_NGAN = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-/** Chiều cao một hàng giờ (px), khớp `h-14`, để cuộn tới giờ hiện tại. */
-const CAO_HANG = 56;
 /** Số buổi hiện trong một ô; từ buổi thứ ba trở đi gộp thành "+N". */
 const SO_BUOI_TOI_DA_TRONG_O = 2;
 
@@ -34,7 +45,9 @@ function nhanTrongO(buoi: BuoiLichTapDto): string {
 
 /**
  * Lưới tuần: hàng thứ/ngày cố định ở trên, 19 hàng giờ (05:00 đến 24:00) cuộn bên dưới. Buổi hiện ở mọi hàng giờ nó chạm
- * vào; màu theo đồng hồ (xám đã qua, xanh đậm đang diễn ra, xanh nhạt sắp tới).
+ * vào; màu theo đồng hồ (xám đã qua, xanh đậm đang diễn ra, xanh nhạt sắp tới). Nhấn giữ một buổi sắp tới rồi kéo sang ô
+ * khác để dời: ô đích được tô (xanh hợp lệ, đỏ không hợp lệ), kéo sát mép trên hoặc dưới thì lưới tự cuộn. Thả ngoài lưới,
+ * về ô cũ hoặc hủy cử chỉ thì không đổi gì.
  */
 export function LuoiTuan({
   cacNgay,
@@ -46,6 +59,8 @@ export function LuoiTuan({
   lenhCuon,
   onChonNgay,
   onMoChiTiet,
+  onDoi,
+  onBaoLoi,
 }: {
   /** Bảy ngày T2–CN `yyyy-MM-dd`. */
   cacNgay: readonly string[];
@@ -58,6 +73,10 @@ export function LuoiTuan({
   lenhCuon: number;
   onChonNgay(ngay: string): void;
   onMoChiTiet(buoi: readonly BuoiLichTapDto[]): void;
+  /** Thả buổi vào một ô hợp lệ: dời sang ngày và giờ này. */
+  onDoi(buoi: BuoiLichTapDto, dich: { ngay: string; gio: string }): void;
+  /** Thả không được (ô không hợp lệ, buổi đã bắt đầu): báo lý do, không dời. */
+  onBaoLoi(thongBao: string): void;
 }) {
   const cuon = useRef<ElementRef<typeof ScrollView>>(null);
   useEffect(() => {
@@ -66,6 +85,75 @@ export function LuoiTuan({
     // Chỉ cuộn khi mở lưới hoặc khi bấm "Hôm nay", không cuộn lại mỗi lần đồng hồ nhích.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lenhCuon]);
+
+  const [keo, setKeo] = useState<{ buoi: BuoiLichTapDto; o: ODich | null } | null>(null);
+  const keoRef = useRef(keo);
+  const hinh = useRef<HinhLuoi>({ rong: 0, cao: 0, cuonY: 0 });
+  const goc = useRef({ x: 0, y: 0 });
+  const huong = useRef<-1 | 0 | 1>(0);
+  const vungKeo = useRef<ElementRef<typeof View>>(null);
+  // Props mới nhất cho các hàm gọi từ cử chỉ và đồng hồ tự cuộn.
+  const moi = useRef({ cacNgay, homNay, trangThai, onDoi, onBaoLoi });
+  useEffect(() => {
+    keoRef.current = keo;
+    moi.current = { cacNgay, homNay, trangThai, onDoi, onBaoLoi };
+  });
+
+  const ketThucKeo = useCallback(() => {
+    huong.current = 0;
+    setKeo(null);
+  }, []);
+
+  const batDauKeo = (b: BuoiLichTapDto) => {
+    vungKeo.current?.measureInWindow?.((x: number, y: number) => {
+      goc.current = { x, y };
+    });
+    setKeo({ buoi: b, o: null });
+  };
+
+  const diChuyen = (e: GestureResponderEvent) => {
+    const hienTai = keoRef.current;
+    if (!hienTai) return;
+    const x = e.nativeEvent.pageX - goc.current.x;
+    const y = e.nativeEvent.pageY - goc.current.y;
+    huong.current = huongTuCuon(y, hinh.current.cao);
+    setKeo({ buoi: hienTai.buoi, o: timODich(x, y, hinh.current, moi.current.cacNgay) });
+  };
+
+  const tha = () => {
+    const hienTai = keoRef.current;
+    ketThucKeo();
+    if (!hienTai?.o) return;
+    const { buoi: b, o } = hienTai;
+    if (laOCu(b, o)) return;
+    const { homNay: hom, trangThai: tt, onDoi: doi, onBaoLoi: baoLoi } = moi.current;
+    if (!coTheKeo(b, tt(b), hom)) {
+      baoLoi('Buổi tập đã bắt đầu');
+      return;
+    }
+    const lyDo = lyDoTuChoi(b, o, hom);
+    if (lyDo) baoLoi(lyDo);
+    else doi(b, o);
+  };
+
+  // Kéo sát mép thì cuộn đều tay cho tới khi rời mép hoặc thả.
+  const dangKeo = keo !== null;
+  useEffect(() => {
+    if (!dangKeo) return undefined;
+    const id = setInterval(() => {
+      if (huong.current === 0) return;
+      const y = Math.max(hinh.current.cuonY + huong.current * BUOC_TU_CUON, 0);
+      cuon.current?.scrollTo({ y, animated: false });
+    }, 32);
+    return () => clearInterval(id);
+  }, [dangKeo]);
+
+  const khiCuon = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    hinh.current = { ...hinh.current, cuonY: e.nativeEvent.contentOffset.y };
+  };
+  const khiBoCuc = (e: LayoutChangeEvent) => {
+    hinh.current = { ...hinh.current, rong: e.nativeEvent.layout.width, cao: e.nativeEvent.layout.height };
+  };
 
   const theoO = new Map<string, BuoiLichTapDto[]>();
   for (const b of buoi) {
@@ -106,7 +194,31 @@ export function LuoiTuan({
         })}
       </View>
 
-      <ScrollView ref={cuon}>
+      {keo ? (
+        <View
+          accessibilityRole="alert"
+          accessibilityLabel="Đích kéo"
+          className="absolute inset-x-2 top-14 z-10 rounded-xl bg-foreground px-3 py-2"
+        >
+          <Text className="text-sm text-background">
+            {keo.o
+              ? `${tenDayDuCuaBuoi(keo.buoi)} · ${nhanNgayCoThu(keo.o.ngay).replace(/\/\d{4}$/, '')} · ${keo.o.gio}`
+              : `${tenDayDuCuaBuoi(keo.buoi)} · thả vào một ô để dời`}
+          </Text>
+        </View>
+      ) : null}
+      <View
+        ref={vungKeo}
+        testID="vung-keo"
+        className="flex-1"
+        onLayout={khiBoCuc}
+        onMoveShouldSetResponderCapture={() => keoRef.current !== null}
+        onResponderTerminationRequest={() => false}
+        onResponderMove={diChuyen}
+        onResponderRelease={tha}
+        onResponderTerminate={ketThucKeo}
+      >
+      <ScrollView ref={cuon} scrollEnabled={!keo} scrollEventThrottle={16} onScroll={khiCuon}>
         {HANG_GIO.map((gio) => (
           <View
             key={gio}
@@ -118,11 +230,18 @@ export function LuoiTuan({
               const trongO = theoO.get(`${ngay} ${gio}`) ?? [];
               const hien = trongO.slice(0, SO_BUOI_TOI_DA_TRONG_O);
               const con = trongO.length - hien.length;
+              const laODich = keo?.o?.ngay === ngay && keo.o.gio === gioHang(gio);
+              const hopLe = laODich && keo ? lyDoTuChoi(keo.buoi, keo.o!, homNay) === null : false;
               return (
                 <View
                   key={ngay}
                   accessibilityLabel={`Ô ${dinhDang(ngay)} ${gioHang(gio)}`}
-                  className="flex-1 gap-0.5 border-l border-border p-0.5"
+                  accessibilityState={laODich ? { selected: true } : undefined}
+                  accessibilityHint={laODich ? (hopLe ? 'Ô đích hợp lệ' : 'Ô đích không hợp lệ') : undefined}
+                  className={cn(
+                    'flex-1 gap-0.5 border-l border-border p-0.5',
+                    laODich && (hopLe ? 'bg-primary/25' : 'bg-destructive/25'),
+                  )}
                 >
                   {hien.map((b) => {
                     const tt = trangThai(b);
@@ -133,7 +252,13 @@ export function LuoiTuan({
                         accessibilityRole="button"
                         accessibilityLabel={`Buổi ${b.gio_bat_dau} – ${b.gio_ket_thuc}, ${tenDayDuCuaBuoi(b)}, ${mau.chu_trang_thai}`}
                         onPress={() => onMoChiTiet([b])}
-                        className={cn('flex-1 justify-center rounded px-0.5', mau.nen)}
+                        onLongPress={coTheKeo(b, tt, homNay) ? () => batDauKeo(b) : undefined}
+                        delayLongPress={350}
+                        className={cn(
+                          'flex-1 justify-center rounded px-0.5',
+                          mau.nen,
+                          keo?.buoi.dong_id === b.dong_id && 'opacity-40',
+                        )}
                       >
                         <Text numberOfLines={2} className={cn('text-xs font-medium', mau.chu)}>
                           {nhanTrongO(b)}
@@ -157,6 +282,7 @@ export function LuoiTuan({
           </View>
         ))}
       </ScrollView>
+      </View>
     </View>
   );
 }
