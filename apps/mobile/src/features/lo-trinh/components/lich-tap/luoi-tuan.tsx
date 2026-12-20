@@ -9,7 +9,9 @@ import type { TrangThaiBuoi } from '../../utils/lich-thang';
 import { cacHangGioChiem, GIO_CUOI_LUOI, GIO_DAU_LUOI, tenNgan } from '../../utils/lich-tuan';
 import {
   BUOC_TU_CUON,
-  CAO_HANG,
+  CAO_CHIP,
+  caoCacHang,
+  yDauHang,
   coTheKeo,
   huongTuCuon,
   laOCu,
@@ -22,9 +24,6 @@ import { nhanNgayCoThu } from '../../utils/ngay';
 import { tenDayDuCuaBuoi } from './chi-tiet-buoi';
 
 const THU_NGAN = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-/** Số buổi hiện trong một ô; từ buổi thứ ba trở đi gộp thành "+N". */
-const SO_BUOI_TOI_DA_TRONG_O = 2;
-
 const HANG_GIO = Array.from({ length: GIO_CUOI_LUOI - GIO_DAU_LUOI }, (_, i) => GIO_DAU_LUOI + i);
 const gioHang = (gio: number) => `${String(gio).padStart(2, '0')}:00`;
 const dinhDang = (iso: string) => iso.split('-').reverse().join('/');
@@ -79,16 +78,27 @@ export function LuoiTuan({
   onBaoLoi(thongBao: string): void;
 }) {
   const cuon = useRef<ElementRef<typeof ScrollView>>(null);
+  // Số buổi nhiều nhất trong một ô của từng hàng giờ quyết định chiều cao hàng: hàng đông thì cao ra, không gộp "+N".
+  const theoO = new Map<string, BuoiLichTapDto[]>();
+  for (const b of buoi) {
+    for (const gio of cacHangGioChiem(b.gio_bat_dau, b.gio_ket_thuc)) {
+      const khoa = `${b.ngay} ${gio}`;
+      theoO.set(khoa, [...(theoO.get(khoa) ?? []), b]);
+    }
+  }
+  const cacCao = caoCacHang(
+    HANG_GIO.map((gio) => Math.max(0, ...cacNgay.map((ngay) => theoO.get(`${ngay} ${gio}`)?.length ?? 0))),
+  );
+  const hinh = useRef<HinhLuoi>({ rong: 0, cao: 0, cuonY: 0 });
   useEffect(() => {
     const hang = Math.min(Math.max(gioCuon, GIO_DAU_LUOI), GIO_CUOI_LUOI - 1) - GIO_DAU_LUOI;
-    cuon.current?.scrollTo({ y: hang * CAO_HANG, animated: false });
+    cuon.current?.scrollTo({ y: yDauHang(cacCao, hang), animated: false });
     // Chỉ cuộn khi mở lưới hoặc khi bấm "Hôm nay", không cuộn lại mỗi lần đồng hồ nhích.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lenhCuon]);
 
   const [keo, setKeo] = useState<{ buoi: BuoiLichTapDto; o: ODich | null } | null>(null);
   const keoRef = useRef(keo);
-  const hinh = useRef<HinhLuoi>({ rong: 0, cao: 0, cuonY: 0 });
   const goc = useRef({ x: 0, y: 0 });
   const huong = useRef<-1 | 0 | 1>(0);
   // Điểm chạm cuối trong vùng cuộn, để tính lại ô đích khi lưới tự cuộn mà tay đứng yên.
@@ -100,6 +110,7 @@ export function LuoiTuan({
   const moi = useRef({ cacNgay, homNay, trangThai, onDoi, onBaoLoi });
   useEffect(() => {
     keoRef.current = keo;
+    hinh.current = { ...hinh.current, cacCao };
     moi.current = { cacNgay, homNay, trangThai, onDoi, onBaoLoi };
   });
 
@@ -154,7 +165,7 @@ export function LuoiTuan({
     if (!dangKeo) return undefined;
     const id = setInterval(() => {
       if (huong.current === 0) return;
-      const toiDa = Math.max((GIO_CUOI_LUOI - GIO_DAU_LUOI) * CAO_HANG - hinh.current.cao, 0);
+      const toiDa = Math.max(yDauHang(hinh.current.cacCao ?? [], HANG_GIO.length) - hinh.current.cao, 0);
       const y = Math.min(Math.max(hinh.current.cuonY + huong.current * BUOC_TU_CUON, 0), toiDa);
       if (y === hinh.current.cuonY) return;
       // Cập nhật ngay, không đợi onScroll: ô đích phải theo vị trí cuộn mới dù tay đứng yên.
@@ -177,14 +188,6 @@ export function LuoiTuan({
   };
 
   const lyDoDich = keo?.o ? lyDoTuChoi(keo.buoi, keo.o, homNay) : null;
-  const theoO = new Map<string, BuoiLichTapDto[]>();
-  for (const b of buoi) {
-    for (const gio of cacHangGioChiem(b.gio_bat_dau, b.gio_ket_thuc)) {
-      const khoa = `${b.ngay} ${gio}`;
-      theoO.set(khoa, [...(theoO.get(khoa) ?? []), b]);
-    }
-  }
-
   return (
     <View className="flex-1">
       <View className="flex-row border-b border-border pb-1">
@@ -248,13 +251,12 @@ export function LuoiTuan({
           <View
             key={gio}
             accessibilityLabel={`Hàng giờ ${gioHang(gio)}`}
-            className="h-14 flex-row border-b border-border"
+            style={{ height: cacCao[HANG_GIO.indexOf(gio)] }}
+            className="flex-row border-b border-border"
           >
             <Text className="w-12 pr-1 pt-1 text-right text-xs text-muted-foreground">{gioHang(gio)}</Text>
             {cacNgay.map((ngay) => {
               const trongO = theoO.get(`${ngay} ${gio}`) ?? [];
-              const hien = trongO.slice(0, SO_BUOI_TOI_DA_TRONG_O);
-              const con = trongO.length - hien.length;
               const laODich = keo?.o?.ngay === ngay && keo.o.gio === gioHang(gio);
               const hopLe = laODich && lyDoDich === null;
               return (
@@ -268,7 +270,7 @@ export function LuoiTuan({
                     laODich && (hopLe ? 'bg-primary/25' : 'bg-destructive/25'),
                   )}
                 >
-                  {hien.map((b) => {
+                  {trongO.map((b) => {
                     const tt = trangThai(b);
                     const mau = MAU_TRANG_THAI[tt];
                     return (
@@ -280,6 +282,7 @@ export function LuoiTuan({
                         onLongPress={coTheKeo(b, tt, homNay) ? () => batDauKeo(b) : undefined}
                         onPressOut={khiNhaNut}
                         delayLongPress={350}
+                        style={{ minHeight: CAO_CHIP }}
                         className={cn(
                           'flex-1 justify-center rounded px-0.5',
                           mau.nen,
@@ -292,16 +295,6 @@ export function LuoiTuan({
                       </Pressable>
                     );
                   })}
-                  {con > 0 ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Còn ${con} buổi nữa lúc ${gioHang(gio)} ngày ${dinhDang(ngay)}`}
-                      onPress={() => onMoChiTiet(trongO)}
-                      className="items-center rounded bg-secondary"
-                    >
-                      <Text className="text-xs text-foreground">{`+${con}`}</Text>
-                    </Pressable>
-                  ) : null}
                 </View>
               );
             })}

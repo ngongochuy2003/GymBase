@@ -1,5 +1,13 @@
 import type { BuoiLichTapDto } from '@/features/lo-trinh/api/lo-trinh-api';
-import { coTheKeo, huongTuCuon, laOCu, lyDoTuChoi, timODich } from '@/features/lo-trinh/utils/keo-buoi';
+import {
+  caoCacHang,
+  coTheKeo,
+  huongTuCuon,
+  laOCu,
+  lyDoTuChoi,
+  timODich,
+  yDauHang,
+} from '@/features/lo-trinh/utils/keo-buoi';
 
 const NGAY = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'];
 // Vùng cuộn rộng 448 (cột giờ 48 + 7 cột 57,14), cao 600.
@@ -49,5 +57,25 @@ describe('kéo buổi trong lưới tuần', () => {
 
   test.each([[10, -1], [47, -1], [48, 0], [300, 0], [552, 0], [553, 1], [-5, 0], [650, 0]])('y=%d tự cuộn %d', (y, huong) => {
     expect(huongTuCuon(y, 600)).toBe(huong);
+  });
+});
+
+describe('hàng giờ cao thay đổi', () => {
+  test('caoCacHang: ít buổi thì giữ 56, đông buổi thì cao ra đủ chỗ', () => {
+    expect(caoCacHang([0, 1, 2, 3])).toEqual([56, 56, 2 * 40 + 2 + 4, 3 * 40 + 2 * 2 + 4]);
+  });
+
+  test('yDauHang cộng dồn chiều cao các hàng phía trên', () => {
+    expect(yDauHang([56, 128, 56], 2)).toBe(184);
+  });
+
+  test('timODich tìm đúng hàng khi có hàng cao hơn', () => {
+    const cacCao = Array.from({ length: 19 }, (_, i) => (i === 1 ? 128 : 56));
+    const hinh = { rong: 48 + 7 * 100, cao: 600, cuonY: 0, cacCao };
+    const cacNgay = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    // y = 100 vẫn nằm trong hàng 06:00 (56 đến 184).
+    expect(timODich(60, 100, hinh, cacNgay)).toEqual({ ngay: 'a', gio: '06:00' });
+    // y = 190 đã sang hàng 07:00.
+    expect(timODich(60, 190, hinh, cacNgay)).toEqual({ ngay: 'a', gio: '07:00' });
   });
 });

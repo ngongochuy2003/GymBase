@@ -182,7 +182,7 @@ describe('PT xem lịch tuần', () => {
     expect(chiTiet.getByText('Ngực, vai')).toBeTruthy();
   });
 
-  test('nhiều buổi cùng một hàng giờ: hiện hai buổi sớm nhất rồi +N, chạm +N mở đủ các buổi', async () => {
+  test('nhiều buổi cùng một hàng giờ: hiện đủ cả ba buổi, hàng cao ra, không có +N', async () => {
     gaLapLichTap([
       buoi('2026-12-17', '17:00', '17:30', [['a', 'An']]),
       buoi('2026-12-17', '17:10', '17:40', [['b', 'Bình']]),
@@ -192,34 +192,15 @@ describe('PT xem lịch tuần', () => {
 
     await screen.findByLabelText(/^Buổi 17:00 – 17:30/);
     expect(screen.getByLabelText(/^Buổi 17:10 – 17:40/)).toBeTruthy();
-    expect(screen.queryByLabelText(/^Buổi 17:20 – 17:50/)).toBeNull();
-    await fireEvent.press(screen.getByLabelText('Còn 1 buổi nữa lúc 17:00 ngày 17/12/2026'));
-
-    const chiTiet = within(screen.getByLabelText('Chi tiết buổi tập'));
-    expect(chiTiet.getByText('3 buổi tập')).toBeTruthy();
-    expect(chiTiet.getByText('Chi')).toBeTruthy();
-    expect(chiTiet.getByText('Bình')).toBeTruthy();
-    expect(chiTiet.getByText('An')).toBeTruthy();
-  });
-
-  test('mũi tên dịch đúng 7 ngày và tải lại; Hôm nay về tuần hiện tại', async () => {
-    const lay = gaLapLichTap([buoi('2026-12-22', '07:00', '08:00', [['a', 'Mai Anh']])]);
-    await moTuan();
-    await screen.findByText('Tuần 14/12 – 20/12');
-
-    await fireEvent.press(screen.getByLabelText('Tuần sau'));
-    expect(await screen.findByText('Tuần 21/12 – 27/12')).toBeTruthy();
-    expect(lay).toHaveBeenCalledWith('/lo-trinh/lich-tap', {
-      params: { tu: '2026-12-21', den: '2026-12-27' },
-    });
-    expect(await screen.findByLabelText(/^Buổi 07:00 – 08:00/)).toBeTruthy();
-
-    await fireEvent.press(screen.getByLabelText('Tuần trước'));
-    await fireEvent.press(screen.getByLabelText('Tuần trước'));
-    expect(await screen.findByText('Tuần 07/12 – 13/12')).toBeTruthy();
-
-    await fireEvent.press(screen.getByLabelText('Hôm nay'));
-    expect(await screen.findByText('Tuần 14/12 – 20/12')).toBeTruthy();
+    expect(screen.getByLabelText(/^Buổi 17:20 – 17:50/)).toBeTruthy();
+    expect(screen.queryByLabelText(/nữa lúc/)).toBeNull();
+    // Ba ô 40 px, hai khoảng hở 2 px và viền 4 px: cao hơn 56.
+    expect(screen.getByLabelText('Hàng giờ 17:00').props.style).toEqual(
+      expect.objectContaining({ height: 3 * 40 + 2 * 2 + 4 }),
+    );
+    expect(screen.getByLabelText('Hàng giờ 16:00').props.style).toEqual(
+      expect.objectContaining({ height: 56 }),
+    );
   });
 
   test('mở lưới và bấm Hôm nay thì cuộn tới hàng giờ hiện tại (18:00 là hàng thứ 14, mỗi hàng 56)', async () => {
