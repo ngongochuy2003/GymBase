@@ -16,19 +16,24 @@ Cả ba nằm trên `LoTrinhController` (`/api/v1/mob/lo-trinh`), logic ở `Lic
 | Xóa buổi | `DELETE {id}/buoi-tap/{dongId}?phien_ban=` | 204 |
 | Dời buổi | `POST {id}/buoi-tap/{dongId}/doi` | Body `{ngay, gio, phien_ban, hoan_tac?}`; trả `{dong_id, phien_ban}` mới |
 
+Lịch chỉ gồm lộ trình **do chính PT tạo và quản lý** (`pt_id` và `nguoi_tao_id` đều là PT).
+
 ## 2. Quyết định đã chốt
 
-- **Chỉ sửa từ ngày mai** (giờ Việt Nam). Buổi của hôm nay và quá khứ không xóa, không dời; check-in cũ giữ nguyên.
+- **Chỉ sửa từ ngày mai** (giờ Việt Nam). Buổi của hôm nay và quá khứ không xóa, không dời (`ROADMAP_FIELD_LOCKED`);
+  check-in cũ giữ nguyên.
 - **Mỗi lộ trình một buổi tập mỗi ngày.** Dời vào ngày lộ trình đó đã có buổi thì từ chối (`SCHEDULE_DAY_TAKEN`). Dời trong
   cùng ngày sang giờ khác thì được.
 - **Ghi ngay từng thao tác**, không có bản nháp hay nút lưu. Mỗi lần xóa hoặc dời là một transaction, tăng `phien_ban`
-  của lộ trình và báo học viên qua thông báo "lộ trình vừa được cập nhật" (tối đa một thông báo mỗi lộ trình mỗi ngày, chung
-  mã chống trùng với lần sửa lộ trình).
+  của lộ trình và báo học viên qua thông báo "lộ trình vừa được cập nhật" (tối đa một thông báo mỗi lộ trình mỗi ngày: thông
+  báo dùng chung mã chống trùng `sua_lo_trinh:{id}:{ngày}` với lần sửa lộ trình; đây không phải khóa chống gửi lặp của
+  request, xem mục 4).
 - **Lệch `phien_ban` trả 409.** App tải lại lịch và báo "Lịch vừa được sửa ở nơi khác". Mỗi lần xóa hoặc dời xong, các bảng
   chi tiết đang mở bị đóng vì các buổi còn lại mang phiên bản cũ.
 - **Lộ trình đóng sớm hiện đến hết ngày đóng**; lộ trình đã xong vẫn hiện để xem lại. Lộ trình đã đóng không có nút Xóa, Dời
   và không kéo được (API trả `ROADMAP_CLOSED`).
-- **Ngày cuối lộ trình chưa cho dời vào hoặc ra** (`SCHEDULE_DATE_INVALID`), giống việc sửa lịch lộ trình vào ngày cuối.
+- **Dời chỉ vào ngày từ ngày mai, trong khoảng ngày của lộ trình và trước ngày cuối**; ngày cuối chưa cho dời vào hoặc ra
+  (`SCHEDULE_DATE_INVALID`), giống việc sửa lịch lộ trình vào ngày cuối. Dời đúng ngày và giờ cũ thì trả 400.
 - **Giờ bắt đầu là bội số của 15 phút, từ 05:00, giờ kết thúc không quá 24:00.** Buổi cũ có phút lẻ vẫn hiện đúng giờ cũ;
   quy tắc chỉ áp khi dời. Buổi thiếu thời lượng tính 60 phút.
 - **Hoàn tác là một lần dời ngược.** App gửi `hoan_tac: true` để giờ cũ có phút lẻ vẫn về được chỗ cũ (vẫn không quá
