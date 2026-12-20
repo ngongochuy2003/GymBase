@@ -1,4 +1,4 @@
-import { cacHangGioChiem, tenNgan, tuanCuaNgay } from '@/features/lo-trinh/utils/lich-tuan';
+import { tenNgan, tuanCuaNgay, xepBuoiTrongNgay } from '@/features/lo-trinh/utils/lich-tuan';
 
 describe('tuanCuaNgay', () => {
   test('bảy ngày từ thứ Hai đến Chủ nhật, dù ngày chọn là ngày nào trong tuần', () => {
@@ -15,22 +15,53 @@ describe('tuanCuaNgay', () => {
   });
 });
 
-describe('cacHangGioChiem', () => {
-  test.each([
-    ['17:00', '18:00', [17]],
-    ['17:30', '18:30', [17, 18]],
-    ['17:00', '18:01', [17, 18]],
-    ['05:00', '05:15', [5]],
-    ['23:00', '24:00', [23]],
-    ['23:30', '24:00', [23]],
-    ['04:30', '05:30', [5]],
-    ['09:00', '12:00', [9, 10, 11]],
-  ])('%s – %s chiếm hàng giờ %j', (bat, ket, hang) => {
-    expect(cacHangGioChiem(bat, ket)).toEqual(hang);
+const b = (gio_bat_dau: string, gio_ket_thuc: string) => ({ gio_bat_dau, gio_ket_thuc });
+
+describe('xepBuoiTrongNgay', () => {
+  test('buổi vắt qua hai hàng giờ là một khối liền theo phút thật', () => {
+    expect(xepBuoiTrongNgay([b('17:30', '18:30')])).toEqual([
+      { buoi: b('17:30', '18:30'), batDau: 1050, ketThuc: 1110, lan: 0, soLan: 1 },
+    ]);
   });
 
-  test('buổi nằm hẳn trước 05:00 không chiếm hàng nào', () => {
-    expect(cacHangGioChiem('03:00', '04:30')).toEqual([]);
+  test('buổi nối đuôi nhau không trùng giờ nên mỗi buổi chiếm đủ bề rộng', () => {
+    const kq = xepBuoiTrongNgay([b('17:00', '18:00'), b('18:00', '19:00')]);
+    expect(kq.map((k) => [k.lan, k.soLan])).toEqual([
+      [0, 1],
+      [0, 1],
+    ]);
+  });
+
+  test('buổi trùng giờ đứng cạnh nhau, chia đều theo số làn của cụm', () => {
+    const kq = xepBuoiTrongNgay([b('17:00', '18:00'), b('17:30', '18:30'), b('17:45', '18:15')]);
+    expect(kq.map((k) => [k.buoi.gio_bat_dau, k.lan, k.soLan])).toEqual([
+      ['17:00', 0, 3],
+      ['17:30', 1, 3],
+      ['17:45', 2, 3],
+    ]);
+  });
+
+  test('cụm trùng giờ khác nhau có số làn riêng; làn trống được dùng lại', () => {
+    const kq = xepBuoiTrongNgay([b('08:00', '09:00'), b('08:30', '09:30'), b('09:00', '10:00'), b('12:00', '13:00')]);
+    // 09:00–10:00 nối tiếp 08:00–09:00 nên vào lại làn 0; buổi 12:00 ở cụm riêng.
+    expect(kq.map((k) => [k.buoi.gio_bat_dau, k.lan, k.soLan])).toEqual([
+      ['08:00', 0, 2],
+      ['08:30', 1, 2],
+      ['09:00', 0, 2],
+      ['12:00', 0, 1],
+    ]);
+  });
+
+  test.each([
+    ['04:30', '05:30', 300, 330],
+    ['23:30', '24:00', 1410, 1440],
+  ])('%s – %s bị cắt vào khung 05:00–24:00', (bat, ket, batDau, ketThuc) => {
+    const [k] = xepBuoiTrongNgay([b(bat, ket)]);
+    expect([k?.batDau, k?.ketThuc]).toEqual([batDau, ketThuc]);
+  });
+
+  test('buổi nằm hẳn ngoài khung thì bỏ', () => {
+    expect(xepBuoiTrongNgay([b('03:00', '04:30')])).toEqual([]);
   });
 });
 

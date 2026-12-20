@@ -6,12 +6,10 @@ import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import type { BuoiLichTapDto } from '../../api/lo-trinh-api';
 import type { TrangThaiBuoi } from '../../utils/lich-thang';
-import { cacHangGioChiem, GIO_CUOI_LUOI, GIO_DAU_LUOI, tenNgan } from '../../utils/lich-tuan';
+import { GIO_CUOI_LUOI, GIO_DAU_LUOI, tenNgan, xepBuoiTrongNgay } from '../../utils/lich-tuan';
 import {
   BUOC_TU_CUON,
-  CAO_CHIP,
-  caoCacHang,
-  yDauHang,
+  CAO_HANG,
   coTheKeo,
   huongTuCuon,
   laOCu,
@@ -75,21 +73,14 @@ export function LuoiTuan({
   onBaoLoi(thongBao: string): void;
 }) {
   const cuon = useRef<ElementRef<typeof ScrollView>>(null);
-  // Số buổi nhiều nhất trong một ô của từng hàng giờ quyết định chiều cao hàng: hàng đông thì cao ra, không gộp "+N".
-  const theoO = new Map<string, BuoiLichTapDto[]>();
-  for (const b of buoi) {
-    for (const gio of cacHangGioChiem(b.gio_bat_dau, b.gio_ket_thuc)) {
-      const khoa = `${b.ngay} ${gio}`;
-      theoO.set(khoa, [...(theoO.get(khoa) ?? []), b]);
-    }
-  }
-  const cacCao = caoCacHang(
-    HANG_GIO.map((gio) => Math.max(0, ...cacNgay.map((ngay) => theoO.get(`${ngay} ${gio}`)?.length ?? 0))),
+  // Mỗi ngày xếp thành các khối theo thời gian thật; buổi trùng giờ đứng cạnh nhau.
+  const khoiTheoNgay = new Map(
+    cacNgay.map((ngay) => [ngay, xepBuoiTrongNgay(buoi.filter((b) => b.ngay === ngay))] as const),
   );
   const hinh = useRef<HinhLuoi>({ rong: 0, cao: 0, cuonY: 0 });
   useEffect(() => {
     const hang = Math.min(Math.max(gioCuon, GIO_DAU_LUOI), GIO_CUOI_LUOI - 1) - GIO_DAU_LUOI;
-    cuon.current?.scrollTo({ y: yDauHang(cacCao, hang), animated: false });
+    cuon.current?.scrollTo({ y: hang * CAO_HANG, animated: false });
     // Chỉ cuộn khi mở lưới hoặc khi bấm "Hôm nay", không cuộn lại mỗi lần đồng hồ nhích.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lenhCuon]);
@@ -107,7 +98,6 @@ export function LuoiTuan({
   const moi = useRef({ cacNgay, homNay, trangThai, onDoi, onBaoLoi });
   useEffect(() => {
     keoRef.current = keo;
-    hinh.current = { ...hinh.current, cacCao };
     moi.current = { cacNgay, homNay, trangThai, onDoi, onBaoLoi };
   });
 
@@ -173,7 +163,7 @@ export function LuoiTuan({
     if (!dangKeo) return undefined;
     const id = setInterval(() => {
       if (huong.current === 0) return;
-      const toiDa = Math.max(yDauHang(hinh.current.cacCao ?? [], HANG_GIO.length) - hinh.current.cao, 0);
+      const toiDa = Math.max(HANG_GIO.length * CAO_HANG - hinh.current.cao, 0);
       const y = Math.min(Math.max(hinh.current.cuonY + huong.current * BUOC_TU_CUON, 0), toiDa);
       if (y === hinh.current.cuonY) return;
       // Cập nhật ngay, không đợi onScroll: ô đích phải theo vị trí cuộn mới dù tay đứng yên.
@@ -247,59 +237,76 @@ export function LuoiTuan({
         onResponderTerminate={ketThucKeo}
       >
       <ScrollView ref={cuon} scrollEnabled={!keo} scrollEventThrottle={16} onScroll={khiCuon}>
-        {HANG_GIO.map((gio) => (
-          <View
-            key={gio}
-            accessibilityLabel={`Hàng giờ ${gioHang(gio)}`}
-            style={{ height: cacCao[HANG_GIO.indexOf(gio)] }}
-            className="flex-row border-b border-border"
-          >
-            <Text className="w-12 pr-1 pt-1 text-right text-xs text-muted-foreground">{gioHang(gio)}</Text>
-            {cacNgay.map((ngay) => {
-              const trongO = theoO.get(`${ngay} ${gio}`) ?? [];
-              const laODich = keo?.o?.ngay === ngay && keo.o.gio === gioHang(gio);
-              const hopLe = laODich && lyDoDich === null;
-              return (
-                <View
-                  key={ngay}
-                  accessibilityLabel={`Ô ${dinhDang(ngay)} ${gioHang(gio)}`}
-                  accessibilityState={laODich ? { selected: true } : undefined}
-                  accessibilityHint={laODich ? (hopLe ? 'Ô đích hợp lệ' : 'Ô đích không hợp lệ') : undefined}
-                  className={cn(
-                    'flex-1 gap-0.5 border-l border-border p-0.5',
-                    laODich && (hopLe ? 'bg-primary/25' : 'bg-destructive/25'),
-                  )}
-                >
-                  {trongO.map((b) => {
-                    const tt = trangThai(b);
-                    const mau = MAU_TRANG_THAI[tt];
-                    return (
-                      <Pressable
-                        key={b.dong_id}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Buổi ${b.gio_bat_dau} – ${b.gio_ket_thuc}, ${tenDayDuCuaBuoi(b)}, ${mau.chu_trang_thai}`}
-                        onPress={() => onMoChiTiet([b])}
-                        onLongPress={coTheKeo(b, tt, homNay) ? () => batDauKeo(b) : undefined}
-                        onPressOut={khiNhaNut}
-                        delayLongPress={350}
-                        style={{ minHeight: CAO_CHIP }}
+        <View>
+          {HANG_GIO.map((gio) => (
+            <View
+              key={gio}
+              accessibilityLabel={`Hàng giờ ${gioHang(gio)}`}
+              style={{ height: CAO_HANG }}
+              className="flex-row border-b border-border"
+            >
+              <Text className="w-12 pr-1 pt-1 text-right text-xs text-muted-foreground">{gioHang(gio)}</Text>
+              {cacNgay.map((ngay) => {
+                const laODich = keo?.o?.ngay === ngay && keo.o.gio === gioHang(gio);
+                const hopLe = laODich && lyDoDich === null;
+                return (
+                  <View
+                    key={ngay}
+                    accessibilityLabel={`Ô ${dinhDang(ngay)} ${gioHang(gio)}`}
+                    accessibilityState={laODich ? { selected: true } : undefined}
+                    accessibilityHint={laODich ? (hopLe ? 'Ô đích hợp lệ' : 'Ô đích không hợp lệ') : undefined}
+                    className={cn(
+                      'flex-1 border-l border-border',
+                      laODich && (hopLe ? 'bg-primary/25' : 'bg-destructive/25'),
+                    )}
+                  />
+                );
+              })}
+            </View>
+          ))}
+          <View pointerEvents="box-none" className="absolute inset-y-0 left-12 right-0 flex-row">
+            {cacNgay.map((ngay) => (
+              <View key={ngay} pointerEvents="box-none" className="flex-1">
+                {(khoiTheoNgay.get(ngay) ?? []).map(({ buoi: b, batDau, ketThuc, lan, soLan }) => {
+                  const tt = trangThai(b);
+                  const mau = MAU_TRANG_THAI[tt];
+                  const cao = ((ketThuc - batDau) / 60) * CAO_HANG - 2;
+                  return (
+                    <Pressable
+                      key={b.dong_id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Buổi ${b.gio_bat_dau} – ${b.gio_ket_thuc}, ${tenDayDuCuaBuoi(b)}, ${mau.chu_trang_thai}`}
+                      onPress={() => onMoChiTiet([b])}
+                      onLongPress={coTheKeo(b, tt, homNay) ? () => batDauKeo(b) : undefined}
+                      onPressOut={khiNhaNut}
+                      delayLongPress={350}
+                      style={{
+                        position: 'absolute',
+                        top: ((batDau - GIO_DAU_LUOI * 60) / 60) * CAO_HANG + 1,
+                        height: cao,
+                        left: `${(lan / soLan) * 100}%`,
+                        width: `${100 / soLan}%`,
+                      }}
+                      className="p-px"
+                    >
+                      <View
                         className={cn(
-                          'flex-1 justify-center rounded px-0.5',
+                          'flex-1 rounded px-0.5 pt-0.5',
                           mau.nen,
                           keo?.buoi.dong_id === b.dong_id && 'opacity-40',
                         )}
                       >
-                        <Text numberOfLines={2} className={cn('text-xs font-medium', mau.chu)}>
+                        <Text numberOfLines={cao < 40 ? 1 : 2} className={cn('text-xs font-medium', mau.chu)}>
                           {nhanTrongO(b)}
                         </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              );
-            })}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
           </View>
-        ))}
+        </View>
       </ScrollView>
       </View>
     </View>

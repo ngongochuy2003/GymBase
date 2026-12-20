@@ -13,14 +13,48 @@ export function tuanCuaNgay(ngay: string): string[] {
 
 const phut = (gio: string) => Number(gio.slice(0, 2)) * 60 + Number(gio.slice(3, 5));
 
+/** Một buổi đã xếp vào cột ngày: phút bắt đầu và kết thúc trong ngày (đã cắt vào 05:00–24:00), làn và số làn của cụm trùng giờ. */
+export type BuoiXep<T> = { buoi: T; batDau: number; ketThuc: number; lan: number; soLan: number };
+
 /**
- * Các hàng giờ (giờ bắt đầu hàng, 5 đến 23) mà buổi chạm vào: hàng 17 là 17:00–18:00. Buổi 17:30–18:30 chiếm cả hàng 17 và
- * 18. Phần nằm ngoài 05:00–24:00 không có hàng để vẽ.
+ * Xếp các buổi của một ngày thành khối theo thời gian thật: buổi 17:30–18:30 là một khối liền qua hai hàng giờ. Các buổi trùng
+ * giờ nhau đứng cạnh nhau, chia đều bề rộng cột theo số làn của cụm trùng đó (như Google Calendar). Phần nằm ngoài 05:00–24:00
+ * bị cắt, buổi nằm hẳn ngoài thì bỏ.
  */
-export function cacHangGioChiem(gioBatDau: string, gioKetThuc: string): number[] {
-  const dau = Math.max(Math.floor(phut(gioBatDau) / 60), GIO_DAU_LUOI);
-  const cuoi = Math.min(Math.ceil(phut(gioKetThuc) / 60), GIO_CUOI_LUOI);
-  return Array.from({ length: Math.max(cuoi - dau, 0) }, (_, i) => dau + i);
+export function xepBuoiTrongNgay<T extends { gio_bat_dau: string; gio_ket_thuc: string }>(
+  cacBuoi: readonly T[],
+): BuoiXep<T>[] {
+  const dau = GIO_DAU_LUOI * 60;
+  const cuoi = GIO_CUOI_LUOI * 60;
+  const khoi = cacBuoi
+    .map((buoi) => ({
+      buoi,
+      batDau: Math.max(phut(buoi.gio_bat_dau), dau),
+      ketThuc: Math.min(phut(buoi.gio_ket_thuc), cuoi),
+    }))
+    .filter((k) => k.ketThuc > k.batDau)
+    .sort((x, y) => x.batDau - y.batDau || y.ketThuc - x.ketThuc);
+  const ketQua: BuoiXep<T>[] = [];
+  let cum: BuoiXep<T>[] = [];
+  let cuoiLan: number[] = [];
+  let cuoiCum = 0;
+  const dongCum = () => {
+    for (const k of cum) k.soLan = cuoiLan.length;
+    cum = [];
+    cuoiLan = [];
+  };
+  for (const k of khoi) {
+    if (cum.length > 0 && k.batDau >= cuoiCum) dongCum();
+    let lan = cuoiLan.findIndex((het) => het <= k.batDau);
+    if (lan === -1) lan = cuoiLan.length;
+    cuoiLan[lan] = k.ketThuc;
+    cuoiCum = cum.length === 0 ? k.ketThuc : Math.max(cuoiCum, k.ketThuc);
+    const xep = { ...k, lan, soLan: 1 };
+    cum.push(xep);
+    ketQua.push(xep);
+  }
+  dongCum();
+  return ketQua;
 }
 
 /** Tên gọi (chữ cuối của họ tên) để vừa một ô hẹp. */

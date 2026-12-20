@@ -1,6 +1,6 @@
 import { configure, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { ApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import type { BuoiLichTapDto } from '@/features/lo-trinh/api/lo-trinh-api';
@@ -166,15 +166,17 @@ describe('PT xem lịch tuần', () => {
     expect(within(nhom).getByText('Nhóm sức mạnh')).toBeTruthy();
   });
 
-  test('buổi giao hai hàng giờ thì đánh dấu cả hai hàng, chạm hàng nào cũng mở cùng một buổi với đủ thông tin', async () => {
+  test('buổi giao hai hàng giờ là một khối liền theo giờ thật, chạm vào mở chi tiết đủ thông tin', async () => {
     gaLapLichTap([
       buoi('2026-12-17', '17:30', '18:30', [['a', 'Nguyễn Mai Anh']], { ten_buoi: 'Upper A', nhom_co: 'Ngực, vai' }),
     ]);
     await moTuan();
 
+    // Một khối liền qua hai hàng giờ (17:30 đến 18:30), không còn tách làm hai ô.
     const o = await screen.findAllByLabelText(/^Buổi 17:30 – 18:30/);
-    expect(o).toHaveLength(2);
-    await fireEvent.press(o[1]!);
+    expect(o).toHaveLength(1);
+    expect(StyleSheet.flatten(o[0]!.props.style)).toMatchObject({ top: 12 * 56 + 28 + 1, height: 56 - 2 });
+    await fireEvent.press(o[0]!);
 
     const chiTiet = within(screen.getByLabelText('Chi tiết buổi tập'));
     expect(chiTiet.getByText('Nguyễn Mai Anh')).toBeTruthy();
@@ -183,7 +185,7 @@ describe('PT xem lịch tuần', () => {
     expect(chiTiet.getByText('Ngực, vai')).toBeTruthy();
   });
 
-  test('nhiều buổi cùng một hàng giờ: hiện đủ cả ba buổi, hàng cao ra, không có +N', async () => {
+  test('nhiều buổi trùng giờ đứng cạnh nhau, đủ cả ba, không còn +N', async () => {
     gaLapLichTap([
       buoi('2026-12-17', '17:00', '17:30', [['a', 'An']]),
       buoi('2026-12-17', '17:10', '17:40', [['b', 'Bình']]),
@@ -191,17 +193,14 @@ describe('PT xem lịch tuần', () => {
     ]);
     await moTuan();
 
-    await screen.findByLabelText(/^Buổi 17:00 – 17:30/);
-    expect(screen.getByLabelText(/^Buổi 17:10 – 17:40/)).toBeTruthy();
-    expect(screen.getByLabelText(/^Buổi 17:20 – 17:50/)).toBeTruthy();
+    const a = await screen.findByLabelText(/^Buổi 17:00 – 17:30/);
+    const bb = screen.getByLabelText(/^Buổi 17:10 – 17:40/);
+    const c = screen.getByLabelText(/^Buổi 17:20 – 17:50/);
     expect(screen.queryByLabelText(/nữa lúc/)).toBeNull();
-    // Ba ô 40 px, hai khoảng hở 2 px và viền 4 px: cao hơn 56.
-    expect(screen.getByLabelText('Hàng giờ 17:00').props.style).toEqual(
-      expect.objectContaining({ height: 3 * 40 + 2 * 2 + 4 }),
-    );
-    expect(screen.getByLabelText('Hàng giờ 16:00').props.style).toEqual(
-      expect.objectContaining({ height: 56 }),
-    );
+    // Ba làn: mỗi buổi rộng một phần ba cột, xếp lệch nhau từng làn.
+    const trai = [a, bb, c].map((e) => parseFloat(StyleSheet.flatten(e.props.style).left));
+    [0, 100 / 3, 200 / 3].forEach((mong, i) => expect(trai[i]).toBeCloseTo(mong, 3));
+    expect(parseFloat(StyleSheet.flatten(a.props.style).width)).toBeCloseTo(100 / 3, 3);
   });
 
   test('mở lưới và bấm Hôm nay thì cuộn tới hàng giờ hiện tại (18:00 là hàng thứ 14, mỗi hàng 56)', async () => {
