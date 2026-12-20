@@ -1,0 +1,14 @@
+# Cố định phiên bản chính cho môi trường CPU (không cần GPU/CUDA)
+# Khi cài local hoặc trong Docker, cài torch CPU-only trước:
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+fastapi==0.115.12
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+pydantic-settings==2.8.1
+pillow==11.1.0
+imagehash==4.3.2
+numpy==2.2.4
+safetensors==0.5.3
+transformers==4.49.0
+huggingface-hub==0.29.3
+psutil==7.0.0

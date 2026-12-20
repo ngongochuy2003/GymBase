@@ -97,6 +97,20 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # Dịch vụ AI kiểm duyệt ảnh & video nội bộ (Falconsai CPU + FFmpeg, chạy offline). Không mở port ra ngoài.
+  moderation-ai:
+    build:
+      context: ../../services/moderation-ai
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    cpus: "2.0"
+    mem_limit: 2560m
+    environment:
+      MODERATION_INTERNAL_API_KEY: ${MODERATION_INTERNAL_API_KEY:-dev-moderation-internal-key}
+      MODERATION_TORCH_NUM_THREADS: "2"
+    volumes:
+      - ../../services/moderation-ai/model_cache:/app/model_cache:ro
+
   api:
     build:
       context: ../../apps/api
@@ -110,6 +124,10 @@ services:
       Storage__AccessKey: ${MINIO_ROOT_USER:-minioadmin}
       Storage__SecretKey: ${MINIO_ROOT_PASSWORD:-minioadmin}
       Storage__ForcePathStyle: "true"
+      Storage__RequireModerationBeforePublish: ${MODERATION_ENABLED:-true}
+      Moderation__ServiceUrl: http://moderation-ai:8090
+      Moderation__InternalApiKey: ${MODERATION_INTERNAL_API_KEY:-dev-moderation-internal-key}
+      Moderation__WorkerEnabled: ${MODERATION_ENABLED:-true}
       # App kết nối tới LiveKit bằng địa chỉ này và API cũng gọi Twirp qua nó (ws:// được đổi thành http://), nên phải là IP LAN
       # mà cả điện thoại lẫn container api với tới được.
       LiveKit__Url: ws://${LIVEKIT_NODE_IP:-127.0.0.1}:${LIVEKIT_PORT:-7880}

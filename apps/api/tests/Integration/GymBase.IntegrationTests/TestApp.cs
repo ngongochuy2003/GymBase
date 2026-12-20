@@ -87,6 +87,9 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<IPhienDangNhapRepository, InMemoryPhienDangNhapRepository>();
             // Chứng chỉ PT: dùng ChungChiPtService thật trên tep_tin trong bộ nhớ và kho lưu trữ giả.
             builder.Services.AddScoped<ITepTinRepository, InMemoryTepTinRepository>();
+            builder.Services.AddScoped<IKiemDuyetJobRepository, InMemoryKiemDuyetJobRepository>();
+            builder.Services.AddScoped<IKetQuaKiemDuyetRepository, InMemoryKetQuaKiemDuyetRepository>();
+            builder.Services.AddScoped<IKhieuNaiKiemDuyetRepository, InMemoryKhieuNaiKiemDuyetRepository>();
             builder.Services.AddSingleton<FakeFileStorage>();
             builder.Services.AddSingleton<IStorageResolver>(services => new FakeStorageResolver(services.GetRequiredService<FakeFileStorage>()));
             builder.Services.AddScoped<IChungChiPtLienKet, ChungChiPtService>();
@@ -95,10 +98,12 @@ namespace GymBase.IntegrationTests
             builder.Services.Configure<StorageOptions>(_ => { });
             builder.Services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
             builder.Services.AddScoped<ITepTinService, TepTinService>();
+            builder.Services.AddScoped<GymBase.BLFile.BLKiemDuyet.IKiemDuyetService, GymBase.BLFile.BLKiemDuyet.KiemDuyetService>();
             builder.Services.AddScoped<IFileLienKet>(sp => sp.GetRequiredService<ITepTinService>());
             builder.Services.AddScoped<IFileUrlProvider>(sp => sp.GetRequiredService<ITepTinService>());
             builder.Services.AddScoped<IBaiVietRepository, InMemoryBaiVietRepository>();
             builder.Services.AddScoped<ITuongTacBaiVietRepository, InMemoryTuongTacBaiVietRepository>();
+            builder.Services.AddScoped<GymBase.DLBiz.Contract.DLBaoCao.IBaoCaoViPhamRepository, InMemoryBaoCaoViPhamRepository>();
 
             builder.Services.AddScoped<IDangNhapNgoaiRepository, InMemoryDangNhapNgoaiRepository>();
             builder.Services.AddSingleton<FakeGoogleIdTokenVerifier>();

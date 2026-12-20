@@ -65,8 +65,15 @@ public static class FilePolicy
     public static TrangThaiXuLyTepTin TrangThaiXuLyBanDau(string mime) =>
         mime is "image/jpeg" or "image/png" or "image/webp" ? TrangThaiXuLyTepTin.cho_xu_ly : TrangThaiXuLyTepTin.khong_can;
 
-    /// <summary>Key tạm app POST vào. Sau confirm file được copy sang <c>tep_tin.s3_key</c> nên form upload còn hạn không đè được file đã kiểm.</summary>
+    /// <summary>Key tạm app POST vào. Sau confirm file được copy sang <c>tep_tin.s3_key</c> (hoặc vùng cách ly) nên form upload còn hạn không đè được file đã kiểm.</summary>
     public static string KeyTam(Guid fileId) => $"tmp/{fileId}";
+
+    /// <summary>Key vùng chờ kiểm duyệt (quarantine) trên bucket private; chỉ chuyển sang <c>s3_key</c> phát hành sau khi duyệt.</summary>
+    public static string KeyCachLy(string s3Key) => $"quarantine/{s3Key}";
+
+    /// <summary>Áp dụng kiểm duyệt AI V1 cho toàn bộ ảnh và video (không quét PDF chứng chỉ và file ghi âm).</summary>
+    public static bool CanKiemDuyetAi(string? mime) =>
+        PhanLoai(mime) is LoaiFile.Anh or LoaiFile.Video;
 
     /// <summary>Đuôi tệp theo MIME (có dấu chấm), để key và URL có đuôi: app đoán ảnh hay video theo đuôi URL.</summary>
     public static string DuoiTep(string mime) => mime switch

@@ -15,7 +15,8 @@ public sealed class TepTinService(
     IEnumerable<IFileTruyCapPolicy> policies,
     IOptions<StorageOptions> options,
     TimeProvider timeProvider,
-    ILogger<TepTinService> logger) : ITepTinService
+    ILogger<TepTinService> logger,
+    IKiemDuyetJobRepository? kiemDuyetJobs = null) : ITepTinService
 {
     private static readonly TimeSpan GioVietNam = TimeSpan.FromHours(7);
     private readonly StorageOptions _options = options.Value;
@@ -39,7 +40,9 @@ public sealed class TepTinService(
                 "loai_mime", $"Loại tệp '{request.LoaiMime}' không được phép cho mục đích '{rule.MucDich}'.", FileErrorCodes.TypeNotAllowed);
         }
 
-        var toiDa = FilePolicy.DungLuongToiDa(loaiFile, _options);
+        var toiDa = _options.RequireModerationBeforePublish && loaiFile == LoaiFile.Video
+            ? Math.Min(FilePolicy.DungLuongToiDa(loaiFile, _options), _options.MaxVideoModerationBytes)
+            : FilePolicy.DungLuongToiDa(loaiFile, _options);
         if (request.KichThuocByte <= 0 || request.KichThuocByte > toiDa)
         {
             throw new ValidationFailedException(
@@ -48,6 +51,17 @@ public sealed class TepTinService(
                     ? "Tệp tải lên rỗng."
                     : $"Dung lượng tệp ({request.KichThuocByte} byte) vượt quá giới hạn ({toiDa} byte).",
                 FileErrorCodes.TooLarge);
+        }
+
+        if (_options.RequireModerationBeforePublish && loaiFile == LoaiFile.Video && kiemDuyetJobs != null)
+        {
+            var soJobCho = await kiemDuyetJobs.DLCountPendingJobsAsync(ct);
+            if (soJobCho >= _options.MaxPendingModerationJobsForVideo)
+            {
+                throw new BusinessRuleException(
+                    "Hệ thống kiểm duyệt video đang quá tải. Vui lòng thử tải video lên lại sau ít phút.",
+                    FileErrorCodes.ModerationQueueOverloaded);
+            }
         }
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
@@ -131,13 +145,39 @@ public sealed class TepTinService(
                 "file_id", "Nội dung tệp không khớp với khai báo khi xin tải lên.", FileErrorCodes.ContentMismatch);
         }
 
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var canKiemDuyet = _options.RequireModerationBeforePublish && FilePolicy.CanKiemDuyetAi(entity.loai_mime);
+        var keyDich = canKiemDuyet ? FilePolicy.KeyCachLy(entity.s3_key) : entity.s3_key;
+
         // Copy trước, ghi DB sau, xóa key tạm cuối: lỗi giữa chừng thì gọi lại confirm được; key tạm sót lại để job dọn / lifecycle xóa.
-        await storage.CopyAsync(keyTam, entity.s3_key, ct);
+        await storage.CopyAsync(keyTam, keyDich, ct);
         entity.kich_thuoc_byte = info.Length;
-        entity.trang_thai_xu_ly = FilePolicy.TrangThaiXuLyBanDau(entity.loai_mime);
+        entity.trang_thai_xu_ly = canKiemDuyet ? TrangThaiXuLyTepTin.khong_can : FilePolicy.TrangThaiXuLyBanDau(entity.loai_mime);
         entity.trang_thai = TrangThaiTepTin.da_tai_len;
-        entity.ngay_xac_nhan = timeProvider.GetUtcNow().UtcDateTime;
+        entity.ngay_xac_nhan = now;
+        entity.object_version_hash = !string.IsNullOrWhiteSpace(info.ETag) ? info.ETag : $"{info.Length}-{now.Ticks}";
+        entity.trang_thai_kiem_duyet = canKiemDuyet ? TrangThaiKiemDuyet.cho_kiem_duyet : TrangThaiKiemDuyet.khong_can;
         await tepTins.DLUpdateAsync(entity, ct);
+
+        if (canKiemDuyet && kiemDuyetJobs != null)
+        {
+            var daCoJob = await kiemDuyetJobs.DLFindByTepTinAndVersionAsync(
+                entity.Id, entity.object_version_hash, _options.ModerationPolicyVersion, ct);
+            if (daCoJob == null)
+            {
+                await kiemDuyetJobs.DLInsertAsync(new kiem_duyet_job
+                {
+                    Id = Guid.CreateVersion7(),
+                    tep_tin_id = entity.Id,
+                    object_version_hash = entity.object_version_hash,
+                    policy_version = _options.ModerationPolicyVersion,
+                    trang_thai = TrangThaiJobKiemDuyet.cho,
+                    so_lan_thu = 0,
+                    thoi_diem_chay_tiep = now,
+                    ngay_tao = now,
+                }, ct);
+            }
+        }
 
         try
         {
@@ -175,9 +215,11 @@ public sealed class TepTinService(
         var now = timeProvider.GetUtcNow().UtcDateTime;
         foreach (var tep in caTep.Where(t => duocXem.Contains(t.Id)))
         {
-            var congKhai = tep.che_do_truy_cap == CheDoTruyCap.cong_khai;
+            var daPhatHanh = tep.trang_thai_kiem_duyet is TrangThaiKiemDuyet.da_duyet or TrangThaiKiemDuyet.khong_can;
+            var keyDoc = daPhatHanh ? tep.s3_key : FilePolicy.KeyCachLy(tep.s3_key);
+            var congKhai = daPhatHanh && tep.che_do_truy_cap == CheDoTruyCap.cong_khai;
             var expiry = TimeSpan.FromMinutes(congKhai ? _options.GetPublicExpiryMinutes : _options.GetPrivateExpiryMinutes);
-            var url = storageResolver.Resolve(tep.s3_bucket).CreatePresignedGetUrl(tep.s3_key, expiry);
+            var url = storageResolver.Resolve(tep.s3_bucket).CreatePresignedGetUrl(keyDoc, expiry);
             ketQua[tep.Id] = new FileUrlDto(tep.Id, url, now.Add(expiry), tep.loai_mime, tep.blurhash);
         }
 
@@ -185,13 +227,17 @@ public sealed class TepTinService(
     }
 
     /// <summary>
-    /// Chủ file luôn xem được. File đã gắn vào đối tượng có policy thì policy quyết định (theo lô); chưa có policy thì file công khai
-    /// xem được, file riêng tư không. File chưa gắn chỉ chủ xem được.
+    /// Chủ file luôn xem được. Người khác chỉ xem được khi tệp đã phát hành (<c>da_duyet</c> hoặc <c>khong_can</c>) và thỏa policy của đối tượng đích.
+    /// File chưa gắn chỉ chủ xem được.
     /// </summary>
     private async Task<HashSet<Guid>> XacDinhDuocXemAsync(Guid nguoiXemId, List<tep_tin> caTep, CancellationToken ct)
     {
         var duocXem = caTep.Where(t => t.nguoi_tai_len_id == nguoiXemId).Select(t => t.Id).ToHashSet();
-        var nguoiKhac = caTep.Where(t => !duocXem.Contains(t.Id) && t.trang_thai == TrangThaiTepTin.da_lien_ket).ToList();
+        var nguoiKhac = caTep
+            .Where(t => !duocXem.Contains(t.Id)
+                        && t.trang_thai == TrangThaiTepTin.da_lien_ket
+                        && t.trang_thai_kiem_duyet is TrangThaiKiemDuyet.da_duyet or TrangThaiKiemDuyet.khong_can)
+            .ToList();
 
         foreach (var nhom in nguoiKhac.GroupBy(t => t.loai_doi_tuong?.ToString()))
         {
@@ -409,6 +455,7 @@ public sealed class TepTinService(
 
         var storage = storageResolver.Resolve(entity.s3_bucket);
         await storage.DeleteAsync(FilePolicy.KeyTam(entity.Id), ct);
+        await storage.DeleteAsync(FilePolicy.KeyCachLy(entity.s3_key), ct);
         await storage.DeleteAsync(entity.s3_key, ct);
         await tepTins.DLDeleteAsync(entity.Id, ct);
     }

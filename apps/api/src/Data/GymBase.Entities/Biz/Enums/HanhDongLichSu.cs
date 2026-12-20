@@ -10,6 +10,8 @@ public enum HanhDongLichSu
     xac_nhan,
     xu_ly_khieu_nai,
     xu_ly_bao_cao,
+    kiem_duyet,
+    xem_tep_rieng_tu,
     huy,
     ket_thuc,
 }
