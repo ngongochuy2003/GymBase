@@ -72,11 +72,11 @@ afterEach(() => {
 });
 
 /** Mở tab Tuần, đặt kích thước vùng kéo; trả vùng kéo. */
-async function moLuoi() {
+async function moLuoi(cao = 1200) {
   await render(<AppProviders><LichTapScreen /></AppProviders>);
   await fireEvent.press(screen.getByRole('tab', { name: 'Tuần' }));
   const vung = await screen.findByTestId('vung-keo');
-  await fireEvent(vung, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 448, height: 1200 } } });
+  await fireEvent(vung, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 448, height: cao } } });
   return vung;
 }
 const nhanBuoi = async () => (await screen.findAllByLabelText(/^Buổi 17:30/))[0]!;
@@ -224,24 +224,43 @@ describe('PT kéo thả buổi tập trong lưới tuần', () => {
     expect(screen.queryByText('Đã dời')).toBeNull();
   });
 
-  test('kéo sát mép dưới thì lưới tự cuộn xuống, rời mép thì dừng', async () => {
+  test('nhấn giữ rồi nhả mà không kéo thì bỏ trạng thái kéo', async () => {
+    const post = gaLap([buoi('2026-12-19')]);
+    await moLuoi();
+    const o = await nhanBuoi();
+    await fireEvent(o, 'longPress');
+    expect(screen.getByLabelText('Đích kéo')).toBeTruthy();
+
+    await fireEvent(o, 'pressOut');
+
+    expect(screen.queryByLabelText('Đích kéo')).toBeNull();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  test('kéo sát mép dưới thì lưới tự cuộn xuống, ô đích đi theo dù tay đứng yên, rời mép thì dừng', async () => {
     jest.useRealTimers();
     giaDongHo(true);
     gaLap([buoi('2026-12-19')]);
     const cuon = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
-    const vung = await moLuoi();
+    // Vùng cuộn cao 400: nội dung 19 hàng × 56 = 1064 nên cuộn được tối đa 664.
+    const vung = await moLuoi(400);
     await fireEvent(await nhanBuoi(), 'longPress');
     cuon.mockClear();
 
-    await keoDen(vung, { pageX: 200, pageY: 1190 });
+    await keoDen(vung, { pageX: 200, pageY: 390 });
     await act(async () => {
       jest.advanceTimersByTime(100);
     });
     expect(cuon).toHaveBeenCalled();
-    expect(cuon.mock.calls.at(-1)![0]).toEqual({ y: expect.any(Number), animated: false });
-    expect((cuon.mock.calls.at(-1)![0] as { y: number }).y).toBeGreaterThan(0);
+    const y = (cuon.mock.calls.at(-1)![0] as { y: number }).y;
+    expect(y).toBeGreaterThan(0);
+    // Ô dưới ngón tay (pageY 390) đã đổi sang hàng giờ khác vì lưới đã cuộn.
+    const gio = Math.floor((390 + y) / 56) + 5;
+    expect(screen.getByLabelText(new RegExp(`^Ô 16/12/2026 ${String(gio).padStart(2, '0')}:00$`)).props.accessibilityHint).toBe(
+      'Ô đích không hợp lệ',
+    );
 
-    await keoDen(vung, { pageX: 200, pageY: 600 });
+    await keoDen(vung, { pageX: 200, pageY: 200 });
     cuon.mockClear();
     await act(async () => {
       jest.advanceTimersByTime(100);

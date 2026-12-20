@@ -74,7 +74,7 @@ export function LuoiTuan({
   onChonNgay(ngay: string): void;
   onMoChiTiet(buoi: readonly BuoiLichTapDto[]): void;
   /** Thả buổi vào một ô hợp lệ: dời sang ngày và giờ này. */
-  onDoi(buoi: BuoiLichTapDto, dich: { ngay: string; gio: string }): void;
+  onDoi(buoi: BuoiLichTapDto, dich: ODich): void;
   /** Thả không được (ô không hợp lệ, buổi đã bắt đầu): báo lý do, không dời. */
   onBaoLoi(thongBao: string): void;
 }) {
@@ -91,6 +91,10 @@ export function LuoiTuan({
   const hinh = useRef<HinhLuoi>({ rong: 0, cao: 0, cuonY: 0 });
   const goc = useRef({ x: 0, y: 0 });
   const huong = useRef<-1 | 0 | 1>(0);
+  // Điểm chạm cuối trong vùng cuộn, để tính lại ô đích khi lưới tự cuộn mà tay đứng yên.
+  const diemCuoi = useRef({ x: 0, y: 0 });
+  // Đã có cử chỉ kéo (vùng bọc giành được cử chỉ) hay mới chỉ nhấn giữ rồi nhả.
+  const daKeo = useRef(false);
   const vungKeo = useRef<ElementRef<typeof View>>(null);
   // Props mới nhất cho các hàm gọi từ cử chỉ và đồng hồ tự cuộn.
   const moi = useRef({ cacNgay, homNay, trangThai, onDoi, onBaoLoi });
@@ -101,6 +105,7 @@ export function LuoiTuan({
 
   const ketThucKeo = useCallback(() => {
     huong.current = 0;
+    daKeo.current = false;
     setKeo(null);
   }, []);
 
@@ -108,7 +113,13 @@ export function LuoiTuan({
     vungKeo.current?.measureInWindow?.((x: number, y: number) => {
       goc.current = { x, y };
     });
+    daKeo.current = false;
     setKeo({ buoi: b, o: null });
+  };
+
+  // Nhấn giữ rồi nhả mà không kéo: vùng bọc chưa giành được cử chỉ nên không có sự kiện thả.
+  const khiNhaNut = () => {
+    if (keoRef.current && !daKeo.current) ketThucKeo();
   };
 
   const diChuyen = (e: GestureResponderEvent) => {
@@ -116,6 +127,7 @@ export function LuoiTuan({
     if (!hienTai) return;
     const x = e.nativeEvent.pageX - goc.current.x;
     const y = e.nativeEvent.pageY - goc.current.y;
+    diemCuoi.current = { x, y };
     huong.current = huongTuCuon(y, hinh.current.cao);
     setKeo({ buoi: hienTai.buoi, o: timODich(x, y, hinh.current, moi.current.cacNgay) });
   };
@@ -142,8 +154,17 @@ export function LuoiTuan({
     if (!dangKeo) return undefined;
     const id = setInterval(() => {
       if (huong.current === 0) return;
-      const y = Math.max(hinh.current.cuonY + huong.current * BUOC_TU_CUON, 0);
+      const toiDa = Math.max((GIO_CUOI_LUOI - GIO_DAU_LUOI) * CAO_HANG - hinh.current.cao, 0);
+      const y = Math.min(Math.max(hinh.current.cuonY + huong.current * BUOC_TU_CUON, 0), toiDa);
+      if (y === hinh.current.cuonY) return;
+      // Cập nhật ngay, không đợi onScroll: ô đích phải theo vị trí cuộn mới dù tay đứng yên.
+      hinh.current = { ...hinh.current, cuonY: y };
       cuon.current?.scrollTo({ y, animated: false });
+      const hienTai = keoRef.current;
+      if (hienTai) {
+        const { x: dx, y: dy } = diemCuoi.current;
+        setKeo({ buoi: hienTai.buoi, o: timODich(dx, dy, hinh.current, moi.current.cacNgay) });
+      }
     }, 32);
     return () => clearInterval(id);
   }, [dangKeo]);
@@ -155,6 +176,7 @@ export function LuoiTuan({
     hinh.current = { ...hinh.current, rong: e.nativeEvent.layout.width, cao: e.nativeEvent.layout.height };
   };
 
+  const lyDoDich = keo?.o ? lyDoTuChoi(keo.buoi, keo.o, homNay) : null;
   const theoO = new Map<string, BuoiLichTapDto[]>();
   for (const b of buoi) {
     for (const gio of cacHangGioChiem(b.gio_bat_dau, b.gio_ket_thuc)) {
@@ -212,7 +234,10 @@ export function LuoiTuan({
         testID="vung-keo"
         className="flex-1"
         onLayout={khiBoCuc}
-        onMoveShouldSetResponderCapture={() => keoRef.current !== null}
+        onMoveShouldSetResponderCapture={() => {
+          if (keoRef.current) daKeo.current = true;
+          return keoRef.current !== null;
+        }}
         onResponderTerminationRequest={() => false}
         onResponderMove={diChuyen}
         onResponderRelease={tha}
@@ -231,7 +256,7 @@ export function LuoiTuan({
               const hien = trongO.slice(0, SO_BUOI_TOI_DA_TRONG_O);
               const con = trongO.length - hien.length;
               const laODich = keo?.o?.ngay === ngay && keo.o.gio === gioHang(gio);
-              const hopLe = laODich && keo ? lyDoTuChoi(keo.buoi, keo.o!, homNay) === null : false;
+              const hopLe = laODich && lyDoDich === null;
               return (
                 <View
                   key={ngay}
@@ -253,6 +278,7 @@ export function LuoiTuan({
                         accessibilityLabel={`Buổi ${b.gio_bat_dau} – ${b.gio_ket_thuc}, ${tenDayDuCuaBuoi(b)}, ${mau.chu_trang_thai}`}
                         onPress={() => onMoChiTiet([b])}
                         onLongPress={coTheKeo(b, tt, homNay) ? () => batDauKeo(b) : undefined}
+                        onPressOut={khiNhaNut}
                         delayLongPress={350}
                         className={cn(
                           'flex-1 justify-center rounded px-0.5',
