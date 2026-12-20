@@ -9,11 +9,15 @@ import { Icon } from '@/shared/icons';
 import { palette } from '@/shared/theme/palette';
 import type { BuoiLichTapDto } from '../api/lo-trinh-api';
 import { DauMan } from '../components/form/dau-man';
+import { ChiTietBuoi } from '../components/lich-tap/chi-tiet-buoi';
 import { DanhSachBuoi } from '../components/lich-tap/danh-sach-buoi';
 import { LuoiThang } from '../components/lich-tap/luoi-thang';
+import { LuoiTuan } from '../components/lich-tap/luoi-tuan';
+import { ThanhTab } from '../components/thanh-tab';
 import { useLichTap } from '../hooks/use-lich-tap';
 import { luoiThang, ngaySauKhiDoiThang, trangThaiBuoi } from '../utils/lich-thang';
-import { doiThang, gioHienTaiVietNam, homNayVietNam, nhanNgayCoThu } from '../utils/ngay';
+import { tuanCuaNgay } from '../utils/lich-tuan';
+import { congNgay, doiThang, gioHienTaiVietNam, homNayVietNam, nhanNgayCoThu } from '../utils/ngay';
 
 /** Ngày và giờ hiện tại theo giờ Việt Nam, cập nhật mỗi 30 giây để trạng thái buổi tự đổi màu. */
 function useBayGioVietNam() {
@@ -37,23 +41,47 @@ function nhanNgayChon(ngay: string, homNay: string): string {
   return `${ngay === homNay ? 'Hôm nay' : thu}, ${ngayThang}`;
 }
 
+type TabLich = 'thang' | 'tuan';
+const CAC_TAB = [
+  { gia: 'thang', nhan: 'Tháng' },
+  { gia: 'tuan', nhan: 'Tuần' },
+] as const;
+
+/** "Tuần 14/12 – 20/12". */
+const nhanTuan = (tuan: readonly string[]) =>
+  `Tuần ${tuan[0]!.slice(8, 10)}/${tuan[0]!.slice(5, 7)} – ${tuan[6]!.slice(8, 10)}/${tuan[6]!.slice(5, 7)}`;
+
+function NutMuiTen({ nhan, huong, onPress }: { nhan: string; huong: 'left' | 'right'; onPress(): void }) {
+  const { colorScheme } = useColorScheme();
+  const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={nhan} hitSlop={8} onPress={onPress}>
+      <Icon name={`chevron-${huong}`} size={24} color={colors.text} />
+    </Pressable>
+  );
+}
+
 /**
- * PT xem lịch tập theo tháng: lưới tháng với chấm số buổi và danh sách buổi của ngày đang chọn, từ mọi lộ trình PT quản lý.
- * Mở vào hôm nay; sang tháng khác thì giữ số ngày, tháng ngắn hơn lấy ngày cuối tháng.
+ * PT xem lịch tập, từ mọi lộ trình PT quản lý. Tab Tháng: lưới tháng với chấm số buổi và danh sách buổi của ngày đang
+ * chọn. Tab Tuần: lưới giờ 7 ngày. Hai tab dùng chung ngày đang chọn. Mở vào hôm nay; sang tháng khác thì giữ số ngày,
+ * tháng ngắn hơn lấy ngày cuối tháng.
  */
 export function LichTapScreen() {
   const insets = useSafeAreaInsets();
-  const { colorScheme } = useColorScheme();
-  const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
   const bayGio = useBayGioVietNam();
   const homNay = bayGio.ngay;
+  const [tab, setTab] = useState<TabLich>('thang');
   const [ngayChon, setNgayChon] = useState(homNay);
+  const [chiTiet, setChiTiet] = useState<readonly BuoiLichTapDto[] | null>(null);
+  const [lenhCuon, setLenhCuon] = useState(0);
 
   const nam = Number(ngayChon.slice(0, 4));
   const soThang = Number(ngayChon.slice(5, 7));
   const thang = { nam, thang: soThang };
   const cacNgay = useMemo(() => luoiThang({ nam, thang: soThang }), [nam, soThang]);
-  const lich = useLichTap(cacNgay[0]!, cacNgay[cacNgay.length - 1]!);
+  const tuan = useMemo(() => tuanCuaNgay(ngayChon), [ngayChon]);
+  const khung = tab === 'thang' ? cacNgay : tuan;
+  const lich = useLichTap(khung[0]!, khung[khung.length - 1]!);
 
   const theoNgay = useMemo(() => {
     const m = new Map<string, BuoiLichTapDto[]>();
@@ -70,70 +98,104 @@ export function LichTapScreen() {
   // `buoc` là số tháng lệch so với tháng đang xem (-1 là tháng trước, 1 là tháng sau).
   const sangThang = (buoc: number) =>
     setNgayChon(ngaySauKhiDoiThang(ngayChon, doiThang(thang, buoc)));
+  const sangTuan = (buoc: number) => setNgayChon(congNgay(ngayChon, buoc * 7));
+  const veHomNay = () => {
+    setNgayChon(homNay);
+    setLenhCuon((n) => n + 1);
+  };
+
+  const trangThai = (b: BuoiLichTapDto) => trangThaiBuoi(b, bayGio);
+  const thongBaoLoi = (
+    <View className="items-center gap-3 p-6">
+      <Text variant="muted">Không tải được lịch.</Text>
+      <Button variant="outline" accessibilityLabel="Thử lại" onPress={lich.thuLai}>
+        <Text>Thử lại</Text>
+      </Button>
+    </View>
+  );
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <DauMan tieuDe="Lịch tập" />
-      <ScrollView contentContainerClassName="gap-4 px-4 pb-8">
-        <View className="flex-row items-center justify-between">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Tháng trước"
-            hitSlop={8}
-            onPress={() => sangThang(-1)}
-          >
-            <Icon name="chevron-left" size={24} color={colors.text} />
-          </Pressable>
-          <Text accessibilityRole="header" className="text-xl font-bold text-foreground">
-            {`Tháng ${thang.thang}, ${thang.nam}`}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Tháng sau"
-            hitSlop={8}
-            onPress={() => sangThang(1)}
-          >
-            <Icon name="chevron-right" size={24} color={colors.text} />
-          </Pressable>
-        </View>
+      <View className="px-4 pb-3">
+        <ThanhTab<TabLich> cac={CAC_TAB} chon={tab} onChon={setTab} />
+      </View>
 
-        <LuoiThang
-          cacNgay={cacNgay}
-          thang={thang.thang}
-          ngayChon={ngayChon}
-          homNay={homNay}
-          soBuoi={soBuoi}
-          onChon={setNgayChon}
-        />
-
-        <View className="gap-1 border-t border-border pt-4">
-          <Text accessibilityRole="header" className="text-xl font-bold text-foreground">
-            {nhanNgayChon(ngayChon, homNay)}
-          </Text>
-          {lich.buoi ? (
-            <Text variant="muted">{`${new Set(buoiCuaNgay.map((b) => b.dong_id)).size} buổi tập · ${soHocVien} học viên`}</Text>
-          ) : null}
-        </View>
-
-        {lich.dangTai ? (
-          <View className="items-center p-6">
-            <Text variant="muted">Đang tải…</Text>
-          </View>
-        ) : lich.loi ? (
-          <View className="items-center gap-3 p-6">
-            <Text variant="muted">Không tải được lịch.</Text>
-            <Button variant="outline" accessibilityLabel="Thử lại" onPress={lich.thuLai}>
-              <Text>Thử lại</Text>
+      {tab === 'tuan' ? (
+        <View className="flex-1 px-2">
+          <View className="flex-row items-center justify-between px-2 pb-2">
+            <NutMuiTen nhan="Tuần trước" huong="left" onPress={() => sangTuan(-1)} />
+            <Text accessibilityRole="header" className="text-lg font-bold text-foreground">
+              {nhanTuan(tuan)}
+            </Text>
+            <NutMuiTen nhan="Tuần sau" huong="right" onPress={() => sangTuan(1)} />
+            <Button variant="outline" size="sm" accessibilityLabel="Hôm nay" onPress={veHomNay}>
+              <Text>Hôm nay</Text>
             </Button>
           </View>
-        ) : buoiCuaNgay.length === 0 ? (
-          <View className="items-center p-6">
-            <Text variant="muted">Chưa có lịch tập</Text>
+          {lich.loi ? (
+            thongBaoLoi
+          ) : (
+            <>
+              {lich.dangTai ? <Text variant="muted" className="pb-1 text-center">Đang tải…</Text> : null}
+              <LuoiTuan
+                cacNgay={tuan}
+                ngayChon={ngayChon}
+                homNay={homNay}
+                buoi={lich.buoi ?? []}
+                trangThai={trangThai}
+                gioCuon={Number(bayGio.gio.slice(0, 2))}
+                lenhCuon={lenhCuon}
+                onChonNgay={setNgayChon}
+                onMoChiTiet={setChiTiet}
+              />
+            </>
+          )}
+        </View>
+      ) : (
+        <ScrollView contentContainerClassName="gap-4 px-4 pb-8">
+          <View className="flex-row items-center justify-between">
+            <NutMuiTen nhan="Tháng trước" huong="left" onPress={() => sangThang(-1)} />
+            <Text accessibilityRole="header" className="text-xl font-bold text-foreground">
+              {`Tháng ${thang.thang}, ${thang.nam}`}
+            </Text>
+            <NutMuiTen nhan="Tháng sau" huong="right" onPress={() => sangThang(1)} />
           </View>
-        ) : (
-          <DanhSachBuoi buoi={buoiCuaNgay} trangThai={(b) => trangThaiBuoi(b, bayGio)} />
-        )}
-      </ScrollView>
+
+          <LuoiThang
+            cacNgay={cacNgay}
+            thang={thang.thang}
+            ngayChon={ngayChon}
+            homNay={homNay}
+            soBuoi={soBuoi}
+            onChon={setNgayChon}
+          />
+
+          <View className="gap-1 border-t border-border pt-4">
+            <Text accessibilityRole="header" className="text-xl font-bold text-foreground">
+              {nhanNgayChon(ngayChon, homNay)}
+            </Text>
+            {lich.buoi ? (
+              <Text variant="muted">{`${new Set(buoiCuaNgay.map((b) => b.dong_id)).size} buổi tập · ${soHocVien} học viên`}</Text>
+            ) : null}
+          </View>
+
+          {lich.dangTai ? (
+            <View className="items-center p-6">
+              <Text variant="muted">Đang tải…</Text>
+            </View>
+          ) : lich.loi ? (
+            thongBaoLoi
+          ) : buoiCuaNgay.length === 0 ? (
+            <View className="items-center p-6">
+              <Text variant="muted">Chưa có lịch tập</Text>
+            </View>
+          ) : (
+            <DanhSachBuoi buoi={buoiCuaNgay} trangThai={trangThai} />
+          )}
+        </ScrollView>
+      )}
+      <ChiTietBuoi buoi={chiTiet} onDong={() => setChiTiet(null)} />
     </View>
   );
 }
