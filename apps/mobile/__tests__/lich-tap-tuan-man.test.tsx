@@ -139,7 +139,7 @@ describe('PT xem lịch tuần', () => {
     expect(await screen.findByLabelText(`Buổi 18:00 – 18:30, Đàm Dung, ${nhan}`)).toBeTruthy();
   });
 
-  test('lộ trình cá nhân hiện tên ngắn học viên, lộ trình nhóm hiện tên lộ trình kèm số học viên', async () => {
+  test('lộ trình cá nhân hiện tên ngắn học viên, lộ trình nhóm hiện tên lộ trình kèm số người còn lại', async () => {
     gaLapLichTap([
       buoi('2026-12-15', '07:00', '08:00', [['a', 'Nguyễn Mai Anh']]),
       buoi('2026-12-16', '09:00', '10:00', [['a', 'Mai Anh'], ['b', 'Đàm Dung'], ['c', 'Lê Quân']], {
@@ -151,7 +151,17 @@ describe('PT xem lịch tuần', () => {
     const canhan = await screen.findByLabelText(/^Buổi 07:00 – 08:00/);
     expect(within(canhan).getByText('Anh')).toBeTruthy();
     const nhom = screen.getByLabelText(/^Buổi 09:00 – 10:00/);
-    expect(within(nhom).getByText('Nhóm sức mạnh +3')).toBeTruthy();
+    expect(within(nhom).getByText('Nhóm sức mạnh +2')).toBeTruthy();
+  });
+
+  test('lộ trình nhóm chỉ còn một thành viên thì chỉ hiện tên lộ trình, không có +N', async () => {
+    gaLapLichTap([
+      buoi('2026-12-16', '09:00', '10:00', [['a', 'Mai Anh']], { loai_lo_trinh: 'nhom', ten_lo_trinh: 'Nhóm sức mạnh' }),
+    ]);
+    await moTuan();
+
+    const nhom = await screen.findByLabelText(/^Buổi 09:00 – 10:00/);
+    expect(within(nhom).getByText('Nhóm sức mạnh')).toBeTruthy();
   });
 
   test('buổi giao hai hàng giờ thì đánh dấu cả hai hàng, chạm hàng nào cũng mở cùng một buổi với đủ thông tin', async () => {

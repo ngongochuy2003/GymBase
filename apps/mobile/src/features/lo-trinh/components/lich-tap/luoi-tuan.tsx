@@ -24,12 +24,12 @@ const MAU_TRANG_THAI: Record<TrangThaiBuoi, { nen: string; chu: string; chu_tran
   sap_toi: { nen: 'bg-primary/20', chu: 'text-foreground', chu_trang_thai: 'Sắp tới' },
 };
 
-/** Nhãn ngắn trong ô: tên ngắn học viên, hoặc tên lộ trình nhóm kèm số học viên. */
+/** Nhãn ngắn trong ô: tên ngắn học viên, hoặc tên lộ trình nhóm kèm số người còn lại (nhóm một người thì chỉ có tên). */
 function nhanTrongO(buoi: BuoiLichTapDto): string {
   const [dau] = buoi.hoc_vien;
-  return buoi.loai_lo_trinh === 'don' && dau
-    ? tenNgan(dau.ten_hien_thi)
-    : `${buoi.ten_lo_trinh} +${buoi.hoc_vien.length}`;
+  if (buoi.loai_lo_trinh === 'don' && dau) return tenNgan(dau.ten_hien_thi);
+  const conLai = buoi.hoc_vien.length - 1;
+  return conLai > 0 ? `${buoi.ten_lo_trinh} +${conLai}` : buoi.ten_lo_trinh;
 }
 
 /**
