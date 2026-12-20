@@ -16,7 +16,7 @@ import { useThongBaoNgan } from '../components/lich-tap/thong-bao-ngan';
 import { DanhSachBuoi } from '../components/lich-tap/danh-sach-buoi';
 import { LuoiThang } from '../components/lich-tap/luoi-thang';
 import { LuoiTuan } from '../components/lich-tap/luoi-tuan';
-import { ThanhTab } from '../components/thanh-tab';
+import { ThanhPhanDoan } from '../components/thanh-phan-doan';
 import { useLichTap } from '../hooks/use-lich-tap';
 import { useDoiBuoiTap, type DichDoiBuoi } from '../hooks/use-doi-buoi-tap';
 import { useXoaBuoiTap } from '../hooks/use-xoa-buoi-tap';
@@ -169,7 +169,7 @@ export function LichTapScreen() {
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <DauMan tieuDe="Lịch tập" />
       <View className="px-4 pb-3">
-        <ThanhTab<TabLich> cac={CAC_TAB} chon={tab} onChon={setTab} />
+        <ThanhPhanDoan<TabLich> cac={CAC_TAB} chon={tab} onChon={setTab} />
       </View>
 
       {tab === 'tuan' ? (

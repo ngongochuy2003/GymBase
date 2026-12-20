@@ -1,15 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import Animated, {
-  Easing,
-  FadeInDown,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cn } from '@/lib/utils';
@@ -20,6 +14,7 @@ import { useThongBaoHeader } from '@/shared/notifications';
 import { useTheme } from '@/shared/theme/theme';
 import { BoLocQuanLy } from '../components/bo-loc-quan-ly';
 import { KhoiHomNay } from '../components/khoi-hom-nay';
+import { ThanhPhanDoan } from '../components/thanh-phan-doan';
 import { TheLoiMoi } from '../components/the-loi-moi';
 import { TheLoTrinhCuaToi } from '../components/the-lo-trinh-cua-toi';
 import { TheLoTrinhQuanLy } from '../components/the-lo-trinh-quan-ly';
@@ -34,64 +29,10 @@ import { thanhNhiemVuHomNay } from '../utils/nhiem-vu';
 
 type SubTab = 'cua_toi' | 'quan_ly';
 
-const SUB_TABS: { id: SubTab; nhan: string; icon: string }[] = [
-  { id: 'cua_toi', nhan: 'Lộ trình của tôi', icon: 'route-mine' },
-  { id: 'quan_ly', nhan: 'Lộ trình tôi quản lý', icon: 'route-manage' },
+const SUB_TABS: { gia: SubTab; nhan: string; icon: string }[] = [
+  { gia: 'cua_toi', nhan: 'Lộ trình của tôi', icon: 'route-mine' },
+  { gia: 'quan_ly', nhan: 'Lộ trình tôi quản lý', icon: 'route-manage' },
 ];
-
-function SubTabs({ chon, onChon }: { chon: SubTab; onChon(tab: SubTab): void }) {
-  const { colors } = useTheme();
-  // Viên thuốc nền trượt trái phải theo tab đang chọn; rộng bằng nửa vùng trong (đã trừ padding p-1 hai bên).
-  const [rongVung, setRongVung] = useState(0);
-  const rongVien = Math.max(0, (rongVung - 8) / SUB_TABS.length);
-  const viTri = useSharedValue(0);
-  useEffect(() => {
-    viTri.value = withTiming(SUB_TABS.findIndex((tab) => tab.id === chon) * rongVien, {
-      duration: 250,
-      easing: Easing.out(Easing.cubic),
-    });
-  }, [chon, rongVien, viTri]);
-  const kieuVien = useAnimatedStyle(() => ({
-    width: rongVien,
-    transform: [{ translateX: viTri.value }],
-  }));
-  return (
-    <View
-      accessibilityRole="tablist"
-      onLayout={(e) => setRongVung(e.nativeEvent.layout.width)}
-      className="flex-row rounded-full border border-border bg-card p-1"
-    >
-      <Animated.View
-        pointerEvents="none"
-        style={kieuVien}
-        className="absolute bottom-1 left-1 top-1 rounded-full bg-primary"
-      />
-      {SUB_TABS.map((tab) => {
-        const dangChon = tab.id === chon;
-        return (
-          <Pressable
-            key={tab.id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: dangChon }}
-            onPress={() => onChon(tab.id)}
-            className="flex-1 flex-row items-center justify-center gap-2 rounded-full px-2 py-2"
-          >
-            <Icon name={tab.icon} size={20} color={dangChon ? colors.onPrimary : colors.text} />
-            <Text
-              className={cn(
-                'text-sm font-medium',
-                dangChon ? 'text-primary-foreground' : 'text-foreground',
-              )}
-              numberOfLines={1}
-            >
-              {tab.nhan}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 
 function TieuDeNhom({ children }: { children: string }) {
   return <Text className="px-1 pt-2 text-lg font-bold text-foreground">{children}</Text>;
@@ -210,7 +151,7 @@ export function LoTrinhScreen() {
         contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4 pb-8 pt-2"
         keyboardShouldPersistTaps="handled"
       >
-        <SubTabs chon={subTab} onChon={setSubTab} />
+        <ThanhPhanDoan<SubTab> cac={SUB_TABS} chon={subTab} onChon={setSubTab} />
 
         <Animated.View key={subTab} entering={FadeInDown.duration(250)} className="gap-4">
           {subTab === 'cua_toi' && cuaToi.dangTai ? (
