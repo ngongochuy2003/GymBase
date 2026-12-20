@@ -10,6 +10,7 @@ public sealed record LichTapDto(IReadOnlyList<BuoiLichTapDto> buoi);
 /// với đúng một ngày). <paramref name="gio_bat_dau"/> và <paramref name="gio_ket_thuc"/> dạng <c>HH:mm</c> giờ Việt Nam;
 /// buổi chưa ghi thời lượng được tính 60 phút, và giờ kết thúc không quá <c>24:00</c>. <paramref name="phien_ban"/> là
 /// phiên bản kế hoạch của lộ trình lúc tải lịch, gửi lại khi sửa lịch để biết lịch đã đổi ở nơi khác chưa.
+/// <paramref name="bai_tap"/> là các bài của buổi theo thứ tự trong kế hoạch (chưa có ảnh và link).
 /// </summary>
 public sealed record BuoiLichTapDto(
     DateOnly ngay,
@@ -24,7 +25,11 @@ public sealed record BuoiLichTapDto(
     string gio_ket_thuc,
     int thoi_luong_phut,
     int phien_ban,
+    IReadOnlyList<BaiTapLichDto> bai_tap,
     IReadOnlyList<NguoiDto> hoc_vien);
+
+/// <summary>Một bài tập trong buổi của lịch: tên, số set và số lần mỗi set (ví dụ <c>8-10 rep</c>).</summary>
+public sealed record BaiTapLichDto(string ten, int so_set, string? so_lan);
 
 /// <summary>
 /// Dời một buổi tập sang <paramref name="ngay"/> (<c>yyyy-MM-dd</c>) và <paramref name="gio"/> (<c>HH:mm</c>, bội số của

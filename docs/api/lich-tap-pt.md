@@ -12,7 +12,7 @@ Cả ba nằm trên `LoTrinhController` (`/api/v1/mob/lo-trinh`), logic ở `Lic
 
 | Việc | Route | Ghi chú |
 | --- | --- | --- |
-| Xem lịch | `GET lich-tap?tu=&den=` | `yyyy-MM-dd`, gồm cả hai đầu, tối đa 42 ngày. Mỗi buổi kèm `dong_id`, `phien_ban` của lộ trình |
+| Xem lịch | `GET lich-tap?tu=&den=` | `yyyy-MM-dd`, gồm cả hai đầu, tối đa 42 ngày. Mỗi buổi kèm `dong_id`, `phien_ban` của lộ trình và `bai_tap` (tên, `so_set`, `so_lan`; chưa có ảnh và link) |
 | Xóa buổi | `DELETE {id}/buoi-tap/{dongId}?phien_ban=` | 204 |
 | Dời buổi | `POST {id}/buoi-tap/{dongId}/doi` | Body `{ngay, gio, phien_ban, hoan_tac?}`; trả `{dong_id, phien_ban}` mới |
 

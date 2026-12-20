@@ -38,6 +38,8 @@ public sealed partial class LoTrinhTests
         Assert.Equal("Upper A", Chu(mot, "ten_buoi"));
         Assert.Equal("Ngực", Chu(mot, "nhom_co"));
         Assert.Equal(("17:30", "18:30", 60), (Chu(mot, "gio_bat_dau"), Chu(mot, "gio_ket_thuc"), mot.GetProperty("thoi_luong_phut").GetInt32()));
+        var bai = Assert.Single(mot.GetProperty("bai_tap").EnumerateArray());
+        Assert.Equal(("Đẩy ngực", 4, "8-10 rep"), (Chu(bai, "ten"), bai.GetProperty("so_set").GetInt32(), Chu(bai, "so_lan")));
         Assert.Equal("don", Chu(mot, "loai_lo_trinh"));
         Assert.Equal("dang_hoat_dong", Chu(mot, "trang_thai_lo_trinh"));
         Assert.Equal([_hocVien], mot.GetProperty("hoc_vien").EnumerateArray().Select(h => h.GetProperty("tai_khoan_id").GetGuid()));

@@ -277,6 +277,7 @@ public sealed class LichTapService(
             Gio(ketThuc),
             thoiLuong,
             loTrinh.phien_ban,
+            chiTiet.bai_tap.Select(b => new BaiTapLichDto(b.ten, b.so_set, b.so_lan)).ToList(),
             hocVien);
     }
 
