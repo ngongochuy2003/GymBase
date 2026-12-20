@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { type ElementRef, useEffect, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll';
 import { Text } from '@/components/ui/text';
@@ -7,9 +7,6 @@ import type { BuoiLichTapDto } from '../../api/lo-trinh-api';
 import type { TrangThaiBuoi } from '../../utils/lich-thang';
 import { cacHangGioChiem, GIO_CUOI_LUOI, GIO_DAU_LUOI, tenNgan } from '../../utils/lich-tuan';
 import { tenDayDuCuaBuoi } from './chi-tiet-buoi';
-
-/** Đối tượng điều khiển của `ScrollView` (cho `scrollTo`). */
-type ScrollViewInstance = NonNullable<Parameters<typeof ScrollView>[0]['ref']> extends { current: infer I } | ((i: infer I | null) => void) ? I : never;
 
 const THU_NGAN = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 /** Chiều cao một hàng giờ (px), khớp `h-14`, để cuộn tới giờ hiện tại. */
@@ -62,7 +59,7 @@ export function LuoiTuan({
   onChonNgay(ngay: string): void;
   onMoChiTiet(buoi: readonly BuoiLichTapDto[]): void;
 }) {
-  const cuon = useRef<ScrollViewInstance>(null);
+  const cuon = useRef<ElementRef<typeof ScrollView>>(null);
   useEffect(() => {
     const hang = Math.min(Math.max(gioCuon, GIO_DAU_LUOI), GIO_CUOI_LUOI - 1) - GIO_DAU_LUOI;
     cuon.current?.scrollTo({ y: hang * CAO_HANG, animated: false });
@@ -130,14 +127,13 @@ export function LuoiTuan({
                   {hien.map((b) => {
                     const tt = trangThai(b);
                     const mau = MAU_TRANG_THAI[tt];
-                    const daDong = b.trang_thai_lo_trinh === 'hoan_thanh' || b.trang_thai_lo_trinh === 'that_bai';
                     return (
                       <Pressable
                         key={b.dong_id}
                         accessibilityRole="button"
                         accessibilityLabel={`Buổi ${b.gio_bat_dau} – ${b.gio_ket_thuc}, ${tenDayDuCuaBuoi(b)}, ${mau.chu_trang_thai}`}
                         onPress={() => onMoChiTiet([b])}
-                        className={cn('flex-1 justify-center rounded px-0.5', mau.nen, daDong && 'opacity-60')}
+                        className={cn('flex-1 justify-center rounded px-0.5', mau.nen)}
                       >
                         <Text numberOfLines={2} className={cn('text-xs font-medium', mau.chu)}>
                           {nhanTrongO(b)}
