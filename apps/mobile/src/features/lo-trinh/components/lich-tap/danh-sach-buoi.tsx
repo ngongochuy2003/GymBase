@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import type { BuoiLichTapDto } from '../../api/lo-trinh-api';
@@ -25,20 +25,25 @@ function nguoiCuaBuoi(buoi: BuoiLichTapDto) {
 export function DanhSachBuoi({
   buoi,
   trangThai,
+  onMoChiTiet,
 }: {
   buoi: readonly BuoiLichTapDto[];
   trangThai(b: BuoiLichTapDto): TrangThaiBuoi;
+  /** Chạm một buổi để xem chi tiết. */
+  onMoChiTiet(buoi: readonly BuoiLichTapDto[]): void;
 }) {
   return (
     <View>
       {buoi.map((b) => {
         const { ten, phu, anh } = nguoiCuaBuoi(b);
         const tt = trangThai(b);
-        const daDong = b.trang_thai_lo_trinh === 'hoan_thanh' || b.trang_thai_lo_trinh === 'that_bai';
+        const daDong =
+          b.trang_thai_lo_trinh === 'hoan_thanh' || b.trang_thai_lo_trinh === 'that_bai';
         return (
-          <View
+          <Pressable
             key={b.dong_id}
-            accessible
+            accessibilityRole="button"
+            onPress={() => onMoChiTiet([b])}
             accessibilityLabel={`Buổi ${b.gio_bat_dau} – ${b.gio_ket_thuc}, ${ten}`}
             className={cn(
               'flex-row items-center gap-3 rounded-xl px-3 py-3',
@@ -60,12 +65,14 @@ export function DanhSachBuoi({
             <Text
               className={cn(
                 'text-sm',
-                tt === 'sap_toi' || tt === 'dang_dien_ra' ? 'text-primary' : 'text-muted-foreground',
+                tt === 'sap_toi' || tt === 'dang_dien_ra'
+                  ? 'text-primary'
+                  : 'text-muted-foreground',
               )}
             >
               {CHU_TRANG_THAI[tt]}
             </Text>
-          </View>
+          </Pressable>
         );
       })}
     </View>

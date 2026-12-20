@@ -267,13 +267,14 @@ export function LichTapScreen() {
               <Text variant="muted">Chưa có lịch tập</Text>
             </View>
           ) : (
-            <DanhSachBuoi buoi={buoiCuaNgay} trangThai={trangThai} />
+            <DanhSachBuoi buoi={buoiCuaNgay} trangThai={trangThai} onMoChiTiet={setChiTiet} />
           )}
         </ScrollView>
       )}
       <ChiTietBuoi
         buoi={chiTiet}
         homNay={homNay}
+        trangThai={trangThai}
         dangXoa={xoa.isPending}
         onXoa={hoiXoaBuoi}
         onDoi={(b) => {

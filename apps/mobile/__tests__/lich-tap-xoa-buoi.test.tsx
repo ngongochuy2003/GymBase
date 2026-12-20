@@ -45,6 +45,7 @@ const buoi = (ngay: string, phan: Partial<BuoiLichTapDto> = {}): BuoiLichTapDto 
   gio_ket_thuc: '18:30',
   thoi_luong_phut: 60,
   phien_ban: 3,
+  bai_tap: [],
   hoc_vien: [{ tai_khoan_id: 'a', ten_hien_thi: 'Nguyễn Mai Anh', anh_dai_dien_url: null }],
   ...phan,
 });

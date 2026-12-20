@@ -5,7 +5,16 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { Icon } from '@/shared/icons';
 import { palette } from '@/shared/theme/palette';
+import { cn } from '@/lib/utils';
 import type { BuoiLichTapDto } from '../../api/lo-trinh-api';
+import type { TrangThaiBuoi } from '../../utils/lich-thang';
+import { nhanNgayCoThu } from '../../utils/ngay';
+
+const CHU_TRANG_THAI: Record<TrangThaiBuoi, string> = {
+  da_qua: 'Đã qua',
+  dang_dien_ra: 'Đang diễn ra',
+  sap_toi: 'Sắp tới',
+};
 
 /** Tên đầy đủ của buổi: học viên với lộ trình cá nhân, tên lộ trình với lộ trình nhóm. */
 export function tenDayDuCuaBuoi(buoi: BuoiLichTapDto): string {
@@ -19,11 +28,13 @@ export function xoaDuoc(buoi: BuoiLichTapDto, homNay: string): boolean {
 }
 
 /**
- * Tờ phủ dưới màn chi tiết một hoặc vài buổi: tên đầy đủ, giờ đầu và cuối, tên buổi, nhóm cơ. Buổi xóa được thì có nút Dời và Xóa.
+ * Tờ phủ dưới màn chi tiết một hoặc vài buổi: tên đầy đủ, trạng thái, ngày, giờ đầu và cuối kèm thời lượng, tên buổi, nhóm cơ và
+ * danh sách bài tập. Buổi xóa được thì có nút Dời và Xóa.
  */
 export function ChiTietBuoi({
   buoi,
   homNay,
+  trangThai,
   dangXoa = false,
   onXoa,
   onDoi,
@@ -33,6 +44,8 @@ export function ChiTietBuoi({
   buoi: readonly BuoiLichTapDto[] | null;
   /** Hôm nay `yyyy-MM-dd` giờ Việt Nam, để biết buổi nào còn xóa được. */
   homNay: string;
+  /** Trạng thái theo đồng hồ của một buổi (đã qua, đang diễn ra, sắp tới). */
+  trangThai(buoi: BuoiLichTapDto): TrangThaiBuoi;
   dangXoa?: boolean;
   /** Người dùng bấm Xóa ở một buổi (chưa xác nhận). */
   onXoa?(buoi: BuoiLichTapDto): void;
@@ -44,7 +57,11 @@ export function ChiTietBuoi({
   const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
   return (
     <Modal visible={buoi !== null} transparent animationType="slide" onRequestClose={onDong}>
-      <Pressable accessibilityLabel="Đóng" onPress={onDong} className="flex-1 justify-end bg-black/45">
+      <Pressable
+        accessibilityLabel="Đóng"
+        onPress={onDong}
+        className="flex-1 justify-end bg-black/45"
+      >
         <Pressable
           accessibilityLabel="Chi tiết buổi tập"
           className="max-h-[75%] gap-3 rounded-t-3xl border border-border bg-card p-5"
@@ -60,10 +77,42 @@ export function ChiTietBuoi({
           <ScrollView contentContainerClassName="gap-4">
             {(buoi ?? []).map((b) => (
               <View key={b.dong_id} className="gap-1">
-                <Text className="text-base font-semibold text-card-foreground">{tenDayDuCuaBuoi(b)}</Text>
-                <Text className="text-sm text-card-foreground">{`${b.gio_bat_dau} – ${b.gio_ket_thuc}`}</Text>
+                <View className="flex-row items-center justify-between gap-2">
+                  <Text className="flex-1 text-base font-semibold text-card-foreground">
+                    {tenDayDuCuaBuoi(b)}
+                  </Text>
+                  <Text
+                    className={cn(
+                      'text-sm font-medium',
+                      trangThai(b) === 'da_qua' ? 'text-muted-foreground' : 'text-primary',
+                    )}
+                  >
+                    {CHU_TRANG_THAI[trangThai(b)]}
+                  </Text>
+                </View>
+                <Text className="text-sm text-card-foreground">{nhanNgayCoThu(b.ngay)}</Text>
+                <Text className="text-sm text-card-foreground">
+                  {`${b.gio_bat_dau} – ${b.gio_ket_thuc} · ${b.thoi_luong_phut} phút`}
+                </Text>
                 <Text className="text-sm text-card-foreground">{b.ten_buoi}</Text>
-                {b.nhom_co ? <Text variant="muted" className="text-sm">{b.nhom_co}</Text> : null}
+                {b.nhom_co ? (
+                  <Text variant="muted" className="text-sm">
+                    {b.nhom_co}
+                  </Text>
+                ) : null}
+                {b.bai_tap.length > 0 ? (
+                  <View className="mt-1 gap-1 border-t border-border pt-2">
+                    <Text className="text-sm font-semibold text-card-foreground">{`Bài tập (${b.bai_tap.length})`}</Text>
+                    {b.bai_tap.map((bai, i) => (
+                      <View key={`${i}-${bai.ten}`} className="flex-row justify-between gap-3">
+                        <Text className="flex-1 text-sm text-card-foreground">{`${i + 1}. ${bai.ten}`}</Text>
+                        <Text variant="muted" className="text-sm">
+                          {bai.so_lan ? `${bai.so_set} set × ${bai.so_lan}` : `${bai.so_set} set`}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
                 {xoaDuoc(b, homNay) && (onDoi || onXoa) ? (
                   <View className="mt-1 flex-row gap-2">
                     {onDoi ? (

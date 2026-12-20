@@ -376,6 +376,8 @@ export type BuoiLichTapDto = {
   thoi_luong_phut: number;
   /** Phiên bản kế hoạch của lộ trình lúc tải lịch; gửi lại khi xóa buổi để biết lịch đã đổi ở nơi khác chưa. */
   phien_ban: number;
+  /** Bài của buổi theo thứ tự trong kế hoạch. */
+  bai_tap: { ten: string; so_set: number; so_lan: string | null }[];
   hoc_vien: { tai_khoan_id: string; ten_hien_thi: string; anh_dai_dien_url: string | null }[];
 };
 

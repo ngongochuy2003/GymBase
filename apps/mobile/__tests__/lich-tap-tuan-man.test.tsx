@@ -70,6 +70,7 @@ function buoi(
     gio_ket_thuc: ketThuc,
     thoi_luong_phut: 30,
     phien_ban: 1,
+    bai_tap: [],
     hoc_vien: hocVien.map(([id, ten]) => nguoi(id, ten)),
     ...phan,
   };
@@ -177,7 +178,7 @@ describe('PT xem lịch tuần', () => {
 
     const chiTiet = within(screen.getByLabelText('Chi tiết buổi tập'));
     expect(chiTiet.getByText('Nguyễn Mai Anh')).toBeTruthy();
-    expect(chiTiet.getByText('17:30 – 18:30')).toBeTruthy();
+    expect(chiTiet.getByText('17:30 – 18:30 · 30 phút')).toBeTruthy();
     expect(chiTiet.getByText('Upper A')).toBeTruthy();
     expect(chiTiet.getByText('Ngực, vai')).toBeTruthy();
   });

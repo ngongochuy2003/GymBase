@@ -69,6 +69,7 @@ function buoi(
     gio_ket_thuc: ketThuc,
     thoi_luong_phut: 30,
     phien_ban: 1,
+    bai_tap: [],
     hoc_vien: hocVien.map(([id, ten]) => nguoi(id, ten)),
     ...phan,
   };
@@ -267,6 +268,37 @@ describe('PT xem lịch tháng', () => {
     expect(await screen.findByText('Nhóm sức mạnh')).toBeTruthy();
     expect(screen.queryByText('Mai Anh')).toBeNull();
     expect(screen.getByText('Chiều · 1 học viên')).toBeTruthy();
+  });
+
+  test('chạm một buổi trong danh sách thì mở chi tiết: ngày, giờ kèm thời lượng, trạng thái, bài tập; buổi không có bài thì không có mục Bài tập', async () => {
+    gaLapLichTap([
+      buoi('2026-12-18', '19:00', '20:00', [['a', 'Nguyễn Mai Anh']], {
+        thoi_luong_phut: 60,
+        bai_tap: [
+          { ten: 'Đẩy ngực', so_set: 4, so_lan: '8-10 rep' },
+          { ten: 'Plank', so_set: 3, so_lan: null },
+        ],
+      }),
+      buoi('2026-12-18', '20:00', '21:00', [['b', 'Lê Bình']]),
+    ]);
+    await ve(<LichTapScreen />);
+    await screen.findByText('Hôm nay, 18/12');
+
+    await fireEvent.press(dongCuaGio('19:00 – 20:00'));
+
+    const bang = within(screen.getByLabelText('Chi tiết buổi tập'));
+    expect(bang.getByText('Nguyễn Mai Anh')).toBeTruthy();
+    expect(bang.getByText('Sắp tới')).toBeTruthy();
+    expect(bang.getByText('Thứ 6, 18/12/2026')).toBeTruthy();
+    expect(bang.getByText('19:00 – 20:00 · 60 phút')).toBeTruthy();
+    expect(bang.getByText('Bài tập (2)')).toBeTruthy();
+    expect(bang.getByText('1. Đẩy ngực')).toBeTruthy();
+    expect(bang.getByText('4 set × 8-10 rep')).toBeTruthy();
+    expect(bang.getByText('3 set')).toBeTruthy();
+
+    await fireEvent.press(bang.getAllByLabelText('Đóng')[0]!);
+    await fireEvent.press(dongCuaGio('20:00 – 21:00'));
+    expect(within(screen.getByLabelText('Chi tiết buổi tập')).queryByText(/^Bài tập/)).toBeNull();
   });
 
   test('nút quay lại về màn trước', async () => {
