@@ -2,6 +2,7 @@ using GymBase.Base.Hosting;
 using GymBase.Base.Paging;
 using GymBase.BLBiz.BLCheckIn;
 using GymBase.BLBiz.BLChiSo;
+using GymBase.BLBiz.BLLichTap;
 using GymBase.BLBiz.BLLoTrinh;
 using GymBase.BLBiz.BLTienDo;
 using Microsoft.AspNetCore.Authorization;
@@ -23,7 +24,8 @@ public sealed class LoTrinhController(
     ChiSoService chiSoService,
     TienDoService tienDoService,
     HoatDongLoTrinhService hoatDongService,
-    LoTrinhSaoChepService saoChepService) : BaseApiController
+    LoTrinhSaoChepService saoChepService,
+    LichTapService lichTapService) : BaseApiController
 {
     [HttpGet("nhap")]
     public async Task<ActionResult<LoTrinhNhapDto>> XemNhap(CancellationToken cancellationToken) =>
@@ -107,6 +109,15 @@ public sealed class LoTrinhController(
         await suaService.BLSuaLoTrinhAsync(id, dto, cancellationToken);
         return NoContent();
     }
+
+    /// <summary>
+    /// Buổi tập của PT trong các lộ trình mình quản lý, từ <c>tu</c> đến <c>den</c> (<c>yyyy-MM-dd</c>, gồm cả hai đầu, tối
+    /// đa 42 ngày).
+    /// </summary>
+    [HttpGet("lich-tap")]
+    public async Task<ActionResult<LichTapDto>> XemLichTap(
+        [FromQuery] string? tu, [FromQuery] string? den, CancellationToken cancellationToken) =>
+        Ok(await lichTapService.BLXemLichTapAsync(tu, den, cancellationToken));
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<LoTrinhChiTietDto>> Xem(Guid id, CancellationToken cancellationToken) =>

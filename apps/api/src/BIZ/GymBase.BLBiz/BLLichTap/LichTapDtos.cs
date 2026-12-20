@@ -1,0 +1,23 @@
+namespace GymBase.BLBiz.BLLichTap;
+
+/// <summary>Các buổi tập của PT trong một khoảng ngày, xếp theo ngày rồi giờ bắt đầu.</summary>
+public sealed record LichTapDto(IReadOnlyList<BuoiLichTapDto> buoi);
+
+/// <summary>
+/// Một buổi tập của một lộ trình trong một ngày. <paramref name="dong_id"/> là dòng lịch của buổi (mỗi dòng buổi tập chỉ ứng
+/// với đúng một ngày). <paramref name="gio_bat_dau"/> và <paramref name="gio_ket_thuc"/> dạng <c>HH:mm</c> giờ Việt Nam;
+/// buổi chưa ghi thời lượng được tính 60 phút, và giờ kết thúc không quá <c>24:00</c>.
+/// </summary>
+public sealed record BuoiLichTapDto(
+    DateOnly ngay,
+    Guid lo_trinh_id,
+    Guid dong_id,
+    string ten_lo_trinh,
+    string loai_lo_trinh,
+    string trang_thai_lo_trinh,
+    string ten_buoi,
+    string? nhom_co,
+    string gio_bat_dau,
+    string gio_ket_thuc,
+    int thoi_luong_phut,
+    IReadOnlyList<GymBase.BLBiz.BLLoTrinh.NguoiDto> hoc_vien);
