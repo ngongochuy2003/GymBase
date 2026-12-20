@@ -35,6 +35,8 @@ module.exports = {
   Keyframe: Builder,
   FadeIn: new Builder(),
   FadeInDown: new Builder(),
+  SlideInRight: new Builder(),
+  SlideInLeft: new Builder(),
   ZoomIn: new Builder(),
   ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
   Easing: { out: (f) => f, cubic: (t) => t, quad: (t) => t },

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Text } from '@/components/ui/text';
 
 type NoiDungThongBao = { noiDung: string; hoanTac?: () => void };
@@ -22,7 +23,10 @@ export function useThongBaoNgan(msToiDa = 6000) {
     [msToiDa],
   );
   const thanh = tb ? (
-    <View className="absolute inset-x-4 bottom-8 flex-row items-center justify-between gap-3 rounded-xl bg-foreground px-4 py-3">
+    <Animated.View
+      entering={FadeInDown.duration(200)}
+      className="absolute inset-x-4 bottom-8 flex-row items-center justify-between gap-3 rounded-xl bg-foreground px-4 py-3"
+    >
       <Text accessibilityRole="alert" className="flex-1 text-sm text-background">
         {tb.noiDung}
       </Text>
@@ -40,7 +44,7 @@ export function useThongBaoNgan(msToiDa = 6000) {
           <Text className="text-sm font-bold text-background">Hoàn tác</Text>
         </Pressable>
       ) : null}
-    </View>
+    </Animated.View>
   ) : null;
   return { thanh, hien };
 }

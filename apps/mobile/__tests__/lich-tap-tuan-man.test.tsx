@@ -224,6 +224,35 @@ describe('PT xem lịch tuần', () => {
     expect(await screen.findByText('Tuần 14/12 – 20/12')).toBeTruthy();
   });
 
+  test('lướt ngang đủ xa thì chuyển khung: trái sang sau, phải về trước; lướt ngắn hoặc dọc thì không', async () => {
+    gaLapLichTap([]);
+    await moTuan();
+    await screen.findByText('Tuần 14/12 – 20/12');
+    const luoi = screen.getByTestId('luoi-tuan');
+    const luot = async (x0: number, y0: number, x1: number, y1: number) => {
+      await fireEvent(luoi, 'startShouldSetResponderCapture', { nativeEvent: { pageX: x0, pageY: y0 } });
+      const bat = await fireEvent(luoi, 'moveShouldSetResponderCapture', { nativeEvent: { pageX: x1, pageY: y1 } });
+      await fireEvent(luoi, 'responderRelease', { nativeEvent: { pageX: x1, pageY: y1 } });
+      return bat;
+    };
+
+    // Dọc: không nhận cử chỉ, nên để lưới cuộn.
+    expect(await luot(200, 100, 210, 300)).toBe(false);
+    // Ngắn: nhận nhưng chưa đủ xa để chuyển.
+    await luot(200, 100, 170, 105);
+    expect(screen.getByText('Tuần 14/12 – 20/12')).toBeTruthy();
+
+    expect(await luot(300, 100, 150, 110)).toBe(true);
+    expect(await screen.findByText('Tuần 21/12 – 27/12')).toBeTruthy();
+    await luot(100, 100, 260, 100);
+    expect(await screen.findByText('Tuần 14/12 – 20/12')).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('Chọn kiểu xem'));
+    await fireEvent.press(screen.getByLabelText('3 ngày'));
+    await luot(300, 100, 150, 100);
+    expect(await screen.findByText('21/12 – 23/12')).toBeTruthy();
+  });
+
   test('nhiều buổi trùng giờ đứng cạnh nhau, đủ cả ba, không còn +N', async () => {
     gaLapLichTap([
       buoi('2026-12-17', '17:00', '17:30', [['a', 'An']]),

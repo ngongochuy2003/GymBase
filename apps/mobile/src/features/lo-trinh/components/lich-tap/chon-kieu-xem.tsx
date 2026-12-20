@@ -28,9 +28,9 @@ export function ChonKieuXem({ kieu, onChon }: { kieu: KieuXem; onChon(kieu: Kieu
         accessibilityLabel="Chọn kiểu xem"
         hitSlop={8}
         onPress={() => setMo(true)}
-        className="h-9 w-9 items-center justify-center rounded-full border border-border bg-card"
+        className="h-11 w-11 items-center justify-center rounded-full border border-border bg-card"
       >
-        <Icon name="view-days" size={20} color={colors.text} />
+        <Icon name="view-days" size={26} color={colors.text} />
       </Pressable>
       <Modal visible={mo} transparent animationType="slide" onRequestClose={() => setMo(false)}>
         <Pressable accessibilityLabel="Đóng" onPress={() => setMo(false)} className="flex-1 justify-end bg-black/45">

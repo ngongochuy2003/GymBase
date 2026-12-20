@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { useColorScheme } from 'nativewind';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { ScrollView } from '@/components/ui/scroll';
@@ -75,7 +76,7 @@ function NutMuiTen({
   const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={nhan} hitSlop={8} onPress={onPress}>
-      <Icon name={`chevron-${huong}`} size={24} color={colors.text} />
+      <Icon name={`chevron-${huong}`} size={30} color={colors.text} />
     </Pressable>
   );
 }
@@ -96,6 +97,8 @@ export function LichTapScreen() {
   const [chiTiet, setChiTiet] = useState<readonly BuoiLichTapDto[] | null>(null);
   const [lenhCuon, setLenhCuon] = useState(0);
   const [kieuXem, setKieuXem] = useState<KieuXem>('ca_tuan');
+  // Hướng chuyển khung gần nhất (1 là sang sau): lưới trượt vào từ phía tương ứng.
+  const [huongChuyen, setHuongChuyen] = useState<-1 | 1>(1);
 
   const nam = Number(ngayChon.slice(0, 4));
   const soThang = Number(ngayChon.slice(5, 7));
@@ -128,8 +131,12 @@ export function LichTapScreen() {
   // `buoc` là số tháng lệch so với tháng đang xem (-1 là tháng trước, 1 là tháng sau).
   const sangThang = (buoc: number) =>
     setNgayChon(ngaySauKhiDoiThang(ngayChon, doiThang(thang, buoc)));
-  const sangKhung = (buoc: number) => setNgayChon(congNgay(ngayChon, buoc * soNgay));
+  const sangKhung = (buoc: -1 | 1) => {
+    setHuongChuyen(buoc);
+    setNgayChon(congNgay(ngayChon, buoc * soNgay));
+  };
   const veHomNay = () => {
+    if (ngayChon !== homNay) setHuongChuyen(ngayChon < homNay ? 1 : -1);
     setNgayChon(homNay);
     setLenhCuon((n) => n + 1);
   };
@@ -209,7 +216,7 @@ export function LichTapScreen() {
       </View>
 
       {tab === 'tuan' ? (
-        <View className="flex-1 px-2">
+        <Animated.View key="tuan" entering={FadeIn.duration(220)} className="flex-1 px-2">
           <View className="flex-row items-center justify-between gap-2 px-2 pb-2">
             <ChonKieuXem kieu={kieuXem} onChon={setKieuXem} />
             <View className="flex-1 flex-row items-center justify-center gap-3">
@@ -232,9 +239,9 @@ export function LichTapScreen() {
               accessibilityLabel="Hôm nay"
               hitSlop={8}
               onPress={veHomNay}
-              className="h-9 w-9 items-center justify-center rounded-full border border-border bg-card"
+              className="h-11 w-11 items-center justify-center rounded-full border border-border bg-card"
             >
-              <Icon name="calendar-today" size={20} color={colors.text} />
+              <Icon name="calendar-today" size={26} color={colors.text} />
             </Pressable>
           </View>
           {lich.loi ? (
@@ -253,55 +260,61 @@ export function LichTapScreen() {
                 trangThai={trangThai}
                 gioCuon={Number(bayGio.gio.slice(0, 2))}
                 lenhCuon={lenhCuon}
+                huongChuyen={huongChuyen}
+                onVuot={sangKhung}
                 onMoChiTiet={setChiTiet}
                 onDoi={(b, dich) => thucHienDoi(b, dich, false)}
                 onBaoLoi={(thongBaoLoi) => thongBao.hien(thongBaoLoi)}
               />
             </>
           )}
-        </View>
+        </Animated.View>
       ) : (
-        <ScrollView contentContainerClassName="gap-4 px-4 pb-8">
-          <View className="flex-row items-center justify-between">
-            <NutMuiTen nhan="Tháng trước" huong="left" onPress={() => sangThang(-1)} />
-            <Text accessibilityRole="header" className="text-xl font-bold text-foreground">
-              {`Tháng ${thang.thang}, ${thang.nam}`}
-            </Text>
-            <NutMuiTen nhan="Tháng sau" huong="right" onPress={() => sangThang(1)} />
-          </View>
-
-          <LuoiThang
-            cacNgay={cacNgay}
-            thang={thang.thang}
-            ngayChon={ngayChon}
-            homNay={homNay}
-            soBuoi={soBuoi}
-            onChon={setNgayChon}
-          />
-
-          <View className="gap-1 border-t border-border pt-4">
-            <Text accessibilityRole="header" className="text-xl font-bold text-foreground">
-              {nhanNgayChon(ngayChon, homNay)}
-            </Text>
-            {lich.buoi ? (
-              <Text variant="muted">{`${new Set(buoiCuaNgay.map((b) => b.dong_id)).size} buổi tập · ${soHocVien} học viên`}</Text>
-            ) : null}
-          </View>
-
-          {lich.dangTai ? (
-            <View className="items-center p-6">
-              <Text variant="muted">Đang tải…</Text>
+        <Animated.View key="thang" entering={FadeIn.duration(220)} className="flex-1">
+          <ScrollView contentContainerClassName="gap-4 px-4 pb-8">
+            <View className="flex-row items-center justify-between">
+              <NutMuiTen nhan="Tháng trước" huong="left" onPress={() => sangThang(-1)} />
+              <Text accessibilityRole="header" className="text-xl font-bold text-foreground">
+                {`Tháng ${thang.thang}, ${thang.nam}`}
+              </Text>
+              <NutMuiTen nhan="Tháng sau" huong="right" onPress={() => sangThang(1)} />
             </View>
-          ) : lich.loi ? (
-            thongBaoLoi
-          ) : buoiCuaNgay.length === 0 ? (
-            <View className="items-center p-6">
-              <Text variant="muted">Chưa có lịch tập</Text>
+
+            <LuoiThang
+              cacNgay={cacNgay}
+              thang={thang.thang}
+              ngayChon={ngayChon}
+              homNay={homNay}
+              soBuoi={soBuoi}
+              onChon={setNgayChon}
+            />
+
+            <View className="gap-1 border-t border-border pt-4">
+              <Text accessibilityRole="header" className="text-xl font-bold text-foreground">
+                {nhanNgayChon(ngayChon, homNay)}
+              </Text>
+              {lich.buoi ? (
+                <Text variant="muted">{`${new Set(buoiCuaNgay.map((b) => b.dong_id)).size} buổi tập · ${soHocVien} học viên`}</Text>
+              ) : null}
             </View>
-          ) : (
-            <DanhSachBuoi buoi={buoiCuaNgay} trangThai={trangThai} onMoChiTiet={setChiTiet} />
-          )}
-        </ScrollView>
+
+            {lich.dangTai ? (
+              <View className="items-center p-6">
+                <Text variant="muted">Đang tải…</Text>
+              </View>
+            ) : lich.loi ? (
+              thongBaoLoi
+            ) : buoiCuaNgay.length === 0 ? (
+              <View className="items-center p-6">
+                <Text variant="muted">Chưa có lịch tập</Text>
+              </View>
+            ) : (
+              <Animated.View key={ngayChon} entering={FadeIn.duration(180)}>
+                <DanhSachBuoi buoi={buoiCuaNgay} trangThai={trangThai} onMoChiTiet={setChiTiet} />
+              </Animated.View>
+            )}
+          </ScrollView>
+        </Animated.View>
       )}
       <ChiTietBuoi
         buoi={chiTiet}
