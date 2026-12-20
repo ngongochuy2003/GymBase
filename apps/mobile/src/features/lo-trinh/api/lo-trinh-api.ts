@@ -381,6 +381,9 @@ export type BuoiLichTapDto = {
 
 export type LichTapDto = { buoi: BuoiLichTapDto[] };
 
+/** Buổi sau khi dời là dòng lịch mới: `dong_id` và `phien_ban` này dùng để hoàn tác (dời ngược). */
+export type BuoiDaDoiDto = { dong_id: string; phien_ban: number };
+
 /** `GET /api/v1/mob/lo-trinh/{id}/chi-so/{nhiemVuId}`: nhiệm vụ cân nặng hoặc ảnh cơ thể đến hạn hôm nay. */
 export type NhiemVuChiSoDto = {
   lich_nhiem_vu_id: string;
@@ -608,6 +611,18 @@ export const loTrinhApi = {
     await getMobClient().delete(`/lo-trinh/${loTrinhId}/buoi-tap/${dongId}`, {
       params: { phien_ban: phienBan },
     });
+  },
+  /** `POST /lo-trinh/{id}/buoi-tap/{dongId}/doi`: dời buổi sang `ngay` (`yyyy-MM-dd`) và `gio` (`HH:mm`). */
+  async doiBuoiTap(
+    loTrinhId: string,
+    dongId: string,
+    body: { ngay: string; gio: string; phien_ban: number },
+  ): Promise<BuoiDaDoiDto> {
+    const { data } = await getMobClient().post<BuoiDaDoiDto>(
+      `/lo-trinh/${loTrinhId}/buoi-tap/${dongId}/doi`,
+      body,
+    );
+    return data;
   },
   async guiCheckIn(
     loTrinhId: string,

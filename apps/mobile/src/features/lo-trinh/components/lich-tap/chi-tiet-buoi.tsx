@@ -19,13 +19,14 @@ export function xoaDuoc(buoi: BuoiLichTapDto, homNay: string): boolean {
 }
 
 /**
- * Tờ phủ dưới màn chi tiết một hoặc vài buổi: tên đầy đủ, giờ đầu và cuối, tên buổi, nhóm cơ. Buổi xóa được thì có nút Xóa.
+ * Tờ phủ dưới màn chi tiết một hoặc vài buổi: tên đầy đủ, giờ đầu và cuối, tên buổi, nhóm cơ. Buổi xóa được thì có nút Dời và Xóa.
  */
 export function ChiTietBuoi({
   buoi,
   homNay,
   dangXoa = false,
   onXoa,
+  onDoi,
   onDong,
 }: {
   /** Các buổi cần xem; `null` thì đóng. */
@@ -35,6 +36,8 @@ export function ChiTietBuoi({
   dangXoa?: boolean;
   /** Người dùng bấm Xóa ở một buổi (chưa xác nhận). */
   onXoa?(buoi: BuoiLichTapDto): void;
+  /** Người dùng bấm Dời ở một buổi (chọn ngày giờ mới ở bước sau). */
+  onDoi?(buoi: BuoiLichTapDto): void;
   onDong(): void;
 }) {
   const { colorScheme } = useColorScheme();
@@ -61,17 +64,31 @@ export function ChiTietBuoi({
                 <Text className="text-sm text-card-foreground">{`${b.gio_bat_dau} – ${b.gio_ket_thuc}`}</Text>
                 <Text className="text-sm text-card-foreground">{b.ten_buoi}</Text>
                 {b.nhom_co ? <Text variant="muted" className="text-sm">{b.nhom_co}</Text> : null}
-                {onXoa && xoaDuoc(b, homNay) ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={dangXoa}
-                    accessibilityLabel={`Xóa buổi ${b.ten_buoi}`}
-                    onPress={() => onXoa(b)}
-                    className="mt-1 self-start"
-                  >
-                    <Text className="text-destructive">Xóa</Text>
-                  </Button>
+                {xoaDuoc(b, homNay) && (onDoi || onXoa) ? (
+                  <View className="mt-1 flex-row gap-2">
+                    {onDoi ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={dangXoa}
+                        accessibilityLabel={`Dời buổi ${b.ten_buoi}`}
+                        onPress={() => onDoi(b)}
+                      >
+                        <Text>Dời</Text>
+                      </Button>
+                    ) : null}
+                    {onXoa ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={dangXoa}
+                        accessibilityLabel={`Xóa buổi ${b.ten_buoi}`}
+                        onPress={() => onXoa(b)}
+                      >
+                        <Text className="text-destructive">Xóa</Text>
+                      </Button>
+                    ) : null}
+                  </View>
                 ) : null}
               </View>
             ))}

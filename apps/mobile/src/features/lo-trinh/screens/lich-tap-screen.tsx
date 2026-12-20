@@ -10,12 +10,15 @@ import { palette } from '@/shared/theme/palette';
 import { ApiError } from '@/core/api/api-error';
 import type { BuoiLichTapDto } from '../api/lo-trinh-api';
 import { DauMan } from '../components/form/dau-man';
+import { BangDoiBuoi } from '../components/lich-tap/bang-doi-buoi';
 import { ChiTietBuoi, tenDayDuCuaBuoi } from '../components/lich-tap/chi-tiet-buoi';
+import { useThongBaoNgan } from '../components/lich-tap/thong-bao-ngan';
 import { DanhSachBuoi } from '../components/lich-tap/danh-sach-buoi';
 import { LuoiThang } from '../components/lich-tap/luoi-thang';
 import { LuoiTuan } from '../components/lich-tap/luoi-tuan';
 import { ThanhTab } from '../components/thanh-tab';
 import { useLichTap } from '../hooks/use-lich-tap';
+import { useDoiBuoiTap, type DichDoiBuoi } from '../hooks/use-doi-buoi-tap';
 import { useXoaBuoiTap } from '../hooks/use-xoa-buoi-tap';
 import { luoiThang, ngaySauKhiDoiThang, trangThaiBuoi } from '../utils/lich-thang';
 import { tuanCuaNgay } from '../utils/lich-tuan';
@@ -106,21 +109,43 @@ export function LichTapScreen() {
     setLenhCuon((n) => n + 1);
   };
 
+  const [doi, setDoi] = useState<BuoiLichTapDto | null>(null);
+  const thongBao = useThongBaoNgan();
   const xoa = useXoaBuoiTap();
+  const doiBuoi = useDoiBuoiTap();
+  // Lỗi 409: lịch đã được tải lại, nên đóng các bảng đang giữ phiên bản cũ.
+  const baoLoi = (loi: Error, tieuDe: string) => {
+    if (loi instanceof ApiError && loi.status === 409) {
+      setChiTiet(null);
+      setDoi(null);
+      Alert.alert('Lịch vừa được sửa ở nơi khác', 'Lịch đã được tải lại, hãy kiểm tra rồi thử lại.');
+    } else {
+      Alert.alert(tieuDe, loi instanceof ApiError ? loi.message : 'Vui lòng thử lại.');
+    }
+  };
+  /** Dời `b` sang `dich`; `hoanTac` là lần dời ngược nên không có Hoàn tác tiếp. */
+  const thucHienDoi = (b: BuoiLichTapDto, dich: DichDoiBuoi, hoanTac: boolean) =>
+    doiBuoi.mutate(
+      { buoi: b, dich },
+      {
+        onSuccess: (daDoi) => {
+          setDoi(null);
+          if (hoanTac) {
+            thongBao.hien('Đã hoàn tác');
+            return;
+          }
+          const veCu = { ...b, dong_id: daDoi.dong_id, phien_ban: daDoi.phien_ban };
+          thongBao.hien('Đã dời', () => thucHienDoi(veCu, { ngay: b.ngay, gio: b.gio_bat_dau }, true));
+        },
+        onError: (loi) => baoLoi(loi, hoanTac ? 'Không hoàn tác được' : 'Không dời được buổi tập'),
+      },
+    );
   const xoaBuoi = (b: BuoiLichTapDto) =>
     xoa.mutate(b, {
       // Đóng cả bảng: các buổi còn lại của lộ trình mang phiên bản cũ, xóa tiếp sẽ bị 409 oan.
       onSuccess: () => setChiTiet(null),
-      onError: (loi) => {
-        if (loi instanceof ApiError && loi.status === 409) {
-          setChiTiet(null);
-          Alert.alert('Lịch vừa được sửa ở nơi khác', 'Lịch đã được tải lại, hãy kiểm tra rồi thử lại.');
-        } else {
-          Alert.alert('Không xóa được buổi tập', loi instanceof ApiError ? loi.message : 'Vui lòng thử lại.');
-        }
-      },
+      onError: (loi) => baoLoi(loi, 'Không xóa được buổi tập'),
     });
-
   const hoiXoaBuoi = (b: BuoiLichTapDto) =>
     Alert.alert(
       'Xóa buổi tập?',
@@ -226,8 +251,20 @@ export function LichTapScreen() {
         homNay={homNay}
         dangXoa={xoa.isPending}
         onXoa={hoiXoaBuoi}
+        onDoi={(b) => {
+          setChiTiet(null);
+          setDoi(b);
+        }}
         onDong={() => setChiTiet(null)}
       />
+      <BangDoiBuoi
+        buoi={doi}
+        homNay={homNay}
+        dangDoi={doiBuoi.isPending}
+        onDoi={(dich) => doi && thucHienDoi(doi, dich, false)}
+        onDong={() => setDoi(null)}
+      />
+      {thongBao.thanh}
     </View>
   );
 }
