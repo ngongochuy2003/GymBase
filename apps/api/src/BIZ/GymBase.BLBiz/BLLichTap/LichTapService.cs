@@ -1,7 +1,9 @@
 using System.Globalization;
 using GymBase.Base.Auth;
+using GymBase.Base.Entities;
 using GymBase.Base.Exceptions;
 using GymBase.BLBiz.BLLoTrinh;
+using GymBase.BLBiz.BLTruyCap;
 using GymBase.DLBiz.Contract.DLLoTrinh;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
@@ -15,11 +17,14 @@ namespace GymBase.BLBiz.BLLichTap;
 public sealed class LichTapService(
     ILoTrinhRepository loTrinhs,
     NguoiLoTrinhService nguoiLoTrinh,
+    TruyCapService truyCap,
+    LoTrinhThongBaoService thongBao,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
 {
     internal const int SoNgayToiDa = 42;
 
+    private const string LichVuaDuocSua = "Lịch vừa được sửa ở nơi khác.";
     private const int ThoiLuongMacDinhPhut = 60;
     private const int PhutCuaNgay = 24 * 60;
 
@@ -74,6 +79,93 @@ public sealed class LichTapService(
                 .ThenBy(b => b.ten_lo_trinh, StringComparer.Ordinal).ThenBy(b => b.dong_id).ToList());
     }
 
+    /// <summary>
+    /// Xóa một buổi tập từ ngày mai: đóng dòng lịch của buổi ở hôm nay (hôm nay và check-in cũ giữ nguyên), tăng phiên bản
+    /// kế hoạch và báo học viên đang tham gia (tối đa một thông báo mỗi lộ trình mỗi ngày).
+    /// </summary>
+    /// <exception cref="ForbiddenException">Không phải người quản lý lộ trình.</exception>
+    /// <exception cref="NotFoundException">Không có lộ trình, hoặc buổi không còn trong lộ trình.</exception>
+    /// <exception cref="BusinessRuleException">
+    /// <see cref="BizErrorCodes.RoadmapClosed"/>, hoặc buổi của hôm nay và quá khứ.
+    /// </exception>
+    /// <exception cref="ConflictException">Lịch đã được sửa ở nơi khác sau lúc tải.</exception>
+    public async Task BLXoaBuoiAsync(Guid loTrinhId, Guid dongId, int phienBan, CancellationToken cancellationToken)
+    {
+        var (loTrinh, homNay, dong) = await LayBuoiSuaDuocAsync(loTrinhId, dongId, phienBan, cancellationToken);
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        await GhiLichAsync(loTrinh, homNay, [dong.Id], [], now, cancellationToken);
+    }
+
+    /// <summary>
+    /// Đường ghi lịch dùng chung cho thao tác xóa và dời: ghi trong một transaction, chỉ khi lộ trình còn chạy và còn ở
+    /// <paramref name="loTrinh"/>.phien_ban; rồi báo học viên.
+    /// </summary>
+    private async Task GhiLichAsync(
+        lo_trinh loTrinh,
+        DateOnly homNay,
+        IReadOnlyCollection<Guid> dongDong,
+        IReadOnlyCollection<lich_nhiem_vu> dongMoi,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var phienBanCu = loTrinh.phien_ban;
+        loTrinh.phien_ban = phienBanCu + 1;
+        loTrinh.MarkUpdated(currentUser.UserName, now);
+        foreach (var dong in dongMoi)
+        {
+            dong.MarkCreated(currentUser.UserName, now);
+        }
+
+        var thanhVien = await loTrinhs.DLFindThanhVienAsync([loTrinh.Id], cancellationToken);
+        if (!await loTrinhs.DLUpdateKeHoachAsync(loTrinh, phienBanCu, dongDong, homNay, dongMoi, cancellationToken))
+        {
+            // Phân biệt lộ trình vừa bị đóng với vừa được sửa ở máy khác.
+            await LayLoTrinhAsync(loTrinh.Id, currentUser.UserId ?? throw new UnauthorizedException(), cancellationToken);
+            throw new ConflictException(LichVuaDuocSua);
+        }
+
+        await thongBao.BLBaoSuaAsync(loTrinh, thanhVien, homNay);
+    }
+
+    private async Task<(lo_trinh LoTrinh, DateOnly HomNay, lich_nhiem_vu Dong)> LayBuoiSuaDuocAsync(
+        Guid loTrinhId, Guid dongId, int phienBan, CancellationToken cancellationToken)
+    {
+        var taiKhoanId = currentUser.UserId ?? throw new UnauthorizedException();
+        var loTrinh = await LayLoTrinhAsync(loTrinhId, taiKhoanId, cancellationToken);
+        var dong = (await loTrinhs.DLFindLichAsync([loTrinhId], cancellationToken))
+            .FirstOrDefault(d => d.Id == dongId && d.loai_nhiem_vu == LoaiNhiemVu.buoi_tap && d.hieu_luc_den is null)
+            ?? throw new NotFoundException("Không tìm thấy buổi tập.");
+
+        var homNay = LichNhiemVuCalculator.BLNgayVietNam(timeProvider.GetUtcNow().UtcDateTime);
+        // Mỗi dòng buổi tập chỉ ứng với một ngày: còn ngày nào từ ngày mai là sửa được, không thì là hôm nay hoặc quá khứ.
+        var lich = LoTrinhService.Lich(loTrinh, [dong]);
+        var chung = new HoatDongThanhVien(DateTime.MinValue, null, [], []);
+        var conSua = false;
+        for (var ngay = homNay.AddDays(1); ngay <= LoTrinhService.NgayKetThuc(loTrinh) && !conSua; ngay = ngay.AddDays(1))
+        {
+            conSua = LichNhiemVuCalculator.BLTinhNhiemVu(lich, chung, ngay, timeProvider.GetUtcNow()).Count > 0;
+        }
+
+        if (!conSua)
+        {
+            throw new BusinessRuleException(
+                "Chỉ xóa được buổi tập từ ngày mai trở đi.", BizErrorCodes.RoadmapFieldLocked);
+        }
+
+        // Sau khi chắc buổi còn sửa được mới so phiên bản, để buổi đã qua luôn báo đúng lý do.
+        return phienBan == loTrinh.phien_ban ? (loTrinh, homNay, dong) : throw new ConflictException(LichVuaDuocSua);
+    }
+
+    private async Task<lo_trinh> LayLoTrinhAsync(Guid id, Guid taiKhoanId, CancellationToken cancellationToken)
+    {
+        var loTrinh = await loTrinhs.DLGetByIdAsync(id, cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy lộ trình.");
+        truyCap.BLKiemTraNguoiQuanLy(loTrinh, taiKhoanId, "Chỉ người quản lý lộ trình sửa được lịch tập.");
+        return loTrinh.trang_thai == TrangThaiLoTrinh.dang_hoat_dong
+            ? loTrinh
+            : throw new BusinessRuleException("Lộ trình đã đóng nên không sửa được.", BizErrorCodes.RoadmapClosed);
+    }
+
     private static BuoiLichTapDto DungBuoi(
         lo_trinh loTrinh, lich_nhiem_vu dong, DateOnly ngay, IReadOnlyList<NguoiDto> hocVien)
     {
@@ -93,6 +185,7 @@ public sealed class LichTapService(
             Gio(batDau),
             Gio(ketThuc),
             thoiLuong,
+            loTrinh.phien_ban,
             hocVien);
     }
 

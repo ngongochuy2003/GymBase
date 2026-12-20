@@ -119,6 +119,17 @@ public sealed class LoTrinhController(
         [FromQuery] string? tu, [FromQuery] string? den, CancellationToken cancellationToken) =>
         Ok(await lichTapService.BLXemLichTapAsync(tu, den, cancellationToken));
 
+    /// <summary>
+    /// Xóa một buổi tập từ ngày mai; <c>phien_ban</c> là phiên bản kế hoạch lúc tải lịch (lệch thì 409).
+    /// </summary>
+    [HttpDelete("{id:guid}/buoi-tap/{dongId:guid}")]
+    public async Task<IActionResult> XoaBuoiTap(
+        Guid id, Guid dongId, [FromQuery(Name = "phien_ban")] int phienBan, CancellationToken cancellationToken)
+    {
+        await lichTapService.BLXoaBuoiAsync(id, dongId, phienBan, cancellationToken);
+        return NoContent();
+    }
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<LoTrinhChiTietDto>> Xem(Guid id, CancellationToken cancellationToken) =>
         Ok(await loTrinhService.BLXemLoTrinhAsync(id, cancellationToken));

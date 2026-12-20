@@ -8,7 +8,8 @@ public sealed record LichTapDto(IReadOnlyList<BuoiLichTapDto> buoi);
 /// <summary>
 /// Một buổi tập của một lộ trình trong một ngày. <paramref name="dong_id"/> là dòng lịch của buổi (mỗi dòng buổi tập chỉ ứng
 /// với đúng một ngày). <paramref name="gio_bat_dau"/> và <paramref name="gio_ket_thuc"/> dạng <c>HH:mm</c> giờ Việt Nam;
-/// buổi chưa ghi thời lượng được tính 60 phút, và giờ kết thúc không quá <c>24:00</c>.
+/// buổi chưa ghi thời lượng được tính 60 phút, và giờ kết thúc không quá <c>24:00</c>. <paramref name="phien_ban"/> là
+/// phiên bản kế hoạch của lộ trình lúc tải lịch, gửi lại khi sửa lịch để biết lịch đã đổi ở nơi khác chưa.
 /// </summary>
 public sealed record BuoiLichTapDto(
     DateOnly ngay,
@@ -22,4 +23,5 @@ public sealed record BuoiLichTapDto(
     string gio_bat_dau,
     string gio_ket_thuc,
     int thoi_luong_phut,
+    int phien_ban,
     IReadOnlyList<NguoiDto> hoc_vien);
