@@ -68,6 +68,7 @@ function buoi(
     gio_bat_dau: batDau,
     gio_ket_thuc: ketThuc,
     thoi_luong_phut: 30,
+    phien_ban: 1,
     hoc_vien: hocVien.map(([id, ten]) => nguoi(id, ten)),
     ...phan,
   };

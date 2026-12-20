@@ -1,6 +1,7 @@
 import { Modal, Pressable, View } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import { ScrollView } from '@/components/ui/scroll';
+import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { Icon } from '@/shared/icons';
 import { palette } from '@/shared/theme/palette';
@@ -12,13 +13,28 @@ export function tenDayDuCuaBuoi(buoi: BuoiLichTapDto): string {
   return buoi.loai_lo_trinh === 'don' && dau ? dau.ten_hien_thi : buoi.ten_lo_trinh;
 }
 
-/** Tờ phủ dưới màn chi tiết một hoặc vài buổi: tên đầy đủ, giờ đầu và cuối, tên buổi, nhóm cơ. */
+/** Chỉ buổi từ ngày mai của lộ trình còn chạy mới xóa được. */
+export function xoaDuoc(buoi: BuoiLichTapDto, homNay: string): boolean {
+  return buoi.ngay > homNay && buoi.trang_thai_lo_trinh === 'dang_hoat_dong';
+}
+
+/**
+ * Tờ phủ dưới màn chi tiết một hoặc vài buổi: tên đầy đủ, giờ đầu và cuối, tên buổi, nhóm cơ. Buổi xóa được thì có nút Xóa.
+ */
 export function ChiTietBuoi({
   buoi,
+  homNay,
+  dangXoa = false,
+  onXoa,
   onDong,
 }: {
   /** Các buổi cần xem; `null` thì đóng. */
   buoi: readonly BuoiLichTapDto[] | null;
+  /** Hôm nay `yyyy-MM-dd` giờ Việt Nam, để biết buổi nào còn xóa được. */
+  homNay: string;
+  dangXoa?: boolean;
+  /** Người dùng bấm Xóa ở một buổi (chưa xác nhận). */
+  onXoa?(buoi: BuoiLichTapDto): void;
   onDong(): void;
 }) {
   const { colorScheme } = useColorScheme();
@@ -45,6 +61,18 @@ export function ChiTietBuoi({
                 <Text className="text-sm text-card-foreground">{`${b.gio_bat_dau} – ${b.gio_ket_thuc}`}</Text>
                 <Text className="text-sm text-card-foreground">{b.ten_buoi}</Text>
                 {b.nhom_co ? <Text variant="muted" className="text-sm">{b.nhom_co}</Text> : null}
+                {onXoa && xoaDuoc(b, homNay) ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={dangXoa}
+                    accessibilityLabel={`Xóa buổi ${b.ten_buoi}`}
+                    onPress={() => onXoa(b)}
+                    className="mt-1 self-start"
+                  >
+                    <Text className="text-destructive">Xóa</Text>
+                  </Button>
+                ) : null}
               </View>
             ))}
           </ScrollView>

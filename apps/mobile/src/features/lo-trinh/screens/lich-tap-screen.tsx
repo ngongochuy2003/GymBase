@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
@@ -7,14 +7,16 @@ import { ScrollView } from '@/components/ui/scroll';
 import { Text } from '@/components/ui/text';
 import { Icon } from '@/shared/icons';
 import { palette } from '@/shared/theme/palette';
+import { ApiError } from '@/core/api/api-error';
 import type { BuoiLichTapDto } from '../api/lo-trinh-api';
 import { DauMan } from '../components/form/dau-man';
-import { ChiTietBuoi } from '../components/lich-tap/chi-tiet-buoi';
+import { ChiTietBuoi, tenDayDuCuaBuoi } from '../components/lich-tap/chi-tiet-buoi';
 import { DanhSachBuoi } from '../components/lich-tap/danh-sach-buoi';
 import { LuoiThang } from '../components/lich-tap/luoi-thang';
 import { LuoiTuan } from '../components/lich-tap/luoi-tuan';
 import { ThanhTab } from '../components/thanh-tab';
 import { useLichTap } from '../hooks/use-lich-tap';
+import { useXoaBuoiTap } from '../hooks/use-xoa-buoi-tap';
 import { luoiThang, ngaySauKhiDoiThang, trangThaiBuoi } from '../utils/lich-thang';
 import { tuanCuaNgay } from '../utils/lich-tuan';
 import { congNgay, doiThang, gioHienTaiVietNam, homNayVietNam, nhanNgayCoThu } from '../utils/ngay';
@@ -103,6 +105,33 @@ export function LichTapScreen() {
     setNgayChon(homNay);
     setLenhCuon((n) => n + 1);
   };
+
+  const xoa = useXoaBuoiTap();
+  const hoiXoaBuoi = (b: BuoiLichTapDto) =>
+    Alert.alert(
+      'Xóa buổi tập?',
+      `${tenDayDuCuaBuoi(b)} · ${b.ten_buoi}\n${nhanNgayCoThu(b.ngay)} · ${b.gio_bat_dau} – ${b.gio_ket_thuc}`,
+      [
+        { text: 'Hủy', style: 'cancel' },
+        { text: 'Xóa', style: 'destructive', onPress: () => xoaBuoi(b) },
+      ],
+    );
+  const xoaBuoi = (b: BuoiLichTapDto) =>
+    xoa.mutate(b, {
+      onSuccess: () =>
+        setChiTiet((ds) => {
+          const con = ds?.filter((x) => x.dong_id !== b.dong_id) ?? [];
+          return con.length > 0 ? con : null;
+        }),
+      onError: (loi) => {
+        if (loi instanceof ApiError && loi.status === 409) {
+          setChiTiet(null);
+          Alert.alert('Lịch vừa được sửa ở nơi khác', 'Lịch đã được tải lại, hãy kiểm tra rồi thử lại.');
+        } else {
+          Alert.alert('Không xóa được buổi tập', loi instanceof ApiError ? loi.message : 'Vui lòng thử lại.');
+        }
+      },
+    });
 
   const trangThai = (b: BuoiLichTapDto) => trangThaiBuoi(b, bayGio);
   const thongBaoLoi = (
@@ -195,7 +224,13 @@ export function LichTapScreen() {
           )}
         </ScrollView>
       )}
-      <ChiTietBuoi buoi={chiTiet} onDong={() => setChiTiet(null)} />
+      <ChiTietBuoi
+        buoi={chiTiet}
+        homNay={homNay}
+        dangXoa={xoa.isPending}
+        onXoa={hoiXoaBuoi}
+        onDong={() => setChiTiet(null)}
+      />
     </View>
   );
 }

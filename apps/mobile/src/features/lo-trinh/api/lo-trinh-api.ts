@@ -374,6 +374,8 @@ export type BuoiLichTapDto = {
   gio_bat_dau: string;
   gio_ket_thuc: string;
   thoi_luong_phut: number;
+  /** Phiên bản kế hoạch của lộ trình lúc tải lịch; gửi lại khi xóa buổi để biết lịch đã đổi ở nơi khác chưa. */
+  phien_ban: number;
   hoc_vien: { tai_khoan_id: string; ten_hien_thi: string; anh_dai_dien_url: string | null }[];
 };
 
@@ -600,6 +602,12 @@ export const loTrinhApi = {
       params: { tu, den },
     });
     return data;
+  },
+  /** `DELETE /lo-trinh/{id}/buoi-tap/{dongId}`: xóa buổi từ ngày mai; 409 nếu lịch đã đổi ở nơi khác. */
+  async xoaBuoiTap(loTrinhId: string, dongId: string, phienBan: number): Promise<void> {
+    await getMobClient().delete(`/lo-trinh/${loTrinhId}/buoi-tap/${dongId}`, {
+      params: { phien_ban: phienBan },
+    });
   },
   async guiCheckIn(
     loTrinhId: string,
