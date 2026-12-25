@@ -1,4 +1,4 @@
-import { type ElementRef, useCallback, useEffect, useRef, useState } from 'react';
+import { type ElementRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
   GestureResponderEvent,
   LayoutChangeEvent,
@@ -36,6 +36,10 @@ import { tenDayDuCuaBuoi } from './chi-tiet-buoi';
 /** Tay đi ngang quá chừng này (px) thì coi là lướt; nhả cách điểm đầu quá chừng này thì chuyển khung. */
 const NGUONG_BAT_VUOT = 16;
 const NGUONG_CHUYEN = 60;
+/** Bề rộng thẻ đi theo ngón tay (px), khớp `w-48`; thẻ nằm trên ngón tay một khoảng, sát mép trên thì xuống dưới. */
+const RONG_THE = 192;
+const THE_TREN_TAY = 72;
+const THE_DUOI_TAY = 28;
 const THU_NGAN = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const thuNganCua = (ngay: string) => THU_NGAN[(docNgayIso(ngay).getDay() + 6) % 7];
 const HANG_GIO = Array.from({ length: GIO_CUOI_LUOI - GIO_DAU_LUOI }, (_, i) => GIO_DAU_LUOI + i);
@@ -111,29 +115,45 @@ export function LuoiTuan({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lenhCuon]);
 
-  // Khung ngày đổi thì lưới trượt vào từ phía lướt và hiện dần; lần dựng đầu không chạy.
+  // Khung ngày đổi thì lưới trượt vào từ phía lướt; lần dựng đầu không chạy. Chạy trước khi vẽ (layout effect) để khung mới
+  // không hiện ở giữa một nhịp rồi mới nhảy sang bên.
   const batDauKhung = cacNgay[0];
   const truot = useSharedValue(0);
   const roi = useSharedValue(1);
   const daDungLanDau = useRef(false);
-  useEffect(() => {
+  // Quãng tay đã kéo (px) khi chuyển khung bằng lướt; 0 là chuyển bằng nút.
+  const quangVuot = useRef(0);
+  useLayoutEffect(() => {
     if (!daDungLanDau.current) {
       daDungLanDau.current = true;
       return;
     }
-    truot.value = huongChuyen * 40;
-    roi.value = 0.2;
-    truot.value = withTiming(0, { duration: 240, easing: Easing.out(Easing.cubic) });
-    roi.value = withTiming(1, { duration: 240 });
+    const dx = quangVuot.current;
+    quangVuot.current = 0;
+    // Lướt: khung mới nối tiếp đúng chỗ tay đang giữ, như trang kề bên. Bấm nút: trượt nhẹ và hiện dần.
+    truot.set(dx !== 0 ? huongChuyen * hinh.current.rong + dx : huongChuyen * 40);
+    roi.set(dx !== 0 ? 1 : 0.2);
+    truot.set(withTiming(0, { duration: 240, easing: Easing.out(Easing.cubic) }));
+    roi.set(withTiming(1, { duration: 240 }));
     // Chỉ chạy khi khung đổi, hướng đã đọc cùng lượt render đó.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [batDauKhung, cacNgay.length]);
   const kieuTruot = useAnimatedStyle(() => ({
-    opacity: roi.value,
-    transform: [{ translateX: truot.value }],
+    opacity: roi.get(),
+    transform: [{ translateX: truot.get() }],
   }));
 
   const [keo, setKeo] = useState<{ buoi: BuoiLichTapDto; o: ODich | null } | null>(null);
+  // Vị trí thẻ đi theo ngón tay, để riêng khỏi state nên tay di chuyển trong một ô không vẽ lại lưới.
+  const theX = useSharedValue(0);
+  const theY = useSharedValue(0);
+  const kieuThe = useAnimatedStyle(() => ({
+    transform: [{ translateX: theX.get() }, { translateY: theY.get() }],
+  }));
+  const datThe = (x: number, y: number) => {
+    theX.set(Math.max(4, Math.min(x - RONG_THE / 2, hinh.current.rong - RONG_THE - 4)));
+    theY.set(y < THE_TREN_TAY ? y + THE_DUOI_TAY : y - THE_TREN_TAY);
+  };
   const keoRef = useRef(keo);
   const goc = useRef({ x: 0, y: 0 });
   const huong = useRef<-1 | 0 | 1>(0);
@@ -143,12 +163,18 @@ export function LuoiTuan({
   const daKeo = useRef(false);
   const vungKeo = useRef<ElementRef<typeof View>>(null);
   // Props mới nhất cho các hàm gọi từ cử chỉ và đồng hồ tự cuộn.
-  const moi = useRef({ cacNgay, homNay, trangThai, onDoi, onBaoLoi, onVuot });
+  const moi = useRef({ cacNgay, homNay, buoi, trangThai, onDoi, onBaoLoi, onVuot });
   useEffect(() => {
     keoRef.current = keo;
-    moi.current = { cacNgay, homNay, trangThai, onDoi, onBaoLoi, onVuot };
+    moi.current = { cacNgay, homNay, buoi, trangThai, onDoi, onBaoLoi, onVuot };
   });
 
+  const datODich = useCallback((buoiKeo: BuoiLichTapDto, o: ODich | null) => {
+    const cu = keoRef.current?.o;
+    if (cu?.ngay === o?.ngay && cu?.gio === o?.gio) return;
+    keoRef.current = { buoi: buoiKeo, o };
+    setKeo(keoRef.current);
+  }, []);
   const ketThucKeo = useCallback(() => {
     huong.current = 0;
     daKeo.current = false;
@@ -158,6 +184,7 @@ export function LuoiTuan({
   const batDauKeo = (b: BuoiLichTapDto) => {
     vungKeo.current?.measureInWindow?.((x: number, y: number) => {
       goc.current = { x, y };
+      datThe(diemDau.current.x - x, diemDau.current.y - y);
     });
     daKeo.current = false;
     rung.nhac();
@@ -180,10 +207,23 @@ export function LuoiTuan({
     dangVuot.current = Math.abs(dx) > NGUONG_BAT_VUOT && Math.abs(dx) > Math.abs(dy) * 2;
     return dangVuot.current;
   };
+  /** Đang lướt thì lưới đi theo ngón tay. */
+  const khiVuot = (e: GestureResponderEvent) => {
+    if (dangVuot.current) truot.set(e.nativeEvent.pageX - diemDau.current.x);
+  };
+  const veCho = () => {
+    dangVuot.current = false;
+    truot.set(withTiming(0, { duration: 180 }));
+  };
   const khiNhaVuot = (e: GestureResponderEvent) => {
     const dx = e.nativeEvent.pageX - diemDau.current.x;
+    if (Math.abs(dx) < NGUONG_CHUYEN) {
+      veCho();
+      return;
+    }
     dangVuot.current = false;
-    if (Math.abs(dx) >= NGUONG_CHUYEN) moi.current.onVuot(dx < 0 ? 1 : -1);
+    quangVuot.current = dx;
+    moi.current.onVuot(dx < 0 ? 1 : -1);
   };
 
   const khiNhaNut = () => {
@@ -196,6 +236,7 @@ export function LuoiTuan({
     const x = e.nativeEvent.pageX - goc.current.x;
     const y = e.nativeEvent.pageY - goc.current.y;
     diemCuoi.current = { x, y };
+    datThe(x, y);
     huong.current = huongTuCuon(y, hinh.current.cao);
     const o = timODich(x, y, hinh.current, moi.current.cacNgay);
     const cu = hienTai.o;
@@ -203,10 +244,10 @@ export function LuoiTuan({
     if (
       o &&
       (o.ngay !== cu?.ngay || o.gio !== cu?.gio) &&
-      !lyDoTuChoi(hienTai.buoi, o, moi.current.homNay)
+      !lyDoTuChoi(hienTai.buoi, o, moi.current.homNay, moi.current.buoi)
     )
       rung.vaoO();
-    setKeo({ buoi: hienTai.buoi, o });
+    datODich(hienTai.buoi, o);
   };
 
   const tha = () => {
@@ -221,7 +262,7 @@ export function LuoiTuan({
       baoLoi('Buổi tập đã bắt đầu');
       return;
     }
-    const lyDo = lyDoTuChoi(b, o, hom);
+    const lyDo = lyDoTuChoi(b, o, hom, moi.current.buoi);
     if (lyDo) {
       rung.tuChoi();
       baoLoi(lyDo);
@@ -246,11 +287,11 @@ export function LuoiTuan({
       const hienTai = keoRef.current;
       if (hienTai) {
         const { x: dx, y: dy } = diemCuoi.current;
-        setKeo({ buoi: hienTai.buoi, o: timODich(dx, dy, hinh.current, moi.current.cacNgay) });
+        datODich(hienTai.buoi, timODich(dx, dy, hinh.current, moi.current.cacNgay));
       }
     }, 32);
     return () => clearInterval(id);
-  }, [dangKeo]);
+  }, [dangKeo, datODich]);
 
   const khiCuon = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     hinh.current = { ...hinh.current, cuonY: e.nativeEvent.contentOffset.y };
@@ -263,14 +304,21 @@ export function LuoiTuan({
     };
   };
 
-  const lyDoDich = keo?.o ? lyDoTuChoi(keo.buoi, keo.o, homNay) : null;
+  const lyDoDich = keo?.o ? lyDoTuChoi(keo.buoi, keo.o, homNay, buoi) : null;
+  /** Đang kéo: ô trống thả được buổi vào thì hiện dấu +. */
+  const thaDuocOTrong = (ngay: string, gio: number) =>
+    keo !== null &&
+    !lyDoTuChoi(keo.buoi, { ngay, gio: gioHang(gio) }, homNay, buoi) &&
+    !(khoiTheoNgay.get(ngay) ?? []).some((k) => k.batDau < (gio + 1) * 60 && k.ketThuc > gio * 60);
   return (
     <View
       testID="luoi-tuan"
-      className="flex-1"
+      className="flex-1 overflow-hidden"
       onStartShouldSetResponderCapture={khiChamDau}
       onMoveShouldSetResponderCapture={khiTayDiNgang}
+      onResponderMove={khiVuot}
       onResponderRelease={khiNhaVuot}
+      onResponderTerminate={veCho}
       onResponderTerminationRequest={() => false}
     >
       <Animated.View style={kieuTruot} className="flex-1">
@@ -300,19 +348,6 @@ export function LuoiTuan({
           ))}
         </View>
 
-        {keo ? (
-          <View
-            accessibilityRole="alert"
-            accessibilityLabel="Đích kéo"
-            className="absolute inset-x-2 top-14 z-10 rounded-xl bg-foreground px-3 py-2"
-          >
-            <Text className="text-sm text-background">
-              {keo.o
-                ? `${tenDayDuCuaBuoi(keo.buoi)} · ${nhanNgayCoThu(keo.o.ngay).replace(/\/\d{4}$/, '')} · ${keo.o.gio}`
-                : `${tenDayDuCuaBuoi(keo.buoi)} · thả vào một ô để dời`}
-            </Text>
-          </View>
-        ) : null}
         <View
           ref={vungKeo}
           testID="vung-keo"
@@ -351,11 +386,15 @@ export function LuoiTuan({
                           laODich ? (hopLe ? 'Ô đích hợp lệ' : 'Ô đích không hợp lệ') : undefined
                         }
                         className={cn(
-                          'flex-1 border-l border-border',
+                          'flex-1 items-center justify-center border-l border-border',
                           ngay === homNay && 'bg-primary/10',
                           laODich && (hopLe ? 'bg-primary/25' : 'bg-destructive/25'),
                         )}
-                      />
+                      >
+                        {thaDuocOTrong(ngay, gio) ? (
+                          <Text className="text-lg text-primary">+</Text>
+                        ) : null}
+                      </View>
                     );
                   })}
                 </View>
@@ -387,7 +426,7 @@ export function LuoiTuan({
                               left: `${(lan / soLan) * 100}%`,
                               width: `${100 / soLan}%`,
                             }}
-                            className="p-px"
+                            className="py-px"
                           >
                             <View
                               className={cn(
@@ -412,6 +451,25 @@ export function LuoiTuan({
               </View>
             </View>
           </ScrollView>
+          {keo ? (
+            <Animated.View
+              pointerEvents="none"
+              style={kieuThe}
+              className="absolute left-0 top-0 z-10"
+            >
+              <View
+                accessibilityRole="alert"
+                accessibilityLabel="Đích kéo"
+                className="w-48 rounded-xl bg-foreground px-3 py-2"
+              >
+                <Text className="text-center text-sm text-background">
+                  {keo.o
+                    ? `${tenDayDuCuaBuoi(keo.buoi)} · ${nhanNgayCoThu(keo.o.ngay).replace(/\/\d{4}$/, '')} · ${keo.o.gio}`
+                    : `${tenDayDuCuaBuoi(keo.buoi)} · thả vào một ô để dời`}
+                </Text>
+              </View>
+            </Animated.View>
+          ) : null}
         </View>
       </Animated.View>
     </View>

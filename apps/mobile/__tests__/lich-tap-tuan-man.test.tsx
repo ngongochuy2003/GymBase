@@ -1,4 +1,4 @@
-import { configure, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { ApiError } from '@/core/api/api-error';
@@ -205,7 +205,7 @@ describe('PT xem lịch tuần', () => {
     await fireEvent.press(screen.getByLabelText('3 ngày'));
 
     expect(await screen.findByText('18/12 – 20/12')).toBeTruthy();
-    expect(lay).toHaveBeenLastCalledWith('/lo-trinh/lich-tap', {
+    expect(lay).toHaveBeenCalledWith('/lo-trinh/lich-tap', {
       params: { tu: '2026-12-18', den: '2026-12-20' },
     });
     expect(screen.getAllByLabelText(/^Cột ngày /)).toHaveLength(3);
@@ -232,6 +232,7 @@ describe('PT xem lịch tuần', () => {
     const luot = async (x0: number, y0: number, x1: number, y1: number) => {
       await fireEvent(luoi, 'startShouldSetResponderCapture', { nativeEvent: { pageX: x0, pageY: y0 } });
       const bat = await fireEvent(luoi, 'moveShouldSetResponderCapture', { nativeEvent: { pageX: x1, pageY: y1 } });
+      if (bat) await fireEvent(luoi, 'responderMove', { nativeEvent: { pageX: x1, pageY: y1 } });
       await fireEvent(luoi, 'responderRelease', { nativeEvent: { pageX: x1, pageY: y1 } });
       return bat;
     };
@@ -298,6 +299,48 @@ describe('PT xem lịch tuần', () => {
     await fireEvent.press(screen.getByRole('tab', { name: 'Tháng' }));
     expect(await screen.findByText('Thứ 4, 23/12')).toBeTruthy();
     expect(screen.getByText('Tháng 12, 2026')).toBeTruthy();
+  });
+
+  test('tab Tuần tóm tắt số buổi của khung đang xem', async () => {
+    gaLapLichTap([
+      buoi('2026-12-15', '07:00', '08:00', [['a', 'An']]),
+      buoi('2026-12-19', '07:00', '08:00', [['b', 'Bình']]),
+    ]);
+    await moTuan();
+    expect(await screen.findByText('2 buổi tập')).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('Chọn kiểu xem'));
+    await fireEvent.press(screen.getByLabelText('3 ngày'));
+    expect(await screen.findByText('1 buổi tập')).toBeTruthy();
+  });
+
+  test('tab Tháng có nút Hôm nay đưa về ngày hiện tại', async () => {
+    gaLapLichTap([]);
+    await ve(<LichTapScreen />);
+    await screen.findByText('Hôm nay, 18/12');
+    await fireEvent.press(screen.getByLabelText('Tháng sau'));
+    expect(await screen.findByText('Tháng 1, 2027')).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('Hôm nay'));
+    expect(await screen.findByText('Hôm nay, 18/12')).toBeTruthy();
+    expect(screen.getByText('Tháng 12, 2026')).toBeTruthy();
+  });
+
+  test('tải sẵn tuần trước và tuần sau, nên chuyển tuần là có buổi ngay, không qua "Đang tải…"', async () => {
+    const lay = gaLapLichTap([buoi('2026-12-22', '07:00', '08:00', [['a', 'An']])]);
+    await moTuan();
+    await screen.findByText('0 buổi tập');
+    for (const params of [
+      { tu: '2026-12-07', den: '2026-12-13' },
+      { tu: '2026-12-21', den: '2026-12-27' },
+    ]) {
+      await waitFor(() => expect(lay).toHaveBeenCalledWith('/lo-trinh/lich-tap', { params }));
+    }
+
+    await fireEvent.press(screen.getByLabelText('Tuần sau'));
+
+    expect(screen.getByLabelText(/^Buổi 07:00 – 08:00/)).toBeTruthy();
+    expect(screen.queryByText('Đang tải…')).toBeNull();
   });
 
   test('tải lỗi thì báo lỗi và thử lại được, không vẽ lưới rỗng như thể không có lịch', async () => {

@@ -122,6 +122,28 @@ describe('PT kéo thả buổi tập trong lưới tuần', () => {
     expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
   });
 
+  test('đang giữ buổi thì ô trống thả được hiện dấu +, ô không thả được thì không; thả ra thì hết', async () => {
+    gaLap([buoi('2026-12-19'), buoi('2026-12-20', { dong_id: 'cung-lo-trinh' }), buoi('2026-12-19', { dong_id: 'khac', lo_trinh_id: 'lt-khac', gio_bat_dau: '09:00', gio_ket_thuc: '10:00' })]);
+    const vung = await moLuoi();
+    const cong = (o: string) => within(screen.getByLabelText(o)).queryByText('+');
+    await screen.findAllByLabelText(/^Buổi 17:30/);
+    expect(screen.queryByText('+')).toBeNull();
+
+    await fireEvent((await screen.findAllByLabelText(/^Buổi 17:30/))[0]!, 'longPress');
+
+    expect(cong('Ô 19/12/2026 08:00')).toBeTruthy();
+    expect(cong('Ô 19/12/2026 09:00')).toBeNull(); // đã có buổi
+    expect(cong('Ô 18/12/2026 08:00')).toBeNull(); // hôm nay
+    expect(cong('Ô 20/12/2026 08:00')).toBeNull(); // lộ trình này đã có buổi trong ngày
+
+    await keoDen(vung, diem(6, 8));
+    expect(screen.getByLabelText('Ô 20/12/2026 08:00').props.accessibilityHint).toBe('Ô đích không hợp lệ');
+    await tha(vung);
+
+    expect(screen.queryByText('+')).toBeNull();
+    expect(await screen.findByText('Lộ trình này đã có buổi tập trong ngày đó.')).toBeTruthy();
+  });
+
   test('kéo sang tuần khác: chuyển tuần rồi kéo ở tuần đó cũng gọi API với ngày của tuần đó', async () => {
     const post = gaLap([buoi('2026-12-19'), buoi('2026-12-26', { dong_id: 'dong-tuan-sau' })]);
     const vung = await moLuoi();

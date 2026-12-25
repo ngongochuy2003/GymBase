@@ -19,7 +19,7 @@ import { DanhSachBuoi } from '../components/lich-tap/danh-sach-buoi';
 import { LuoiThang } from '../components/lich-tap/luoi-thang';
 import { LuoiTuan } from '../components/lich-tap/luoi-tuan';
 import { ThanhPhanDoan } from '../components/thanh-phan-doan';
-import { useLichTap } from '../hooks/use-lich-tap';
+import { useLichTap, useTaiSanLichTap } from '../hooks/use-lich-tap';
 import { useDoiBuoiTap, type DichDoiBuoi } from '../hooks/use-doi-buoi-tap';
 import { useXoaBuoiTap } from '../hooks/use-xoa-buoi-tap';
 import { luoiThang, ngaySauKhiDoiThang, trangThaiBuoi } from '../utils/lich-thang';
@@ -81,6 +81,22 @@ function NutMuiTen({
   );
 }
 
+function NutHomNay({ onPress }: { onPress(): void }) {
+  const { colorScheme } = useColorScheme();
+  const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Hôm nay"
+      hitSlop={8}
+      onPress={onPress}
+      className="h-11 w-11 items-center justify-center rounded-full border border-border bg-card"
+    >
+      <Icon name="calendar-today" size={26} color={colors.text} />
+    </Pressable>
+  );
+}
+
 /**
  * PT xem lịch tập, từ mọi lộ trình PT quản lý. Tab Tháng: lưới tháng với chấm số buổi và danh sách buổi của ngày đang
  * chọn. Tab Tuần: lưới giờ 7 ngày. Hai tab dùng chung ngày đang chọn. Mở vào hôm nay; sang tháng khác thì giữ số ngày,
@@ -88,8 +104,6 @@ function NutMuiTen({
  */
 export function LichTapScreen() {
   const insets = useSafeAreaInsets();
-  const { colorScheme } = useColorScheme();
-  const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
   const bayGio = useBayGioVietNam();
   const homNay = bayGio.ngay;
   const [tab, setTab] = useState<TabLich>('thang');
@@ -115,6 +129,14 @@ export function LichTapScreen() {
   );
   const khung = tab === 'thang' ? cacNgay : tuan;
   const lich = useLichTap(khung[0]!, khung[khung.length - 1]!);
+  useTaiSanLichTap(
+    tab === 'tuan'
+      ? [-1, 1].map((buoc) => [
+          congNgay(tuan[0]!, buoc * soNgay),
+          congNgay(tuan[tuan.length - 1]!, buoc * soNgay),
+        ])
+      : [],
+  );
 
   const theoNgay = useMemo(() => {
     const m = new Map<string, BuoiLichTapDto[]>();
@@ -234,26 +256,16 @@ export function LichTapScreen() {
                 onPress={() => sangKhung(1)}
               />
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Hôm nay"
-              hitSlop={8}
-              onPress={veHomNay}
-              className="h-11 w-11 items-center justify-center rounded-full border border-border bg-card"
-            >
-              <Icon name="calendar-today" size={26} color={colors.text} />
-            </Pressable>
+            <NutHomNay onPress={veHomNay} />
           </View>
+          {/* Luôn giữ một dòng, để lúc đang tải lưới không bị xê dịch. */}
+          <Text variant="muted" className="pb-1 text-center text-sm">
+            {lich.dangTai ? 'Đang tải…' : lich.buoi ? `${lich.buoi.length} buổi tập` : ' '}
+          </Text>
           {lich.loi ? (
             thongBaoLoi
           ) : (
-            <>
-              {lich.dangTai ? (
-                <Text variant="muted" className="pb-1 text-center">
-                  Đang tải…
-                </Text>
-              ) : null}
-              <LuoiTuan
+            <LuoiTuan
                 cacNgay={tuan}
                 homNay={homNay}
                 buoi={lich.buoi ?? []}
@@ -266,18 +278,22 @@ export function LichTapScreen() {
                 onDoi={(b, dich) => thucHienDoi(b, dich, false)}
                 onBaoLoi={(thongBaoLoi) => thongBao.hien(thongBaoLoi)}
               />
-            </>
           )}
         </Animated.View>
       ) : (
         <Animated.View key="thang" entering={FadeIn.duration(220)} className="flex-1">
           <ScrollView contentContainerClassName="gap-4 px-4 pb-8">
-            <View className="flex-row items-center justify-between">
-              <NutMuiTen nhan="Tháng trước" huong="left" onPress={() => sangThang(-1)} />
-              <Text accessibilityRole="header" className="text-xl font-bold text-foreground">
-                {`Tháng ${thang.thang}, ${thang.nam}`}
-              </Text>
-              <NutMuiTen nhan="Tháng sau" huong="right" onPress={() => sangThang(1)} />
+            <View className="flex-row items-center gap-2">
+              {/* Chừa chỗ bằng nút Hôm nay để tên tháng nằm giữa. */}
+              <View className="w-11" />
+              <View className="flex-1 flex-row items-center justify-between">
+                <NutMuiTen nhan="Tháng trước" huong="left" onPress={() => sangThang(-1)} />
+                <Text accessibilityRole="header" className="text-xl font-bold text-foreground">
+                  {`Tháng ${thang.thang}, ${thang.nam}`}
+                </Text>
+                <NutMuiTen nhan="Tháng sau" huong="right" onPress={() => sangThang(1)} />
+              </View>
+              <NutHomNay onPress={veHomNay} />
             </View>
 
             <LuoiThang

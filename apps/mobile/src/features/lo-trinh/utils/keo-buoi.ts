@@ -42,9 +42,18 @@ export function laOCu(buoi: BuoiLichTapDto, o: ODich): boolean {
   return o.ngay === buoi.ngay && o.gio.slice(0, 2) === buoi.gio_bat_dau.slice(0, 2);
 }
 
-/** Lý do không dời được buổi vào ô này; `null` là hợp lệ về phía app (API còn kiểm tiếp). */
-export function lyDoTuChoi(buoi: BuoiLichTapDto, o: ODich, homNay: string): string | null {
+/** Lý do không dời được buổi vào ô này; `null` là hợp lệ về phía app (API còn kiểm tiếp). `cacBuoi` là các buổi đang hiện. */
+export function lyDoTuChoi(
+  buoi: BuoiLichTapDto,
+  o: ODich,
+  homNay: string,
+  cacBuoi: readonly BuoiLichTapDto[] = [],
+): string | null {
   if (o.ngay <= homNay) return 'Chỉ dời được sang ngày từ ngày mai.';
+  const trungNgay = cacBuoi.some(
+    (b) => b.ngay === o.ngay && b.lo_trinh_id === buoi.lo_trinh_id && b.dong_id !== buoi.dong_id,
+  );
+  if (trungNgay) return 'Lộ trình này đã có buổi tập trong ngày đó.';
   return loiGioDoiBuoi(o.gio, buoi.thoi_luong_phut);
 }
 

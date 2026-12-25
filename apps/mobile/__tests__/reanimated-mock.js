@@ -40,7 +40,17 @@ module.exports = {
   ZoomIn: new Builder(),
   ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
   Easing: { out: (f) => f, cubic: (t) => t, quad: (t) => t },
-  useSharedValue: (value) => ({ value }),
+  // Giữ nguyên một đối tượng qua các lần vẽ, như bản thật.
+  useSharedValue: (value) =>
+    require('react').useState(() => ({
+      value,
+      get() {
+        return this.value;
+      },
+      set(moi) {
+        this.value = moi;
+      },
+    }))[0],
   useAnimatedStyle: (factory) => factory(),
   withTiming: (value) => value,
   withDelay: (_delay, value) => value,
