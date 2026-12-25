@@ -20,6 +20,7 @@ public sealed class TepTinConfiguration : IEntityTypeConfiguration<tep_tin>
             table.HasEnumCheck(e => e.che_do_truy_cap);
             table.HasEnumCheck(e => e.trang_thai);
             table.HasEnumCheck(e => e.trang_thai_xu_ly);
+            table.HasEnumCheck(e => e.trang_thai_kiem_duyet);
             table.HasCheckConstraint("CK_tep_tin_kich_thuoc", "`kich_thuoc_byte` >= 0");
         });
 
@@ -32,12 +33,16 @@ public sealed class TepTinConfiguration : IEntityTypeConfiguration<tep_tin>
         builder.Property(e => e.che_do_truy_cap).AsEnumString(16);
         builder.Property(e => e.trang_thai).AsEnumString(20);
         builder.Property(e => e.trang_thai_xu_ly).AsEnumString(16).HasDefaultValue(TrangThaiXuLyTepTin.khong_can);
+        builder.Property(e => e.trang_thai_kiem_duyet).AsEnumString(24).HasDefaultValue(TrangThaiKiemDuyet.khong_can);
+        builder.Property(e => e.object_version_hash).HasMaxLength(128);
+        builder.Property(e => e.ma_ly_do_kiem_duyet).HasMaxLength(64);
         builder.Property(e => e.blurhash).HasMaxLength(64);
         builder.Property(e => e.co_anh_xem_truoc).HasDefaultValue(false);
 
         builder.HasIndex(e => e.s3_key).IsUnique();
         builder.HasIndex(e => new { e.loai_doi_tuong, e.doi_tuong_id });
         builder.HasIndex(e => new { e.trang_thai_xu_ly, e.ngay_tao });
+        builder.HasIndex(e => new { e.trang_thai_kiem_duyet, e.ngay_tao });
         builder.HasIndex(e => new { e.nguoi_tai_len_id, e.ngay_tao }).IsDescending(false, true);
 
         builder.HasRestrictForeignKey(typeof(tai_khoan), e => e.nguoi_tai_len_id);

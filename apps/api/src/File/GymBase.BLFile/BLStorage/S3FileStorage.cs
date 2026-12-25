@@ -250,7 +250,7 @@ public sealed class S3FileStorage : IFileStorage
                 Key = key
             }, ct);
 
-            return new StoredObjectInfo(head.ContentLength, head.Headers.ContentType);
+            return new StoredObjectInfo(head.ContentLength, head.Headers.ContentType, head.ETag?.Trim('"'));
         }
         catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {

@@ -1,9 +1,11 @@
 using GymBase.Base.Auth;
 using GymBase.BLBiz.BaiViet;
+using GymBase.BLBiz.BLBaoCao;
 using GymBase.BLBiz.BLCheckIn;
 using GymBase.BLBiz.BLChiSo;
 using GymBase.BLBiz.BLCuocGoi;
 using GymBase.BLBiz.BLGoiDichVu;
+using GymBase.BLBiz.BLKiemDuyet;
 using GymBase.BLBiz.BLLichTap;
 using GymBase.BLBiz.BLLoTrinh;
 using GymBase.BLBiz.BLHoSo;
@@ -15,6 +17,7 @@ using GymBase.BLBiz.BLQuyenHan;
 using GymBase.BLBiz.BLTienDo;
 using GymBase.BLBiz.BLTruyCap;
 using GymBase.ModuleContracts.CuocGoi;
+using GymBase.ModuleContracts.KiemDuyet;
 using GymBase.ModuleContracts.NhanTin;
 using GymBase.ModuleContracts.TepTin;
 using Microsoft.Extensions.Configuration;
@@ -78,6 +81,8 @@ public static class BizBusinessExtensions
         services.AddScoped<ChiSoService>();
         services.AddScoped<IFileTruyCapPolicy, ChiSoFileTruyCapPolicy>();
         services.AddScoped<TienDoService>();
+        services.AddScoped<BaoCaoService>();
+        services.AddScoped<IKiemDuyetHoanTatHandler, KiemDuyetHoanTatHandler>();
         return services;
     }
 

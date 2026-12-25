@@ -76,4 +76,19 @@ public sealed class StorageOptions
 
     /// <summary>Số file xử lý tối đa mỗi lượt dọn, để một lượt không chạy quá lâu.</summary>
     public int CleanupBatchSize { get; set; } = 200;
+
+    /// <summary>
+    /// Bật tiền kiểm bắt buộc trước khi phát hành media ảnh/video (copy vào <c>quarantine/</c>, tạo <c>kiem_duyet_job</c>,
+    /// chỉ mở URL cho người khác sau khi <c>da_duyet</c>).
+    /// </summary>
+    public bool RequireModerationBeforePublish { get; set; } = false;
+
+    /// <summary>Phiên bản chính sách kiểm duyệt hiện hành, ghi vào <c>kiem_duyet_job</c> và <c>ket_qua_kiem_duyet</c>.</summary>
+    public string ModerationPolicyVersion { get; set; } = "v1.0";
+
+    /// <summary>Ngưỡng backpressure: nếu hàng đợi vượt mức này thì tạm dừng nhận video mới để ưu tiên ảnh và ổn định API/DB.</summary>
+    public int MaxPendingModerationJobsForVideo { get; set; } = 200;
+
+    /// <summary>Giới hạn dung lượng video tối đa khi bật tiền kiểm V1 (30 MB theo giải pháp V1).</summary>
+    public long MaxVideoModerationBytes { get; set; } = 30 * 1024 * 1024;
 }

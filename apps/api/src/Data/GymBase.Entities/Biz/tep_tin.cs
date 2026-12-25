@@ -58,4 +58,25 @@ public sealed class tep_tin : BaseEntity
     /// xử lý lỗi thì false và app dùng bản gốc.
     /// </summary>
     public bool co_anh_xem_truoc { get; set; }
+
+    /// <summary>Trạng thái tiền kiểm và hậu kiểm. Mặc định <c>khong_can</c> cho tệp cũ hoặc PDF/audio.</summary>
+    public TrangThaiKiemDuyet trang_thai_kiem_duyet { get; set; } = TrangThaiKiemDuyet.khong_can;
+
+    /// <summary>ETag hoặc hash của bản tệp cố định tại thời điểm confirm, tránh job cũ duyệt bản mới.</summary>
+    public string? object_version_hash { get; set; }
+
+    /// <summary>Thời lượng video (giây) xác minh bởi ffprobe; null với ảnh/PDF.</summary>
+    public double? thoi_luong_giay { get; set; }
+
+    /// <summary>Chiều rộng media (pixel) sau khi chuẩn hóa.</summary>
+    public int? chieu_rong { get; set; }
+
+    /// <summary>Chiều cao media (pixel) sau khi chuẩn hóa.</summary>
+    public int? chieu_cao { get; set; }
+
+    /// <summary>Mã lý do theo nhóm chính sách khi bị từ chối hoặc gỡ bỏ.</summary>
+    public string? ma_ly_do_kiem_duyet { get; set; }
+
+    /// <summary>Thời điểm tệp được duyệt phát hành (UTC).</summary>
+    public DateTime? ngay_duyet { get; set; }
 }

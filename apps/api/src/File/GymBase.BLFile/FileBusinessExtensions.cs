@@ -2,8 +2,10 @@ using Amazon;
 using Amazon.Runtime;
 using Amazon.S3;
 using GymBase.BLFile.BLFiles;
+using GymBase.BLFile.BLKiemDuyet;
 using GymBase.BLFile.BLProcessing;
 using GymBase.BLFile.BLStorage;
+using GymBase.ModuleContracts.KiemDuyet;
 using GymBase.ModuleContracts.TepTin;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,8 +19,9 @@ public static class FileBusinessExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // 1. Cấu hình StorageOptions
+        // 1. Cấu hình StorageOptions và ModerationOptions
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
+        services.Configure<ModerationOptions>(configuration.GetSection(ModerationOptions.SectionName));
 
         // 2. Image Processing
         services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
@@ -62,6 +65,12 @@ public static class FileBusinessExtensions
         services.AddScoped<IFileUrlProvider>(sp => sp.GetRequiredService<ITepTinService>());
         services.AddScoped<IChungChiPtLienKet, ChungChiPtService>();
         services.AddScoped<IAnhDaiDienLienKet, AnhDaiDienService>();
+
+        // 5. Moderation AI & Worker
+        services.AddSingleton<IContentModerator, HttpContentModerator>();
+        services.AddScoped<IKiemDuyetService, KiemDuyetService>();
+        services.AddScoped<KiemDuyetXuLyService>();
+        services.AddHostedService<KiemDuyetWorker>();
 
         return services;
     }
