@@ -1,0 +1,82 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GymBase · Lịch dạy PT</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2ef;color:#192b23;font:15px system-ui,sans-serif;--g:#38644e;--p:#e5f2e4;--line:#e3e9e5}main{max-width:670px;margin:auto;background:white;height:100dvh;display:flex;flex-direction:column;padding:0 16px;box-shadow:0 3px 40px #1435240a}button,input,select{font:inherit;color:inherit;border:0;background:none;padding:0}button{cursor:pointer;font-weight:600;touch-action:manipulation}button:hover{filter:brightness(.94)}.row,header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}header{padding:18px 0 14px}h1{font-size:23px;letter-spacing:-.6px;margin:0}small,#hint{color:#607269;font-size:12px}#hint{text-align:center;padding:6px 0 10px}nav{background:#eff3f0;border-radius:11px;padding:3px}nav button,.primary,.soft,.danger{border-radius:9px;padding:9px 15px}nav button{flex:1;font-size:14px}.primary,nav .active,.now{background:var(--g);color:white}.soft{background:#edf4ee;color:var(--g)}.danger{background:#fff2ef;color:#ac3927}#period{padding:9px 0 0}#period button{height:36px;min-width:31px}#range{font-weight:650;font-size:16px}#days,.line{display:grid;grid-template-columns:46px repeat(7,minmax(0,1fr));text-align:center}#days{border-bottom:1px solid var(--line);padding-right:7px}#days div{font-size:12px;padding:6px 0;color:#69786f}#days b{font-size:15px;display:block;margin:4px auto 0;width:29px;line-height:29px;color:#142d20;border-radius:50%}#days .today b,.selected{background:var(--g);color:white}.today{background:#f2f8f2}#view{overflow-y:auto;flex:1;min-height:0;overscroll-behavior:contain;scrollbar-color:#9bb3a4 #f3f6f3;scrollbar-width:thin;user-select:none;-webkit-user-select:none}#view::-webkit-scrollbar{width:7px}#view::-webkit-scrollbar-thumb{background:#9bb3a4;border-radius:9px}.line{height:clamp(57px,7.8dvh,80px)}.hour{font-size:12px;color:#56675d;text-align:left;transform:translateY(-7px);font-variant-numeric:tabular-nums}.cell{border-left:1px solid var(--line);border-bottom:1px solid var(--line);padding:3px;min-width:0;position:relative}.tile{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.23;border-radius:8px;font-size:clamp(11px,2.8vw,14px);overflow:hidden;overflow-wrap:anywhere;font-weight:650}.future{background:var(--p);color:#244c32}.past{background:#eef0f0;color:#65706a}.plus{color:#81a48c;font-size:20px;font-weight:400}.move{touch-action:none;cursor:grab;-webkit-touch-callout:none}.target{outline:2px dashed var(--g);outline-offset:-3px;background:#dbf1df}.bad{outline-color:#bf6553;background:#fff0ec}.ghost{position:fixed;pointer-events:none;z-index:9;background:var(--g);color:white;border-radius:11px;padding:11px 17px;transform:translate(-50%,-115%);box-shadow:0 6px 22px #122b2040;font-weight:650;text-align:center;white-space:nowrap}.ghost small{display:block;color:white}footer{padding:12px 0 15px;font-size:12px;justify-content:space-around;border-top:1px solid var(--line)}i{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-1px;margin-right:4px}dialog{border:0;border-radius:20px;padding:22px;color:inherit;width:min(390px,94vw);max-height:90dvh}dialog::backdrop{background:#102a2055}h2{font-size:20px;margin:0 0 8px}dialog button,dialog input,dialog select{margin-top:10px;width:100%;padding:12px}dialog input,dialog select{background:#f3f6f4;border-radius:9px}dialog .row{margin:8px 0}#toast{position:fixed;bottom:68px;left:50%;transform:translateX(-50%);background:#183d2e;color:white;padding:12px 16px;border-radius:12px;pointer-events:none;width:max-content;max-width:92%;z-index:11}.month{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;margin:9px 0}.month button{padding:6px 0;border-radius:9px}.month small{display:block;height:15px;color:inherit;font-size:10px}.agenda{width:100%;padding:13px 12px;margin-bottom:5px;border-radius:10px;text-align:left}button:disabled{opacity:.4;cursor:default}@media(max-width:480px){main{padding:0 8px}.cell{padding:2px}#range{font-size:14px}#days,.line{grid-template-columns:39px repeat(7,minmax(0,1fr))}.hour{font-size:11px}#hint{font-size:11px}header{padding:12px 3px}h1{font-size:20px}}
+</style>
+<main><header id="head"></header><nav><button id="month">Tháng</button><button id="week">Tuần</button></nav>
+<div class="row" id="period"><button id="prev" aria-label="Trước">❮</button><span id="range"></span><button class="soft" id="today">Hôm nay</button><button id="next" aria-label="Sau">❯</button></div>
+<div id="hint"></div><div id="days"></div><section id="view"></section><footer id="foot"></footer></main>
+<dialog id="box"></dialog><div id="toast" hidden role="status"></div>
+<script>
+const $=id=>document.getElementById(id),view=$('view'),box=$('box'),days=['T2','T3','T4','T5','T6','T7','CN'],people=['Thảo','Quỳnh','C. Linh','Hương','Ngọc Hà','Đàm Dung','Chị My','Hà','Mai Anh','Minh Quân','Lan Anh','Tuấn','Phương','An','Khánh'];
+// Mốc mô phỏng cố định để có thể thử lại cùng một kịch bản.
+const day=86400000,base=Date.UTC(2026,11,14),date=d=>new Date(base+d*day),pad=n=>String(n).padStart(2,'0'),dm=d=>pad(date(d).getUTCDate())+'/'+pad(date(d).getUTCMonth()+1),hour=h=>pad(h)+':00',key=(d,h)=>d*24+h,now=key(4,18),stamp=k=>dm(Math.floor(k/24))+' · '+hour(k%24),storage='gymbase-pt-demo-v3';
+function sample(){let a={};['0-1-234','-552-7','1-6-2','-65-34','--8594','25622a','--12-4'].forEach((s,d)=>[...s].forEach((x,i)=>{if(x!='-')a[key(d,15+i)]=[people[parseInt(x,16)]]}));return a}
+let data=sample(),saved,editing=false,monthly=false,focusDay=4,undo=[],timer,drag;
+try{data=JSON.parse(localStorage.getItem(storage))||data}catch{}
+const copy=x=>JSON.parse(JSON.stringify(x));saved=copy(data);
+function msg(t){clearTimeout(timer);$('toast').textContent=t;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,2400)}
+function modal(title,html){box.innerHTML='<h2>'+title+'</h2>'+html+'<button id="close">Đóng</button>';$('close').onclick=()=>box.close();if(!box.open)box.showModal()}
+function persist(){saved=copy(data);try{localStorage.setItem(storage,JSON.stringify(data));msg('Đã lưu lịch trên trình duyệt này')}catch{msg('Chỉ lưu trong phiên đang mở')}}
+function change(fn){undo.push(copy(data));fn();box.close();render()}
+function render(scroll=false){
+let mon=focusDay-((focusDay%7+7)%7),dt=date(focusDay);
+$('head').innerHTML=editing?'<button id="cancel">Hủy</button><h1>Sửa lịch</h1><button class="primary" id="save">Lưu</button>':'<div><h1>Lịch tập</h1><small>GymBase · Mẫu 18/12/2026, 18:15</small></div><button id="edit" class="primary">✎ Sửa</button>';
+if(editing){$('cancel').onclick=()=>{data=copy(saved);editing=false;render();msg('Đã hủy thay đổi')};$('save').onclick=()=>{persist();editing=false;render()}}else $('edit').onclick=()=>{editing=true;undo=[];render()};
+$('week').className=monthly?'':'active';$('month').className=monthly?'active':'';
+$('range').textContent=monthly?'Tháng '+(dt.getUTCMonth()+1)+' / '+dt.getUTCFullYear():dm(mon)+' – '+dm(mon+6)+' / '+date(mon+6).getUTCFullYear();
+$('days').innerHTML='';$('days').style.display=monthly?'none':'grid';
+$('hint').textContent=monthly?'Chọn ngày để xem lịch dạy':editing?'Kéo ô xanh nhạt để đổi giờ · Chạm ô để thêm hoặc xóa':'05:00 – 24:00  ·  '+Object.keys(data).filter(k=>k>=mon*24&&k<(mon+7)*24).length+' khung giờ có lịch';
+let s='';
+if(!monthly){
+$('days').innerHTML='<div></div>'+days.map((n,i)=>'<div class="'+(mon+i===4?'today':'')+'">'+n+'<b>'+date(mon+i).getUTCDate()+'</b></div>').join('');
+s='<div style="height:10px"></div>';
+for(let h=5;h<24;h++){s+='<div class="line"><div class="hour">'+hour(h)+'</div>';
+for(let d=mon;d<mon+7;d++){let k=key(d,h),a=data[k],open=editing&&k>now;
+s+='<div class="cell '+(d===4?'today':'')+'" data-k="'+k+'"><button aria-label="'+stamp(k)+' '+(a||['Trống']).join(', ')+'" class="tile '+(a?state(k)+(open?' move':''):'plus')+'">'+(a?a[0]+(a.length>1?'<small>+'+(a.length-1)+'</small>':''):open?'+':'')+'</button></div>'}s+='</div>'}
+s+='<div class="hour" style="height:16px">24:00</div>';
+}else{
+let first=focusDay-dt.getUTCDate()+1;s='<div class="month">'+days.map(n=>'<small>'+n+'</small>').join('')+'<span></span>'.repeat((date(first).getUTCDay()+6)%7);
+for(let d=first;date(d).getUTCMonth()===dt.getUTCMonth();d++){let n=Object.keys(data).filter(k=>Math.floor(k/24)===d).length;s+='<button class="'+(d===focusDay?'selected':n?'future':'')+'" data-day="'+d+'">'+date(d).getUTCDate()+'<small>'+(n?n+' ca':'')+'</small></button>'}
+s+='</div><h3>'+dm(focusDay)+'</h3>';let count=0;
+for(let h=5;h<24;h++){let k=key(focusDay,h);if(data[k]){count++;s+='<button class="agenda '+state(k)+'" data-k="'+k+'">'+hour(h)+' – '+hour(h+1)+'　'+data[k].join(', ')+'</button>'}}
+if(!count)s+='Chưa có lịch dạy.';
+}
+let top=view.scrollTop;view.innerHTML=s;view.scrollTop=monthly?0:scroll?view.querySelector('.line').offsetHeight*10:top;
+$('foot').innerHTML=editing?'<button id="undo" class="soft" '+(undo.length?'':'disabled')+'>↶ Hoàn tác</button><span>'+undo.length+' thay đổi</span><button id="help">Hướng dẫn</button>':'<span><i class="past"></i>Đã qua</span><span><i class="now"></i>Đang dạy</span><span><i class="future"></i>Sắp tới</span><button id="help">Demo</button>';
+if(editing)$('undo').onclick=()=>{data=undo.pop();render()};
+$('help').onclick=()=>{modal('Thử đổi lịch','<p>Mốc mẫu cố định 18:15 thứ Sáu, 18/12/2026. Mỗi ô là một giờ.</p><p>Vào Tuần → Sửa. Kéo Minh Quân từ 19:00 xuống 21:00 hoặc sang ngày sau. Kéo sát mép trên hoặc dưới để cuộn. Dùng Đổi lịch để chọn ngày khác tuần.</p><p>Chạm một ô để thêm hoặc xóa từng người. Lưu chỉ ghi trên trình duyệt này.</p><button id="reset" class="danger">Khôi phục lịch mẫu</button>');$('reset').onclick=()=>{if(confirm('Thay lịch hiện có bằng lịch mẫu?')){data=sample();persist();editing=monthly=false;focusDay=4;box.close();render(true)}}}
+}
+function state(k){return k<now?'past':k===now?'now':'future'}
+$('month').onclick=()=>{monthly=true;render()};$('week').onclick=()=>{monthly=false;render(true)};
+$('today').onclick=()=>{focusDay=4;render(true)};
+function shift(n){let d=date(focusDay);focusDay=monthly?(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,1)-base)/day:focusDay+n*7;render()}
+$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
+function remove(k,p){data[k]=data[k].filter(n=>n!==p);if(!data[k].length)delete data[k]}
+function transfer(from,to,p){
+if(to===from)return;
+if(!Number.isInteger(to)||to<=now||to%24<5)return msg('Chọn khung giờ tương lai từ 05:00');
+if(data[to]?.includes(p))return alert('Học viên đã có lịch trong giờ này.');
+if(data[to]&&!confirm(stamp(to)+' đã có '+data[to].join(', ')+'. Ghép '+p+' vào buổi nhóm?'))return;
+change(()=>{if(from!==null)remove(from,p);(data[to]??=[]).push(p);focusDay=Math.floor(to/24)});msg(p+' · '+stamp(to)+' · Chưa lưu')
+}
+function openSlot(k){
+let a=data[k]||[],can=editing&&k>now;
+if(!can){modal(stamp(k),'<p>'+(a.join(', ')||'Khung giờ trống')+'</p><small>'+(k<=now?'Khung giờ này đã khóa.':'Nhấn Sửa để chỉnh lịch.')+'</small>');return}
+modal(stamp(k),a.map((p,i)=>'<div class="row"><b style="flex:1">'+p+'</b><button style="width:auto" class="soft" id="m'+i+'">Đổi lịch</button><button style="width:auto" class="danger" id="r'+i+'">Xóa</button></div>').join('')+'<select aria-label="Học viên" id="student">'+people.filter(p=>!a.includes(p)).map(p=>'<option>'+p+'</option>').join('')+'</select><button id="add" class="primary">+ '+(a.length?'Thêm vào buổi nhóm':'Thêm buổi tập')+'</button>');
+$('add').onclick=()=>{if($('student').value)transfer(null,k,$('student').value)};
+a.forEach((p,i)=>{$('r'+i).onclick=()=>{if(confirm('Xóa lịch của '+p+' lúc '+stamp(k)+'?'))change(()=>remove(k,p))};$('m'+i).onclick=()=>choose(k,p)})
+}
+function choose(k,p){modal('Đổi lịch · '+p,'<input aria-label="Ngày mới" id="newdate" type="date" min="2026-12-18" value="'+date(Math.floor(k/24)).toISOString().slice(0,10)+'"><select aria-label="Giờ mới" id="newhour">'+Array.from({length:19},(_,i)=>'<option value="'+(i+5)+'" '+(i+5===k%24?'selected':'')+'>'+hour(i+5)+'</option>').join('')+'</select><button id="apply" class="primary">Đổi lịch</button>');$('apply').onclick=()=>{let to=key(($('newdate').valueAsNumber-base)/day,+$('newhour').value);if(!(to>now)||to===k)return alert('Hãy chọn giờ khác trong tương lai.');transfer(k,to,p)}}
+let blockClick=0;
+view.onclick=e=>{if(Date.now()<blockClick)return;let el=e.target.closest('[data-day],[data-k]');if(!el)return;if(el.dataset.day){focusDay=+el.dataset.day;render()}else openSlot(+el.dataset.k)};
+view.onpointerdown=e=>{let el=e.target.closest('.move');if(!el||drag||e.button!==0)return;el.setPointerCapture(e.pointerId);drag={id:e.pointerId,from:+el.parentElement.dataset.k,x:e.clientX,y:e.clientY}};
+function paint(){let t=drag;if(!t?.ghost)return;let b=view.getBoundingClientRect();if(t.y<b.top+30)view.scrollTop-=7;if(t.y>b.bottom-30)view.scrollTop+=7;
+let c=document.elementFromPoint(t.x,t.y)?.closest('.cell');t.cell?.classList.remove('target','bad');t.cell=c;let k=c?+c.dataset.k:null;
+if(c){c.classList.add('target');if(k<=now)c.classList.add('bad')}
+t.ghost.style.left=Math.min(innerWidth-75,Math.max(75,t.x))+'px';t.ghost.style.top=t.y+'px';t.ghost.innerHTML=data[t.from].join(', ')+'<small>'+(c?k<=now?'Đã khóa':stamp(k):'Thả vào lịch')+'</small>';t.frame=requestAnimationFrame(paint)}
+view.onpointermove=e=>{let t=drag;if(!t||e.pointerId!==t.id)return;if(!t.ghost&&Math.hypot(e.clientX-t.x,e.clientY-t.y)<6)return;t.x=e.clientX;t.y=e.clientY;if(!t.ghost){t.ghost=document.body.appendChild(document.createElement('div'));t.ghost.className='ghost';paint()}};
+function end(e,cancel){let t=drag;if(!t||e&&e.pointerId!==t.id)return;drag=null;if(!t.ghost)return;blockClick=Date.now()+250;cancelAnimationFrame(t.frame);t.ghost.remove();t.cell?.classList.remove('target','bad');if(cancel)return;
+let c=document.elementFromPoint(e.clientX,e.clientY)?.closest('.cell');if(!c)return;let k=+c.dataset.k,a=data[t.from];if(k===t.from)return;if(k<=now)return msg('Chỉ được chuyển sang giờ tương lai');
+if(a.length===1)return transfer(t.from,k,a[0]);modal('Chuyển ai đến '+stamp(k)+'?',a.map((p,i)=>'<button class="soft" id="pick'+i+'">'+p+'</button>').join(''));a.forEach((p,i)=>$('pick'+i).onclick=()=>transfer(t.from,k,p))}
+view.onpointerup=e=>end(e,false);view.onpointercancel=e=>end(e,true);window.onblur=()=>end(null,true);window.onkeydown=e=>{if(e.key==='Escape')end(null,true)};render(true)
+</script></html>
