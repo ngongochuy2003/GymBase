@@ -11,17 +11,17 @@ namespace GymBase.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            //migrationBuilder.DropCheckConstraint(
-            //    name: "CK_tep_tin_trang_thai",
-            //    table: "tep_tin");
+            migrationBuilder.DropCheckConstraint(
+                name: "CK_tep_tin_trang_thai",
+                table: "tep_tin");
 
-            //migrationBuilder.DropCheckConstraint(
-            //    name: "CK_lich_su_chinh_sua_hanh_dong",
-            //    table: "lich_su_chinh_sua");
+            migrationBuilder.DropCheckConstraint(
+                name: "CK_lich_su_chinh_sua_hanh_dong",
+                table: "lich_su_chinh_sua");
 
-            //migrationBuilder.DropCheckConstraint(
-            //    name: "CK_lich_su_chinh_sua_loai_doi_tuong",
-            //    table: "lich_su_chinh_sua");
+            migrationBuilder.DropCheckConstraint(
+                name: "CK_lich_su_chinh_sua_loai_doi_tuong",
+                table: "lich_su_chinh_sua");
 
             migrationBuilder.CreateIndex(
                 name: "IX_bao_cao_vi_pham_nguoi_bao_cao_id_loai_doi_tuong_doi_tuong_id",
@@ -398,6 +398,11 @@ namespace GymBase.Persistence.Migrations
                 name: "IX_ho_so_nguoi_dung_anh_dai_dien_cho_duyet_tep_tin_id",
                 table: "ho_so_nguoi_dung");
 
+            migrationBuilder.CreateIndex(
+                name: "IX_bao_cao_vi_pham_nguoi_bao_cao_id",
+                table: "bao_cao_vi_pham",
+                column: "nguoi_bao_cao_id");
+
             migrationBuilder.DropIndex(
                 name: "IX_bao_cao_vi_pham_nguoi_bao_cao_id_loai_doi_tuong_doi_tuong_id",
                 table: "bao_cao_vi_pham");
@@ -472,11 +477,6 @@ namespace GymBase.Persistence.Migrations
                 name: "CK_lich_su_chinh_sua_loai_doi_tuong",
                 table: "lich_su_chinh_sua",
                 sql: "`loai_doi_tuong` IN ('nhat_ky_hoat_dong', 'lo_trinh', 'lich_nhiem_vu', 'bao_cao_vi_pham')");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_bao_cao_vi_pham_nguoi_bao_cao_id",
-                table: "bao_cao_vi_pham",
-                column: "nguoi_bao_cao_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_bao_cao_vi_pham_trang_thai_ngay_tao",
