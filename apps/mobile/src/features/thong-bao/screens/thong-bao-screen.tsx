@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { FlatList } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,6 +41,11 @@ export function ThongBaoScreen() {
   const handlePress = useCallback(
     async (thongBao: ThongBaoDto) => {
       if (!thongBao.da_doc) danhDauDaDoc(thongBao.id);
+      // Thông báo từ quản trị không gắn với màn nào; dòng trong hộp thư chỉ hiện hai dòng nên mở đủ nội dung tại chỗ.
+      if (thongBao.loai_thong_bao === 'he_thong') {
+        Alert.alert(thongBao.tieu_de, thongBao.noi_dung ?? undefined);
+        return;
+      }
       router.push(await duongDanCuaThongBaoAsync(thongBao, traCuuDieuHuongLoTrinh(nguoiDungId)));
     },
     [danhDauDaDoc, router, nguoiDungId],

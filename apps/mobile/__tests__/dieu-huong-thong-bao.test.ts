@@ -30,6 +30,13 @@ describe('duongDanCuaThongBaoAsync', () => {
     });
   });
 
+  test('kết quả xác minh PT mở hồ sơ, thông báo hệ thống mở hộp thư', async () => {
+    expect(await duongDanCuaThongBaoAsync(tb('xac_minh_pt', 'ho_so_pt', 'pt1'))).toBe('/ho-so');
+    expect(await duongDanCuaThongBaoAsync(tb('he_thong', 'dot_thong_bao', 'd1'))).toBe(
+      '/thong-bao',
+    );
+  });
+
   test('PT được báo check-in mới thì vào thẳng màn đánh giá', async () => {
     expect(await duongDanCuaThongBaoAsync(tb('check_in', 'nhat_ky_hoat_dong', 'ci1'))).toEqual({
       pathname: '/danh-gia-check-in',

@@ -15,6 +15,7 @@ const ICON_THEO_LOAI: Record<string, string> = {
   loi_moi_lo_trinh: 'user',
   cap_nhat_lo_trinh: 'calendar',
   check_in: 'check-circle',
+  xac_minh_pt: 'person-check',
 };
 
 export interface DongThongBaoProps {
