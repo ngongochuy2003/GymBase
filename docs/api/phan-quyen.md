@@ -28,7 +28,7 @@ Không lớp nào thay được lớp khác. Policy chỉ cho biết "là PT đ�
 
 `loai_nguoi_dung` chỉ cho biết nhóm, không tự cấp quyền. Khóa PT bằng `tai_khoan.dang_hoat_dong = false`, không thêm trạng thái mới
 vào `trang_thai_xac_minh`. `Admin` không tự xem được ảnh bữa ăn, cân nặng hay tin nhắn của học viên; truy cập dữ liệu riêng cần
-quyền riêng có ghi lịch sử (chưa làm).
+quyền riêng có ghi lịch sử (chưa làm). Việc Admin làm được: [quan-tri.md](quan-tri.md).
 
 ## 3. Policy (lớp 2)
 
@@ -59,7 +59,7 @@ thành viên đang tham gia lộ trình còn chạy; sửa chỉ cho người đ
 trách (`lo_trinh.pt_id`) khi lộ trình còn chạy, nên lộ trình tự tạo không ai đánh giá; hàng chờ duyệt chỉ gồm lộ trình đó,
 lọc theo lộ trình người khác quản lý thì 403. Duyệt nhiều bản một lần kiểm quyền
 trên mọi bản trước khi ghi: có một bản không phải của PT đó thì cả lần bị từ chối. Không kiểm lại PT còn xác minh lúc đánh
-giá vì chưa có chức năng gỡ xác minh. V1 chưa dùng
+giá: Admin thu hồi xác minh ([quan-tri.md](quan-tri.md)) thì lộ trình đang chạy vẫn tiếp tục. V1 chưa dùng
 `pham_vi_chia_se`.
 
 Tiến độ và lịch sử check-in (`TienDoService`, `BLKiemTraDocThanhVien`): chính học viên đó hoặc người quản lý lộ trình, kể cả
@@ -109,7 +109,6 @@ Nghiệp vụ nhiều bước: xem [huong-dan-them-api-nghiep-vu.md](huong-dan-t
 
 Chưa làm:
 
-- API Admin duyệt hoặc từ chối PT (`RequireAdmin` đã có, chưa có endpoint).
 - Quyền đọc file riêng tư trên S3 (`tep_tin`) theo đối tượng đích.
 - Chặn tài khoản (`chan_tai_khoan`) trong chat, theo dõi, bình luận.
 - Truy cập dữ liệu riêng của học viên bởi Admin với ghi lịch sử.

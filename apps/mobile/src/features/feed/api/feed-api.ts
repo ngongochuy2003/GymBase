@@ -1,4 +1,4 @@
-import { isAxiosError, type AxiosInstance } from 'axios';
+import type { AxiosInstance } from 'axios';
 import { getMobClient } from '@/core/api/mobile-client';
 import type { FeedPostData, ReportReasonId } from '../types';
 import { ghiNhoThongTinAnh, resolveMediaUrl } from '@/shared/file';
@@ -225,21 +225,12 @@ export function createFeedRepository(client: AxiosInstance = getMobClient()): Fe
     },
 
     async reportPost(postId: string, reason: ReportReasonId, description?: string): Promise<void> {
-      try {
-        await client.post(`/baiviet/${postId}/bao-cao`, {
-          ly_do: reason,
-          mo_ta: description?.trim() || null,
-        });
-      } catch (error) {
-        // TODO(BAO_CAO_BAI_VIET): Bỏ fallback 404/405 khi backend bổ sung endpoint POST /baiviet/{id}/bao-cao.
-        if (
-          isAxiosError(error) &&
-          (error.response?.status === 404 || error.response?.status === 405)
-        ) {
-          return;
-        }
-        throw error;
-      }
+      await client.post('/bao-cao', {
+        loai_doi_tuong: 'bai_viet',
+        doi_tuong_id: postId,
+        ly_do: reason,
+        mo_ta: description?.trim() || null,
+      });
     },
   };
 }

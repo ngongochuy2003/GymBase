@@ -11,6 +11,9 @@ public sealed class DangNhapDto
 
     public string mat_khau { get; init; } = string.Empty;
 
+    /// <summary>Mã 6 số trong ứng dụng xác thực; chỉ cần khi server trả <c>AUTH_TOTP_REQUIRED</c>.</summary>
+    public string? ma_hai_lop { get; init; }
+
     /// <summary>Tên thiết bị để người dùng nhận biết phiên, không bắt buộc.</summary>
     public string? ten_thiet_bi { get; init; }
 }
@@ -43,6 +46,9 @@ public sealed class DangNhapGoogleDto
 {
     public string id_token { get; init; } = string.Empty;
 
+    /// <summary>Giống <see cref="DangNhapDto.ma_hai_lop"/>.</summary>
+    public string? ma_hai_lop { get; init; }
+
     /// <summary>Tên thiết bị để người dùng nhận biết phiên, không bắt buộc.</summary>
     public string? ten_thiet_bi { get; init; }
 }
@@ -65,6 +71,29 @@ public sealed class DoiMatKhauDto
 public sealed class DatLaiMatKhauDto
 {
     public string mat_khau_moi { get; init; } = string.Empty;
+}
+
+/// <summary>Body bắt đầu thiết lập đăng nhập hai lớp.</summary>
+public sealed class KhoiTaoHaiLopDto
+{
+    public string mat_khau { get; init; } = string.Empty;
+}
+
+/// <summary>Khóa để nhập vào ứng dụng xác thực: quét <c>uri</c> dạng QR hoặc gõ tay <c>khoa</c>. Chỉ trả đúng một lần.</summary>
+public sealed record KhoiTaoHaiLopKetQuaDto(string khoa, string uri);
+
+/// <summary>Body bật hai lớp: mã đầu tiên để chứng minh đã quét đúng.</summary>
+public sealed class BatHaiLopDto
+{
+    public string ma { get; init; } = string.Empty;
+}
+
+/// <summary>Body tự tắt hai lớp.</summary>
+public sealed class TatHaiLopDto
+{
+    public string mat_khau { get; init; } = string.Empty;
+
+    public string ma { get; init; } = string.Empty;
 }
 
 /// <summary>

@@ -1,6 +1,6 @@
 # Kiểm duyệt Ảnh & Video (V1)
 
-> **Ngày viết:** 18/12/2026 · **Trạng thái:** đã triển khai nền tảng V1 (AI service offline CPU, DB & migration `ThemKiemDuyetAnhVideo`, vùng `quarantine/` vs `approved/`, worker `KiemDuyetWorker`, API Mobile status/appeal/báo cáo, đầu API Admin chờ sẵn, feature `kiem-duyet` trên Mobile) · **Nguồn:** `GymBase_V1_Giai_phap_kiem_duyet_anh_video.docx`
+> **Ngày viết:** 18/12/2026 · **Trạng thái:** đã triển khai nền tảng V1 (AI service offline CPU, DB & migration `ThemKiemDuyetAnhVideo`, vùng `quarantine/` vs `approved/`, worker `KiemDuyetWorker`, API Mobile status/appeal/báo cáo, API và màn Kiểm duyệt của Admin, feature `kiem-duyet` trên Mobile) · **Nguồn:** `GymBase_V1_Giai_phap_kiem_duyet_anh_video.docx`
 
 ## 1. Kiến trúc & Phạm vi áp dụng
 
@@ -16,7 +16,7 @@
      - Lỗi hệ thống/mạng: retry exponential backoff (30s → 2p → 10p), tối đa 3 lần rồi chuyển `can_xem_xet` (**tuyệt đối không tự duyệt**).
   4. `IFileUrlProvider` chỉ cấp presigned GET cho người khác khi `trang_thai_kiem_duyet` là `da_duyet` hoặc `khong_can`.
 
-## 2. Đầu API Mobile & API Admin chờ sẵn
+## 2. API Mobile & API Admin
 
 ### Mobile (`/api/v1/mob/...`, yêu cầu đăng nhập)
 | Endpoint | Chức năng |

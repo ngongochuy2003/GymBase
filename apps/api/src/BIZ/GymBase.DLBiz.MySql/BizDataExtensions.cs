@@ -23,6 +23,15 @@ using GymBase.DLBiz.MySql.DLNhanTin;
 using GymBase.DLBiz.MySql.DLTheoDoi;
 using Microsoft.Extensions.DependencyInjection;
 
+using GymBase.DLBiz.Contract.DLBaiVietQuanTri;
+using GymBase.DLBiz.Contract.DLHoSoPt;
+using GymBase.DLBiz.Contract.DLLichSuChinhSua;
+using GymBase.DLBiz.Contract.DLThongKe;
+using GymBase.DLBiz.MySql.DLBaiVietQuanTri;
+using GymBase.DLBiz.MySql.DLHoSoPt;
+using GymBase.DLBiz.MySql.DLLichSuChinhSua;
+using GymBase.DLBiz.MySql.DLThongKe;
+
 namespace GymBase.DLBiz.MySql;
 
 public static class BizDataExtensions
@@ -49,6 +58,19 @@ public static class BizDataExtensions
         services.AddScoped<ITinNhanRepository, TinNhanRepository>();
         services.AddScoped<ICuocGoiRepository, CuocGoiRepository>();
         services.AddScoped<IBaoCaoViPhamRepository, BaoCaoViPhamRepository>();
+        AddQuanTri(services);
         return services;
+    }
+
+    /// <summary>Repository chỉ dùng cho trang quản trị.</summary>
+    private static void AddQuanTri(IServiceCollection services)
+    {
+        services.AddScoped<ITaiKhoanGoiRepository, TaiKhoanGoiRepository>();
+        services.AddScoped<ILichSuChinhSuaRepository, LichSuChinhSuaRepository>();
+        services.AddScoped<IHoSoPtRepository, HoSoPtRepository>();
+        services.AddScoped<IBaiVietQuanTriRepository, BaiVietQuanTriRepository>();
+        services.AddScoped<ILoTrinhQuanTriRepository, LoTrinhQuanTriRepository>();
+        services.AddScoped<IHoatDongTaiKhoanRepository, HoatDongTaiKhoanRepository>();
+        services.AddScoped<IThongKeRepository, ThongKeRepository>();
     }
 }

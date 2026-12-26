@@ -1,14 +1,15 @@
 import type { DataTableColumn } from '@gymbase/web-shared/components';
 import { formatDateTime } from '@gymbase/web-shared/lib';
 import { Badge, Button } from '@gymbase/web-shared/ui';
-import { KeyRound, Pencil, Trash2 } from 'lucide-react';
+import { KeyRound, Lock, LockOpen, Pencil } from 'lucide-react';
+import { Link } from 'react-router';
+import { duongDanTaiKhoan } from '@/core/nguoi-dung';
 import { hienThiVaiTro } from '../config/vai-tro';
 import type { TaiKhoan } from '../types';
-
-export type TaiKhoanAction = 'sua' | 'dat-lai-mat-khau' | 'xoa';
+import type { TaiKhoanAction } from './tai-khoan-dialogs';
 
 type Options = {
-  /** Tài khoản đang đăng nhập: không cho tự xóa chính mình. */
+  /** Tài khoản đang đăng nhập: không cho tự khóa chính mình. */
   currentUserId: string | undefined;
   onAction(action: TaiKhoanAction, taiKhoan: TaiKhoan): void;
 };
@@ -20,7 +21,19 @@ export const buildTaiKhoanColumns = ({
   currentUserId,
   onAction,
 }: Options): DataTableColumn<TaiKhoan>[] => [
-  { key: 'ho_ten', header: 'Họ tên', sortable: true, cell: (row) => row.ho_ten },
+  {
+    key: 'ho_ten',
+    header: 'Họ tên',
+    sortable: true,
+    cell: (row) => (
+      <Link
+        to={duongDanTaiKhoan(row.id)}
+        className="rounded-sm font-medium text-primary-dark hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {row.ho_ten}
+      </Link>
+    ),
+  },
   { key: 'email', header: 'Email', sortable: true, cell: (row) => row.email ?? EMPTY },
   { key: 'so_dien_thoai', header: 'Số điện thoại', cell: (row) => row.so_dien_thoai ?? EMPTY },
   {
@@ -39,7 +52,9 @@ export const buildTaiKhoanColumns = ({
       row.dang_hoat_dong ? (
         <Badge variant="success">Đang hoạt động</Badge>
       ) : (
-        <Badge variant="destructive">Đã khóa</Badge>
+        <Badge variant="destructive" title={row.ly_do_khoa ?? undefined}>
+          Đã khóa
+        </Badge>
       ),
   },
   {
@@ -71,16 +86,28 @@ export const buildTaiKhoanColumns = ({
         >
           <KeyRound aria-hidden />
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          title={row.id === currentUserId ? 'Không thể xóa chính mình' : 'Xóa'}
-          aria-label={`Xóa ${row.ho_ten}`}
-          disabled={row.id === currentUserId}
-          onClick={() => onAction('xoa', row)}
-        >
-          <Trash2 aria-hidden />
-        </Button>
+        {row.dang_hoat_dong ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            title={row.id === currentUserId ? 'Không thể khóa chính mình' : 'Khóa'}
+            aria-label={`Khóa ${row.ho_ten}`}
+            disabled={row.id === currentUserId}
+            onClick={() => onAction('khoa', row)}
+          >
+            <Lock aria-hidden />
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Mở khóa"
+            aria-label={`Mở khóa ${row.ho_ten}`}
+            onClick={() => onAction('mo-khoa', row)}
+          >
+            <LockOpen aria-hidden />
+          </Button>
+        )}
       </div>
     ),
   },

@@ -22,4 +22,10 @@ public interface IPhienDangNhapRepository : IBaseRepository<phien_dang_nhap>
 
     /// <summary>Thu hồi mọi phiên của người dùng, trừ <paramref name="exceptSessionId"/>.</summary>
     Task DLRevokeAllOfUserAsync(Guid userId, Guid? exceptSessionId, DateTime revokedAt, CancellationToken cancellationToken);
+
+    /// <summary>Các phiên còn dùng được của một tài khoản, dùng gần nhất trước.</summary>
+    Task<IReadOnlyList<phien_dang_nhap>> DLFindHieuLucAsync(Guid userId, DateTime now, CancellationToken cancellationToken);
+
+    /// <summary>Số tài khoản có đăng nhập hoặc làm mới token từ <paramref name="tu"/>.</summary>
+    Task<int> DLCountTaiKhoanDungAsync(DateTime tu, CancellationToken cancellationToken);
 }

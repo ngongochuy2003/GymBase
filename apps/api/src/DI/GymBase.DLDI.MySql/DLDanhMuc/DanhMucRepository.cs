@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using GymBase.Base.Paging;
 using GymBase.DLDI.Contract.DLDanhMuc;
 using GymBase.Entities.DI;
 using GymBase.Persistence;
@@ -9,8 +10,28 @@ namespace GymBase.DLDI.MySql.DLDanhMuc;
 /// <summary>Truy cập bảng <c>danh_muc</c>.</summary>
 public sealed class DanhMucRepository(AppDbContext db) : BaseRepository<danh_muc>(db), IDanhMucRepository
 {
-    /// <summary>Tìm kiếm theo tên hoặc mã, dùng khi cần phân trang ở màn quản trị danh mục sau này.</summary>
+    /// <summary>Tìm kiếm theo tên hoặc mã, dùng ở màn quản trị danh mục.</summary>
     protected override IReadOnlyList<Expression<Func<danh_muc, string?>>> SearchColumns => [e => e.ten, e => e.ma];
+
+    protected override QueryColumns<danh_muc> AllowedColumns => DanhMucQueryColumns.Allowed;
+
+    public async Task<IReadOnlyList<danh_muc>> DLFindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        ids.Count == 0 ? [] : await Set.AsNoTracking().Where(e => ids.Contains(e.Id)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<danh_muc>> DLFindByMaDinhDanhAsync(string maDinhDanh, CancellationToken cancellationToken) =>
+        await Set.AsNoTracking().Where(e => e.ma_dinh_danh == maDinhDanh).ToListAsync(cancellationToken);
+
+    public Task<bool> DLExistsMaAsync(string maDinhDanh, string ma, CancellationToken cancellationToken) =>
+        Set.AnyAsync(e => e.ma_dinh_danh == maDinhDanh && e.ma == ma, cancellationToken);
+
+    public Task DLDoiTenChaTrongMucLucAsync(Guid chaId, string tenChaMoi, CancellationToken cancellationToken) =>
+        Set.Where(e => e.danh_muc_cap_tren_id == chaId)
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.muc_luc, e => tenChaMoi + "/" + e.ten), cancellationToken);
+
+    public async Task<IReadOnlyList<SoMucDanhMuc>> DLCountTheoLoaiAsync(CancellationToken cancellationToken) =>
+        await Set.GroupBy(e => e.ma_dinh_danh)
+            .Select(g => new SoMucDanhMuc(g.Key, g.Count(e => e.tinh_trang), g.Count()))
+            .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<danh_muc>> DLFindDangDungAsync(
         IReadOnlyCollection<string>? maDinhDanhs, string? maCapTren, CancellationToken cancellationToken)

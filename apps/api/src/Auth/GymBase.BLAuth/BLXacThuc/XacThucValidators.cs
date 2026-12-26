@@ -16,6 +16,26 @@ public sealed class DangNhapValidator : AppValidator<DangNhapDto>
     }
 }
 
+public sealed class KhoiTaoHaiLopValidator : AppValidator<KhoiTaoHaiLopDto>
+{
+    public KhoiTaoHaiLopValidator() =>
+        RuleFor(x => x.mat_khau).NotEmpty().MaximumLength(PasswordRules.MaxLength).WithName("Mật khẩu");
+}
+
+public sealed class BatHaiLopValidator : AppValidator<BatHaiLopDto>
+{
+    public BatHaiLopValidator() => RuleFor(x => x.ma).NotEmpty().Length(MaTotp.SoChuSo).WithName("Mã xác thực");
+}
+
+public sealed class TatHaiLopValidator : AppValidator<TatHaiLopDto>
+{
+    public TatHaiLopValidator()
+    {
+        RuleFor(x => x.mat_khau).NotEmpty().MaximumLength(PasswordRules.MaxLength).WithName("Mật khẩu");
+        RuleFor(x => x.ma).NotEmpty().Length(MaTotp.SoChuSo).WithName("Mã xác thực");
+    }
+}
+
 public sealed class DangKyValidator : AppValidator<DangKyDto>
 {
     public DangKyValidator()

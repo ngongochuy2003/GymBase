@@ -11,6 +11,7 @@ public static class ThongBaoDataExtensions
         services.AddScoped<IThongBaoRepository, ThongBaoRepository>();
         services.AddScoped<IThietBiRepository, ThietBiRepository>();
         services.AddScoped<ICaiDatThongBaoRepository, CaiDatThongBaoRepository>();
+        services.AddScoped<IDotThongBaoRepository, DotThongBaoRepository>();
         return services;
     }
 }

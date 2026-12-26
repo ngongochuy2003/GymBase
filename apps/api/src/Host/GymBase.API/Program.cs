@@ -8,9 +8,11 @@ using GymBase.BLAuth.BLTaiKhoan;
 using GymBase.BLBiz;
 using GymBase.BLBiz.BaiViet;
 using GymBase.BLDI;
+using GymBase.BLDI.BLDanhMuc;
 using GymBase.BLFile;
 using GymBase.BLFile.BLFiles;
 using GymBase.BLThongBao;
+using GymBase.BLThongBao.BLDotThongBao;
 using Microsoft.AspNetCore.Authorization;
 using GymBase.DLAuth.MySql;
 using GymBase.DLBiz.MySql;
@@ -24,7 +26,12 @@ var builder = WebApplication.CreateBuilder(args);
 // Host duy nhất cho cả web và mobile. Controller trong Controllers/ có tiền tố /api/v1/web,
 // controller trong Mob/Controllers/ có tiền tố /api/v1/mob.
 // Mỗi BL có validator thì thêm assembly của nó vào đây.
-builder.Services.AddAppApi(builder.Configuration, typeof(TaiKhoanService).Assembly, typeof(BaiVietService).Assembly);
+builder.Services.AddAppApi(
+    builder.Configuration,
+    typeof(TaiKhoanService).Assembly,
+    typeof(BaiVietService).Assembly,
+    typeof(DanhMucQuanTriService).Assembly,
+    typeof(DotThongBaoService).Assembly);
 
 // Policy RequireProfile không đạt thì trả mã PROFILE_REQUIRED (mã của nhóm Biz nên đặt ở host).
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProfileRequiredResultHandler>();

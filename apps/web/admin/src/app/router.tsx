@@ -3,7 +3,7 @@ import { FullPageLoading } from '@gymbase/web-shared/components';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { AdminLayout } from './layouts/admin-layout';
 import { AuthLayout } from './layouts/auth-layout';
-import { HOME_PATH, LOGIN_PATH, NAV_ITEMS } from './navigation';
+import { HOME_PATH, LOGIN_PATH, PAGES } from './navigation';
 import { NotFoundPage } from './pages/not-found-page';
 import { RouteErrorPage } from './pages/route-error-page';
 
@@ -35,7 +35,7 @@ export const router = createBrowserRouter([
             element: <AdminLayout />,
             children: [
               { index: true, element: <Navigate to={HOME_PATH} replace /> },
-              ...NAV_ITEMS.map(({ path, load }) => ({ path, lazy: load })),
+              ...PAGES.map(({ path, load }) => ({ path, lazy: load })),
             ],
           },
         ],

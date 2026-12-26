@@ -10,6 +10,7 @@ public static class DiBusinessExtensions
     public static IServiceCollection AddDIBusiness(this IServiceCollection services)
     {
         services.AddScoped<DanhMucService>();
+        services.AddScoped<DanhMucQuanTriService>();
         services.AddScoped<IDanhMucTraCuu, DanhMucTraCuu>();
         return services;
     }

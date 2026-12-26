@@ -5,16 +5,17 @@
  *
  * `frame-ancestors` không đặt được qua thẻ meta: máy chủ tĩnh phải trả header (xem docs/onboarding/web-base.md).
  *
- * @param {{ connectSrc?: string[], imgSrc?: string[] }} [options] Nguồn được phép gọi API và nạp ảnh thêm ngoài chính trang.
+ * @param {{ connectSrc?: string[], imgSrc?: string[], mediaSrc?: string[] }} [options] Nguồn được phép gọi API, nạp ảnh và video thêm ngoài chính trang.
  * @returns {import('vite').Plugin}
  */
-export function cspPlugin({ connectSrc = [], imgSrc = [] } = {}) {
+export function cspPlugin({ connectSrc = [], imgSrc = [], mediaSrc = [] } = {}) {
   const directives = {
     'default-src': ["'self'"],
     'script-src': ["'self'"],
     // Thư viện giao diện đặt style nội tuyến (vị trí hộp thoại, thông báo nổi).
     'style-src': ["'self'", "'unsafe-inline'"],
     'img-src': ["'self'", 'data:', 'blob:', ...imgSrc],
+    'media-src': ["'self'", 'blob:', ...mediaSrc],
     'font-src': ["'self'"],
     'connect-src': ["'self'", ...connectSrc],
     'object-src': ["'none'"],

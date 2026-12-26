@@ -14,6 +14,12 @@ export interface TraCuuDieuHuong {
 
 const MAN_MAC_DINH: Href = '/route';
 
+/** Loại không trỏ tới dữ liệu nào cần tra cứu thì màn nhận cố định: hồ sơ của mình, hoặc hộp thư để đọc đủ nội dung. */
+const MAN_CO_DINH: Record<string, Href> = {
+  xac_minh_pt: '/ho-so',
+  he_thong: '/thong-bao',
+};
+
 /** Thông tin để chọn màn: thông báo của server, hoặc nhắc giờ đặt trên máy (kèm lộ trình và nhiệm vụ). */
 export type ThongTinDieuHuong = Pick<
   ThongBaoDto,
@@ -50,6 +56,8 @@ export async function duongDanCuaThongBaoAsync(
   traCuu?: Partial<TraCuuDieuHuong>,
 ): Promise<Href> {
   const { loai_thong_bao: loai, loai_doi_tuong: doiTuong, doi_tuong_id: id } = thongBao;
+  const manCoDinh = MAN_CO_DINH[loai];
+  if (manCoDinh) return manCoDinh;
   // Nhắc giờ trên máy: mở thẳng màn check-in (hoặc ghi số đo) của nhiệm vụ.
   const manNhac = MAN_CUA_NHAC[loai];
   if (manNhac && thongBao.lo_trinh_id && thongBao.nhiem_vu_id) {

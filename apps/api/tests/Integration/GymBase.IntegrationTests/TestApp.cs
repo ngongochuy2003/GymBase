@@ -73,7 +73,12 @@ namespace GymBase.IntegrationTests
             builder.WebHost.UseTestServer();
             builder.Configuration[$"{AppApiExtensions.CorsOriginsSection}:0"] = AllowedOrigin;
             builder.Configuration["Jwt:SigningKey"] = SigningKey;
-            builder.Services.AddAppApi(builder.Configuration, typeof(TaiKhoanService).Assembly, typeof(BaiVietService).Assembly)
+            builder.Services.AddAppApi(
+                    builder.Configuration,
+                    typeof(TaiKhoanService).Assembly,
+                    typeof(BaiVietService).Assembly,
+                    typeof(GymBase.BLDI.BLDanhMuc.DanhMucQuanTriService).Assembly,
+                    typeof(GymBase.BLThongBao.BLDotThongBao.DotThongBaoService).Assembly)
                 .AddApplicationPart(typeof(TestApp).Assembly)
                 .AddApplicationPart(typeof(GymBase.API.Controllers.AuthController).Assembly);
             builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, GymBase.API.ProfileRequiredResultHandler>();
@@ -151,6 +156,11 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<DLBiz.Contract.DLLoTrinh.ILoTrinhNhapRepository, InMemoryLoTrinhNhapRepository>();
             builder.Services.AddScoped<DLBiz.Contract.DLGoiDichVu.IGoiDichVuRepository, InMemoryGoiDichVuRepository>();
 
+            builder.Services.AddScoped<DLBiz.Contract.DLLichSuChinhSua.ILichSuChinhSuaRepository, InMemoryLichSuChinhSuaRepository>();
+            builder.Services.AddScoped<DLBiz.Contract.DLBaiVietQuanTri.IBaiVietQuanTriRepository, InMemoryBaiVietQuanTriRepository>();
+            builder.Services.AddScoped<GymBase.BLThongBao.BLDotThongBao.DotThongBaoService>();
+            builder.Services.AddScoped<GymBase.BLThongBao.BLDotThongBao.DotThongBaoGuiService>();
+
             builder.Services.AddDIBusiness();
             builder.Services.AddScoped<GymBase.DLThongBao.Contract.IThongBaoRepository, InMemoryThongBaoRepository>();
             builder.Services.AddScoped<GymBase.DLThongBao.Contract.ICaiDatThongBaoRepository, InMemoryCaiDatThongBaoRepository>();
@@ -180,6 +190,7 @@ namespace GymBase.IntegrationTests
             GymBase.DLAuth.MySql.AuthDataExtensions.AddAuthData(services);
             GymBase.DLBiz.MySql.BizDataExtensions.AddBizData(services);
             GymBase.DLThongBao.MySql.ThongBaoDataExtensions.AddThongBaoData(services);
+            GymBase.DLDI.MySql.DiDataExtensions.AddDIData(services);
         }
 
         /// <summary>Client như trình duyệt mở trang web được phép: mọi request có header <c>Origin</c> (kênh web bắt buộc khi ghi).</summary>

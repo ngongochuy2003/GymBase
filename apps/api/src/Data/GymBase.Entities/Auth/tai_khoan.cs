@@ -35,4 +35,21 @@ public sealed class tai_khoan : BaseAuditableEntity
 
     /// <summary>Thời điểm người dùng đồng ý Điều khoản cộng đồng UGC (UTC). Null nếu chưa xác nhận.</summary>
     public DateTime? ngay_dong_y_dieu_khoan { get; set; }
+
+    /// <summary>Lý do Admin khóa tài khoản; null khi đang hoạt động hoặc khóa mà không ghi lý do.</summary>
+    public string? ly_do_khoa { get; set; }
+
+    /// <summary>Lúc bị khóa (UTC); null khi đang hoạt động.</summary>
+    public DateTime? ngay_khoa { get; set; }
+
+    /// <summary>
+    /// Khóa bí mật TOTP đã mã hóa (đăng nhập hai lớp). Có giá trị nhưng <see cref="hai_lop_bat"/> còn false nghĩa là đang thiết
+    /// lập, chưa xác nhận mã đầu tiên. Không bao giờ trả ra API.
+    /// </summary>
+    public string? hai_lop_bi_mat { get; set; }
+
+    public bool hai_lop_bat { get; set; }
+
+    /// <summary>Bước thời gian (30 giây) của mã đã dùng gần nhất; mã của bước này trở về trước không dùng lại được.</summary>
+    public long? hai_lop_buoc_cuoi { get; set; }
 }

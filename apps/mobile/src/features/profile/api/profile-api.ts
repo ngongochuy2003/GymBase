@@ -67,6 +67,8 @@ export type HoSo = {
   so_nam_kinh_nghiem: number | null;
   gioi_thieu: string | null;
   trang_thai_xac_minh: string;
+  /** Lý do Admin từ chối hoặc thu hồi xác minh; lưu lại hồ sơ thì hồ sơ được gửi duyệt lại. */
+  ly_do_tu_choi?: string | null;
   chi_so_co_the: {
     ngay_do: string;
     chieu_cao_cm: number | null;
@@ -124,6 +126,8 @@ export type HoSoCongKhai = {
   so_nam_kinh_nghiem: number | null;
   hinh_thuc_huan_luyen: 'online' | 'offline' | 'ca_hai' | null;
   trang_thai_xac_minh: string;
+  /** Chỉ có khi chính chủ xem hồ sơ của mình. */
+  ly_do_tu_choi?: string | null;
   trinh_do_tap: string | null;
   muc_tieu_tap_luyen: string | null;
   cong_khai_chi_so: boolean;

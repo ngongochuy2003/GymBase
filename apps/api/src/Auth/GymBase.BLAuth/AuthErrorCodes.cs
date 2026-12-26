@@ -27,4 +27,13 @@ public static class AuthErrorCodes
 
     /// <summary>401: đăng nhập không thành công, không nói rõ lý do để tránh lộ trạng thái tài khoản.</summary>
     public const string InvalidCredentials = "AUTH_INVALID_CREDENTIALS";
+
+    /// <summary>401: mật khẩu đúng nhưng tài khoản bật đăng nhập hai lớp; client hỏi mã rồi gửi lại kèm <c>ma_hai_lop</c>.</summary>
+    public const string TotpRequired = "AUTH_TOTP_REQUIRED";
+
+    /// <summary>401: mã hai lớp sai, đã dùng, hết hạn hoặc nhập sai quá nhiều lần.</summary>
+    public const string TotpInvalid = "AUTH_TOTP_INVALID";
+
+    /// <summary>422: thiết lập hai lớp khi đang bật sẵn.</summary>
+    public const string TotpAlreadyEnabled = "AUTH_TOTP_ALREADY_ENABLED";
 }

@@ -37,6 +37,9 @@ export function ThongBaoSync({ traCuu }: { traCuu?: Partial<TraCuuDieuHuong> } =
       void client.invalidateQueries({ queryKey: THONG_BAO_QUERY_KEY });
       // Lời mời và câu trả lời lời mời đến bằng thông báo, nên tải lại cả dữ liệu lộ trình.
       void client.invalidateQueries({ queryKey: ['lo-trinh'] });
+      // Admin duyệt, từ chối hay thu hồi xác minh PT cũng đến bằng thông báo.
+      void client.invalidateQueries({ queryKey: ['quyen-han'] });
+      void client.invalidateQueries({ queryKey: ['ho-so-cong-khai'] });
     };
     // Các lần đồng bộ đến chồng nhau (vào app, foreground, token đổi) được gộp, tránh nhiều request đăng ký cùng lúc.
     // Token đã gửi lên server. `getDevicePushTokenAsync` của expo-notifications tự phát sự kiện token đổi mỗi lần lấy token,

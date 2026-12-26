@@ -9,6 +9,8 @@ export const LOAI_THONG_BAO = [
   'nhac_can_nang',
   'nhac_anh_co_the',
   'cap_nhat_lo_trinh',
+  'xac_minh_pt',
+  'he_thong',
 ] as const;
 export type LoaiThongBao = (typeof LOAI_THONG_BAO)[number];
 

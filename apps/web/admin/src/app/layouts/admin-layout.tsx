@@ -1,76 +1,79 @@
-import { useSession } from '@gymbase/web-shared/auth';
+import { PageSection } from '@gymbase/web-shared/components';
 import { cn } from '@gymbase/web-shared/lib';
-import { Button } from '@gymbase/web-shared/ui';
-import { LogOut } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle } from '@gymbase/web-shared/ui';
+import { Menu } from 'lucide-react';
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
-import { NAV_ITEMS } from '../navigation';
+import { Outlet, useLocation, useNavigation } from 'react-router';
+import { Logo } from '@/core/components/logo';
+import { sectionOf } from '../navigation';
+import { MainNav } from './main-nav';
+import { UserMenu } from './user-menu';
 
-function MainNav() {
+function Sidebar({ onNavigate }: { onNavigate?(): void }) {
   return (
-    <nav aria-label="Menu chính" className="flex gap-1 overflow-x-auto md:flex-col">
-      {NAV_ITEMS.map(({ path, label, icon: Icon }) => (
-        <NavLink
-          key={path}
-          to={path}
-          className={({ isActive }) =>
-            cn(
-              'flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              isActive
-                ? 'bg-primary/10 text-primary-dark'
-                : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-            )
-          }
+    <>
+      <MainNav onNavigate={onNavigate} />
+      <UserMenu onNavigate={onNavigate} />
+    </>
+  );
+}
+
+/** Màn hẹp: thanh trên cùng với nút mở menu trượt từ trái. */
+function MobileBar() {
+  const [open, setOpen] = useState(false);
+  return (
+    <header className="sticky top-0 z-40 flex items-center justify-between bg-sidebar px-4 py-3 md:hidden">
+      <Logo />
+      <button
+        type="button"
+        aria-label="Mở menu"
+        className="rounded-md p-2 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight"
+        onClick={() => setOpen(true)}
+      >
+        <Menu className="size-5" aria-hidden />
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          aria-describedby={undefined}
+          // Mặc định tiêu điểm rơi vào nút đầu tiên, ở menu này là "Đăng xuất".
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
+          }}
+          className="left-0 top-0 flex h-full max-h-none w-72 max-w-[85vw] translate-x-0 translate-y-0 flex-col justify-between gap-6 rounded-none border-0 bg-gradient-to-b from-sidebar to-sidebar-end px-3 pt-12 text-sidebar-foreground [color-scheme:dark] [scrollbar-width:thin]"
         >
-          <Icon className="size-4" aria-hidden />
-          {label}
-        </NavLink>
-      ))}
-    </nav>
+          <DialogTitle className="sr-only">Menu</DialogTitle>
+          <Sidebar onNavigate={() => setOpen(false)} />
+        </DialogContent>
+      </Dialog>
+    </header>
   );
 }
 
-function UserMenu() {
-  const { user, signOut } = useSession();
-  const [signingOut, setSigningOut] = useState(false);
-
-  const handleSignOut = async () => {
-    setSigningOut(true);
-    await signOut();
-  };
-
-  return (
-    <div className="flex items-center gap-3">
-      <span className="hidden text-sm text-muted-foreground sm:inline">{user?.ho_ten}</span>
-      <Button variant="outline" size="sm" loading={signingOut} onClick={handleSignOut}>
-        <LogOut aria-hidden />
-        Đăng xuất
-      </Button>
-    </div>
-  );
-}
-
-/** Khung của các màn đã đăng nhập: menu bên trái (trên màn hẹp chuyển lên trên), nội dung bên phải. */
+/** Khung của các màn đã đăng nhập: menu bên trái, nội dung bên phải mang màu của khu đang mở. */
 export function AdminLayout() {
+  const isLoading = useNavigation().state !== 'idle';
+  const section = sectionOf(useLocation().pathname);
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="flex flex-col gap-4 border-b border-border bg-card p-4 md:w-60 md:border-b-0 md:border-r">
-        <div className="flex items-center justify-between">
-          <span className="text-lg font-semibold text-primary-dark">GymBase Quản trị</span>
-          <div className="md:hidden">
-            <UserMenu />
-          </div>
+      <MobileBar />
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col justify-between gap-5 overflow-y-auto bg-gradient-to-b from-sidebar to-sidebar-end px-3 py-4 text-sidebar-foreground [color-scheme:dark] [scrollbar-width:thin] md:flex">
+        <div className="flex flex-col gap-4">
+          <Logo className="px-2" />
+          <MainNav />
         </div>
-        <MainNav />
+        <UserMenu />
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="hidden items-center justify-end border-b border-border bg-card px-6 py-3 md:flex">
-          <UserMenu />
-        </header>
-        <main className="flex-1 p-4 md:p-6">
+      <PageSection
+        icon={section?.icon}
+        tone={section?.tone}
+        aria-busy={isLoading}
+        className={cn('min-w-0 flex-1 p-4 md:p-6', isLoading && 'opacity-60 transition-opacity')}
+      >
+        <div className="mx-auto max-w-7xl">
           <Outlet />
-        </main>
-      </div>
+        </div>
+      </PageSection>
     </div>
   );
 }

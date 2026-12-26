@@ -46,3 +46,4 @@ jobs:
       - run: pnpm web:check
       - run: pnpm --filter "@gymbase/web-*" format:check
       - run: pnpm web:admin:build
+      - run: pnpm web:legal:build

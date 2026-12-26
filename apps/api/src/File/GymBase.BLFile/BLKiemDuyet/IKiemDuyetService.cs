@@ -9,7 +9,7 @@ public interface IKiemDuyetService
 
     Task<HangChoKiemDuyetResultDto> BLLayHangChoAsync(HangChoKiemDuyetQueryDto query, CancellationToken ct = default);
 
-    Task<ChiTietKiemDuyetAdminDto> BLLayChiTietChoAdminAsync(Guid adminId, Guid tepTinId, CancellationToken ct = default);
+    Task<ChiTietKiemDuyetAdminDto> BLLayChiTietChoAdminAsync(Guid tepTinId, CancellationToken ct = default);
 
     Task<TrangThaiKiemDuyetDto> BLQuyetDinhAdminAsync(
         Guid adminId, Guid tepTinId, QuyetDinhKiemDuyetRequestDto request, CancellationToken ct = default);

@@ -1,0 +1,11 @@
+{
+  "name": "@gymbase/web-legal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node src/build.mjs && node src/serve.mjs",
+    "build": "node src/build.mjs",
+    "check": "node src/build.mjs --check"
+  }
+}

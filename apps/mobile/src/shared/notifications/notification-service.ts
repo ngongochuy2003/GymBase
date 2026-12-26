@@ -20,6 +20,8 @@ export const KENH_ANDROID: Record<LoaiThongBao, { name: string; importance: numb
   nhac_can_nang: { name: 'Nhắc cân', importance: MAX, vibrationPattern: [0, 500, 250, 500] },
   nhac_anh_co_the: { name: 'Nhắc chụp ảnh cơ thể', importance: MAX, vibrationPattern: [0, 500, 250, 500] },
   cap_nhat_lo_trinh: { name: 'Cập nhật lộ trình', importance: MAC_DINH },
+  xac_minh_pt: { name: 'Xác minh PT', importance: MAC_DINH },
+  he_thong: { name: 'Thông báo từ GymBase', importance: MAC_DINH },
 };
 
 /**

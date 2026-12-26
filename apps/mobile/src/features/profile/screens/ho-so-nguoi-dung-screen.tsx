@@ -121,6 +121,22 @@ function nhanXacMinh(trangThai: string): { label: string; verified: boolean } {
   return { label: 'Chưa xác minh', verified: false };
 }
 
+/** Chỉ chính chủ thấy: lý do hồ sơ PT bị từ chối và lối vào chỗ sửa để gửi duyệt lại. */
+function LyDoTuChoi({ lyDo, onSua }: { lyDo: string; onSua(): void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Sửa hồ sơ để gửi duyệt lại"
+      onPress={onSua}
+      className="mt-1.5 gap-1 rounded-xl bg-warning/15 px-3 py-2.5"
+    >
+      <Text className="text-xs font-bold text-warning-strong">Hồ sơ PT chưa được duyệt</Text>
+      <Text className="text-xs text-foreground">{lyDo}</Text>
+      <Text className="text-xs font-semibold text-primary">Sửa hồ sơ để gửi duyệt lại</Text>
+    </Pressable>
+  );
+}
+
 function nhanHinhThuc(hinhThuc: string | null): string {
   if (hinhThuc === 'online') return 'Online';
   if (hinhThuc === 'offline') return 'Offline';
@@ -599,6 +615,12 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
                   </Text>
                 </View>
               </View>
+            ) : null}
+            {hoSo.la_chinh_chu && hoSo.ly_do_tu_choi ? (
+              <LyDoTuChoi
+                lyDo={hoSo.ly_do_tu_choi}
+                onSua={() => router.push('/chinh-sua-ho-so' as unknown as Href)}
+              />
             ) : null}
           </View>
 

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using GymBase.BLThongBao.BLDayThongBao;
+using GymBase.BLThongBao.BLDotThongBao;
 using GymBase.BLThongBao.BLThietBi;
 using GymBase.BLThongBao.BLThongBao;
 using GymBase.ModuleContracts.CuocGoi;
@@ -27,6 +28,9 @@ public static class ThongBaoBusinessExtensions
         AddPushSender(services, configuration);
         services.AddScoped<ThongBaoDayService>();
         services.AddHostedService<ThongBaoDayWorker>();
+        services.AddScoped<DotThongBaoService>();
+        services.AddScoped<DotThongBaoGuiService>();
+        services.AddHostedService<DotThongBaoWorker>();
 
         return services;
     }

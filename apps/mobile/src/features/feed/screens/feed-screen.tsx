@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { type Href, useRouter } from 'expo-router';
+import { toApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import { useSession } from '@/core/auth/session';
 import { useHeaderActions, useTabNavigation } from '@/shared/navigation';
@@ -134,9 +135,7 @@ export function FeedScreen() {
             setOptionsPost(null);
             showToast('Đã gửi báo cáo bài viết');
           },
-          onError: () => {
-            showToast('Không thể gửi báo cáo. Vui lòng thử lại.');
-          },
+          onError: (error) => showToast(toApiError(error).message),
         },
       );
     },

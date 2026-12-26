@@ -6,6 +6,7 @@ React SPA (Vite). Mỗi app là một package riêng, deploy độc lập và c�
 | --- | --- | --- |
 | `admin/` | `@gymbase/web-admin` | Trang quản trị, chỉ vai trò `Admin` |
 | `shared/` | `@gymbase/web-shared` | Hạ tầng và giao diện dùng chung cho mọi app web |
+| `legal/` | `@gymbase/web-legal` | Trang pháp lý công khai (site tĩnh, hai ngôn ngữ): [trang-phap-ly.md](../../docs/onboarding/trang-phap-ly.md) |
 | `user/` | `@gymbase/web-user` | Web cho người dùng, **chưa tạo**; tạo khi có màn đầu tiên |
 
 Chạy lần đầu (Node, `.env`, tài khoản Admin): [docs/onboarding/chay-web.md](../../docs/onboarding/chay-web.md).

@@ -17,7 +17,7 @@ const KEYS = {
   search: 'search',
   sort: 'sort',
   filter: 'filter',
-};
+} as const;
 
 const toPositiveInt = (text: string | null, fallback: number) => {
   const value = Number(text);
@@ -30,6 +30,11 @@ const toPageSize = (text: string | null) => {
 };
 
 type Patch = Partial<Record<keyof typeof KEYS, string | null>>;
+
+const applyEntry = (target: URLSearchParams, key: string, value: string | null) => {
+  if (value) target.set(key, value);
+  else target.delete(key);
+};
 
 /**
  * Trạng thái của một màn danh sách (trang, tìm kiếm, sắp xếp, lọc) nằm trên URL: tải lại trang, quay lại
@@ -56,9 +61,7 @@ export function useListParams() {
           const next = new URLSearchParams(current);
           if (!('page' in patch)) next.delete(KEYS.page);
           for (const [name, value] of Object.entries(patch)) {
-            const key = KEYS[name as keyof typeof KEYS];
-            if (value) next.set(key, value);
-            else next.delete(key);
+            applyEntry(next, KEYS[name as keyof typeof KEYS], value);
           }
           return next;
         },
@@ -109,7 +112,46 @@ export function useListParams() {
     [params.filter],
   );
 
-  return { params, setPage, setPageSize, setSearch, toggleSort, setFilter, getFilter };
+  /** Tham số riêng của endpoint (ví dụ `trang_thai`), nằm trên URL cạnh các tham số chung. */
+  const getParam = useCallback((name: string) => searchParams.get(name) ?? '', [searchParams]);
+
+  /**
+   * Đổi tham số riêng. Mặc định coi là đổi điều kiện lọc nên quay về trang 1; `keepPage` dành cho tham số
+   * không lọc, ví dụ dòng đang chọn. Đổi nhiều tham số cùng lúc phải gọi một lần: hai lần gọi liên tiếp thì
+   * lần sau ghi đè lần trước.
+   */
+  const setParams = useCallback(
+    (values: Record<string, string>, { keepPage = false } = {}) =>
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (!keepPage) next.delete(KEYS.page);
+          for (const [name, value] of Object.entries(values)) applyEntry(next, name, value);
+          return next;
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  );
+
+  const setParam = useCallback(
+    (name: string, value: string, options?: { keepPage?: boolean }) =>
+      setParams({ [name]: value }, options),
+    [setParams],
+  );
+
+  return {
+    params,
+    setPage,
+    setPageSize,
+    setSearch,
+    toggleSort,
+    setFilter,
+    getFilter,
+    getParam,
+    setParam,
+    setParams,
+  };
 }
 
 export type ListParamsControl = ReturnType<typeof useListParams>;

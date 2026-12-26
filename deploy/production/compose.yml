@@ -89,6 +89,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=${MYSQL_DATABASE};User=${MYSQL_USER};Password=${MYSQL_PASSWORD}
       Jwt__SigningKey: ${Jwt__SigningKey:?đặt Jwt__SigningKey trong .env (Base64 của ít nhất 32 byte ngẫu nhiên)}
+      BaoMat__KhoaMaHoa: ${BaoMat__KhoaMaHoa:-}
       Cors__AllowedOrigins__0: ${CORS_ORIGIN_0:-}
       Google__ClientIds__0: ${GOOGLE_WEB_CLIENT_ID:-}
       # File tải lên nằm ở S3 hoặc dịch vụ tương đương (không lưu trên máy chủ).

@@ -34,7 +34,7 @@ public sealed class KiemDuyetController(IKiemDuyetService kiemDuyetService) : Ba
     /// <summary>Chi tiết một tệp cần duyệt kèm lịch sử điểm AI, mốc video bị gắn cờ và URL xem trước ngắn hạn.</summary>
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ChiTietKiemDuyetAdminDto>> LayChiTiet(Guid id, CancellationToken ct) =>
-        Ok(await kiemDuyetService.BLLayChiTietChoAdminAsync(AdminId, id, ct));
+        Ok(await kiemDuyetService.BLLayChiTietChoAdminAsync(id, ct));
 
     /// <summary>Admin ra quyết định: APPROVE / REJECT / HIDE / RESTORE.</summary>
     [HttpPost("{id:guid}/quyet-dinh")]

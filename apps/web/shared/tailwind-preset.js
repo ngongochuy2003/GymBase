@@ -39,6 +39,16 @@ export default {
         warning: { DEFAULT: token('warning'), strong: token('warning-strong') },
         info: { DEFAULT: token('info'), strong: token('info-strong') },
         pending: { DEFAULT: token('pending'), strong: token('pending-strong') },
+        sidebar: {
+          DEFAULT: token('sidebar'),
+          end: token('sidebar-end'),
+          foreground: token('sidebar-foreground'),
+          muted: token('sidebar-muted'),
+        },
+        highlight: { DEFAULT: token('highlight'), foreground: token('highlight-foreground') },
+        /** Màu của khu đang mở, đổi theo `data-tone` (xem src/lib/tone.ts). */
+        section: token('section'),
+        chart: { 1: token('chart-1'), 2: token('chart-2'), 3: token('chart-3') },
       },
     },
   },

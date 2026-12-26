@@ -1,3 +1,5 @@
+using GymBase.Base.Crud;
+using GymBase.ModuleContracts.QuanTri;
 using FluentValidation;
 using GymBase.Base.Auth;
 using GymBase.Base.Entities;
@@ -20,7 +22,9 @@ public sealed class MatKhauService(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IValidator<DoiMatKhauDto> changePasswordValidator,
-    IValidator<DatLaiMatKhauDto> resetPasswordValidator)
+    IValidator<DatLaiMatKhauDto> resetPasswordValidator,
+    INhatKyQuanTri nhatKy,
+    IGiaoDich giaoDich)
 {
     private DateTime UtcNow => timeProvider.GetUtcNow().UtcDateTime;
 
@@ -53,8 +57,14 @@ public sealed class MatKhauService(
         var user = await users.DLGetByIdAsync(userId, cancellationToken)
             ?? throw new NotFoundException("Không tìm thấy người dùng hoặc người dùng đã bị xóa.");
 
-        await SetPasswordAsync(user, dto.mat_khau_moi, cancellationToken);
-        await sessions.DLRevokeAllOfUserAsync(user.Id, null, UtcNow, cancellationToken);
+        await giaoDich.ExecuteAsync(
+            async ct =>
+            {
+                await SetPasswordAsync(user, dto.mat_khau_moi, ct);
+                await sessions.DLRevokeAllOfUserAsync(user.Id, null, UtcNow, ct);
+                await nhatKy.BLGhiAsync(new MucNhatKy("tai_khoan", user.Id, "dat_lai_mat_khau"), ct);
+            },
+            cancellationToken);
         sessionCache.InvalidateUser(user.Id);
     }
 

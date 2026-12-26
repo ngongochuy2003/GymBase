@@ -104,7 +104,8 @@ bấm × để bỏ). Tệp đã tải lên mà không gắn vào hồ sơ nằm
 Lưu xong, app mở `/profile-setup/hoan-tat?loai=...`: `pt` và `ca_hai` thấy "Đã gửi hồ sơ PT!" kèm trạng thái "Chờ xác minh" (Storyboard 3, bước 6),
 `hoc_vien` thấy màn chào mừng đến GymBase.
 
-Chưa có màn quản trị để xem chứng chỉ khi xác minh PT; `ChungChiPtDto` cố ý không có đường dẫn tệp.
+Admin xem chứng chỉ và duyệt PT ở trang quản trị ([quan-tri.md](quan-tri.md)); `ChungChiPtDto` cố ý không có đường dẫn tệp.
+Bị từ chối thì `ly_do_tu_choi` có giá trị (chỉ chính chủ thấy); lưu lại hồ sơ là gửi duyệt lại (`dang_xem_xet`).
 
 ## 3. Quy tắc
 

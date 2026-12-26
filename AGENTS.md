@@ -17,6 +17,7 @@ Code tạm (mock, bỏ qua một kiểm tra) luôn kèm `// TODO(CHỦ_ĐỀ): .
 | Làm mobile | [docs/onboarding/mobile-base.md](docs/onboarding/mobile-base.md) |
 | Làm web (admin, phần dùng chung, thêm app user) | [docs/onboarding/web-base.md](docs/onboarding/web-base.md) |
 | Chạy web quản trị, cấu hình, tạo tài khoản Admin | [docs/onboarding/chay-web.md](docs/onboarding/chay-web.md) |
+| Sửa, dựng, triển khai trang pháp lý (chính sách, điều khoản, xóa tài khoản) | [docs/onboarding/trang-phap-ly.md](docs/onboarding/trang-phap-ly.md) |
 | Chạy app mobile với backend, đăng nhập thử | [docs/onboarding/chay-mobile.md](docs/onboarding/chay-mobile.md) |
 | Làm thông báo, push, thiết lập Firebase (FCM) | [docs/onboarding/thong-bao-fcm.md](docs/onboarding/thong-bao-fcm.md) |
 | Tìm lý do một quyết định kiến trúc | [docs/architecture/decisions.md](docs/architecture/decisions.md) |

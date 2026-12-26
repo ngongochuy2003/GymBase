@@ -25,6 +25,12 @@ public sealed class TaiKhoanCreateValidator : AppValidator<TaiKhoanCreateDto>
     internal const string InvalidRole = "Vai trò không hợp lệ.";
 }
 
+/// <summary>Kiểm tra body khi khóa tài khoản.</summary>
+public sealed class KhoaTaiKhoanValidator : AppValidator<KhoaTaiKhoanDto>
+{
+    public KhoaTaiKhoanValidator() => RuleFor(x => x.ly_do).NotEmpty().MaximumLength(500).WithName("Lý do khóa");
+}
+
 /// <summary>Kiểm tra body khi sửa người dùng.</summary>
 public sealed class TaiKhoanUpdateValidator : AppValidator<TaiKhoanUpdateDto>
 {

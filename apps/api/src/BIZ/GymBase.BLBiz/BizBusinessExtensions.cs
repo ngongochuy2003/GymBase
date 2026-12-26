@@ -11,14 +11,19 @@ using GymBase.BLBiz.BLLoTrinh;
 using GymBase.BLBiz.BLHoSo;
 using GymBase.BLBiz.BLKetBan;
 using GymBase.BLBiz.BLKetNoi;
+using GymBase.BLBiz.BLNguoiDung;
 using GymBase.BLBiz.BLNhanTin;
+using GymBase.BLBiz.BLNhatKyQuanTri;
 using GymBase.BLBiz.BLPt;
 using GymBase.BLBiz.BLQuyenHan;
 using GymBase.BLBiz.BLTienDo;
+using GymBase.BLBiz.BLTongQuan;
 using GymBase.BLBiz.BLTruyCap;
+using GymBase.BLBiz.BLXacMinhPt;
 using GymBase.ModuleContracts.CuocGoi;
 using GymBase.ModuleContracts.KiemDuyet;
 using GymBase.ModuleContracts.NhanTin;
+using GymBase.ModuleContracts.QuanTri;
 using GymBase.ModuleContracts.TepTin;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -83,7 +88,23 @@ public static class BizBusinessExtensions
         services.AddScoped<TienDoService>();
         services.AddScoped<BaoCaoService>();
         services.AddScoped<IKiemDuyetHoanTatHandler, KiemDuyetHoanTatHandler>();
+        AddQuanTri(services);
         return services;
+    }
+
+    /// <summary>Nghiệp vụ của trang quản trị.</summary>
+    private static void AddQuanTri(IServiceCollection services)
+    {
+        services.AddScoped<NguoiDungNganService>();
+        services.AddScoped<NhatKyQuanTriService>();
+        services.AddScoped<INhatKyQuanTri>(sp => sp.GetRequiredService<NhatKyQuanTriService>());
+        services.AddScoped<XacMinhPtService>();
+        services.AddScoped<BaiVietQuanTriService>();
+        services.AddScoped<BaoCaoDoiTuongService>();
+        services.AddScoped<GoiDichVuQuanTriService>();
+        services.AddScoped<LoTrinhQuanTriService>();
+        services.AddScoped<HoSoQuanTriService>();
+        services.AddScoped<TongQuanService>();
     }
 
     /// <summary>Chọn cổng phòng gọi: LiveKit khi mục <c>LiveKit</c> có khóa, ngược lại bản tạm không cấp được token thật.</summary>

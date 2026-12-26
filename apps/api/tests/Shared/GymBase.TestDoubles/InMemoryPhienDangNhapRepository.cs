@@ -49,4 +49,17 @@ public sealed class InMemoryPhienDangNhapRepository(InMemoryStore<phien_dang_nha
 
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<phien_dang_nhap>> DLFindHieuLucAsync(Guid userId, DateTime now, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<phien_dang_nhap>>(Store.All()
+            .Where(s => s.tai_khoan_id == userId && s.ngay_thu_hoi is null && s.ngay_het_han > now)
+            .OrderByDescending(s => s.ngay_xoay_vong ?? s.ngay_tao)
+            .ToList());
+
+    public Task<int> DLCountTaiKhoanDungAsync(DateTime tu, CancellationToken cancellationToken) =>
+        Task.FromResult(Store.All()
+            .Where(s => (s.ngay_xoay_vong ?? s.ngay_tao) >= tu)
+            .Select(s => s.tai_khoan_id)
+            .Distinct()
+            .Count());
 }

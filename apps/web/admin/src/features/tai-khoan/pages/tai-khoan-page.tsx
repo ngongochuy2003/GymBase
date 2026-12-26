@@ -1,18 +1,11 @@
 import { useSession } from '@gymbase/web-shared/auth';
-import {
-  ConfirmDialog,
-  DataTable,
-  PageHeader,
-  Pagination,
-  SearchInput,
-} from '@gymbase/web-shared/components';
+import { PageHeader, QueryTable, SearchInput } from '@gymbase/web-shared/components';
 import { useListParams } from '@gymbase/web-shared/hooks';
-import { Button, Card, Select } from '@gymbase/web-shared/ui';
+import { Button, Select } from '@gymbase/web-shared/ui';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { toast } from 'sonner';
-import { DatLaiMatKhauDialog } from '../components/dat-lai-mat-khau-dialog';
-import { buildTaiKhoanColumns, type TaiKhoanAction } from '../components/tai-khoan-columns';
+import { buildTaiKhoanColumns } from '../components/tai-khoan-columns';
+import { TaiKhoanDialog, type TaiKhoanAction } from '../components/tai-khoan-dialogs';
 import { TaiKhoanFormDialog } from '../components/tai-khoan-form-dialog';
 import { TRANG_THAI_OPTIONS, VAI_TRO_OPTIONS } from '../config/vai-tro';
 import { taiKhoanHooks } from '../hooks/use-tai-khoan';
@@ -25,7 +18,6 @@ export function TaiKhoanPage() {
   const { user } = useSession();
   const list = useListParams();
   const query = taiKhoanHooks.useList(list.params);
-  const remove = taiKhoanHooks.useRemove();
   const [dialog, setDialog] = useState<DialogState>(null);
   const close = () => setDialog(null);
 
@@ -38,16 +30,11 @@ export function TaiKhoanPage() {
     [user?.id],
   );
 
-  const xoa = async (taiKhoan: TaiKhoan) => {
-    await remove.mutateAsync(taiKhoan.id);
-    toast.success('Đã xóa tài khoản.');
-  };
-
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Tài khoản"
-        description="Tạo, sửa, khóa và đặt lại mật khẩu cho tài khoản trong hệ thống."
+        description="Bấm vào tên để xem hồ sơ, gói dịch vụ, thiết bị và phiên đăng nhập."
         actions={
           <Button onClick={() => setDialog({ action: 'tao' })}>
             <Plus aria-hidden />
@@ -81,45 +68,17 @@ export function TaiKhoanPage() {
         />
       </div>
 
-      <Card>
-        <DataTable
-          columns={columns}
-          rows={query.data?.data}
-          getRowId={(row) => row.id}
-          sort={list.params.sort}
-          onToggleSort={list.toggleSort}
-          isLoading={query.isPending}
-          isRefreshing={query.isPlaceholderData}
-          error={query.error}
-          onRetry={() => void query.refetch()}
-          emptyMessage="Không có tài khoản nào khớp điều kiện."
-        />
-        {query.data && (
-          <Pagination
-            meta={query.data.meta}
-            onPageChange={list.setPage}
-            onPageSizeChange={list.setPageSize}
-          />
-        )}
-      </Card>
+      <QueryTable
+        columns={columns}
+        getRowId={(row) => row.id}
+        query={query}
+        list={list}
+        emptyMessage="Không có tài khoản nào khớp điều kiện."
+      />
 
       {dialog?.action === 'tao' && <TaiKhoanFormDialog onClose={close} />}
-      {dialog?.action === 'sua' && (
-        <TaiKhoanFormDialog taiKhoan={dialog.taiKhoan} onClose={close} />
-      )}
-      {dialog?.action === 'dat-lai-mat-khau' && (
-        <DatLaiMatKhauDialog taiKhoan={dialog.taiKhoan} onClose={close} />
-      )}
-      {dialog?.action === 'xoa' && (
-        <ConfirmDialog
-          open
-          onOpenChange={(open) => !open && close()}
-          title="Xóa tài khoản"
-          description={`Xóa hẳn tài khoản ${dialog.taiKhoan.ho_ten}? Thao tác này không hoàn tác được. Muốn tạm ngừng thì dùng "Sửa" để khóa tài khoản.`}
-          confirmLabel="Xóa"
-          destructive
-          onConfirm={() => xoa(dialog.taiKhoan)}
-        />
+      {dialog && dialog.action !== 'tao' && (
+        <TaiKhoanDialog action={dialog.action} taiKhoan={dialog.taiKhoan} onClose={close} />
       )}
     </div>
   );

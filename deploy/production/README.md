@@ -32,7 +32,7 @@ Máy chủ **tự build** image từ mã nguồn (`git pull` rồi build), khôn
 ```bash
 git clone <url-repo> gymbase && cd gymbase/deploy/production
 cp .env.example .env && chmod 600 .env
-# điền .env: API_DOMAIN, LETSENCRYPT_EMAIL, MYSQL_*, Jwt__SigningKey (openssl rand -base64 48), S3_*...
+# điền .env: API_DOMAIN, LETSENCRYPT_EMAIL, MYSQL_*, Jwt__SigningKey (openssl rand -base64 48), BaoMat__KhoaMaHoa (openssl rand -base64 32), S3_*...
 ```
 
 ## Lần triển khai đầu tiên

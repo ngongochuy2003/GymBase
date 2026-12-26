@@ -16,6 +16,8 @@
     "mobile:check": "pnpm --filter @gymbase/mobile check",
     "web:admin": "pnpm --filter @gymbase/web-admin dev",
     "web:admin:build": "pnpm --filter @gymbase/web-admin build",
+    "web:legal": "pnpm --filter @gymbase/web-legal dev",
+    "web:legal:build": "pnpm --filter @gymbase/web-legal build",
     "web:check": "pnpm --filter \"@gymbase/web-*\" check"
   },
   "dependencies": {
