@@ -430,14 +430,14 @@ export function LuoiTuan({
                           >
                             <View
                               className={cn(
-                                'flex-1 rounded px-0.5 pt-0.5',
+                                'flex-1 items-center justify-center rounded p-0.5',
                                 mau.nen,
                                 keo?.buoi.dong_id === b.dong_id && 'opacity-40',
                               )}
                             >
                               <Text
                                 numberOfLines={cao < 40 ? 1 : 2}
-                                className={cn('text-xs font-medium', mau.chu)}
+                                className={cn('text-center text-xs font-medium', mau.chu)}
                               >
                                 {nhanTrongO(b)}
                               </Text>
