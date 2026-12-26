@@ -35,9 +35,11 @@ public sealed record BaiTapLichDto(string ten, int so_set, string? so_lan);
 /// Dời một buổi tập sang <paramref name="ngay"/> (<c>yyyy-MM-dd</c>) và <paramref name="gio"/> (<c>HH:mm</c>, bội số của
 /// 15 phút, từ 05:00, giờ kết thúc không quá 24:00). <paramref name="phien_ban"/> là phiên bản kế hoạch lúc tải lịch.
 /// <paramref name="hoan_tac"/> là lần dời ngược về chỗ cũ: giờ cũ có thể có phút lẻ nên không bắt bội số 15 phút và 05:00,
-/// nhưng vẫn phải kết thúc trước 24:00.
+/// nhưng vẫn phải kết thúc trước 24:00. <paramref name="thoi_luong_phut"/> đổi thời lượng của riêng buổi này (1 đến 600);
+/// bỏ trống thì giữ thời lượng cũ.
 /// </summary>
-public sealed record DoiBuoiDto(string? ngay, string? gio, int phien_ban, bool hoan_tac = false);
+public sealed record DoiBuoiDto(
+    string? ngay, string? gio, int phien_ban, bool hoan_tac = false, int? thoi_luong_phut = null);
 
 /// <summary>
 /// Buổi sau khi dời là một dòng lịch mới: <paramref name="dong_id"/> để hoàn tác (dời ngược), <paramref name="phien_ban"/> là

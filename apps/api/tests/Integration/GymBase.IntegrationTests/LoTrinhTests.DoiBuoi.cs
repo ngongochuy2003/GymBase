@@ -12,13 +12,14 @@ public sealed partial class LoTrinhTests
     private static string Ngay(DateOnly ngay) => ngay.ToString("yyyy-MM-dd");
 
     private Task<HttpResponseMessage> DoiBuoi(
-        Guid nguoi, Guid loTrinhId, Guid dongId, int phienBan, DateOnly ngay, string gio, DateTimeOffset? bayGio = null, bool hoanTac = false) =>
+        Guid nguoi, Guid loTrinhId, Guid dongId, int phienBan, DateOnly ngay, string gio, DateTimeOffset? bayGio = null, bool hoanTac = false,
+        int? thoiLuong = null) =>
         GuiLuc(
             nguoi,
             bayGio ?? SangThuHai,
             c => c.PostAsJsonAsync(
                 $"{LoTrinh}/{loTrinhId}/buoi-tap/{dongId}/doi",
-                new { ngay = Ngay(ngay), gio, phien_ban = phienBan, hoan_tac = hoanTac }));
+                new { ngay = Ngay(ngay), gio, phien_ban = phienBan, hoan_tac = hoanTac, thoi_luong_phut = thoiLuong }));
 
     /// <summary>Buổi tuần 2 (Thứ Hai tuần sau) của lộ trình mẫu: dời được vì sau hôm nay.</summary>
     private async Task<(Guid Id, Guid Dong, int PhienBan)> BuoiTuan2()
@@ -59,6 +60,34 @@ public sealed partial class LoTrinhTests
         Assert.Equal(ThuHai, Bang<lich_nhiem_vu>().Find(dong)!.hieu_luc_den);
         // Buổi hôm nay không đổi.
         Assert.Null(CacDong(id).Single(d => d.loai_nhiem_vu == LoaiNhiemVu.buoi_tap && d.tuan == 1 && d.hieu_luc_tu == ThuHai).hieu_luc_den);
+    }
+
+    [Fact]
+    public async Task Doi_chi_thoi_luong_thi_giu_ngay_gio_va_noi_dung_con_lai()
+    {
+        var (id, dong, phienBan) = await BuoiTuan2();
+
+        var response = await DoiBuoi(_pt, id, dong, phienBan, ThuHai.AddDays(7), "18:00", thoiLuong: 90);
+        var cu = await BuoiLichTap(_pt, ThuHai.AddDays(7));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(("18:00", "19:30", "Upper B", "Ngực"), (Chu(cu, "gio_bat_dau"), Chu(cu, "gio_ket_thuc"), Chu(cu, "ten_buoi"), Chu(cu, "nhom_co")));
+        Assert.Equal(90, cu.GetProperty("thoi_luong_phut").GetInt32());
+        Assert.NotEmpty(cu.GetProperty("bai_tap").EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(601)]
+    [InlineData(400)] // 18:00 cộng 400 phút vượt 24:00.
+    public async Task Doi_thoi_luong_khong_hop_le_thi_400_va_khong_doi_du_lieu(int thoiLuong)
+    {
+        var (id, dong, phienBan) = await BuoiTuan2();
+
+        var response = await DoiBuoi(_pt, id, dong, phienBan, ThuHai.AddDays(7), "18:00", thoiLuong: thoiLuong);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await AssertBuoiKhongDoi(id, ThuHai.AddDays(7));
     }
 
     [Fact]

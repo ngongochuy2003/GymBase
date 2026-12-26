@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using GymBase.Base.Auth;
 using GymBase.Base.Entities;
 using FluentValidation;
@@ -131,15 +132,17 @@ public sealed class LichTapService(
                 "Chỉ dời được sang ngày từ ngày mai, nằm trong lộ trình và trước ngày cuối.", BizErrorCodes.ScheduleDateInvalid);
         }
 
-        var thoiLuong = LoTrinhService.Doc<ChiTietBuoiTap>(dong).thoi_luong_phut is > 0 and var phut ? phut : ThoiLuongMacDinhPhut;
+        var chiTiet = LoTrinhService.Doc<ChiTietBuoiTap>(dong);
+        var thoiLuongCu = chiTiet.thoi_luong_phut is > 0 and var phut ? phut : ThoiLuongMacDinhPhut;
+        var thoiLuong = dto.thoi_luong_phut ?? thoiLuongCu;
         if (gio.ToTimeSpan().TotalMinutes + thoiLuong > PhutCuaNgay)
         {
             throw new ValidationFailedException(nameof(DoiBuoiDto.gio), "Buổi tập phải kết thúc trước 24:00.");
         }
 
-        if (ngay == ngayCu && gio == dong.gio_du_kien)
+        if (ngay == ngayCu && gio == dong.gio_du_kien && thoiLuong == thoiLuongCu)
         {
-            throw new ValidationFailedException(nameof(DoiBuoiDto.ngay), "Buổi đã ở đúng ngày và giờ này.");
+            throw new ValidationFailedException(nameof(DoiBuoiDto.ngay), "Buổi đã ở đúng ngày, giờ và thời lượng này.");
         }
 
         var cacDong = await loTrinhs.DLFindLichAsync([loTrinhId], cancellationToken);
@@ -159,7 +162,9 @@ public sealed class LichTapService(
             gio_du_kien = gio,
             cac_thu_trong_tuan = [((int)ngay.DayOfWeek + 6) % 7 + 1],
             mui_gio = dong.mui_gio,
-            chi_tiet = dong.chi_tiet,
+            chi_tiet = thoiLuong == thoiLuongCu
+                ? dong.chi_tiet
+                : JsonSerializer.Serialize(chiTiet with { thoi_luong_phut = thoiLuong }),
             co_nhac = dong.co_nhac,
             nhac_truoc_phut = dong.nhac_truoc_phut,
             trang_thai = TrangThaiNhiemVu.dang_ap_dung,

@@ -1,6 +1,6 @@
 # Lịch tập của PT
 
-> **Ngày viết:** 20/12/2026 · **Trạng thái:** đã triển khai · **Đối chiếu code:** aedbd2b
+> **Ngày viết:** 20/12/2026 · **Trạng thái:** đã triển khai · **Đối chiếu code:** 4bf6e1c (+ thay đổi chưa commit) · **Cập nhật:** 26/12/2026
 
 Màn Lịch tập cho PT xem buổi tập của mọi lộ trình mình quản lý theo tháng và theo tuần, rồi xóa hoặc dời một buổi từ
 chính lịch. Trang này ghi các quyết định đã chốt, những gì đã bỏ so với đặc tả ban đầu và cách buổi tập liên hệ với lịch
@@ -14,7 +14,7 @@ Cả ba nằm trên `LoTrinhController` (`/api/v1/mob/lo-trinh`), logic ở `Lic
 | --- | --- | --- |
 | Xem lịch | `GET lich-tap?tu=&den=` | `yyyy-MM-dd`, gồm cả hai đầu, tối đa 42 ngày. Mỗi buổi kèm `dong_id`, `phien_ban` của lộ trình và `bai_tap` (tên, `so_set`, `so_lan`; chưa có ảnh và link) |
 | Xóa buổi | `DELETE {id}/buoi-tap/{dongId}?phien_ban=` | 204 |
-| Dời buổi | `POST {id}/buoi-tap/{dongId}/doi` | Body `{ngay, gio, phien_ban, hoan_tac?}`; trả `{dong_id, phien_ban}` mới |
+| Dời buổi | `POST {id}/buoi-tap/{dongId}/doi` | Body `{ngay, gio, phien_ban, hoan_tac?, thoi_luong_phut?}`; trả `{dong_id, phien_ban}` mới |
 
 Lịch chỉ gồm lộ trình **do chính PT tạo và quản lý** (`pt_id` và `nguoi_tao_id` đều là PT).
 
@@ -33,7 +33,9 @@ Lịch chỉ gồm lộ trình **do chính PT tạo và quản lý** (`pt_id` v�
 - **Lộ trình đóng sớm hiện đến hết ngày đóng**; lộ trình đã xong vẫn hiện để xem lại. Lộ trình đã đóng không có nút Xóa, Dời
   và không kéo được (API trả `ROADMAP_CLOSED`).
 - **Dời chỉ vào ngày từ ngày mai, trong khoảng ngày của lộ trình và trước ngày cuối**; ngày cuối chưa cho dời vào hoặc ra
-  (`SCHEDULE_DATE_INVALID`), giống việc sửa lịch lộ trình vào ngày cuối. Dời đúng ngày và giờ cũ thì trả 400.
+  (`SCHEDULE_DATE_INVALID`), giống việc sửa lịch lộ trình vào ngày cuối. Dời đúng ngày, giờ và thời lượng cũ thì trả 400.
+- **Đổi thời lượng đi chung đường với dời** (`thoi_luong_phut`, 1 đến 600, chỉ buổi đang chọn; bỏ trống thì giữ cũ), ở bảng
+  Dời buổi. Giữ nguyên ngày giờ mà chỉ đổi thời lượng cũng được. Hoàn tác gửi lại thời lượng cũ.
 - **Giờ bắt đầu là bội số của 15 phút, từ 05:00, giờ kết thúc không quá 24:00.** Buổi cũ có phút lẻ vẫn hiện đúng giờ cũ;
   quy tắc chỉ áp khi dời. Buổi thiếu thời lượng tính 60 phút.
 - **Hoàn tác là một lần dời ngược.** App gửi `hoan_tac: true` để giờ cũ có phút lẻ vẫn về được chỗ cũ (vẫn không quá
