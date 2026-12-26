@@ -52,4 +52,31 @@ public sealed class tep_tin : BaseEntity
 
     /// <summary>Chuỗi blurhash của ảnh, để app vẽ bản mờ trong lúc tải ảnh. Có sau khi xử lý nền xong.</summary>
     public string? blurhash { get; set; }
+
+    /// <summary>
+    /// Đã có ảnh xem trước nhỏ (ảnh thu nhỏ, hoặc khung hình đầu của video) ở key <c>{s3_key}.thumb.jpg</c>. Tệp cũ hoặc tệp
+    /// xử lý lỗi thì false và app dùng bản gốc.
+    /// </summary>
+    public bool co_anh_xem_truoc { get; set; }
+
+    /// <summary>Trạng thái tiền kiểm và hậu kiểm. Mặc định <c>khong_can</c> cho tệp cũ hoặc PDF/audio.</summary>
+    public TrangThaiKiemDuyet trang_thai_kiem_duyet { get; set; } = TrangThaiKiemDuyet.khong_can;
+
+    /// <summary>ETag hoặc hash của bản tệp cố định tại thời điểm confirm, tránh job cũ duyệt bản mới.</summary>
+    public string? object_version_hash { get; set; }
+
+    /// <summary>Thời lượng video (giây) xác minh bởi ffprobe; null với ảnh/PDF.</summary>
+    public double? thoi_luong_giay { get; set; }
+
+    /// <summary>Chiều rộng media (pixel) sau khi chuẩn hóa.</summary>
+    public int? chieu_rong { get; set; }
+
+    /// <summary>Chiều cao media (pixel) sau khi chuẩn hóa.</summary>
+    public int? chieu_cao { get; set; }
+
+    /// <summary>Mã lý do theo nhóm chính sách khi bị từ chối hoặc gỡ bỏ.</summary>
+    public string? ma_ly_do_kiem_duyet { get; set; }
+
+    /// <summary>Thời điểm tệp được duyệt phát hành (UTC).</summary>
+    public DateTime? ngay_duyet { get; set; }
 }

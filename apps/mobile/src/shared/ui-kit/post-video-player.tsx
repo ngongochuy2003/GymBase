@@ -6,8 +6,10 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { useVideoPlayer, VideoView } from 'expo-video';
+import { Image as ExpoImage } from 'expo-image';
+import { useVideoPlayer, VideoView, type VideoPlayer, type VideoThumbnail } from 'expo-video';
 import { Icon } from '@/shared/icons';
+import { useThemeColors } from '@/shared/theme/theme';
 import { theme } from '@/shared/theme/tokens';
 import { resolveMediaUrl } from '@/core/config/api-origin';
 
@@ -18,7 +20,42 @@ export interface PostVideoPlayerProps {
   autoPlay?: boolean;
   loop?: boolean;
   onPress?(): void;
+  /** Giữ lâu trên khung video (ví dụ thu hồi tin nhắn). */
+  onLongPress?(): void;
   accessibilityLabel?: string;
+  /** Ảnh bìa do server tạo; có thì dùng, không thì tự lấy khung hình đầu trên máy. */
+  poster?: string;
+}
+
+/**
+ * Ảnh khung hình đầu của video, để hiện lúc chưa phát (VideoView ở Android để đen đến khi phát). Trả undefined khi chưa
+ * có hoặc nền tảng không hỗ trợ.
+ */
+export function useAnhBiaVideo(player: VideoPlayer | null | undefined): VideoThumbnail | undefined {
+  const [anh, setAnh] = useState<VideoThumbnail>();
+  useEffect(() => {
+    if (!player?.generateThumbnailsAsync) return;
+    let huy = false;
+    const lay = () => {
+      player
+        .generateThumbnailsAsync(0.1)
+        .then(([t]) => {
+          if (!huy && t) setAnh(t);
+        })
+        .catch(() => {
+          // Chưa tải xong nguồn hoặc không tạo được: giữ nền mặc định.
+        });
+    };
+    const sub = player.addListener?.('statusChange', ({ status }: { status: string }) => {
+      if (status === 'readyToPlay') lay();
+    });
+    if (player.status === 'readyToPlay') lay();
+    return () => {
+      huy = true;
+      sub?.remove?.();
+    };
+  }, [player]);
+  return anh;
 }
 
 export function PostVideoPlayer({
@@ -28,12 +65,16 @@ export function PostVideoPlayer({
   autoPlay = false,
   loop = true,
   onPress,
+  onLongPress,
   accessibilityLabel = 'Video bài viết',
+  poster,
 }: PostVideoPlayerProps) {
   const [isPlaying, setIsPlaying] = useState(autoPlay);
   const [isMuted, setIsMuted] = useState(true);
   const [showControls, setShowControls] = useState(true);
+  const [daPhat, setDaPhat] = useState(autoPlay);
   const hideControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { colors, isDark } = useThemeColors();
 
   const resolvedUri = useMemo(() => resolveMediaUrl(uri) ?? uri, [uri]);
 
@@ -54,6 +95,7 @@ export function PostVideoPlayer({
 
     const playListener = player.addListener?.('playingChange', ({ isPlaying: playing }: { isPlaying: boolean }) => {
       setIsPlaying(playing);
+      if (playing) setDaPhat(true);
     });
 
     const muteListener = player.addListener?.('mutedChange', ({ muted }: { muted: boolean }) => {
@@ -105,6 +147,10 @@ export function PostVideoPlayer({
     }
   }, [isMuted, player, resetHideTimer]);
 
+  // Có ảnh bìa từ server thì khỏi tạo khung hình trên máy.
+  const anhBiaMay = useAnhBiaVideo(poster ? null : player);
+  const anhBia = poster ? { uri: resolveMediaUrl(poster) ?? poster } : anhBiaMay;
+
   return (
     <View
       testID="post-video-player-container"
@@ -112,7 +158,9 @@ export function PostVideoPlayer({
       accessibilityLabel={accessibilityLabel}
       style={[
         styles.container,
+        { backgroundColor: isDark ? colors.background : colors.surface },
         aspectRatio ? { aspectRatio } : undefined,
+        !isDark && { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
         style,
       ]}
     >
@@ -123,9 +171,20 @@ export function PostVideoPlayer({
         nativeControls={false}
       />
 
+      {anhBia && !daPhat ? (
+        <ExpoImage
+          testID="post-video-thumbnail"
+          source={anhBia}
+          contentFit="cover"
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
+
       {/* Vùng bấm tương tác */}
       <Pressable
         testID="post-video-tap-area"
+        onLongPress={onLongPress}
         onPress={() => {
           if (onPress) {
             onPress();

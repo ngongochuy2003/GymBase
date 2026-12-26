@@ -100,6 +100,8 @@ registerIcon('target', MaterialCommunityIcons, 'target');
 registerIcon('trend', Feather, 'trending-up');
 registerIcon('images', Ionicons, 'images-outline');
 registerIcon('calendar', Ionicons, 'calendar-outline');
+registerIcon('calendar-today', MaterialCommunityIcons, 'calendar-today');
+registerIcon('view-days', MaterialCommunityIcons, 'view-week-outline');
 registerIcon('calendar-check', MaterialCommunityIcons, 'calendar-check-outline');
 registerIcon('stats', MaterialCommunityIcons, 'chart-box-outline');
 registerIcon('bowl', MaterialCommunityIcons, 'noodles');

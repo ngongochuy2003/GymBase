@@ -227,6 +227,28 @@ public sealed partial class LoTrinhTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Buoi_tap_thieu_thoi_luong_hoac_bai_tap_thi_400_va_bao_dung_truong()
+    {
+        var thieu = new object[]
+        {
+            new { thu = 1, ten = "A", gio = "17:30", bai_tap = new[] { new { ten = "Đẩy ngực", so_set = 4 } } },
+            new { thu = 1, ten = "A", gio = "17:30", thoi_luong_phut = 60 },
+            new { thu = 1, ten = "A", gio = "17:30", thoi_luong_phut = 60, bai_tap = Array.Empty<object>() },
+            new { thu = 1, ten = "A", gio = "17:30", thoi_luong_phut = 0, bai_tap = new[] { new { ten = "Đẩy ngực", so_set = 4 } } },
+        };
+
+        foreach (var buoi in thieu)
+        {
+            var body = Body(_hocVien);
+            body["lich_tap"] = new[] { new { tuan = 1, buoi = new[] { buoi } } };
+            var response = await Client(_pt).PostAsJsonAsync(LoTrinh, body);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            var loi = (await response.Content.ReadAsStringAsync());
+            Assert.Contains("lich_tap", loi);
+        }
+    }
+
+    [Fact]
     public async Task Ma_muc_tieu_khong_co_trong_danh_muc_thi_400()
     {
         var body = Body(_hocVien);

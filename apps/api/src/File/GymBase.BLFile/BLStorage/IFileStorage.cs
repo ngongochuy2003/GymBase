@@ -1,6 +1,6 @@
 ﻿namespace GymBase.BLFile.BLStorage;
 
-public record StoredObjectInfo(long Length, string ContentType);
+public record StoredObjectInfo(long Length, string ContentType, string? ETag = null);
 
 /// <summary>
 /// Form upload đã ký (presigned POST). App gửi <c>multipart/form-data</c> tới <see cref="Url"/> với mọi <see cref="Fields"/> rồi tới

@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { type Href, useRouter } from 'expo-router';
+import { toApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import { useSession } from '@/core/auth/session';
 import { useHeaderActions, useTabNavigation } from '@/shared/navigation';
@@ -134,9 +135,7 @@ export function FeedScreen() {
             setOptionsPost(null);
             showToast('Đã gửi báo cáo bài viết');
           },
-          onError: () => {
-            showToast('Không thể gửi báo cáo. Vui lòng thử lại.');
-          },
+          onError: (error) => showToast(toApiError(error).message),
         },
       );
     },
@@ -214,11 +213,13 @@ export function FeedScreen() {
 
   const handleOpenPostDetail = useCallback(
     (post: FeedPostData) => {
+      // Không truyền postJson qua URL params vì Expo Router tự decodeURIComponent làm hỏng
+      // ký tự %2B / %2F / %3D trong chữ ký (Signature) của presigned URL MinIO/S3 (gây lỗi 403).
+      // PostDetailScreen sẽ đọc bản gốc nguyên vẹn từ TanStack Query cache (FEED_QUERY_KEY) ở 0ms.
       router.push({
         pathname: '/(protected)/post-detail',
         params: {
           postId: post.id,
-          postJson: JSON.stringify(post),
         },
       });
     },

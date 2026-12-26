@@ -45,6 +45,20 @@ public sealed class InMemoryStore<TEntity> where TEntity : BaseEntity
 
     public bool TryRemove(Guid id) => _rows.TryRemove(id, out _);
 
+    /// <summary>Chụp trạng thái hiện tại; gọi hàm trả về để khôi phục (giả lập rollback của giao dịch).</summary>
+    public Action Chup()
+    {
+        var anh = _rows.ToArray();
+        return () =>
+        {
+            _rows.Clear();
+            foreach (var (key, value) in anh)
+            {
+                _rows[key] = value;
+            }
+        };
+    }
+
     private static TEntity Clone(TEntity entity) =>
         JsonSerializer.Deserialize<TEntity>(JsonSerializer.Serialize(entity))!;
 }

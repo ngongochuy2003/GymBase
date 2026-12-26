@@ -30,6 +30,9 @@ public sealed class ho_so_nguoi_dung
     /// <summary>Ảnh đại diện, trỏ tới tep_tin.</summary>
     public Guid? anh_dai_dien_tep_tin_id { get; set; }
 
+    /// <summary>Ảnh đại diện mới đang chờ kiểm duyệt; giữ nguyên avatar cũ hiển thị cho tới khi tệp này được duyệt.</summary>
+    public Guid? anh_dai_dien_cho_duyet_tep_tin_id { get; set; }
+
     /// <summary>Ảnh bìa trang cá nhân, trỏ tới tep_tin.</summary>
     public Guid? anh_bia_tep_tin_id { get; set; }
 

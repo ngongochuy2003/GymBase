@@ -171,12 +171,12 @@ của framework. Client không nên hiện `errors` của các lỗi này cho ng
 | 409 | `IN_USE` | Dữ liệu bị xung đột | Không xóa được vì bản ghi đang được bảng khác tham chiếu | Xóa người dùng đã có dữ liệu |
 | 409 | `CONCURRENCY_CONFLICT` | Dữ liệu bị xung đột | Bản ghi đã bị người khác sửa trước, client cần tải lại | Hai người cùng sửa một hội viên |
 | 422 | `BUSINESS_RULE` | Không thực hiện được | Dữ liệu đúng định dạng nhưng vi phạm quy tắc nghiệp vụ | Gia hạn gói tập đã hủy |
+| 429 | `TOO_MANY_REQUESTS` | Thao tác quá nhanh | Vượt giới hạn số lần thao tác trong một khoảng thời gian; có thể kèm header `Retry-After` (giây). Mã chi tiết ví dụ `MESSAGE_RATE_LIMITED` | Gửi quá 30 tin trong 60 giây |
 | 500 | `INTERNAL_ERROR` | Lỗi hệ thống | Lỗi không lường trước, kể cả lỗi DB. `detail` luôn là câu chung chung | Mất kết nối MySQL |
 
 Mã HTTP khác do framework trả (405 sai method, 415 sai Content-Type…) có `code` = `HTTP_<mã>`, ví
 dụ `HTTP_405`, `detail` = "Yêu cầu không hợp lệ.". Mã 5xx khác 500 cũng chỉ có câu chung chung.
-Khi cần, có thể thêm mã riêng như 429 `TOO_MANY_REQUESTS` (giới hạn số lần gọi, ví dụ đăng nhập sai
-nhiều lần) hoặc 503 `SERVICE_UNAVAILABLE` (bảo trì).
+Rate limit đăng nhập theo IP do middleware trả 429 trần (chưa qua exception này). Khi cần, có thể thêm mã riêng như 503 `SERVICE_UNAVAILABLE` (bảo trì).
 
 **Tại sao lỗi nhập liệu là 400 chứ không phải 422?** `[ApiController]` của ASP.NET Core tự trả 400
 khi body sai. Dùng 400 cho mọi lỗi nhập liệu thì lỗi do framework bắt và lỗi do FluentValidation
@@ -212,6 +212,8 @@ HTTP của mã chung tương ứng**.
 | 422 | `ROADMAP_ALREADY_ACTIVE` | `BizErrorCodes.RoadmapAlreadyActive` | Tự tạo lộ trình hoặc chấp nhận lời mời khi đang tham gia một lộ trình khác còn hoạt động | Đang dùng |
 | 422 | `ROADMAP_CLOSED` | `BizErrorCodes.RoadmapClosed` | Trả lời lời mời, gửi, sửa hoặc đánh giá check-in, ghi số đo của lộ trình đã đóng; đóng lại lộ trình đã đóng; nạp bản sửa và sửa kế hoạch của lộ trình đã đóng | Đang dùng |
 | 422 | `ROADMAP_FIELD_LOCKED` | `BizErrorCodes.RoadmapFieldLocked` | Sửa lộ trình (`PUT /mob/lo-trinh/{id}`) mà gửi `ngay_bat_dau`, `ngay_ket_thuc`, `so_tuan`, `loai_lo_trinh` hoặc `hoc_vien_ids`; hoặc đổi lịch vào ngày cuối của lộ trình (ngày mai đã ngoài lộ trình) | Đang dùng |
+| 422 | `SCHEDULE_DATE_INVALID` | `BizErrorCodes.ScheduleDateInvalid` | Dời buổi tập (`POST /mob/lo-trinh/{id}/buoi-tap/{dongId}/doi`) sang hôm nay, quá khứ, ngoài lộ trình hoặc ngày cuối; hoặc buổi đang ở ngày cuối | Đang dùng |
+| 422 | `SCHEDULE_DAY_TAKEN` | `BizErrorCodes.ScheduleDayTaken` | Dời buổi tập vào ngày lộ trình đó đã có buổi tập khác | Đang dùng |
 | 422 | `CHECK_IN_OUT_OF_WINDOW` | `BizErrorCodes.CheckInOutOfWindow` | Gửi check-in lần đầu khi chưa tới hoặc đã qua khung; ghi cân nặng, ảnh cơ thể khi hôm nay không đến hạn | Đang dùng |
 | 422 | `CHECK_IN_APPROVED` | `BizErrorCodes.CheckInApproved` | Sửa check-in đã duyệt của lộ trình có PT | Đang dùng |
 | 422 | `CHECK_IN_CHANGED` | `BizErrorCodes.CheckInChanged` | Đánh giá bản check-in học viên vừa sửa (lệch số phiên bản); app tải bản mới rồi PT đánh giá lại. Duyệt nhiều bản (`POST /mob/check-in/duyet-nhieu`) không trả lỗi mà đặt mã vào `bo_qua[].ly_do` (cả `CHECK_IN_REVIEWED`, `ROADMAP_CLOSED`) | Đang dùng |
@@ -220,6 +222,10 @@ HTTP của mã chung tương ứng**.
 | 404 | `PROFILE_NOT_FOUND` | `BizErrorCodes.ProfileNotFound` | Tài khoản chưa thiết lập hồ sơ mà đọc hồ sơ (`GET /mob/ho-so`) | Đang dùng |
 | 400 | `CATEGORY_INVALID` | `BizErrorCodes.CategoryInvalid` | Mã danh mục (mục tiêu, khu vực, chuyên môn) không tồn tại hoặc đã ẩn. `errors` có trường tương ứng | Đang dùng |
 | 400 | `ROLE_INVALID` | `BizErrorCodes.RoleInvalid` | `loai_nguoi_dung` không phải `hoc_vien`/`pt`/`ca_hai`, hoặc tài khoản học viên gửi thông tin PT | Đang dùng |
+| 401 | `AUTH_TOTP_REQUIRED` | `AuthErrorCodes.TotpRequired` | Mật khẩu đúng nhưng tài khoản bật hai lớp mà request chưa có `ma_hai_lop`; client hiện ô nhập mã rồi gửi lại | Đang dùng |
+| 401 | `AUTH_TOTP_INVALID` | `AuthErrorCodes.TotpInvalid` | Mã hai lớp lúc đăng nhập sai, hết hạn hoặc đã dùng | Đang dùng |
+| 422 | `AUTH_TOTP_ALREADY_ENABLED` | `AuthErrorCodes.TotpAlreadyEnabled` | Khởi tạo hai lớp khi đang bật | Đang dùng |
+| 422 | `PT_VERIFICATION_STATE_CHANGED` | `BizErrorCodes.PtVerificationStateChanged` | Duyệt, từ chối, thu hồi mà trạng thái xác minh không còn phù hợp (Admin khác vừa xử lý) | Đang dùng |
 
 Thêm mã mới thì thêm một dòng vào bảng này, cùng commit với code dùng mã đó.
 
@@ -236,6 +242,7 @@ Thêm mã mới thì thêm một dòng vào bảng này, cùng commit với code
 | `ConflictException` | 409 | `DUPLICATE` |
 | `ConcurrencyException` | 409 | `CONCURRENCY_CONFLICT` |
 | `BusinessRuleException` | 422 | `BUSINESS_RULE` |
+| `TooManyRequestsException` | 429 | `TOO_MANY_REQUESTS` (kèm `Retry-After` nếu có) |
 | Exception khác | 500 | `INTERNAL_ERROR` |
 
 - Tất cả kế thừa `BusinessException`, có `Kind` (loại lỗi), `Code`, `Message` (thành `detail`) và

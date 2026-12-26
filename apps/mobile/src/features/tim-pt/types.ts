@@ -21,7 +21,7 @@ export type TimPtResponse = {
     page: number;
     page_size: number;
     total: number;
-    total_page: number;
+    total_pages: number;
   };
 };
 

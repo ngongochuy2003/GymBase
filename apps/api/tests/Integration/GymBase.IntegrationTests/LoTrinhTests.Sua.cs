@@ -106,6 +106,32 @@ public sealed partial class LoTrinhTests
     }
 
     [Fact]
+    public async Task Lo_trinh_cu_thieu_bai_tap_hoac_thoi_luong_van_mo_nhung_khong_luu_duoc_den_khi_bo_sung()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        // Lộ trình tạo trước khi có luật: buổi tập không có bài tập và không có thời lượng.
+        foreach (var dong in CacDong(id).Where(d => d.loai_nhiem_vu == LoaiNhiemVu.buoi_tap))
+        {
+            dong.chi_tiet = JsonSerializer.Serialize(new { nhom_co = "Ngực", bai_tap = Array.Empty<object>() });
+            Bang<lich_nhiem_vu>().TryReplace(dong);
+        }
+
+        var banSua = await BanSua(_pt, id);
+        var buoi = banSua.GetProperty("lich_tap")[0].GetProperty("buoi")[0];
+        Assert.Equal(0, buoi.GetProperty("bai_tap").GetArrayLength());
+
+        var sai = BodySua();
+        sai["lich_tap"] = JsonSerializer.Deserialize<JsonElement>(banSua.GetProperty("lich_tap").GetRawText());
+        var choi = await SuaLoTrinh(_pt, id, sai);
+        Assert.Equal(HttpStatusCode.BadRequest, choi.StatusCode);
+        Assert.Contains("bai_tap", await choi.Content.ReadAsStringAsync());
+
+        var dung = BodySua();
+        dung["lich_tap"] = new[] { new { tuan = 1, buoi = new[] { Buoi("Đã bổ sung") } } };
+        await SuaDuoc(_pt, id, dung);
+    }
+
+    [Fact]
     public async Task Luu_lai_dung_ban_dang_co_thi_khong_doi_gi_va_khong_bao()
     {
         var id = await TaoTuThuHai(_pt, _hocVien);

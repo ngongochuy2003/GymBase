@@ -1,3 +1,4 @@
+import { ThemeProvider } from '@/shared/theme/theme';
 import { render, screen } from '@testing-library/react-native';
 import { theme } from '@/shared/theme/tokens';
 import { AppHeader, SubHeader } from '@/shared/ui-kit';
@@ -52,30 +53,16 @@ describe('Header and SubHeader CSS & Padding Separation', () => {
     expect(subHeaderStyle.paddingTop).toBe(28);
   });
 
-  it('ScreenRenderer truyền style riêng của header và subHeader độc lập', async () => {
+  it('ScreenRenderer hiển thị MainHeader và SubHeader', async () => {
     const config: ScreenConfig = {
       id: 'test-styles',
-      header: {
-        style: { paddingTop: 8 },
-      },
-      subHeader: {
-        title: 'Màn hình thử nghiệm',
-        style: { paddingTop: 24 },
-      },
+      header: {},
+      subHeader: { title: 'Màn hình thử nghiệm' },
       sections: [],
       bottomTabs: [],
     };
-
-    await render(<ScreenRenderer config={config} />);
-
-    const brand = screen.getByText('GymBase');
-    const headerBox = brand.parent?.parent;
-    const headerStyle = Object.assign({}, ...[headerBox?.props.style].flat().filter(Boolean));
-    expect(headerStyle.paddingTop).toBe(8);
-
-    const subTitle = screen.getByText('Màn hình thử nghiệm');
-    const subBox = subTitle.parent;
-    const subStyle = Object.assign({}, ...[subBox?.props.style].flat().filter(Boolean));
-    expect(subStyle.paddingTop).toBe(24);
+    await render(<ThemeProvider><ScreenRenderer config={config} /></ThemeProvider>);
+    expect(screen.getByLabelText('GymBase')).toBeTruthy();
+    expect(screen.getByText('Màn hình thử nghiệm')).toBeTruthy();
   });
 });

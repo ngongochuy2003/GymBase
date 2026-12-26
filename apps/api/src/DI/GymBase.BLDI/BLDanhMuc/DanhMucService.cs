@@ -4,7 +4,7 @@ using GymBase.DLDI.Contract.DLDanhMuc;
 namespace GymBase.BLDI.BLDanhMuc;
 
 /// <summary>
-/// Nghiệp vụ danh mục: trả các mục đang dùng, nhóm theo loại. Chỉ đọc; sửa danh mục hiện làm trực tiếp trong DB.
+/// Nghiệp vụ danh mục: trả các mục đang dùng, nhóm theo loại. Chỉ đọc; Admin sửa qua <see cref="DanhMucQuanTriService"/>.
 /// </summary>
 public sealed class DanhMucService(IDanhMucRepository danhMucRepository)
 {

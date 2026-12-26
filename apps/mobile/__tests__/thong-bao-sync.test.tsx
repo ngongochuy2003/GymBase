@@ -57,7 +57,7 @@ function taoAdapter(lanBamCuoi: PhanHoiThongBao | null) {
   return { adapter, bam: (p: PhanHoiThongBao) => nghe?.(p) };
 }
 
-const montados: { unmount(): void }[] = [];
+const montados: { unmount(): void | Promise<void> }[] = [];
 async function ve() {
   const ketQua = await render(
     <QueryClientProvider client={new QueryClient()}>
@@ -68,9 +68,11 @@ async function ve() {
   return ketQua;
 }
 
-afterEach(() => {
+afterEach(async () => {
   // Gỡ hết trước khi trả adapter: component còn sống sẽ nạp lại adapter thật và đè adapter của test sau.
-  montados.splice(0).forEach((m) => m.unmount());
+  for (const m of montados.splice(0)) {
+    await m.unmount();
+  }
   datNotificationAdapterChoTest(undefined);
   jest.clearAllMocks();
 });
@@ -116,5 +118,23 @@ describe('ThongBaoSync: bấm thông báo', () => {
 
     await waitFor(() => expect(adapter.getLastNotificationResponseAsync).toHaveBeenCalled());
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('addPushTokenListener ném lỗi (Expo Go Android SDK 53+): không sập và vẫn nghe bấm thông báo', async () => {
+    const { adapter, bam } = taoAdapter(null);
+    (adapter.addPushTokenListener as jest.Mock).mockImplementation(() => {
+      throw new Error('expo-notifications: Android Push notifications was removed from Expo Go');
+    });
+    datNotificationAdapterChoTest(adapter);
+    await ve();
+
+    bam(phanHoi('expo-go-1', 'ci3'));
+
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/danh-gia-check-in',
+        params: { checkInId: 'ci3' },
+      }),
+    );
   });
 });

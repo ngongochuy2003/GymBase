@@ -54,6 +54,7 @@ public sealed class PhienService(
         }
 
         var refreshToken = PhienIssuer.NewRefreshToken();
+        var expiresAt = Min(now + PhienIssuer.RefreshInactivity, session.ngay_het_han_toi_da);
 
         // Khi gửi lại trong khoảng ân hạn, giữ nguyên mốc xoay vòng để không kéo dài khoảng ân hạn mãi.
         var rotated = await sessions.DLRotateAsync(
@@ -62,7 +63,7 @@ public sealed class PhienService(
             PhienIssuer.Hash(refreshToken),
             presentedHash,
             isPreviousToken ? session.ngay_xoay_vong!.Value : now,
-            Min(now + PhienIssuer.RefreshInactivity, session.ngay_het_han_toi_da),
+            expiresAt,
             cancellationToken);
 
         if (!rotated)
@@ -70,7 +71,7 @@ public sealed class PhienService(
             throw new UnauthorizedException();
         }
 
-        return sessionIssuer.BuildResult(user, session.Id, refreshToken);
+        return sessionIssuer.BuildResult(user, session.Id, refreshToken, expiresAt);
     }
 
     /// <summary>Thu hồi phiên hiện tại.</summary>

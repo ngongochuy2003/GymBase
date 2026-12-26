@@ -8,6 +8,8 @@ Ngày 21/11/2026. Thông báo (nhắc ăn, nhắc tập, tin nhắn, kết nối
 best-effort: thiết bị tắt máy, mất mạng, người dùng tắt quyền hoặc hãng Android giết app nền đều làm push không tới. Vì vậy
 quyết định này không tìm cách "bảo đảm push tới", mà thiết kế để push rớt không làm mất thông tin nghiệp vụ.
 
+Riêng tin nhắn có ngoại lệ, xem [ADR-6](0006-push-tin-nhan-hien-noi-dung.md).
+
 Các quyết định:
 
 1. **Push chỉ là cái chuông, `thong_bao` là nguồn sự thật.** Người dùng mở app là thấy đủ thông báo, kể cả cái push không

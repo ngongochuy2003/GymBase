@@ -4,7 +4,16 @@ export {
   CommentBottomSheet,
   type CommentBottomSheetProps,
 } from './components/comment-bottom-sheet';
-export { PostImageViewer, type PostImageViewerProps } from './components/post-image-viewer';
+export {
+  PostImageViewer,
+  type ImageMenuOption,
+  type PostImageViewerProps,
+} from './components/post-image-viewer';
+export {
+  PostVideoViewer,
+  type PostVideoViewerProps,
+  type VideoMenuOption,
+} from './components/post-video-viewer';
 export {
   DEFAULT_POST_ASPECT_RATIO,
   MAX_POST_ASPECT_RATIO,

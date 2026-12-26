@@ -100,6 +100,17 @@ public sealed class InMemoryChanTaiKhoanRepository(InMemoryChanTaiKhoanStore sto
     public Task<bool> DLExistsHaiChieuAsync(Guid taiKhoanA, Guid taiKhoanB, CancellationToken cancellationToken) =>
         Task.FromResult(store.Exists(taiKhoanA, taiKhoanB) || store.Exists(taiKhoanB, taiKhoanA));
 
+    public Task<IReadOnlySet<Guid>> DLGetBiChanTrongAsync(
+        Guid taiKhoanId,
+        IReadOnlyCollection<Guid> doiPhuongIds,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlySet<Guid> ids = doiPhuongIds
+            .Where(id => store.Exists(taiKhoanId, id) || store.Exists(id, taiKhoanId))
+            .ToHashSet();
+        return Task.FromResult(ids);
+    }
+
     public Task DLInsertIfNotExistsAsync(
         Guid nguoiChanId,
         Guid nguoiBiChanId,

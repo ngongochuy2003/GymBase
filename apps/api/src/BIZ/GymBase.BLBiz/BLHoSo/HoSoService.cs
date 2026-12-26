@@ -151,13 +151,14 @@ public sealed class HoSoService(
             tenKhuVuc,
             ToChungChiItems(chungChiList),
             soBaiViet,
-            tienDoDto);
+            tienDoDto,
+            laChinhChu ? hoSoPt?.ly_do_tu_choi : null);
     }
 
     /// <summary>
     /// Lưu hồ sơ và chỉ số cơ thể trong một transaction. Chỉ thêm dòng <c>chi_so_co_the</c> khi chiều cao hoặc cân nặng
     /// khác bản ghi mới nhất. Không gửi <c>ten_hien_thi</c>
-    /// hoặc ảnh đại diện thì giữ giá trị đang có; không đổi trạng thái xác minh.
+    /// hoặc ảnh đại diện thì giữ giá trị đang có. Trạng thái xác minh giữ nguyên, trừ PT đang bị từ chối thì chuyển sang chờ duyệt lại.
     /// </summary>
     public async Task<HoSoDto> BLLuuHoSoAsync(HoSoLuuDto dto, CancellationToken cancellationToken)
     {
@@ -311,6 +312,13 @@ public sealed class HoSoService(
         {
             hoSoPt.chuyen_mon = dto.chuyen_mon is null ? null : HoSoLuuValidator.ChuanHoaChuyenMon(dto.chuyen_mon);
             hoSoPt.so_nam_kinh_nghiem = dto.so_nam_kinh_nghiem;
+            if (laPt && hoSoPt.trang_thai_xac_minh == TrangThaiXacMinh.tu_choi)
+            {
+                // Lưu lại hồ sơ sau khi bị từ chối nghĩa là gửi duyệt lần nữa.
+                hoSoPt.trang_thai_xac_minh = TrangThaiXacMinh.dang_xem_xet;
+                hoSoPt.ly_do_tu_choi = null;
+            }
+
             if (HoSoLuuValidator.DocHinhThucHuanLuyen(dto.hinh_thuc_huan_luyen) is { } hinhThuc)
             {
                 hoSoPt.hinh_thuc_huan_luyen = hinhThuc;
@@ -532,5 +540,9 @@ public sealed class HoSoService(
             hoSo.che_do_hien_thi.ToString(),
             hoSo.cho_phep_ket_ban,
             hoSo.cho_phep_theo_doi,
-            chungChiThanhTich);
+            chungChiThanhTich,
+            hoSo.khu_vuc_hoat_dong_id is { } kvId
+                ? await danhMucTraCuu.BLTimMaCapTrenTheoIdAsync(kvId, cancellationToken)
+                : null,
+            hoSoPt?.ly_do_tu_choi);
 }

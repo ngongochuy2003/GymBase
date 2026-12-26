@@ -15,7 +15,7 @@ export interface VideoCompressorAdapter {
 export const CANH_DAI_VIDEO_TOI_DA_PX = 1280;
 
 /** Video nhỏ hơn mức này (byte) thì gửi nguyên bản, khỏi tốn thời gian nén. */
-export const NGUONG_NEN_VIDEO_BYTE = 20 * 1024 * 1024;
+export const NGUONG_NEN_VIDEO_BYTE = 8 * 1024 * 1024;
 
 let adapter: VideoCompressorAdapter | null | undefined;
 

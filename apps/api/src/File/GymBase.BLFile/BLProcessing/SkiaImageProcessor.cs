@@ -9,7 +9,12 @@ public sealed class SkiaImageProcessor : IImageProcessor
     private const int JpegQuality = 92;
     private const int WebpQuality = 92;
 
-    public Task<ProcessedImage> XuLyAsync(Stream source, string contentType, CancellationToken ct = default)
+    public Task<ProcessedImage> XuLyAsync(
+        Stream source,
+        string contentType,
+        int anhXemTruocCanhDaiPx = 480,
+        int anhXemTruocChatLuong = 75,
+        CancellationToken ct = default)
     {
         var format = contentType.ToLowerInvariant() switch
         {
@@ -43,7 +48,30 @@ public sealed class SkiaImageProcessor : IImageProcessor
         using var encoded = image.Encode(format, format == SKEncodedImageFormat.Webp ? WebpQuality : JpegQuality)
                             ?? throw new InvalidDataException("Không mã hóa lại được ảnh.");
 
-        return Task.FromResult(new ProcessedImage(encoded.ToArray(), oriented.Width, oriented.Height, blurhash));
+        var anhXemTruoc = TaoAnhXemTruoc(oriented, anhXemTruocCanhDaiPx, anhXemTruocChatLuong);
+        return Task.FromResult(new ProcessedImage(encoded.ToArray(), oriented.Width, oriented.Height, blurhash, anhXemTruoc));
+    }
+
+    /// <summary>Thu nhỏ theo cạnh dài (không phóng to), nền trắng cho ảnh có kênh alpha, mã hóa JPEG.</summary>
+    private static byte[] TaoAnhXemTruoc(SKBitmap source, int canhDaiPx, int chatLuong)
+    {
+        var canhDai = Math.Max(source.Width, source.Height);
+        var tiLe = canhDai > canhDaiPx ? (double)canhDaiPx / canhDai : 1d;
+        var rong = Math.Max(1, (int)Math.Round(source.Width * tiLe));
+        var cao = Math.Max(1, (int)Math.Round(source.Height * tiLe));
+
+        using var nho = new SKBitmap(new SKImageInfo(rong, cao, SKColorType.Rgba8888, SKAlphaType.Opaque));
+        using (var canvas = new SKCanvas(nho))
+        {
+            canvas.Clear(SKColors.White);
+            using var paint = new SKPaint { FilterQuality = SKFilterQuality.Medium, IsAntialias = true };
+            canvas.DrawBitmap(source, new SKRect(0, 0, rong, cao), paint);
+        }
+
+        using var image = SKImage.FromBitmap(nho);
+        using var jpeg = image.Encode(SKEncodedImageFormat.Jpeg, Math.Clamp(chatLuong, 1, 100))
+                         ?? throw new InvalidDataException("Không mã hóa được ảnh xem trước.");
+        return jpeg.ToArray();
     }
 
     private static string GenerateBlurhash(SKBitmap source)

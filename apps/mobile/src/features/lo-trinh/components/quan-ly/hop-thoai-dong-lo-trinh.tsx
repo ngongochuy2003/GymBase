@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
@@ -99,10 +100,7 @@ export function HopThoaiDongLoTrinh({
 
   return (
     <Modal visible={hien} transparent animationType="fade" onRequestClose={onHuy}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        className="flex-1 items-center justify-center bg-black/40 px-5"
-      >
+      <KeyboardAvoider className="flex-1 items-center justify-center bg-black/40 px-5">
         <View
           accessibilityViewIsModal
           className="w-full max-w-[420px] gap-4 rounded-3xl bg-background p-5"
@@ -198,7 +196,7 @@ export function HopThoaiDongLoTrinh({
             </Button>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </Modal>
   );
 }

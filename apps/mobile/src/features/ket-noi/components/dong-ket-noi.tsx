@@ -6,7 +6,7 @@ import { Text } from '@/components/ui/font-text';
 import { UserAvatar } from '@/shared/components/user-avatar';
 import { useTheme } from '@/shared/theme/theme';
 import { useKetNoiActions } from '../hooks/use-ket-noi';
-import type { NguoiKetNoi, TabKetNoi } from '../types';
+import { laVaiTroPt, type NguoiKetNoi, type TabKetNoi } from '../types';
 
 type Props = {
   item: NguoiKetNoi;
@@ -24,7 +24,7 @@ export function DongKetNoi({ item, tab, isSelf = false, onPressHoSo }: Props) {
   const [moXacNhanBoTheoDoi, setMoXacNhanBoTheoDoi] = useState(false);
   const [moXacNhanChan, setMoXacNhanChan] = useState(false);
 
-  const laPt = item.loai_nguoi_dung === 'pt' || item.loai_nguoi_dung === 'ca_hai';
+  const laPt = laVaiTroPt(item.loai_nguoi_dung);
 
   const busy =
     actions.guiLoiMoi.isPending ||

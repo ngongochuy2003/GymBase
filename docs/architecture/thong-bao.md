@@ -1,6 +1,9 @@
 # Thông báo: thiết kế chi tiết
 
-> **Ngày viết:** 25/11/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, `FcmPushSender`, nhắc ăn, nhắc tập, nhắc cân nặng và ảnh cơ thể đặt lịch trên máy, màn thông báo và chuông ở header); chưa làm: thử `FcmPushSender` với Firebase thật, cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được, iOS, transaction chung với nghiệp vụ sinh thông báo, dọn dòng `thong_bao` cũ · **Cập nhật:** 02/12/2026 · **Đối chiếu code:** 2de123b
+> **Ngày viết:** 25/11/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, `FcmPushSender`, nhắc ăn, nhắc tập, nhắc cân nặng và ảnh cơ thể đặt lịch trên máy, màn thông báo và chuông ở header); chưa làm: thử `FcmPushSender` với Firebase thật, cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được, iOS, transaction chung với nghiệp vụ sinh thông báo, dọn dòng `thong_bao` cũ · **Cập nhật:** 09/12/2026 · **Đối chiếu code:** fa247f9
+
+Loại `tin_nhan` không nằm trong hộp thư (danh sách, đếm chưa đọc, đọc tất cả đều bỏ qua); nó chỉ là push, xem [ADR-6](../adr/0006-push-tin-nhan-hien-noi-dung.md).
+Người nhận đã tắt loại này trong cài đặt thông báo thì `ThongBaoService` không tạo dòng, để không sinh dòng chỉ-hộp-thư mà không ai thấy.
 
 Quyết định và lý do: [ADR-2](../adr/0002-thong-bao-day-bang-fcm-truc-tiep-outbox.md). Tài liệu này mô tả cách làm. Cách thiết lập Firebase,
 chạy thử và xử lý sự cố: [thong-bao-fcm.md](../onboarding/thong-bao-fcm.md). Bảng `thong_bao`, `thiet_bi`:
@@ -186,6 +189,8 @@ Bảng này nằm ở **một nơi duy nhất** trong BL: `ThongBaoPolicy`.
 | `loi_moi_lo_trinh` | `push` | thường | 1 ngày | `loi_moi_lo_trinh` |
 | `check_in` | `push` | thường | 1 ngày | `check_in` |
 | `cap_nhat_lo_trinh` | `push` | thường | 1 ngày | `cap_nhat_lo_trinh` |
+| `xac_minh_pt` | `push` | thường | 1 ngày | `xac_minh_pt` |
+| `he_thong` | `push` | thường | 1 ngày | `he_thong` |
 | `nhac_can_nang` | `local` | cao | 10 phút | `nhac_can_nang` |
 | `nhac_anh_co_the` | `local` | cao | 10 phút | `nhac_anh_co_the` |
 
@@ -254,7 +259,7 @@ Mount trong nhóm đã đăng nhập, không vẽ gì, đăng xuất thì tự g
 - Đăng ký thiết bị lấy token bằng `getDevicePushTokenAsync` (token FCM trên Android). Chưa có quyền hoặc không lấy được token thì vẫn đăng ký thiết bị, chỉ không có `push_token`.
 - Đăng xuất (`session.tsx`): hủy mọi nhắc local, gỡ token của thiết bị trên server, xóa cache ảnh; lỗi từng bước bị bỏ qua để đăng xuất vẫn xong.
 
-**Điều hướng khi bấm thông báo:** `duongDanCuaThongBaoAsync` (`shared/notifications/dieu-huong.ts`) rẽ theo `loai_thong_bao`, `loai_doi_tuong`, `doi_tuong_id`, dùng cho cả dòng trong hộp thư lẫn bấm push (push đã kèm ba trường này). Lời mời mở màn lời mời; `cap_nhat_lo_trinh` mở màn quản lý nếu người dùng là PT hoặc người tự tạo lộ trình, không thì màn tiến độ của học viên; `check_in` (PT) mở màn đánh giá; `danh_gia` (học viên) mở chi tiết check-in bữa ăn hoặc buổi tập. Việc cần hỏi server (loại check-in, vai trò) do nơi gọi truyền vào (`traCuuDieuHuongLoTrinh` của module lộ trình) để phần dùng chung không phụ thuộc module nghiệp vụ. Thiếu dữ liệu, loại chưa hỗ trợ (tin nhắn, nhắc giờ) hoặc tra cứu lỗi thì mở màn lộ trình.
+**Điều hướng khi bấm thông báo:** `duongDanCuaThongBaoAsync` (`shared/notifications/dieu-huong.ts`) rẽ theo `loai_thong_bao`, `loai_doi_tuong`, `doi_tuong_id`, dùng cho cả dòng trong hộp thư lẫn bấm push (push đã kèm ba trường này). Lời mời mở màn lời mời; `cap_nhat_lo_trinh` mở màn quản lý nếu người dùng là PT hoặc người tự tạo lộ trình, không thì màn tiến độ của học viên; `check_in` (PT) mở màn đánh giá; `danh_gia` (học viên) mở chi tiết check-in bữa ăn hoặc buổi tập. `xac_minh_pt` mở hồ sơ của mình; `he_thong` (Admin gửi hàng loạt, [quan-tri.md](../api/quan-tri.md)) mở hộp thư, bấm trong hộp thư thì hiện đủ nội dung. Việc cần hỏi server (loại check-in, vai trò) do nơi gọi truyền vào (`traCuuDieuHuongLoTrinh` của module lộ trình) để phần dùng chung không phụ thuộc module nghiệp vụ. Thiếu dữ liệu, loại chưa hỗ trợ (tin nhắn, nhắc giờ) hoặc tra cứu lỗi thì mở màn lộ trình.
 
 Bấm push khi app đã tắt hẳn: lúc vào app, `ThongBaoSync` đọc lần bấm cuối (`getLastNotificationResponseAsync`) và điều hướng như khi app đang chạy; nhớ mã lần bấm để không mở lại.
 

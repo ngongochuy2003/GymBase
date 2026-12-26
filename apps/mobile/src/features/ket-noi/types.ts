@@ -18,11 +18,21 @@ export type TrangThaiKetNoi = {
   bi_chan: boolean;
 };
 
+export type LoaiNguoiDungKetNoi = 'hoc_vien' | 'pt' | 'ca_hai' | 0 | 1 | 2;
+
+/**
+ * Chuẩn hóa nhận diện PT (`pt` hoặc `ca_hai`).
+ * Hỗ trợ cả số enum cũ (1 = pt, 2 = ca_hai) phòng trường hợp API chưa serialize sang chuỗi.
+ */
+export function laVaiTroPt(loai: LoaiNguoiDungKetNoi | string | number | null | undefined): boolean {
+  return loai === 'pt' || loai === 'ca_hai' || loai === 1 || loai === 2;
+}
+
 export type NguoiKetNoi = {
   tai_khoan_id: string;
   ten_hien_thi: string;
   ten_nguoi_dung: string | null;
-  loai_nguoi_dung: 'hoc_vien' | 'pt' | 'ca_hai';
+  loai_nguoi_dung: LoaiNguoiDungKetNoi;
   anh_dai_dien_tep_tin_id: string | null;
   trang_thai_ket_ban: TrangThaiKetBan;
   loi_moi_id: string | null;

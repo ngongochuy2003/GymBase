@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, View } from 'react-native';
+import { Image, View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -210,11 +211,7 @@ export function DanhGiaCheckInScreen({
   ) : null;
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ paddingTop: insets.top }}
-    >
+    <KeyboardAvoider className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <DauManCheckIn
         tieuDe={duocDanhGia ? 'Đánh giá check-in' : 'Chi tiết check-in'}
         phuDe={hocVien ? `${hocVien.ten} • ${checkIn.ten_lo_trinh}` : ''}
@@ -383,6 +380,6 @@ export function DanhGiaCheckInScreen({
           chuKhongCo="Không tìm thấy check-in."
         />
       )}
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }

@@ -21,6 +21,16 @@ public interface IDanhMucTraCuu
         string ma,
         CancellationToken cancellationToken);
 
+    /// <summary>Tên đầy đủ (như <see cref="BLTimTenDayDuTheoIdAsync"/>) của nhiều mục trong ít truy vấn; mục không có thì vắng mặt.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> BLLayTenDayDuAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>Mã sang tên của cả một loại danh mục ngắn (ví dụ <c>chuyen_mon_pt</c>), gồm cả mục đã ngừng dùng.</summary>
+    Task<IReadOnlyDictionary<string, string>> BLLayTenTheoMaAsync(string maDinhDanh, CancellationToken cancellationToken);
+
     /// <summary>Tên hiển thị đầy đủ (gồm tên cấp trên nếu có, ví dụ "Hà Nội · Ba Đình").</summary>
     Task<string?> BLTimTenDayDuTheoIdAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Mã của mục cấp trên (ví dụ mã tỉnh/thành của một phường/xã); null nếu mục là cấp cao nhất.</summary>
+    Task<string?> BLTimMaCapTrenTheoIdAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult<string?>(null);
 }

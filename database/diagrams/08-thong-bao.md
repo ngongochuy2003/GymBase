@@ -25,7 +25,7 @@ erDiagram
     thong_bao {
         guid Id PK
         guid tai_khoan_id FK
-        string loai_thong_bao "nhac_an, nhac_tap, tin_nhan, danh_gia, loi_moi_lo_trinh, check_in, nhac_can_nang, nhac_anh_co_the, cap_nhat_lo_trinh"
+        string loai_thong_bao "nhac_an, nhac_tap, tin_nhan, danh_gia, loi_moi_lo_trinh, check_in, nhac_can_nang, nhac_anh_co_the, cap_nhat_lo_trinh, loi_moi_ket_ban, chap_nhan_ket_ban, xac_minh_pt, he_thong"
         string tieu_de
         text noi_dung
         string loai_doi_tuong "nguồn phát sinh"
@@ -74,6 +74,21 @@ flowchart LR
     A -. sửa lịch .-> F[Hủy hoặc lập lại<br/>thong_bao chưa gửi]
     F --> C
 ```
+
+## Thông báo hàng loạt của Admin
+
+`dot_thong_bao`: một dòng cho mỗi lần Admin gửi.
+
+| Cột | Nghĩa |
+| --- | --- |
+| `tieu_de`, `noi_dung` | Nội dung gửi |
+| `nhom_nhan` | `tat_ca`, `pt`, `hoc_vien` |
+| `trang_thai` | `cho_gui`, `dang_gui`, `hoan_tat` |
+| `con_tro` | `tai_khoan_id` cuối cùng đã phát, để chạy tiếp khi worker khởi động lại |
+| `so_nguoi_nhan` | Số dòng `thong_bao` đã tạo |
+| `nguoi_tao_id`, `ngay_tao`, `ngay_hoan_tat` | Ai gửi, lúc nào, xong lúc nào |
+
+Worker đọc từng lô người nhận, tạo `thong_bao` loại `he_thong` rồi cập nhật `con_tro` trong cùng transaction.
 
 ## Ghi chú
 

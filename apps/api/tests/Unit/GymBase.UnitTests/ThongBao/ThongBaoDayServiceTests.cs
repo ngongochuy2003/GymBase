@@ -1,4 +1,5 @@
 using GymBase.BLThongBao.BLDayThongBao;
+using GymBase.DLThongBao.Contract;
 using GymBase.Entities.Biz.Enums;
 using Xunit;
 
@@ -29,7 +30,25 @@ public sealed class ThongBaoDayServiceTests
     }
 
     [Fact]
-    public async Task Payload_IsNeutral_AndCarriesOnlyIdsAndTitle()
+    public async Task Payload_OfNonChatTypes_IsNeutral_AndCarriesOnlyIdsAndTitle()
+    {
+        await _kit.ThemThietBiAsync(_tk, "token-a");
+        var tb = await _kit.ThemThongBaoAsync(_tk, LoaiThongBao.danh_gia);
+
+        await _kit.DayService().BLDayThongBaoChoGuiAsync();
+
+        var tin = Assert.Single(_kit.Sender.DaGui);
+        Assert.Equal(tb.Id, tin.ThongBaoId);
+        Assert.Equal("danh_gia", tin.LoaiThongBao);
+        Assert.Equal("tin_nhan", tin.LoaiDoiTuong);
+        Assert.Equal(tb.doi_tuong_id, tin.DoiTuongId);
+        Assert.Equal(tb.tieu_de, tin.TieuDe);
+        Assert.Null(tin.NoiDung);
+        Assert.Null(tin.NhomGop);
+    }
+
+    [Fact]
+    public async Task ChatPayload_CarriesTheBody_AndGroupsByConversation()
     {
         await _kit.ThemThietBiAsync(_tk, "token-a");
         var tb = await _kit.ThemThongBaoAsync(_tk);
@@ -37,12 +56,8 @@ public sealed class ThongBaoDayServiceTests
         await _kit.DayService().BLDayThongBaoChoGuiAsync();
 
         var tin = Assert.Single(_kit.Sender.DaGui);
-        Assert.Equal(tb.Id, tin.ThongBaoId);
-        Assert.Equal("tin_nhan", tin.LoaiThongBao);
-        Assert.Equal("tin_nhan", tin.LoaiDoiTuong);
-        Assert.Equal(tb.doi_tuong_id, tin.DoiTuongId);
-        Assert.Equal(tb.tieu_de, tin.TieuDe);
-        Assert.Null(typeof(TinPush).GetProperty("NoiDung"));
+        Assert.Equal(tb.noi_dung, tin.NoiDung);
+        Assert.Equal($"tin_nhan:{tb.doi_tuong_id}", tin.NhomGop);
     }
 
     [Theory]
@@ -194,9 +209,79 @@ public sealed class ThongBaoDayServiceTests
     }
 
     [Fact]
+    public async Task Sends_RunInParallel_UpToTheLimit()
+    {
+        _kit.Options.MaxParallelSends = 5;
+        var tks = Enumerable.Range(0, 12).Select(_ => Guid.NewGuid()).ToList();
+        foreach (var tk in tks)
+        {
+            await _kit.ThemThietBiAsync(tk, "t-" + tk);
+            await _kit.ThemThongBaoAsync(tk);
+        }
+
+        _kit.Sender.KetQuaAsync = async _ =>
+        {
+            await Task.Delay(50);
+            return new KetQuaPush(KetQuaDay.ThanhCong);
+        };
+
+        Assert.Equal(12, await _kit.DayService().BLDayThongBaoChoGuiAsync(LuongThongBao.Chat));
+
+        Assert.Equal(12, _kit.Sender.DaGui.Count);
+        Assert.InRange(_kit.Sender.SongSongToiDa, 2, 5);
+    }
+
+    [Fact]
+    public async Task ChatBacklog_DoesNotDelayReminders()
+    {
+        var cong = new TaskCompletionSource();
+        for (var i = 0; i < 50; i++)
+        {
+            var tk = Guid.NewGuid();
+            await _kit.ThemThietBiAsync(tk, "chat-" + i);
+            await _kit.ThemThongBaoAsync(tk, LoaiThongBao.tin_nhan);
+        }
+
+        await _kit.ThemThietBiAsync(_tk, "nhac");
+        var nhac = await _kit.ThemThongBaoAsync(_tk, LoaiThongBao.danh_gia);
+
+        // FCM giả: tin chat kẹt tới khi mở cổng, nhắc đi ngay.
+        _kit.Sender.KetQuaAsync = async tin =>
+        {
+            if (tin.LoaiThongBao == "tin_nhan")
+            {
+                await cong.Task;
+            }
+
+            return new KetQuaPush(KetQuaDay.ThanhCong);
+        };
+
+        var luongChat = _kit.DayService().BLDayThongBaoChoGuiAsync(LuongThongBao.Chat);
+        var khac = await _kit.DayService().BLDayThongBaoChoGuiAsync(LuongThongBao.Khac);
+
+        Assert.Equal(1, khac);
+        Assert.False(luongChat.IsCompleted);
+        Assert.Equal(TrangThaiGui.da_gui, (await _kit.LayAsync(nhac)).trang_thai_gui);
+
+        cong.SetResult();
+        Assert.Equal(50, await luongChat);
+    }
+
+    [Fact]
+    public async Task Lanes_OnlyTakeTheirOwnRows()
+    {
+        await _kit.ThemThietBiAsync(_tk, "token-a");
+        await _kit.ThemThongBaoAsync(_tk, LoaiThongBao.tin_nhan);
+        await _kit.ThemThongBaoAsync(_tk, LoaiThongBao.danh_gia);
+
+        Assert.Equal(1, await _kit.DayService().BLDayThongBaoChoGuiAsync(LuongThongBao.Chat));
+        Assert.Equal(["tin_nhan"], _kit.Sender.DaGui.Select(t => t.LoaiThongBao));
+    }
+
+    [Fact]
     public async Task AccountWithoutDevices_CancelsTheRow_ButKeepsItInTheInbox()
     {
-        var tb = await _kit.ThemThongBaoAsync(_tk);
+        var tb = await _kit.ThemThongBaoAsync(_tk, LoaiThongBao.danh_gia);
 
         await _kit.DayService().BLDayThongBaoChoGuiAsync();
 
@@ -210,7 +295,7 @@ public sealed class ThongBaoDayServiceTests
     public async Task TwoWorkers_CannotClaimTheSameRow()
     {
         var tb = await _kit.ThemThongBaoAsync(_tk);
-        var daThay = (await _kit.ThongBaos.DLFindDueAsync(Now, Now.AddMinutes(-5), 10, default)).Single();
+        var daThay = (await _kit.ThongBaos.DLFindDueAsync(Now, Now.AddMinutes(-5), LuongThongBao.Chat, 10, default)).Single();
 
         Assert.True(await _kit.ThongBaos.DLTryClaimAsync(daThay, Now, default));
         Assert.False(await _kit.ThongBaos.DLTryClaimAsync(daThay, Now, default));
@@ -243,5 +328,44 @@ public sealed class ThongBaoDayServiceTests
         var sau = await _kit.LayAsync(tb);
         Assert.Equal(TrangThaiGui.cho_gui, sau.trang_thai_gui);
         Assert.Equal(1, sau.so_lan_thu);
+    }
+
+    [Fact]
+    public async Task CancelledMidBatch_ReturnsClaimedRowsToPending_AndStillThrows()
+    {
+        var tbs = new List<GymBase.Entities.Biz.thong_bao>();
+        for (var i = 0; i < 3; i++)
+        {
+            var tk = Guid.NewGuid();
+            await _kit.ThemThietBiAsync(tk, "t-" + i);
+            tbs.Add(await _kit.ThemThongBaoAsync(tk));
+        }
+
+        _kit.Sender.KetQuaAsync = _ => throw new OperationCanceledException();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _kit.DayService().BLDayThongBaoChoGuiAsync());
+
+        foreach (var tb in tbs)
+        {
+            var sau = await _kit.LayAsync(tb);
+            Assert.Equal(TrangThaiGui.cho_gui, sau.trang_thai_gui);
+            Assert.Null(sau.thoi_diem_nhan);
+            Assert.Equal(0, sau.so_lan_thu);
+        }
+    }
+
+    [Fact]
+    public async Task ResultNotRecorded_IsNeverCountedAsSuccess()
+    {
+        await _kit.ThemThietBiAsync(_tk, "token-a");
+        var tb = await _kit.ThemThongBaoAsync(_tk);
+        // Sender trả về lỗi tạm; nếu ô kết quả mặc định là ThanhCong thì dòng bị đánh da_gui nhầm.
+        _kit.Sender.KetQua = _ => new KetQuaPush(KetQuaDay.LoiTam);
+
+        await _kit.DayService().BLDayThongBaoChoGuiAsync();
+
+        var sau = await _kit.LayAsync(tb);
+        Assert.NotEqual(TrangThaiGui.da_gui, sau.trang_thai_gui);
+        Assert.Null(sau.thoi_diem_da_gui);
     }
 }

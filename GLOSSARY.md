@@ -80,3 +80,26 @@ _Avoid_: % hoàn thành
 
 **Tuân thủ kế hoạch**:
 Mức học viên đã check-in các bữa ăn, buổi tập đến hạn kể từ ngày tham gia.
+
+### Trao đổi
+
+**Hội thoại**:
+Nơi nhắn tin và gọi giữa hai **Tài khoản** hoặc của một **Nhóm chat**.
+_Avoid_: Cuộc trò chuyện (trong tài liệu), room, phòng chat
+
+**Tin nhắn chờ**:
+**Hội thoại** do người chưa là **Bạn bè** mở, chưa được chấp nhận.
+
+**Nhóm chat**:
+**Hội thoại** chung của PT và các **Thành viên** một **Lộ trình nhóm**.
+_Avoid_: Nhóm (nói trơn, dễ lẫn với **Nhóm người dùng**)
+
+**Thu hồi**:
+Người gửi rút lại tin của mình với mọi người trong **Hội thoại**.
+_Avoid_: Xóa tin
+
+**Cuộc gọi**:
+Một lần gọi thoại hoặc video trong một **Hội thoại**, có thể 1-1 hoặc cả **Nhóm chat**.
+
+**Cuộc gọi nhỡ**:
+**Cuộc gọi** không được trả lời trong thời gian đổ chuông.

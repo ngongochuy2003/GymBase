@@ -49,6 +49,11 @@ public sealed class AppExceptionHandler(
                 httpContext.Request.Method, httpContext.Request.Path, problem.Detail);
         }
 
+        if (exception is TooManyRequestsException { RetryAfterSeconds: { } retryAfter })
+        {
+            httpContext.Response.Headers.RetryAfter = retryAfter.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         httpContext.Response.StatusCode = problem.Status!.Value;
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
@@ -79,6 +84,7 @@ public sealed class AppExceptionHandler(
         BusinessErrorKind.NotFound => StatusCodes.Status404NotFound,
         BusinessErrorKind.Conflict => StatusCodes.Status409Conflict,
         BusinessErrorKind.BusinessRule => StatusCodes.Status422UnprocessableEntity,
+        BusinessErrorKind.TooManyRequests => StatusCodes.Status429TooManyRequests,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 }

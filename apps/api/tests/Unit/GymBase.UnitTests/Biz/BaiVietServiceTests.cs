@@ -20,11 +20,15 @@ internal sealed class FakeFileLienKet : IFileLienKet
 
     public Exception? Throw { get; set; }
 
+    /// <summary>Chạy trong lúc gắn tệp, để giả lập thay đổi xảy ra giữa chừng giao dịch.</summary>
+    public Action? KhiGan { get; set; }
+
     public Task BLGanAsync(
         Guid nguoiDungId, IReadOnlyCollection<Guid> fileIds, string loaiDoiTuong, Guid doiTuongId,
         IReadOnlyCollection<string> mucDichChoPhep, CancellationToken ct = default)
     {
         if (Throw != null) throw Throw;
+        KhiGan?.Invoke();
         Calls.Add((nguoiDungId, fileIds, loaiDoiTuong, doiTuongId, mucDichChoPhep));
         return Task.CompletedTask;
     }
@@ -256,6 +260,69 @@ public sealed class BaiVietServiceTests
                 Assert.DoesNotContain(truong, json, StringComparison.OrdinalIgnoreCase);
             }
         }
+    }
+
+    private async Task<bai_viet> DangBaiAsync(TrangThaiBaiViet trangThai, CheDoHienThi cheDo = CheDoHienThi.cong_khai)
+    {
+        var baiViet = new bai_viet { tac_gia_id = TestUserId, noi_dung = "Bài thử", trang_thai = trangThai, che_do_hien_thi = cheDo };
+        await _postRepository.DLInsertAsync(baiViet, CancellationToken.None);
+        return baiViet;
+    }
+
+    private static BaiVietUpdateDto SuaThanh(TrangThaiBaiViet trangThai) =>
+        new() { noi_dung = "Đã sửa", che_do_hien_thi = "cong_khai", trang_thai = trangThai.ToString() };
+
+    [Fact]
+    public async Task Nguoi_khac_khong_sua_va_xoa_duoc_bai_viet()
+    {
+        var baiViet = await DangBaiAsync(TrangThaiBaiViet.da_dang);
+        var nguoiKhac = CreateService(Guid.NewGuid());
+
+        await Assert.ThrowsAsync<ForbiddenException>(
+            () => nguoiKhac.BLUpdateAsync(baiViet.Id, SuaThanh(TrangThaiBaiViet.da_dang), CancellationToken.None));
+        await Assert.ThrowsAsync<ForbiddenException>(() => nguoiKhac.BLDeleteAsync(baiViet.Id, CancellationToken.None));
+
+        Assert.Equal("Bài thử", _postStore.Find(baiViet.Id)!.noi_dung);
+    }
+
+    [Fact]
+    public async Task Tac_gia_sua_va_xoa_duoc_bai_cua_minh()
+    {
+        var baiViet = await DangBaiAsync(TrangThaiBaiViet.da_dang);
+        var tacGia = CreateService();
+
+        var daSua = await tacGia.BLUpdateAsync(baiViet.Id, SuaThanh(TrangThaiBaiViet.nhap), CancellationToken.None);
+        Assert.Equal("nhap", daSua.trang_thai);
+
+        await tacGia.BLDeleteAsync(baiViet.Id, CancellationToken.None);
+        Assert.Null(_postStore.Find(baiViet.Id));
+    }
+
+    [Fact]
+    public async Task Tac_gia_khong_tu_mo_lai_duoc_bai_da_bi_an()
+    {
+        var baiViet = await DangBaiAsync(TrangThaiBaiViet.an);
+
+        await CreateService().BLUpdateAsync(baiViet.Id, SuaThanh(TrangThaiBaiViet.da_dang), CancellationToken.None);
+
+        Assert.Equal(TrangThaiBaiViet.an, _postStore.Find(baiViet.Id)!.trang_thai);
+    }
+
+    [Theory]
+    [InlineData(TrangThaiBaiViet.an, CheDoHienThi.cong_khai)]
+    [InlineData(TrangThaiBaiViet.nhap, CheDoHienThi.cong_khai)]
+    [InlineData(TrangThaiBaiViet.da_dang, CheDoHienThi.rieng_tu)]
+    public async Task Bai_khong_cong_khai_thi_nguoi_khac_khong_xem_va_khong_tuong_tac_duoc(TrangThaiBaiViet trangThai, CheDoHienThi cheDo)
+    {
+        var baiViet = await DangBaiAsync(trangThai, cheDo);
+        var nguoiKhac = CreateService(Guid.NewGuid());
+
+        await Assert.ThrowsAsync<NotFoundException>(() => nguoiKhac.BLGetByIdAsync(baiViet.Id, CancellationToken.None));
+        await Assert.ThrowsAsync<NotFoundException>(() => nguoiKhac.BLToggleLikeAsync(baiViet.Id, CancellationToken.None));
+        await Assert.ThrowsAsync<NotFoundException>(() => nguoiKhac.BLGetCommentsAsync(baiViet.Id, CancellationToken.None));
+        await Assert.ThrowsAsync<NotFoundException>(() => nguoiKhac.BLAddCommentAsync(
+            baiViet.Id, new BinhLuanCreateDto { noi_dung = "Chào" }, CancellationToken.None));
+        Assert.Equal(baiViet.Id, (await CreateService().BLGetByIdAsync(baiViet.Id, CancellationToken.None)).Id);
     }
 
     [Fact]

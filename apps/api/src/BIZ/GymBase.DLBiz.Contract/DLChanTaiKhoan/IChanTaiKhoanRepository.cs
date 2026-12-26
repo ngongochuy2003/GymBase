@@ -7,6 +7,12 @@ public interface IChanTaiKhoanRepository
     /// <summary>Kiểm tra một trong hai bên đã chặn bên kia hay chưa.</summary>
     Task<bool> DLExistsHaiChieuAsync(Guid taiKhoanA, Guid taiKhoanB, CancellationToken cancellationToken);
 
+    /// <summary>Trong <paramref name="doiPhuongIds"/>, những người có chặn hai chiều với <paramref name="taiKhoanId"/>.</summary>
+    Task<IReadOnlySet<Guid>> DLGetBiChanTrongAsync(
+        Guid taiKhoanId,
+        IReadOnlyCollection<Guid> doiPhuongIds,
+        CancellationToken cancellationToken);
+
     Task DLInsertIfNotExistsAsync(
         Guid nguoiChanId,
         Guid nguoiBiChanId,

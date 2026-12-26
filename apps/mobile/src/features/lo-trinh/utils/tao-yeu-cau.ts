@@ -51,6 +51,12 @@ export function loiLichTap(lichTap: LichTapTheoTuan, soTuan: number): string | u
     for (const buoi of buoiTapCuaTuan(lichTap, tuan)) {
       const o = `Tuần ${tuan}, ${tenThu(buoi.thu)}`;
       if (!buoi.ten.trim()) return `${o}: vui lòng nhập tên buổi tập.`;
+      if (!buoi.thoiLuongPhut || buoi.thoiLuongPhut < 1 || buoi.thoiLuongPhut > 600) {
+        return `${o}: vui lòng nhập thời lượng buổi tập từ 1 đến 600 phút.`;
+      }
+      if (!buoi.baiTap || buoi.baiTap.length === 0) {
+        return `${o}: vui lòng thêm ít nhất một bài tập.`;
+      }
       for (const [i, bai] of (buoi.baiTap ?? []).entries()) {
         if (!bai.ten.trim()) return `${o}: vui lòng nhập tên bài tập ${i + 1}.`;
         if (bai.soSet < 1) return `${o}: vui lòng nhập số set cho bài tập ${i + 1}.`;

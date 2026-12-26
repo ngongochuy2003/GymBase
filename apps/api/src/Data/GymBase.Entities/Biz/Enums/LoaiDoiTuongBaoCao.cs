@@ -8,4 +8,5 @@ public enum LoaiDoiTuongBaoCao
     tuong_tac_bai_viet,
     tai_khoan,
     tin_nhan,
+    tep_tin,
 }

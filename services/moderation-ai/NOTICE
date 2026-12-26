@@ -1,0 +1,11 @@
+GymBase Moderation AI Service - Third-Party Notices
+
+1. Falconsai/nsfw_image_detection
+   Source: https://huggingface.co/Falconsai/nsfw_image_detection
+   License: Apache License 2.0 (theo model card tại thời điểm tra cứu)
+   Usage: Chạy suy luận offline (safetensors) trên CPU nội bộ cho kiểm duyệt ảnh và khung hình video.
+
+2. FFmpeg / ffprobe
+   Source: https://ffmpeg.org/legal.html
+   Usage: Gọi tiến trình con (subprocess) độc lập để đọc metadata (ffprobe) và trích khung hình (ffmpeg).
+   Lưu ý: Sử dụng bản phân phối chuẩn Debian/LGPL phù hợp quy định giấy phép FFmpeg.

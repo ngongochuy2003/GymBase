@@ -1,3 +1,4 @@
+import { ThemeProvider } from '@/shared/theme/theme';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import {
   ScreenRenderer,
@@ -133,9 +134,9 @@ describe('ScreenRenderer Collapsible Header UI Integration', () => {
 
   it('render header có testID screen-header-container và gắn animation collapsible', async () => {
     await render(
-      <ScreenRenderer
+      <ThemeProvider><ScreenRenderer
         config={dummyConfig}
-      />,
+      /></ThemeProvider>,
     );
 
     const header = screen.getByTestId('screen-header-container');
@@ -174,12 +175,12 @@ describe('ScreenRenderer Collapsible Header UI Integration', () => {
 
   it('tôn trọng collapsibleHeader: false khi người dùng muốn cố định header', async () => {
     await render(
-      <ScreenRenderer
+      <ThemeProvider><ScreenRenderer
         config={{
           ...dummyConfig,
           collapsibleHeader: false,
         }}
-      />,
+      /></ThemeProvider>,
     );
 
     const header = screen.getByTestId('screen-header-container');

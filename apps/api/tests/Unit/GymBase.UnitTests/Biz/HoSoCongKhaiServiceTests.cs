@@ -43,6 +43,13 @@ public sealed class HoSoCongKhaiServiceTests
 
         public Task<string?> BLTimTenDayDuTheoIdAsync(Guid id, CancellationToken ct = default) =>
             Task.FromResult<string?>("Hà Nội");
+
+        public Task<IReadOnlyDictionary<Guid, string>> BLLayTenDayDuAsync(
+            IReadOnlyCollection<Guid> ids, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, string>>(ids.ToDictionary(id => id, _ => "Hà Nội"));
+
+        public Task<IReadOnlyDictionary<string, string>> BLLayTenTheoMaAsync(string maDanhMuc, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
     }
 
     private sealed class FakeHoTenProvider : ITaiKhoanHoTenProvider

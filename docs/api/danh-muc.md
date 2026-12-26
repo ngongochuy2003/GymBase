@@ -93,7 +93,7 @@ GET /api/v1/mob/danh-muc → Mob/Controllers/DanhMucController
 ```
 
 Đăng ký: `AddDIBusiness()` (BL) và `AddDIData()` (DL.MySql, đăng ký `IDanhMucRepository → DanhMucRepository`), cả hai được gọi ở `Program.cs`. Mobile chỉ cần kênh
-`mob`; chưa có màn quản trị danh mục trên web.
+`mob`; kênh `web` là API quản trị cho `Admin` (thêm, sửa, ẩn; không xóa), xem [quan-tri.md](quan-tri.md).
 
 ## 5. Test
 

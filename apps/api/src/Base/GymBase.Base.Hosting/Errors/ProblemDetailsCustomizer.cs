@@ -27,6 +27,7 @@ public static class ProblemDetailsCustomizer
         [404] = new(ErrorCodes.NotFound, "Không tìm thấy", NotFoundException.DefaultDetail),
         [409] = new(ErrorCodes.Duplicate, "Dữ liệu bị xung đột", ConflictException.DefaultDetail),
         [422] = new(ErrorCodes.BusinessRule, "Không thực hiện được", "Thao tác vi phạm quy tắc nghiệp vụ."),
+        [429] = new(ErrorCodes.TooManyRequests, "Thao tác quá nhanh", "Bạn thao tác quá nhanh. Vui lòng thử lại sau."),
         [500] = new(ErrorCodes.InternalError, "Lỗi hệ thống", InternalErrorDetail),
     };
 

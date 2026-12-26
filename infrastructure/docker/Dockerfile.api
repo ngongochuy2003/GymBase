@@ -46,6 +46,10 @@ ENTRYPOINT ["./efbundle"]
 # --- runtime ----------------------------------------------------------------------------------------------------------
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS runtime
 WORKDIR /app
+# ffmpeg để worker lấy khung hình đầu của video làm ảnh xem trước (Storage:FfmpegPath, mặc định tìm trong PATH).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 # Chạy bằng user không phải root ($APP_UID có sẵn trong image); Serilog ghi vào logs/, file tải lên ghi vào uploads/.
 RUN mkdir -p logs uploads && chown $APP_UID logs uploads
 COPY --from=publish /out ./

@@ -13,7 +13,7 @@
 | CI-01 | Mobile/API workflows độc lập, lint/typecheck/build/test | Có workflow Mobile, chưa chạy trên GitHub; API chưa làm |
 | RELEASE-01 | EAS profiles, signing hướng dẫn, deployment design | Chưa làm |
 
-V2 thêm Web Next.js và nghiệp vụ phòng gym (gyms, branches, memberships).
+Web quản trị (React SPA, Vite) đã có base tại `apps/web` (26/12/2026). V2 thêm web người dùng và nghiệp vụ phòng gym (gyms, branches, memberships).
 V3 thêm cộng đồng, messaging/notifications theo nhu cầu. V3+ có commerce/payments
 và các integrations. Chỉ tạo source folders khi task tương ứng bắt đầu.
 

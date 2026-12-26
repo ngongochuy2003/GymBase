@@ -19,7 +19,13 @@ public sealed class TepTinRepository(AppDbContext db) : BaseRepository<tep_tin>(
         await Set
             .AsNoTracking()
             .Where(t => t.trang_thai_xu_ly == TrangThaiXuLyTepTin.cho_xu_ly
-                        || (t.trang_thai_xu_ly == TrangThaiXuLyTepTin.dang_xu_ly && t.ngay_bat_dau_xu_ly < nhanTruoc))
+                        || (t.trang_thai_xu_ly == TrangThaiXuLyTepTin.dang_xu_ly && t.ngay_bat_dau_xu_ly < nhanTruoc)
+                        // Làm bù ảnh xem trước cho ảnh, video có từ trước khi có tính năng này.
+                        || (!t.co_anh_xem_truoc
+                            && (t.trang_thai == TrangThaiTepTin.da_tai_len || t.trang_thai == TrangThaiTepTin.da_lien_ket)
+                            && (t.trang_thai_xu_ly == TrangThaiXuLyTepTin.khong_can || t.trang_thai_xu_ly == TrangThaiXuLyTepTin.xong)
+                            && (t.loai_mime == "image/jpeg" || t.loai_mime == "image/png" || t.loai_mime == "image/webp"
+                                || t.loai_mime == "video/mp4" || t.loai_mime == "video/quicktime")))
             .OrderBy(t => t.ngay_tao)
             .Take(soLuong)
             .ToListAsync(ct);
@@ -64,4 +70,55 @@ public sealed class TepTinRepository(AppDbContext db) : BaseRepository<tep_tin>(
                 && t.trang_thai == TrangThaiTepTin.da_lien_ket)
             .OrderByDescending(t => t.ngay_tao)
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<tep_tin>> DLFindByObjectAsync(
+        LoaiDoiTuongTepTin loaiDoiTuong, Guid doiTuongId, CancellationToken ct = default) =>
+        await Set
+            .AsNoTracking()
+            .Where(t => t.loai_doi_tuong == loaiDoiTuong && t.doi_tuong_id == doiTuongId
+                && t.trang_thai == TrangThaiTepTin.da_lien_ket)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<tep_tin>> DLFindByModerationStatusesAsync(
+        IReadOnlyCollection<TrangThaiKiemDuyet> trangThais,
+        string? loaiMedia,
+        CheDoTruyCap? cheDoTruyCap,
+        int toiDa,
+        CancellationToken ct = default)
+    {
+        var query = Set.AsNoTracking()
+            .Where(t => trangThais.Contains(t.trang_thai_kiem_duyet)
+                        && t.trang_thai != TrangThaiTepTin.cho_tai_len
+                        && t.trang_thai != TrangThaiTepTin.da_xoa);
+
+        if (string.Equals(loaiMedia, "anh", StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(t => t.loai_mime.StartsWith("image/"));
+        }
+        else if (string.Equals(loaiMedia, "video", StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(t => t.loai_mime.StartsWith("video/"));
+        }
+
+        if (cheDoTruyCap.HasValue)
+        {
+            query = query.Where(t => t.che_do_truy_cap == cheDoTruyCap.Value);
+        }
+
+        return await query
+            .OrderBy(t => t.ngay_tao)
+            .Take(Math.Clamp(toiDa, 1, 500))
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyDictionary<TrangThaiKiemDuyet, int>> DLCountByModerationStatusAsync(CancellationToken ct = default)
+    {
+        var nhom = await Set.AsNoTracking()
+            .Where(t => t.trang_thai != TrangThaiTepTin.cho_tai_len && t.trang_thai != TrangThaiTepTin.da_xoa)
+            .GroupBy(t => t.trang_thai_kiem_duyet)
+            .Select(g => new { TrangThai = g.Key, SoLuong = g.Count() })
+            .ToListAsync(ct);
+
+        return nhom.ToDictionary(x => x.TrangThai, x => x.SoLuong);
+    }
 }

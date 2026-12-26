@@ -357,6 +357,35 @@ export type ChiSoDto = {
   che_do_xem_anh: QuyenXemAnh;
 };
 
+/**
+ * `GET /api/v1/mob/lo-trinh/lich-tap?tu=&den=`: buổi tập của PT trong các lộ trình mình quản lý (tối đa 42 ngày). Giờ dạng
+ * `HH:mm` giờ Việt Nam, giờ kết thúc không quá `24:00`; xếp theo ngày rồi giờ bắt đầu.
+ */
+export type BuoiLichTapDto = {
+  ngay: string;
+  lo_trinh_id: string;
+  /** Mỗi dòng buổi tập là đúng một lần xuất hiện. */
+  dong_id: string;
+  ten_lo_trinh: string;
+  loai_lo_trinh: 'don' | 'nhom';
+  trang_thai_lo_trinh: TrangThaiLoTrinh | 'tam_dung';
+  ten_buoi: string;
+  nhom_co: string | null;
+  gio_bat_dau: string;
+  gio_ket_thuc: string;
+  thoi_luong_phut: number;
+  /** Phiên bản kế hoạch của lộ trình lúc tải lịch; gửi lại khi xóa buổi để biết lịch đã đổi ở nơi khác chưa. */
+  phien_ban: number;
+  /** Bài của buổi theo thứ tự trong kế hoạch. */
+  bai_tap: { ten: string; so_set: number; so_lan: string | null }[];
+  hoc_vien: { tai_khoan_id: string; ten_hien_thi: string; anh_dai_dien_url: string | null }[];
+};
+
+export type LichTapDto = { buoi: BuoiLichTapDto[] };
+
+/** Buổi sau khi dời là dòng lịch mới: `dong_id` và `phien_ban` này dùng để hoàn tác (dời ngược). */
+export type BuoiDaDoiDto = { dong_id: string; phien_ban: number };
+
 /** `GET /api/v1/mob/lo-trinh/{id}/chi-so/{nhiemVuId}`: nhiệm vụ cân nặng hoặc ảnh cơ thể đến hạn hôm nay. */
 export type NhiemVuChiSoDto = {
   lich_nhiem_vu_id: string;
@@ -571,6 +600,39 @@ export const loTrinhApi = {
     const { data } = await getMobClient().get<NhiemVuDanhSachDto>(`/lo-trinh/${id}/nhiem-vu`, {
       params: { so_ngay: soNgay },
     });
+    return data;
+  },
+  async lichTap(tu: string, den: string): Promise<LichTapDto> {
+    const { data } = await getMobClient().get<LichTapDto>('/lo-trinh/lich-tap', {
+      params: { tu, den },
+    });
+    return data;
+  },
+  /** `DELETE /lo-trinh/{id}/buoi-tap/{dongId}`: xóa buổi từ ngày mai; 409 nếu lịch đã đổi ở nơi khác. */
+  async xoaBuoiTap(loTrinhId: string, dongId: string, phienBan: number): Promise<void> {
+    await getMobClient().delete(`/lo-trinh/${loTrinhId}/buoi-tap/${dongId}`, {
+      params: { phien_ban: phienBan },
+    });
+  },
+  /**
+   * `POST /lo-trinh/{id}/buoi-tap/{dongId}/doi`: dời buổi sang `ngay` (`yyyy-MM-dd`) và `gio` (`HH:mm`). `hoan_tac` là lần
+   * dời ngược: giờ cũ có thể có phút lẻ nên server không bắt bội số 15 phút. `thoi_luong_phut` bỏ trống thì giữ thời lượng cũ.
+   */
+  async doiBuoiTap(
+    loTrinhId: string,
+    dongId: string,
+    body: {
+      ngay: string;
+      gio: string;
+      phien_ban: number;
+      hoan_tac?: boolean;
+      thoi_luong_phut?: number;
+    },
+  ): Promise<BuoiDaDoiDto> {
+    const { data } = await getMobClient().post<BuoiDaDoiDto>(
+      `/lo-trinh/${loTrinhId}/buoi-tap/${dongId}/doi`,
+      body,
+    );
     return data;
   },
   async guiCheckIn(

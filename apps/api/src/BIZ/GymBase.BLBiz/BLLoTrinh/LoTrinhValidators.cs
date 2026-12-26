@@ -13,7 +13,8 @@ public sealed class LoTrinhTaoValidator : AppValidator<LoTrinhTaoDto>
 {
     public const int SoTuanNhoNhat = 4;
     public const int SoTuanLonNhat = 24;
-    internal const int ThanhVienToiDa = 100;
+    /// <summary>49 học viên cộng PT là 50 người, mức tối đa của Nhóm chat (docs/architecture/nhan-tin-goi-dien.md, mục 3).</summary>
+    internal const int ThanhVienToiDa = 49;
     private const int CanNangToiThieu = 20;
     private const int CanNangToiDa = 300;
 
@@ -100,8 +101,11 @@ public static class LoTrinhNoiDungRules
                 buoi.RuleFor(b => b.ten).NotEmpty().MaximumLength(60);
                 buoi.RuleFor(b => b.gio).Must(LaGio).WithMessage("Giờ dạng HH:mm.");
                 buoi.RuleFor(b => b.nhom_co).MaximumLength(100);
-                buoi.RuleFor(b => b.thoi_luong_phut).InclusiveBetween(1, 600);
-                buoi.RuleFor(b => b.bai_tap).Must(bai => bai is null || bai.Count <= BaiTapToiDa)
+                buoi.RuleFor(b => b.thoi_luong_phut).NotNull().WithMessage("Nhập thời lượng buổi tập.")
+                    .InclusiveBetween(1, 600).WithMessage("Thời lượng buổi tập từ 1 đến 600 phút.");
+                buoi.RuleFor(b => b.bai_tap)
+                    .Must(bai => bai is { Count: > 0 }).WithMessage("Thêm ít nhất một bài tập cho buổi tập.")
+                    .Must(bai => bai is null || bai.Count <= BaiTapToiDa)
                     .WithMessage($"Tối đa {BaiTapToiDa} bài tập mỗi buổi.");
                 buoi.RuleForEach(b => b.bai_tap).ChildRules(bai =>
                 {

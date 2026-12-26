@@ -20,6 +20,26 @@ public sealed class ChanTaiKhoanRepository(AppDbContext db) : IChanTaiKhoanRepos
                     || (c.nguoi_chan_id == taiKhoanB && c.nguoi_bi_chan_id == taiKhoanA),
                 cancellationToken);
 
+    public async Task<IReadOnlySet<Guid>> DLGetBiChanTrongAsync(
+        Guid taiKhoanId,
+        IReadOnlyCollection<Guid> doiPhuongIds,
+        CancellationToken cancellationToken)
+    {
+        if (doiPhuongIds.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var cap = await db.Set<chan_tai_khoan>()
+            .AsNoTracking()
+            .Where(c => (c.nguoi_chan_id == taiKhoanId && doiPhuongIds.Contains(c.nguoi_bi_chan_id))
+                || (c.nguoi_bi_chan_id == taiKhoanId && doiPhuongIds.Contains(c.nguoi_chan_id)))
+            .Select(c => new { c.nguoi_chan_id, c.nguoi_bi_chan_id })
+            .ToListAsync(cancellationToken);
+
+        return cap.Select(c => c.nguoi_chan_id == taiKhoanId ? c.nguoi_bi_chan_id : c.nguoi_chan_id).ToHashSet();
+    }
+
     public async Task DLInsertIfNotExistsAsync(
         Guid nguoiChanId,
         Guid nguoiBiChanId,

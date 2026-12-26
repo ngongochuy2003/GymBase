@@ -9,6 +9,7 @@ public enum LoaiFile
     Anh,
     Video,
     TaiLieu,
+    AmThanh,
 }
 
 /// <summary>Luật upload của một <c>muc_dich</c>: cho loại file nào và mặc định công khai hay riêng tư.</summary>
@@ -21,6 +22,8 @@ public sealed record FileMucDichRule(string MucDich, IReadOnlySet<LoaiFile> Loai
 public static class FilePolicy
 {
     private static readonly HashSet<LoaiFile> ChiAnh = [LoaiFile.Anh];
+    private static readonly HashSet<LoaiFile> ChiVideo = [LoaiFile.Video];
+    private static readonly HashSet<LoaiFile> ChiAmThanh = [LoaiFile.AmThanh];
     private static readonly HashSet<LoaiFile> ChiTaiLieu = [LoaiFile.TaiLieu];
     private static readonly HashSet<LoaiFile> AnhVaVideo = [LoaiFile.Anh, LoaiFile.Video];
 
@@ -33,6 +36,9 @@ public static class FilePolicy
         ["check_in"] = new("check_in", AnhVaVideo, CheDoTruyCap.rieng_tu),
         // Ảnh món ăn và ảnh bài tập trong kế hoạch của lộ trình.
         ["lo_trinh"] = new("lo_trinh", ChiAnh, CheDoTruyCap.rieng_tu),
+        ["tin_nhan_anh"] = new("tin_nhan_anh", ChiAnh, CheDoTruyCap.rieng_tu),
+        ["tin_nhan_video"] = new("tin_nhan_video", ChiVideo, CheDoTruyCap.rieng_tu),
+        ["tin_nhan_ghi_am"] = new("tin_nhan_ghi_am", ChiAmThanh, CheDoTruyCap.rieng_tu),
         [IChungChiPtLienKet.MucDich] = new(IChungChiPtLienKet.MucDich, ChiTaiLieu, CheDoTruyCap.rieng_tu),
     };
 
@@ -45,6 +51,8 @@ public static class FilePolicy
         ["image/heif"] = LoaiFile.Anh,
         ["video/mp4"] = LoaiFile.Video,
         ["video/quicktime"] = LoaiFile.Video,
+        // Ghi âm của app: AAC trong hộp m4a.
+        ["audio/mp4"] = LoaiFile.AmThanh,
         ["application/pdf"] = LoaiFile.TaiLieu,
     };
 
@@ -52,13 +60,29 @@ public static class FilePolicy
 
     /// <summary>
     /// Trạng thái xử lý nền ngay sau khi xác nhận: ảnh JPEG, PNG, WebP cần bỏ EXIF và tính blurhash. HEIC và HEIF chưa giải mã được nên giữ
-    /// nguyên (app đã đổi sang JPEG khi nén); video và PDF không cần.
+    /// nguyên (app đã đổi sang JPEG khi nén); video cần lấy khung hình đầu làm ảnh xem trước; PDF không cần.
     /// </summary>
     public static TrangThaiXuLyTepTin TrangThaiXuLyBanDau(string mime) =>
-        mime is "image/jpeg" or "image/png" or "image/webp" ? TrangThaiXuLyTepTin.cho_xu_ly : TrangThaiXuLyTepTin.khong_can;
+        mime is "image/jpeg" or "image/png" or "image/webp" or "video/mp4" or "video/quicktime"
+            ? TrangThaiXuLyTepTin.cho_xu_ly
+            : TrangThaiXuLyTepTin.khong_can;
 
-    /// <summary>Key tạm app POST vào. Sau confirm file được copy sang <c>tep_tin.s3_key</c> nên form upload còn hạn không đè được file đã kiểm.</summary>
+    /// <summary>Loại tệp worker nền xử lý được: ảnh JPEG, PNG, WebP và video MP4, MOV.</summary>
+    public static bool CoTheXuLyNen(string mime) =>
+        mime is "image/jpeg" or "image/png" or "image/webp" or "video/mp4" or "video/quicktime";
+
+    /// <summary>Key của ảnh xem trước nhỏ đi kèm một tệp ảnh hoặc video.</summary>
+    public static string KeyAnhXemTruoc(string s3Key) => $"{s3Key}.thumb.jpg";
+
+    /// <summary>Key tạm app POST vào. Sau confirm file được copy sang <c>tep_tin.s3_key</c> (hoặc vùng cách ly) nên form upload còn hạn không đè được file đã kiểm.</summary>
     public static string KeyTam(Guid fileId) => $"tmp/{fileId}";
+
+    /// <summary>Key vùng chờ kiểm duyệt (quarantine) trên bucket private; chỉ chuyển sang <c>s3_key</c> phát hành sau khi duyệt.</summary>
+    public static string KeyCachLy(string s3Key) => $"quarantine/{s3Key}";
+
+    /// <summary>Áp dụng kiểm duyệt AI V1 cho toàn bộ ảnh và video (không quét PDF chứng chỉ và file ghi âm).</summary>
+    public static bool CanKiemDuyetAi(string? mime) =>
+        PhanLoai(mime) is LoaiFile.Anh or LoaiFile.Video;
 
     /// <summary>Đuôi tệp theo MIME (có dấu chấm), để key và URL có đuôi: app đoán ảnh hay video theo đuôi URL.</summary>
     public static string DuoiTep(string mime) => mime switch
@@ -70,6 +94,7 @@ public static class FilePolicy
         "image/heif" => ".heif",
         "video/mp4" => ".mp4",
         "video/quicktime" => ".mov",
+        "audio/mp4" => ".m4a",
         "application/pdf" => ".pdf",
         _ => string.Empty,
     };
@@ -100,6 +125,7 @@ public static class FilePolicy
     {
         LoaiFile.Anh => options.MaxImageBytes,
         LoaiFile.Video => options.MaxVideoBytes,
+        LoaiFile.AmThanh => options.MaxAudioBytes,
         _ => options.MaxDocumentBytes,
     };
 
@@ -120,7 +146,7 @@ public static class FilePolicy
             "image/png" => head[..8].SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }),
             "image/webp" => head[..4].SequenceEqual("RIFF"u8) && head[8..12].SequenceEqual("WEBP"u8),
             "image/heic" or "image/heif" => CoFtyp(head) && DauHeic(head[8..12]),
-            "video/mp4" or "video/quicktime" => CoFtyp(head),
+            "video/mp4" or "video/quicktime" or "audio/mp4" => CoFtyp(head),
             "application/pdf" => head[..4].SequenceEqual("%PDF"u8),
             _ => false,
         };

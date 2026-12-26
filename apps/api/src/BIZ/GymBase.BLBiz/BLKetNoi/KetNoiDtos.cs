@@ -23,7 +23,7 @@ public sealed record NguoiKetNoiDto(
     Guid tai_khoan_id,
     string ten_hien_thi,
     string? ten_nguoi_dung,
-    LoaiNguoiDung loai_nguoi_dung,
+    string loai_nguoi_dung,
     Guid? anh_dai_dien_tep_tin_id,
     string trang_thai_ket_ban,
     Guid? loi_moi_id,

@@ -38,6 +38,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     let active = true;
     authRuntime.setOnSignedOut(() => {
+      // Server thu hồi phiên (hết hạn, đăng xuất nơi khác): cũng phải hủy nhắc, không chỉ khi bấm đăng xuất.
+      void huyTatCaNhacGioAsync().catch(() => undefined);
       if (active) {
         void userStorage.clear();
         setUser(null);
@@ -134,6 +136,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
       await authApi.logout().catch(() => undefined);
     } finally {
       setUser(null);
+      // Hủy lần nữa sau khi đã gỡ nhóm đã đăng nhập: nhắc lọt vào trong lúc chờ mạng ở trên cũng bị dọn.
+      await huyTatCaNhacGioAsync().catch(() => undefined);
       await authRuntime.clear();
       await userStorage.clear();
       // Máy dùng chung: không để ảnh riêng tư của người vừa đăng xuất nằm lại trong cache.

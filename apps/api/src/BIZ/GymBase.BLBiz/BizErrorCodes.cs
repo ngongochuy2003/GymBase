@@ -33,6 +33,12 @@ public static class BizErrorCodes
     /// <summary>422: sửa lộ trình mà gửi ngày bắt đầu, số tuần, loại hoặc học viên.</summary>
     public const string RoadmapFieldLocked = "ROADMAP_FIELD_LOCKED";
 
+    /// <summary>422: dời buổi tập sang ngày không hợp lệ (hôm nay, quá khứ, ngoài lộ trình, ngày cuối) hoặc buổi đang ở ngày không dời được.</summary>
+    public const string ScheduleDateInvalid = "SCHEDULE_DATE_INVALID";
+
+    /// <summary>422: dời buổi tập vào ngày lộ trình đó đã có một buổi tập khác.</summary>
+    public const string ScheduleDayTaken = "SCHEDULE_DAY_TAKEN";
+
     /// <summary>422: gửi check-in lần đầu khi chưa tới hoặc đã qua khung.</summary>
     public const string CheckInOutOfWindow = "CHECK_IN_OUT_OF_WINDOW";
 
@@ -63,11 +69,17 @@ public static class BizErrorCodes
     /// <summary>422: chỉ được gửi một tin nhắn văn bản vào tin nhắn chờ trước khi được chấp nhận.</summary>
     public const string MessageRequestLimitReached = "MESSAGE_REQUEST_LIMIT_REACHED";
 
+    /// <summary>429: gửi tin quá nhanh, vượt giới hạn số tin trong một cửa sổ thời gian theo tài khoản.</summary>
+    public const string MessageRateLimited = "MESSAGE_RATE_LIMITED";
+
     /// <summary>422: không được gửi ảnh, video hoặc tệp đính kèm khi hội thoại chưa được chấp nhận.</summary>
     public const string MessageMediaNotAllowed = "MESSAGE_MEDIA_NOT_ALLOWED";
 
     /// <summary>422: hội thoại đang ở trạng thái chờ hoặc đã bị từ chối.</summary>
     public const string MessageRequestInvalidState = "MESSAGE_REQUEST_INVALID_STATE";
+
+    /// <summary>422: Nhóm chat của lộ trình đã đóng nên chỉ còn để đọc, không gửi hay thu hồi tin được nữa.</summary>
+    public const string GroupChatReadOnly = "GROUP_CHAT_READ_ONLY";
 
     /// <summary>409: tên người dùng (@username) đã được tài khoản khác sử dụng.</summary>
     public const string UsernameExists = "USERNAME_EXISTS";
@@ -77,4 +89,22 @@ public static class BizErrorCodes
 
     /// <summary>422: trạng thái thành viên lộ trình không hợp lệ cho thao tác này.</summary>
     public const string RoadmapMemberInvalidState = "ROADMAP_MEMBER_INVALID_STATE";
+
+    /// <summary>409: người dùng (người nhận hoặc chính mình) đang ở trong cuộc gọi khác.</summary>
+    public const string CallBusy = "CALL_BUSY";
+
+    /// <summary>409: cuộc gọi đã được xử lý theo hướng khác (máy khác đã nghe, bên kia đã hủy hoặc đã hết hạn đổ chuông).</summary>
+    public const string CallStateConflict = "CALL_STATE_CONFLICT";
+
+    /// <summary>422: chưa gọi được (chưa trò chuyện bình thường, hoặc không phải chat 1-1), hoặc thao tác không dành cho vai trò này.</summary>
+    public const string CallNotAllowed = "CALL_NOT_ALLOWED";
+
+    /// <summary>429: bắt đầu gọi quá nhiều lần trong một cửa sổ thời gian theo tài khoản.</summary>
+    public const string CallRateLimited = "CALL_RATE_LIMITED";
+
+    /// <summary>409: cuộc gọi nhóm đã đủ số người tối đa (video 8, thoại theo cấu hình).</summary>
+    public const string CallFull = "CALL_FULL";
+
+    /// <summary>422: trạng thái xác minh PT không cho thao tác này, hoặc Admin khác vừa xử lý trước.</summary>
+    public const string PtVerificationStateChanged = "PT_VERIFICATION_STATE_CHANGED";
 }

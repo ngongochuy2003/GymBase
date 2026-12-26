@@ -14,7 +14,14 @@ public sealed class ThongBaoOptions
     /// <summary>Giây giữa hai lượt quét của worker.</summary>
     public int IntervalSeconds { get; set; } = 5;
 
-    public int BatchSize { get; set; } = 50;
+    /// <summary>Số dòng tối đa mỗi lượt của mỗi luồng (chat, nhắc lịch).</summary>
+    public int BatchSize { get; set; } = 200;
+
+    /// <summary>Số tài khoản xét mỗi lô khi Admin gửi thông báo cho nhiều người.</summary>
+    public int DotThongBaoBatchSize { get; set; } = 500;
+
+    /// <summary>Số lần gọi FCM chạy song song tối đa trong một luồng; thiết kế 20 đến 50.</summary>
+    public int MaxParallelSends { get; set; } = 30;
 
     /// <summary>Số lần tối đa gặp lỗi tạm trước khi đánh dấu <c>loi</c>.</summary>
     public int MaxAttempts { get; set; } = 5;

@@ -2,7 +2,7 @@ import { Platform, Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/shared/icons';
-import { MAIN_TABS, useTabNavigation } from '@/shared/navigation';
+import { MAIN_TABS, useHuyHieuTab, useTabNavigation } from '@/shared/navigation';
 import { useTheme } from '../theme/theme';
 
 const THU_TU_TAB = ['home', 'route', 'compose', 'messages', 'profile'] as const;
@@ -13,6 +13,7 @@ export function MainTabBar({ activeId }: { activeId: string }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const onTabPress = useTabNavigation();
+  const soChuaDoc = useHuyHieuTab('messages');
   return (
     <View
       accessibilityRole="tablist"
@@ -42,11 +43,23 @@ export function MainTabBar({ activeId }: { activeId: string }) {
               </View>
             ) : (
               <>
-                <Icon
-                  name={dangChon && tab.activeIcon ? tab.activeIcon : tab.icon}
-                  size={24}
-                  color={mau}
-                />
+                <View>
+                  <Icon
+                    name={dangChon && tab.activeIcon ? tab.activeIcon : tab.icon}
+                    size={24}
+                    color={mau}
+                  />
+                  {id === 'messages' && soChuaDoc > 0 ? (
+                    <View
+                      accessibilityLabel={`${soChuaDoc} tin chưa đọc`}
+                      className="absolute -right-2.5 -top-1.5 h-4 min-w-[16px] items-center justify-center rounded-full bg-destructive px-1"
+                    >
+                      <Text className="text-[10px] font-bold text-destructive-foreground">
+                        {soChuaDoc > 99 ? '99+' : soChuaDoc}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
                 <Text
                   className={
                     dangChon

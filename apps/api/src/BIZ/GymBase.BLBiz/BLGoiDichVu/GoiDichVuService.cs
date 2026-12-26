@@ -10,7 +10,8 @@ namespace GymBase.BLBiz.BLGoiDichVu;
 /// </summary>
 public sealed class GoiDichVuService(IGoiDichVuRepository gois, ILoTrinhRepository loTrinhs, TimeProvider timeProvider)
 {
-    private const string GoiMacDinh = "free";
+    /// <summary>Mã gói dùng khi tài khoản chưa được gán gói nào.</summary>
+    public const string GoiMacDinh = "free";
 
     /// <exception cref="BusinessRuleException"><see cref="BizErrorCodes.RoadmapQuotaExceeded"/>: gói không cho tạo thêm.</exception>
     public async Task BLKiemHanMucTaoLoTrinhAsync(Guid taiKhoanId, bool tuTao, int soTuan, CancellationToken cancellationToken)

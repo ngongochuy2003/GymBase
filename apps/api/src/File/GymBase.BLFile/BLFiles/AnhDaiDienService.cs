@@ -58,7 +58,9 @@ public sealed class AnhDaiDienService(
             await tepTins.DLUpdateAsync(cu, cancellationToken);
             try
             {
-                await storageResolver.Resolve(cu.s3_bucket).DeleteAsync(cu.s3_key, cancellationToken);
+                var kho = storageResolver.Resolve(cu.s3_bucket);
+                await kho.DeleteAsync(cu.s3_key, cancellationToken);
+                await kho.DeleteAsync(FilePolicy.KeyAnhXemTruoc(cu.s3_key), cancellationToken);
             }
             catch (Exception ex)
             {

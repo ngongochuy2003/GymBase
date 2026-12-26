@@ -1,4 +1,8 @@
-import { layNotificationAdapter, type NotificationAdapter } from './notification-adapter';
+import {
+  layNotificationAdapter,
+  type NotificationAdapter,
+  type ScheduledNotification,
+} from './notification-adapter';
 
 /**
  * Nhắc ăn, nhắc tập (hai mốc) và nhắc cân nặng, ảnh cơ thể (một mốc đúng giờ) theo giờ cố định, đặt lịch ngay trên máy (ADR-2, quyết định 12 đến 16): chạy không cần mạng, không
@@ -59,6 +63,19 @@ const TIEU_DE: Record<LoaiNhac, Record<MocNhac, string>> = {
 const CHI_NHAC_DUNG_LUC: readonly LoaiNhac[] = ['nhac_can_nang', 'nhac_anh_co_the'];
 
 const laNhacCuaMinh = (identifier: string) => TIEN_TO.some((t) => identifier.startsWith(t));
+
+/**
+ * Khóa đặt lịch. Đăng xuất thì khóa lại và hủy hết nhắc; lần đồng bộ đang chạy dở (đã đọc dữ liệu của tài khoản cũ) kiểm tra
+ * khóa trước mỗi lần đặt nên không đặt lại nhắc sau khi đã hủy. `phien` tăng mỗi lần khóa để lần đồng bộ của phiên trước,
+ * dù khóa đã mở lại khi đăng nhập tài khoản khác, vẫn bị bỏ.
+ */
+let daKhoa = false;
+let phien = 0;
+
+/** Cho đặt lịch lại; gọi khi nhóm đã đăng nhập dựng lên (`NhacGioSync` mount). */
+export function moKhoaNhacGio(): void {
+  daKhoa = false;
+}
 
 /** Đọc `yyyy-MM-dd` và `HH:mm` thành giờ địa phương; sai định dạng hoặc ngày giờ không tồn tại thì `null`. */
 function docThoiDiem(ngay: string, gio: string): Date | null {
@@ -122,6 +139,10 @@ export function tinhLichNhac(
     .slice(0, soNhacToiDa);
 }
 
+/** Nhắc có ghi đúng chủ không; không truyền `nguoiDungId` thì không kiểm tra. */
+const dungChu = (r: ScheduledNotification, nguoiDungId: string | undefined) =>
+  nguoiDungId === undefined || r.content.data?.nguoi_dung_id === nguoiDungId;
+
 export interface KetQuaDongBoNhac {
   them: number;
   doi: number;
@@ -140,10 +161,13 @@ export async function dongBoNhacGioAsync(
   {
     adapter = layNotificationAdapter(),
     now = new Date(),
-  }: { adapter?: NotificationAdapter | null; now?: Date } = {},
+    nguoiDungId,
+  }: { adapter?: NotificationAdapter | null; now?: Date; nguoiDungId?: string } = {},
 ): Promise<KetQuaDongBoNhac> {
   const ketQua: KetQuaDongBoNhac = { them: 0, doi: 0, huy: 0, giuNguyen: 0, loi: 0 };
-  if (!adapter) return ketQua;
+  if (!adapter || daKhoa) return ketQua;
+  const phienLucDau = phien;
+  const conHieuLuc = () => !daKhoa && phien === phienLucDau;
 
   const canCo = tinhLichNhac(suKien, now);
   const canCoTheoId = new Map(canCo.map((n) => [n.identifier, n]));
@@ -153,7 +177,9 @@ export async function dongBoNhacGioAsync(
   const daLapTheoId = new Map(daLap.map((r) => [r.identifier, r]));
 
   for (const r of daLap) {
-    if (canCoTheoId.has(r.identifier)) continue;
+    if (!conHieuLuc()) return ketQua;
+    // Nhắc của tài khoản khác (hoặc đặt từ bản chưa ghi chủ) thì hủy dù sự kiện có trùng mã.
+    if (canCoTheoId.has(r.identifier) && dungChu(r, nguoiDungId)) continue;
     try {
       await adapter.cancelScheduledNotificationAsync(r.identifier);
       ketQua.huy++;
@@ -163,10 +189,12 @@ export async function dongBoNhacGioAsync(
   }
 
   for (const nhac of canCo) {
+    if (!conHieuLuc()) return ketQua;
     const hienCo = daLapTheoId.get(nhac.identifier);
     // Nhắc đặt từ bản cũ chưa mang mã nhiệm vụ thì đặt lại để bấm vào mở đúng màn.
     if (
       hienCo &&
+      dungChu(hienCo, nguoiDungId) &&
       hienCo.content.data?.luc === nhac.luc.getTime() &&
       hienCo.content.data?.nhiem_vu_id === nhac.nhiemVuId
     ) {
@@ -184,10 +212,16 @@ export async function dongBoNhacGioAsync(
             luc: nhac.luc.getTime(),
             lo_trinh_id: nhac.loTrinhId,
             nhiem_vu_id: nhac.nhiemVuId,
+            nguoi_dung_id: nguoiDungId,
           },
         },
         trigger: { type: 'date', date: nhac.luc, channelId: nhac.loai },
       });
+      // Khóa vừa đóng trong lúc đang đặt: hủy ngay nhắc vừa lọt vào.
+      if (!conHieuLuc()) {
+        await adapter.cancelScheduledNotificationAsync(nhac.identifier).catch(() => undefined);
+        return ketQua;
+      }
       if (hienCo) ketQua.doi++;
       else ketQua.them++;
     } catch {
@@ -278,12 +312,42 @@ export async function xinBaoThucChinhXacAsync(
   }
 }
 
-/** Hủy mọi nhắc của mình, dùng khi đăng xuất để máy dùng chung không nhắc theo lịch của người trước. */
+/**
+ * Hủy mọi nhắc của mình và khóa đặt lịch, dùng khi đăng xuất để máy dùng chung không nhắc theo lịch của người trước. Khóa
+ * trước rồi mới hủy nên lần đồng bộ đang chạy dở không đặt lại được. Một nhắc hủy lỗi không chặn các nhắc còn lại.
+ */
 export async function huyTatCaNhacGioAsync(
   adapter: NotificationAdapter | null = layNotificationAdapter(),
 ): Promise<void> {
+  daKhoa = true;
+  phien++;
   if (!adapter) return;
+  let loi: unknown;
   for (const r of await adapter.getAllScheduledNotificationsAsync()) {
-    if (laNhacCuaMinh(r.identifier)) await adapter.cancelScheduledNotificationAsync(r.identifier);
+    if (!laNhacCuaMinh(r.identifier)) continue;
+    try {
+      await adapter.cancelScheduledNotificationAsync(r.identifier);
+    } catch (e) {
+      loi = e;
+    }
+  }
+  if (loi) throw loi;
+}
+
+/**
+ * Hủy nhắc không thuộc `nguoiDungId` (của tài khoản trước trên máy, hoặc đặt từ bản chưa ghi chủ). Gọi khi vào app và khi đổi
+ * tài khoản, trước cả lúc lịch mới tải xong, vì chưa tải được lịch thì đồng bộ giữ nguyên nhắc cũ.
+ */
+export async function huyNhacCuaNguoiKhacAsync(
+  nguoiDungId: string,
+  adapter: NotificationAdapter | null = layNotificationAdapter(),
+): Promise<void> {
+  if (!adapter) return;
+  const phienLucDau = phien;
+  for (const r of await adapter.getAllScheduledNotificationsAsync()) {
+    if (daKhoa || phien !== phienLucDau) return;
+    if (laNhacCuaMinh(r.identifier) && !dungChu(r, nguoiDungId)) {
+      await adapter.cancelScheduledNotificationAsync(r.identifier).catch(() => undefined);
+    }
   }
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { Alert, Image, Pressable, View } from 'react-native';
+import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
@@ -74,13 +75,7 @@ export function CheckInBuaAnScreen(props: {
   );
 }
 
-function FormBuaAn({
-  du,
-  lyDoChiXem,
-}: {
-  du: FormCheckIn<KeHoachBuaAn>;
-  lyDoChiXem?: LyDoChiXem;
-}) {
+function FormBuaAn({ du, lyDoChiXem }: { du: FormCheckIn<KeHoachBuaAn>; lyDoChiXem?: LyDoChiXem }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { daGui, keHoach } = du;
@@ -160,11 +155,7 @@ function FormBuaAn({
   const conTrong = TOI_DA_ANH - anh.length;
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ paddingTop: insets.top }}
-    >
+    <KeyboardAvoider className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <DauManCheckIn
         tieuDe={`${dangSua ? 'Sửa check-in' : 'Check-in'} ${keHoach.ten.toLowerCase()}`}
         phuDe={`Lộ trình: ${du.tenLoTrinh}`}
@@ -338,6 +329,6 @@ function FormBuaAn({
 
         {du.tuTao ? null : <GiaiThichPt />}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   );
 }

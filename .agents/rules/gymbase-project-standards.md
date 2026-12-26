@@ -9,7 +9,7 @@ Nguồn đầy đủ: `docs/`. Khi có mâu thuẫn, ưu tiên: yêu cầu trự
 
 ## Tổng quan & kiến trúc (`docs/architecture`, `docs/business`)
 - Một Git monorepo: `apps/mobile` (Expo/React Native), `apps/api` (ASP.NET Core 10, modular monolith BL/DL, một host `GymBase.API`), `packages`, `database`, `infrastructure`, `deploy`, `docs`, `scripts`.
-- Web (Next.js) là V2; V3 thêm cộng đồng/messaging/notifications. Chỉ tạo thư mục/module khi có use case thật; không tạo screen/module rỗng, không credential hay config giả.
+- Web là React SPA (Vite) tại `apps/web`: `admin` đã có base, `user` chưa tạo; V3 thêm cộng đồng/messaging/notifications. Chỉ tạo thư mục/module khi có use case thật; không tạo screen/module rỗng, không credential hay config giả.
 - Backend quyết định quyền, số buổi PT và tính phí; client chỉ trình bày và gửi yêu cầu.
 - Module V1: auth, trainers, trainees, workouts, pt-sessions, session-packages. Dữ liệu danh mục thuộc nhóm DI.
 - Tài liệu module mới phải có actors, use cases, trạng thái, quyền, chuyển trạng thái, trường hợp lỗi trước khi làm schema.
@@ -22,6 +22,12 @@ Nguồn đầy đủ: `docs/`. Khi có mâu thuẫn, ưu tiên: yêu cầu trự
 - Demo session chỉ trong memory, không token; API mode không cho vào demo. Không thêm Zustand khi chưa cần.
 - Quy chuẩn giao diện (UI tokens): Mọi màn hình phải sử dụng các thuộc tính giao diện (color, fontsize, font weight, padding, icon size, border radius) thống nhất giống với trang chủ (`FeedScreen`), tuân thủ theme tokens của dự án, tuyệt đối không tự ý thay đổi khi không được yêu cầu riêng.
 - Kiểm tra trước khi xong: `pnpm lint` (0 warning), `pnpm typecheck`, `pnpm test`, `pnpm format:check` trong `apps/mobile`.
+
+## Web (`apps/web/AGENTS.md`, `docs/onboarding/chay-web.md`, `docs/onboarding/web-base.md`)
+- Stack: React 19 SPA, Vite, TypeScript strict, React Router, TanStack Query, Axios, RHF + Zod, Tailwind 3. Cần Node 24.13.
+- Hai app tách riêng (`admin`, sau này `user`), dùng chung `@gymbase/web-shared`. Chiều phụ thuộc: `app → features → core → shared` (ESLint chặn).
+- Màn mới: một feature và một dòng ở `admin/src/app/navigation.ts`; mẫu là `features/tai-khoan`.
+- Kiểm tra trước khi xong: `pnpm web:check`, `pnpm --filter "@gymbase/web-*" format:check`.
 
 ## Backend (`docs/api`)
 - Cấu trúc: `cau-truc-thu-muc.md`; CRUD: `crud-dung-chung.md`, `huong-dan-them-crud.md`; response/lỗi/phân trang: `quy-uoc-response.md`; sort/filter: `sort-va-filter.md`; log: `logging.md`; auth: `xac-thuc.md`; chạy API: `cach-chay-api.md`; việc còn lại: `viec-con-lai-base.md`.

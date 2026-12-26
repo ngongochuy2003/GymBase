@@ -1,3 +1,4 @@
+import { ThemeProvider } from '@/shared/theme/theme';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { PostCard, PostOptionsSheet, type FeedPostData } from '@/features/feed';
 import { ScreenRenderer, type ScreenConfig } from '@/shared/screen-config';
@@ -24,7 +25,7 @@ describe('Feed interactions and header divider', () => {
       sections: [],
       bottomTabs: [],
     };
-    await render(<ScreenRenderer config={config} />);
+    await render(<ThemeProvider><ScreenRenderer config={config} /></ThemeProvider>);
 
     const headerContainer = screen.getByTestId('screen-header-container');
     const flatStyle = Object.assign({}, ...[headerContainer.props.style].flat().filter(Boolean));

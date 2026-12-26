@@ -9,6 +9,9 @@ public static class FileDataExtensions
     public static IServiceCollection AddFileData(this IServiceCollection services)
     {
         services.AddScoped<ITepTinRepository, TepTinRepository>();
+        services.AddScoped<IKiemDuyetJobRepository, KiemDuyetJobRepository>();
+        services.AddScoped<IKetQuaKiemDuyetRepository, KetQuaKiemDuyetRepository>();
+        services.AddScoped<IKhieuNaiKiemDuyetRepository, KhieuNaiKiemDuyetRepository>();
         return services;
     }
 }

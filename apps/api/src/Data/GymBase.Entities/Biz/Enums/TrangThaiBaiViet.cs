@@ -5,6 +5,7 @@ namespace GymBase.Entities.Biz.Enums;
 public enum TrangThaiBaiViet
 {
     nhap,
+    cho_kiem_duyet,
     da_dang,
     an,
     go_bo,

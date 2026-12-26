@@ -4,7 +4,9 @@ import { Text } from '@/components/ui/font-text';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/tokens';
 import { useThemeColors } from '../theme/theme';
-import { AppHeader, BottomTabBar, SubHeader } from '../ui-kit';
+import { SubHeader } from '../ui-kit';
+import { MainHeader } from '../components/main-header';
+import { MainTabBar } from '../components/main-tab-bar';
 import { CollapsibleHeaderContext } from './collapsible-header-context';
 import { getSection } from './section-registry';
 import type { ScreenRendererProps } from './types';
@@ -18,7 +20,7 @@ export function ScreenRenderer({ config, onTabPress, overlay }: ScreenRendererPr
   const hasHeader = Boolean(config.header || config.subHeader);
   const isCollapsible = config.collapsibleHeader !== false && hasHeader;
 
-  const initialTopHeight = (config.subHeader ? 104 : 38) + insets.top;
+  const initialTopHeight = (config.subHeader ? 104 : 56) + insets.top;
 
   const {
     headerTranslateY,
@@ -52,7 +54,13 @@ export function ScreenRenderer({ config, onTabPress, overlay }: ScreenRendererPr
               ],
             ]}
           >
-            {config.header ? <AppHeader {...config.header} /> : null}
+            {config.header ? (
+              <MainHeader
+                badgeThongBao={config.header.rightActions?.some((action) => action.id === 'notifications' && action.badge)}
+                onSearch={() => config.header?.onActionPress?.('search')}
+                onNotifications={() => config.header?.onActionPress?.('notifications')}
+              />
+            ) : null}
             {config.subHeader ? <SubHeader {...config.subHeader} /> : null}
           </Animated.View>
         ) : null}
@@ -109,7 +117,7 @@ export function ScreenRenderer({ config, onTabPress, overlay }: ScreenRendererPr
           </ScrollView>
         )}
       </View>
-      <BottomTabBar tabs={config.bottomTabs} activeId={config.activeTabId} onChange={onTabPress} />
+      <MainTabBar activeId={config.activeTabId ?? "home"} />
       {overlay}
     </SafeAreaView>
   );

@@ -39,18 +39,32 @@ const TEN_CHUYEN_MON_MAP: Record<string, string> = {
   cai_thien_voc_dang: 'Cải thiện vóc dáng',
 };
 
+function nhanHinhThucPt(hinhThuc: PtTomTat['hinh_thuc_huan_luyen']): string | null {
+  if (hinhThuc === 'online') return 'Online';
+  if (hinhThuc === 'offline') return 'Offline';
+  if (hinhThuc === 'ca_hai') return 'Online & Offline';
+  return null;
+}
+
 function ThePt({
   item,
   chuyenMonTenMap,
+  khuVucTenMap,
   onPress,
 }: {
   item: PtTomTat;
   chuyenMonTenMap: Record<string, string>;
+  khuVucTenMap: Record<string, string>;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
   const daXacMinh = item.trang_thai_xac_minh === 'da_xac_minh';
   const soNguoiTheoDoi = item.so_nguoi_theo_doi ?? 0;
+  const hinhThucText = nhanHinhThucPt(item.hinh_thuc_huan_luyen);
+  const tenKhuVuc =
+    item.ten_khu_vuc ||
+    (item.khu_vuc_hoat_dong ? khuVucTenMap[item.khu_vuc_hoat_dong] : undefined) ||
+    'Chưa cập nhật khu vực';
 
   return (
     <Pressable
@@ -91,12 +105,13 @@ function ThePt({
 
         <Text className="text-xs text-muted-foreground">
           {item.so_nam_kinh_nghiem ?? 0} năm kinh nghiệm
+          {hinhThucText ? ` · ${hinhThucText}` : ''}
         </Text>
 
         <View className="flex-row items-center gap-1">
           <Ionicons name="location-outline" size={13} color={colors.muted} />
           <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-            {item.ten_khu_vuc || item.khu_vuc_hoat_dong || 'Chưa cập nhật khu vực'}
+            {tenKhuVuc}
           </Text>
         </View>
 
@@ -152,6 +167,16 @@ export function TimPtSection({ showHeader = false }: { showHeader?: boolean }) {
     () => danhMucPhuong.items('khu_vuc').map((x) => ({ ma: x.ma, ten: x.ten })),
     [danhMucPhuong],
   );
+
+  const khuVucTenMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const item of danhMucCha.items('khu_vuc')) {
+      map[item.ma] = item.ten;
+    }
+    return map;
+  }, [danhMucCha]);
+
+  const coBoLoc = Boolean(maTinh || maPhuong || kinhNghiem !== 'tat_ca' || chuyenMon);
 
   const chuyenMonTenMap = useMemo(() => {
     const map: Record<string, string> = { ...TEN_CHUYEN_MON_MAP };
@@ -317,9 +342,20 @@ export function TimPtSection({ showHeader = false }: { showHeader?: boolean }) {
       </View>
 
       {!isLoading && !isError ? (
-        <Text className="px-1 pt-1 text-sm text-muted-foreground">
-          Kết quả: <Text className="font-bold text-foreground">{total} PT</Text> phù hợp
-        </Text>
+        <View className="flex-row items-center justify-between px-1 pt-1">
+          <Text className="text-sm text-muted-foreground">
+            Kết quả: <Text className="font-bold text-foreground">{total} PT</Text> phù hợp
+          </Text>
+          {!showHeader && coBoLoc ? (
+            <Pressable
+              onPress={datLai}
+              className="flex-row items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1"
+            >
+              <Ionicons name="refresh-outline" size={13} color={colors.text} />
+              <Text className="text-xs font-semibold text-foreground">Đặt lại</Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
@@ -356,6 +392,7 @@ export function TimPtSection({ showHeader = false }: { showHeader?: boolean }) {
           <ThePt
             item={item}
             chuyenMonTenMap={chuyenMonTenMap}
+            khuVucTenMap={khuVucTenMap}
             onPress={() =>
               router.push({
                 pathname: '/ho-so',

@@ -21,6 +21,7 @@ public sealed class DangNhapService(
     IPasswordHasher<tai_khoan> passwordHasher,
     MatKhauVerifier passwordVerifier,
     PhienIssuer sessionIssuer,
+    HaiLopService haiLop,
     LoginThrottle throttle,
     TimeProvider timeProvider,
     IValidator<DangNhapDto> loginValidator,
@@ -33,7 +34,10 @@ public sealed class DangNhapService(
 
     private DateTime UtcNow => timeProvider.GetUtcNow().UtcDateTime;
 
-    /// <exception cref="UnauthorizedException"><see cref="AuthErrorCodes.InvalidCredentials"/>: đăng nhập không thành công.</exception>
+    /// <exception cref="UnauthorizedException">
+    /// <see cref="AuthErrorCodes.InvalidCredentials"/>: đăng nhập không thành công; <see cref="AuthErrorCodes.TotpRequired"/> hoặc
+    /// <see cref="AuthErrorCodes.TotpInvalid"/>: mật khẩu đúng nhưng còn thiếu hoặc sai mã hai lớp.
+    /// </exception>
     public async Task<KetQuaDangNhapDto> BLDangNhapAsync(DangNhapDto dto, CancellationToken cancellationToken)
     {
         await loginValidator.ValidateOrThrowAsync(dto, cancellationToken);
@@ -56,6 +60,7 @@ public sealed class DangNhapService(
         }
 
         throttle.Reset(email);
+        await haiLop.BLKiemKhiDangNhapAsync(user, dto.ma_hai_lop, cancellationToken);
 
         if (verification == PasswordVerificationResult.SuccessRehashNeeded)
         {
@@ -123,6 +128,7 @@ public sealed class DangNhapService(
                 throw new UnauthorizedException("Không thể đăng nhập bằng Google với tài khoản này.");
             }
 
+            await haiLop.BLKiemKhiDangNhapAsync(linked, dto.ma_hai_lop, cancellationToken);
             return await sessionIssuer.StartAsync(linked, dto.ten_thiet_bi, cancellationToken);
         }
 

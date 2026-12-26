@@ -3,7 +3,8 @@
 ## Hiện trạng
 
 Mobile đã chạy được; xem [hướng dẫn chạy app với backend](chay-mobile.md), [README mobile](../../apps/mobile/README.md) và
-[bàn giao Mobile](mobile-base.md). Backend/DB chưa được triển khai.
+[bàn giao Mobile](mobile-base.md). Web quản trị đã có base; xem [chạy web](chay-web.md) và [Web base](web-base.md).
+Backend chạy theo [cach-chay-api.md](../api/cach-chay-api.md).
 Phần kiểm tra REPO-01 dưới đây chỉ kiểm tra cấu trúc, không cần Docker hoặc .NET.
 
 Windows PowerShell:
@@ -21,15 +22,14 @@ node scripts/check-repo.mjs
 ```
 
 Nếu đã có pnpm: `pnpm check:repo` là lệnh tương đương.
-`pnpm -r list --depth -1` hiện có `@gymbase/mobile`.
-Chưa có .NET project hoặc Docker Compose để chạy backend.
+`pnpm -r list --depth -1` hiện có `@gymbase/mobile`, `@gymbase/web-admin`, `@gymbase/web-shared`.
 
 ## Nhận việc
 
 1. Đọc root README, kiến trúc và README của khu vực phụ trách.
 2. Thống nhất nhánh nền với leader. Sau khi base đã merge vào `develop`, dùng
    workflow dưới đây. Không coi nhánh đang dựng base là nhánh ổn định cho team.
-3. Phát triển Mobile tại `apps/mobile`; khởi tạo backend tại `apps/api`, giữ README;
+3. Phát triển Mobile tại `apps/mobile`, backend tại `apps/api`, web tại `apps/web`;
    không tạo thêm một thư mục ứng dụng bọc bên trong.
 4. Commit dependencies/lockfile và scripts thật cùng task khởi tạo ứng dụng.
 5. Cập nhật hướng dẫn chạy, test và env sau khi kiểm chứng trên môi trường local.

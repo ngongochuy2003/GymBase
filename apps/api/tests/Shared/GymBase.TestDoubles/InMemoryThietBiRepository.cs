@@ -12,6 +12,10 @@ public sealed class InMemoryThietBiRepository(InMemoryStore<thiet_bi> store) : I
         Task.FromResult<IReadOnlyList<thiet_bi>>(
             Store.All().Where(t => t.tai_khoan_id == taiKhoanId && t.dang_hoat_dong && t.push_token != null).ToList());
 
+    public Task<IReadOnlyList<thiet_bi>> DLFindActiveWithTokenAsync(IReadOnlyCollection<Guid> taiKhoanIds, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<thiet_bi>>(
+            Store.All().Where(t => taiKhoanIds.Contains(t.tai_khoan_id) && t.dang_hoat_dong && t.push_token != null).ToList());
+
     public Task DLClearPushTokenAsync(Guid thietBiId, CancellationToken ct = default)
     {
         if (Store.Find(thietBiId) is { } t)

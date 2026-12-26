@@ -18,6 +18,7 @@ namespace GymBase.IntegrationTests;
 public sealed class AuthFlowTests : IAsyncLifetime
 {
     private const string Auth = "/api/v1/web/auth";
+    private const string MobAuth = "/api/v1/mob/auth";
     private const string Users = "/api/v1/web/users";
     private const string Password = "Mk-thu-nghiem-1";
 
@@ -27,7 +28,7 @@ public sealed class AuthFlowTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         _app = await TestApp.StartAsync();
-        _client = _app.GetTestClient();
+        _client = TestApp.WebClient(_app);
     }
 
     public async Task DisposeAsync() => await _app.DisposeAsync();
@@ -40,10 +41,10 @@ public sealed class AuthFlowTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, (await _client.PostAsJsonAsync("/api/v1/web/testusers", body)).StatusCode);
     }
 
-    private async Task<JsonElement> LoginAs(string userName)
+    private async Task<JsonElement> LoginAs(string userName, string auth = Auth)
     {
         await CreateUser(userName);
-        var response = await _client.PostAsJsonAsync($"{Auth}/login", new { email = EmailOf(userName), mat_khau = Password });
+        var response = await _client.PostAsJsonAsync($"{auth}/login", new { email = EmailOf(userName), mat_khau = Password });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
@@ -193,10 +194,10 @@ public sealed class AuthFlowTests : IAsyncLifetime
     [Fact]
     public async Task Refresh_returns_new_tokens()
     {
-        var login = await LoginAs("hv.refresh");
+        var login = await LoginAs("hv.refresh", MobAuth);
         var refreshToken = login.GetProperty("refresh_token").GetString();
 
-        var response = await _client.PostAsJsonAsync($"{Auth}/refresh", new { refresh_token = refreshToken });
+        var response = await _client.PostAsJsonAsync($"{MobAuth}/refresh", new { refresh_token = refreshToken });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -206,7 +207,7 @@ public sealed class AuthFlowTests : IAsyncLifetime
     [Fact]
     public async Task Invalid_refresh_token_gets_401()
     {
-        var response = await _client.PostAsJsonAsync($"{Auth}/refresh", new { refresh_token = "khong-hop-le" });
+        var response = await _client.PostAsJsonAsync($"{MobAuth}/refresh", new { refresh_token = "khong-hop-le" });
 
         await AssertProblem(response, HttpStatusCode.Unauthorized, "UNAUTHORIZED");
     }
@@ -214,13 +215,13 @@ public sealed class AuthFlowTests : IAsyncLifetime
     [Fact]
     public async Task Logout_stops_the_refresh_token_working()
     {
-        var login = await LoginAs("hv.logout");
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Auth}/logout");
+        var login = await LoginAs("hv.logout", MobAuth);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{MobAuth}/logout");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", login.GetProperty("access_token").GetString());
 
         Assert.Equal(HttpStatusCode.NoContent, (await _client.SendAsync(request)).StatusCode);
 
-        var refresh = await _client.PostAsJsonAsync($"{Auth}/refresh", new { refresh_token = login.GetProperty("refresh_token").GetString() });
+        var refresh = await _client.PostAsJsonAsync($"{MobAuth}/refresh", new { refresh_token = login.GetProperty("refresh_token").GetString() });
         Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
     }
 

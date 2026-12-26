@@ -88,10 +88,13 @@ khỏi menu (`"hide": true`); xóa dòng đó trong `tasks.json` nếu muốn th
 | `API: test` | Chạy toàn bộ test (Unit, Integration, Architecture) |
 | **`Dev: API + Expo`** | Build API, rồi chạy song song `GymBase.API` (5020) và Expo (8081). Dùng khi làm app mobile |
 | **`Dev: API + Expo (LAN)`** | Như `Dev: API + Expo` nhưng API nghe `0.0.0.0:5020`, dùng cho điện thoại thật (mục 5). Chỉ bật khi cần, vì mọi máy cùng mạng gọi được API |
-| `Dev: đổi IP LAN` | Hỏi IP rồi ghi `apps/mobile/.env` và user-secret `Storage:PublicServiceUrl` (MinIO). Dùng khi chuyển mạng, sau đó chạy lại API và Expo (xóa cache) |
+| `Dev: đổi IP LAN` | Hỏi IP rồi ghi `apps/mobile/.env`, user-secret `Storage:PublicServiceUrl` (MinIO), user-secret `LiveKit:Url` và `LIVEKIT_NODE_IP` trong `deploy/development/.env` (tạo lại container `livekit` nếu đang chạy). Dùng khi chuyển mạng, sau đó chạy lại API và Expo (xóa cache) |
 | `Mobile: chạy Expo` | `pnpm mobile`. Trong terminal của task nhấn `a` (Android), `w` (web), `r` (reload) |
 | `Mobile: chạy Expo (xóa cache)` | Như trên kèm `-c`, dùng khi app hiển thị code cũ hoặc lỗi bundle lạ |
 | `Mobile: kiểm tra (lint + typecheck + test)` | `pnpm mobile:check` |
+| **`Dev: API + Web admin`** | Build API, rồi chạy song song `GymBase.API` (5020) và web quản trị (5173). Dùng khi làm web |
+| `Web: chạy admin` | `pnpm web:admin`, chỉ chạy web (API chạy bằng cách khác, ví dụ Docker) |
+| `Web: kiểm tra (lint + typecheck + test)` | `pnpm web:check` |
 
 App mobile cần `apps/mobile/.env` trỏ tới API (xem mục 5 và [chay-mobile.md](../onboarding/chay-mobile.md)). Muốn dừng API thì bấm vào terminal của task rồi nhấn Ctrl+C,
 
@@ -111,7 +114,7 @@ Dừng bằng Ctrl+C.
 
 - Mở `http://localhost:5020/health`, thấy `Healthy` là API đã kết nối được MySQL.
 - **Postman:** **Import** URL `http://localhost:5020/openapi/v1.json` để tạo collection tự động.
-  Trang OpenAPI chỉ có ở môi trường Development. Gọi `POST /api/v1/web/auth/login` trước để lấy `access_token`,
+  Trang OpenAPI chỉ có ở môi trường Development. Gọi `POST /api/v1/web/auth/login` trước để lấy `access_token` (thêm header `Origin: http://localhost:5173`, thiếu thì 403),
   rồi gắn vào các request khác (Auth chọn **Bearer**). Các endpoint xác thực giới hạn 20 lần mỗi phút theo IP,
   vượt thì trả 429; chờ một phút rồi thử lại.
 
@@ -153,7 +156,8 @@ EXPO_PUBLIC_API_URL=<địa chỉ ở bảng dưới>
 
 - Gọi qua Postman hoặc curl không cần cấu hình gì thêm.
 - Trang web chạy trong trình duyệt phải có origin nằm trong cấu hình `Cors:AllowedOrigins`. Khi dev,
-  `appsettings.Development.json` đã có `http://localhost:3000` và `http://localhost:8081` (Expo web).
+  `appsettings.Development.json` đã có `http://localhost:5173` (web quản trị), `http://localhost:8081` (Expo web) và `http://localhost:3000`.
+- Chạy trang quản trị: [chay-web.md](../onboarding/chay-web.md).
 - Môi trường thật đặt bằng biến môi trường, mỗi origin một biến: `Cors__AllowedOrigins__0`,
   `Cors__AllowedOrigins__1`… Không khai báo thì trình duyệt không gọi được từ origin khác.
 - Không dùng `*`: API sẽ báo lỗi ngay khi khởi động.
@@ -166,8 +170,10 @@ EXPO_PUBLIC_API_URL=<địa chỉ ở bảng dưới>
 | API báo `Chưa cấu hình Jwt:SigningKey` khi khởi động | Chưa tạo khóa ký, xem phần Chuẩn bị MySQL bước 3 |
 | Mọi request trả 401, kể cả sai đường dẫn | Chưa gửi token. Đăng nhập qua `POST /auth/login` rồi gửi header `Authorization: Bearer <access_token>` |
 | Gọi `/users` trả 403 | API này chỉ dành cho `Admin` |
+| Gọi `/api/v1/web/auth/...` trả 403 "Nguồn gọi không được phép." | Thiếu header `Origin`, hoặc origin chưa có trong `Cors:AllowedOrigins` |
 | Đăng nhập trả 429 | Vượt 20 lần gọi mỗi phút, chờ một phút |
 | `/health` trả `Unhealthy` | MySQL chưa chạy, sai thông tin kết nối, hoặc chưa tạo database |
+| Mỗi kết nối MySQL chậm khoảng 2 giây (Windows) | `localhost` thử IPv6 trước trong khi MySQL chỉ nghe IPv4. Đặt `Server=127.0.0.1` trong connection string |
 | 404 khi gọi API | Thiếu hoặc sai tiền tố `/api/v1/web`, `/api/v1/mob` |
 | `address already in use` / cổng 5020 bị chiếm | API đang chạy ở cửa sổ khác. Tắt cửa sổ đó, hoặc tìm và dừng tiến trình `GymBase.API` |
 | Điện thoại không kết nối được | Chưa chạy với `--urls http://0.0.0.0:5020`, sai IP, khác mạng Wi-Fi, hoặc bị firewall chặn |

@@ -1,4 +1,5 @@
 import { getMobClient } from '@/core/api/mobile-client';
+import { ghiNhoThongTinAnh, resolveMediaUrl, type ImageMeta } from '@/shared/file';
 
 /**
  * Body của `PUT /api/v1/mob/ho-so` (docs/api/ho-so.md). Khối nào có tùy vai trò: `hoc_vien` gửi khối học viên, `pt` gửi khối
@@ -66,6 +67,8 @@ export type HoSo = {
   so_nam_kinh_nghiem: number | null;
   gioi_thieu: string | null;
   trang_thai_xac_minh: string;
+  /** Lý do Admin từ chối hoặc thu hồi xác minh; lưu lại hồ sơ thì hồ sơ được gửi duyệt lại. */
+  ly_do_tu_choi?: string | null;
   chi_so_co_the: {
     ngay_do: string;
     chieu_cao_cm: number | null;
@@ -82,6 +85,7 @@ export type HoSo = {
   cho_phep_ket_ban?: boolean;
   cho_phep_theo_doi?: boolean;
   chung_chi_thanh_tich?: ChungChiThanhTichItem[] | null;
+  khu_vuc_cap_tren?: string | null;
 };
 
 export type TienDoHoSo = {
@@ -93,10 +97,14 @@ export type TienDoHoSo = {
 
 export type BaiVietHoSoItem = {
   id: string;
-  noi_dung: string;
+  noi_dung?: string | null;
   chu_de?: string | null;
+  hinh_anh_urls?: string[];
+  hinh_anh_meta?: ImageMeta[] | null;
   so_luot_thich?: number;
   so_binh_luan?: number;
+  da_thich?: boolean;
+  ngay_dang?: string | null;
   ngay_tao: string;
 };
 
@@ -118,6 +126,8 @@ export type HoSoCongKhai = {
   so_nam_kinh_nghiem: number | null;
   hinh_thuc_huan_luyen: 'online' | 'offline' | 'ca_hai' | null;
   trang_thai_xac_minh: string;
+  /** Chỉ có khi chính chủ xem hồ sơ của mình. */
+  ly_do_tu_choi?: string | null;
   trinh_do_tap: string | null;
   muc_tieu_tap_luyen: string | null;
   cong_khai_chi_so: boolean;
@@ -150,6 +160,16 @@ export const profileApi = {
       `/baiviet/cua-tai-khoan/${taiKhoanId}`,
       { params: { limit } },
     );
+    // Ghi nhớ file_id và blurhash để RemoteImage ăn disk cache (expo-image) tức thì, không tải lại khi URL ký đổi.
+    for (const item of data) {
+      item.hinh_anh_urls?.forEach((url, index) => {
+        const resolved = resolveMediaUrl(url);
+        const meta = item.hinh_anh_meta?.[index];
+        if (resolved && meta) {
+          ghiNhoThongTinAnh(resolved, meta);
+        }
+      });
+    }
     return data;
   },
   async save(input: HoSoLuuInput): Promise<HoSo> {

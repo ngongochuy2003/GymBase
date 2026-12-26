@@ -5,7 +5,7 @@ import { Text } from '@/components/ui/text';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 
-const BUOC_PHUT = 5;
+const BUOC_PHUT_MAC_DINH = 5;
 
 function tachGio(gio: string): { h: number; m: number } {
   const [h = 0, m = 0] = gio.split(':').map(Number);
@@ -56,17 +56,19 @@ export interface ChonGioProps {
   gio: string;
   onDoi(gio: string): void;
   tieuDe: string;
+  /** Phút nhảy mỗi lần bấm; mặc định 5. */
+  buocPhut?: number;
 }
 
 /** Viên giờ có icon đồng hồ; bấm mở bảng chọn giờ và phút (phút nhảy 5). */
-export function ChonGio({ gio, onDoi, tieuDe }: ChonGioProps) {
+export function ChonGio({ gio, onDoi, tieuDe, buocPhut = BUOC_PHUT_MAC_DINH }: ChonGioProps) {
   const { colors } = useTheme();
   const [mo, setMo] = useState(false);
   const [tam, setTam] = useState(tachGio(gio));
 
   const doiGio = (buoc: number) => setTam((t) => ({ ...t, h: (t.h + buoc + 24) % 24 }));
   const doiPhut = (buoc: number) =>
-    setTam((t) => ({ ...t, m: (t.m + buoc * BUOC_PHUT + 60) % 60 }));
+    setTam((t) => ({ ...t, m: (t.m + buoc * buocPhut + 60) % 60 }));
 
   return (
     <>

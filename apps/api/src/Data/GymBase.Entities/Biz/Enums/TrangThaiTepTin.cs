@@ -9,4 +9,5 @@ public enum TrangThaiTepTin
     da_lien_ket,
     loi,
     da_xoa,
+    bi_go,
 }

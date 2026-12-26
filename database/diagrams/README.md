@@ -55,6 +55,15 @@ Chưa có trong docx, đã vẽ vào sơ đồ, cần duyệt trước khi viế
 | `lich_su_chinh_sua` | Thêm `muc_ke_hoach`, `goi_pt_hoc_vien`, `bao_cao_vi_pham` vào `loai_doi_tuong`; thêm `xu_ly_bao_cao`, `huy`, `ket_thuc` vào `hanh_dong` | Tài liệu để danh sách mở, nhưng yêu cầu ghi lịch sử các việc này |
 | `bien_dong_so_buoi` | `CHECK` dấu `so_buoi_thay_doi` theo `loai_bien_dong` | Dữ liệu sổ cái đúng ngay ở database |
 
+## Thêm cho trang quản trị (migration `ThemQuanTri`, 27/12/2026)
+
+| Bảng | Thay đổi |
+| --- | --- |
+| `tai_khoan` | Thêm `ly_do_khoa`, `ngay_khoa`, `hai_lop_bat`, `hai_lop_bi_mat`, `hai_lop_buoc_cuoi`; index `ngay_tao` |
+| `dot_thong_bao` | Bảng mới, xem [08-thong-bao.md](08-thong-bao.md) |
+| `lich_su_chinh_sua` | Thêm đối tượng và hành động của Admin; index `ngay_thuc_hien` |
+| `thong_bao`, `cai_dat_thong_bao` | `loai_thong_bao` thêm `xac_minh_pt`, `he_thong` |
+
 ## Quy ước chung khi làm migration
 
 - **Cột audit (đã chốt):** bảng nào có `ngay_tao` / `ngay_cap_nhat` thì kế thừa `BaseAuditableEntity`, tức có bốn cột

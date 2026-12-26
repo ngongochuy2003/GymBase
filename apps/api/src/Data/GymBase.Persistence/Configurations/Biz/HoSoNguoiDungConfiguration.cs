@@ -41,6 +41,7 @@ public sealed class HoSoNguoiDungConfiguration : IEntityTypeConfiguration<ho_so_
 
         builder.HasRestrictForeignKey(typeof(tai_khoan), e => e.tai_khoan_id);
         builder.HasRestrictForeignKey(typeof(tep_tin), e => e.anh_dai_dien_tep_tin_id);
+        builder.HasRestrictForeignKey(typeof(tep_tin), e => e.anh_dai_dien_cho_duyet_tep_tin_id);
         builder.HasRestrictForeignKey(typeof(tep_tin), e => e.anh_bia_tep_tin_id);
         builder.HasRestrictForeignKey(typeof(danh_muc), e => e.muc_tieu_tap_luyen_id);
         builder.HasRestrictForeignKey(typeof(danh_muc), e => e.trinh_do_tap_id);

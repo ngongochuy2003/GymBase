@@ -65,6 +65,13 @@ public interface ILoTrinhRepository
     Task<IReadOnlyList<lo_trinh>> DLFindByNguoiTaoAsync(
         Guid nguoiTaoId, TrangThaiLoTrinh? trangThai, DateOnly? tuNgay, DateOnly? denNgay, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Lộ trình do PT <paramref name="ptId"/> tạo và phụ trách (không tính lộ trình tự tạo), mới tạo trước. Có
+    /// <paramref name="tuNgay"/>, <paramref name="denNgay"/> thì chỉ lấy lộ trình có khoảng chạy giao với khoảng đó.
+    /// </summary>
+    Task<IReadOnlyList<lo_trinh>> DLFindByPtAsync(
+        Guid ptId, DateOnly? tuNgay, DateOnly? denNgay, CancellationToken cancellationToken);
+
     /// <summary>Thành viên của các lộ trình, theo thứ tự được mời.</summary>
     Task<IReadOnlyList<lo_trinh_thanh_vien>> DLFindThanhVienAsync(
         IReadOnlyCollection<Guid> loTrinhIds, CancellationToken cancellationToken);

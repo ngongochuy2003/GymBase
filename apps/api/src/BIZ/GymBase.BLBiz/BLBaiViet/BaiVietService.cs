@@ -87,21 +87,26 @@ public sealed class BaiVietService
         return await EnrichPostsAsync(rows, cancellationToken);
     }
 
-    public override async Task<PagingResult<BaiVietDto>> BLGetPagingAsync(
-        PagingRequest request,
-        CancellationToken cancellationToken)
-    {
-        var page = await _baiVietRepository.DLGetPagingAsync(request.Normalize(), cancellationToken);
-        var dtos = await EnrichPostsAsync(page.data, cancellationToken);
-        return new PagingResult<BaiVietDto>(dtos, page.meta.page, page.meta.page_size, page.meta.total);
-    }
+    /// <summary>Danh sách chung chỉ gồm bài người gọi được xem, như bảng tin. Admin xem bài đã ẩn qua <see cref="BaiVietQuanTriService"/>.</summary>
+    public override Task<PagingResult<BaiVietDto>> BLGetPagingAsync(PagingRequest request, CancellationToken cancellationToken) =>
+        BLGetFeedAsync(null, request, cancellationToken);
 
     public override async Task<BaiVietDto> BLGetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        var entity = await BLGetEntityOrThrowAsync(id, cancellationToken);
+        var entity = await LayBaiXemDuocAsync(id, cancellationToken);
         var dtos = await EnrichPostsAsync([entity], cancellationToken);
         return dtos[0];
     }
+
+    /// <summary>Chỉ tác giả được xóa bài của mình; Admin muốn gỡ thì ẩn bài.</summary>
+    public override async Task BLDeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await KiemTacGiaAsync(id, cancellationToken);
+        await base.BLDeleteAsync(id, cancellationToken);
+    }
+
+    protected override Task BLBeforeUpdateAsync(Guid id, BaiVietUpdateDto dto, CancellationToken cancellationToken) =>
+        KiemTacGiaAsync(id, cancellationToken);
 
     public override async Task<BaiVietDto> BLCreateAsync(BaiVietCreateDto dto, CancellationToken cancellationToken)
     {
@@ -144,7 +149,7 @@ public sealed class BaiVietService
     /// <summary>Bật hoặc tắt lượt thích của người dùng hiện tại trên một bài viết.</summary>
     public async Task<KetQuaThichBaiVietDto> BLToggleLikeAsync(Guid baiVietId, CancellationToken cancellationToken)
     {
-        _ = await BLGetEntityOrThrowAsync(baiVietId, cancellationToken);
+        _ = await LayBaiXemDuocAsync(baiVietId, cancellationToken);
 
         var actorId = ResolveActorId();
         var utcNow = TimeProvider.GetUtcNow().UtcDateTime;
@@ -189,7 +194,7 @@ public sealed class BaiVietService
     /// <summary>Lấy danh sách bình luận còn hiệu lực của một bài viết.</summary>
     public async Task<IReadOnlyList<BinhLuanDto>> BLGetCommentsAsync(Guid baiVietId, CancellationToken cancellationToken)
     {
-        _ = await BLGetEntityOrThrowAsync(baiVietId, cancellationToken);
+        _ = await LayBaiXemDuocAsync(baiVietId, cancellationToken);
 
         var comments = await _tuongTacRepository.DLGetCommentsByPostIdAsync(baiVietId, cancellationToken);
         if (comments.Count == 0)
@@ -228,7 +233,7 @@ public sealed class BaiVietService
         CancellationToken cancellationToken)
     {
         await _commentValidator.ValidateOrThrowAsync(dto, cancellationToken);
-        _ = await BLGetEntityOrThrowAsync(baiVietId, cancellationToken);
+        _ = await LayBaiXemDuocAsync(baiVietId, cancellationToken);
 
         if (dto.tuong_tac_cha_id is { } parentId)
         {
@@ -326,9 +331,35 @@ public sealed class BaiVietService
     {
         entity.noi_dung = string.IsNullOrWhiteSpace(dto.noi_dung) ? null : dto.noi_dung.Trim();
         entity.che_do_hien_thi = ParseVisibility(dto.che_do_hien_thi);
-        if (Enum.TryParse<TrangThaiBaiViet>(dto.trang_thai.Trim(), ignoreCase: true, out var status))
+
+        // Tác giả chỉ chuyển giữa nháp và đã đăng. Bài bị Admin ẩn thì tác giả không tự mở lại được.
+        if (Enum.TryParse<TrangThaiBaiViet>(dto.trang_thai.Trim(), ignoreCase: true, out var status)
+            && TacGiaDoiDuoc(status)
+            && TacGiaDoiDuoc(entity.trang_thai))
         {
             entity.trang_thai = status;
+        }
+    }
+
+    private static bool TacGiaDoiDuoc(TrangThaiBaiViet trangThai) =>
+        trangThai is TrangThaiBaiViet.nhap or TrangThaiBaiViet.da_dang;
+
+    /// <summary>Bài người gọi được xem, cùng quy tắc với <see cref="BaiVietFileTruyCapPolicy"/>.</summary>
+    /// <exception cref="NotFoundException">Không có bài, hoặc bài nháp, đã ẩn, riêng tư của người khác (không lộ là có tồn tại).</exception>
+    private async Task<bai_viet> LayBaiXemDuocAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var baiViet = await BLGetEntityOrThrowAsync(id, cancellationToken);
+        var congKhai = baiViet.trang_thai == TrangThaiBaiViet.da_dang && baiViet.che_do_hien_thi != CheDoHienThi.rieng_tu;
+        return congKhai || baiViet.tac_gia_id == CurrentUser.UserId ? baiViet : throw BLNotFound();
+    }
+
+    /// <exception cref="ForbiddenException">Người gọi không phải tác giả.</exception>
+    private async Task KiemTacGiaAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var baiViet = await LayBaiXemDuocAsync(id, cancellationToken);
+        if (baiViet.tac_gia_id != CurrentUser.UserId)
+        {
+            throw new ForbiddenException("Bạn chỉ sửa hoặc xóa được bài viết của mình.");
         }
     }
 

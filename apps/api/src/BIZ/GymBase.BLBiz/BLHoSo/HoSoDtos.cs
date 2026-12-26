@@ -133,11 +133,13 @@ public sealed record HoSoDto(
     string che_do_hien_thi = "cong_khai",
     bool cho_phep_ket_ban = true,
     bool cho_phep_theo_doi = true,
-    IReadOnlyList<ChungChiThanhTichItem>? chung_chi_thanh_tich = null);
+    IReadOnlyList<ChungChiThanhTichItem>? chung_chi_thanh_tich = null,
+    string? khu_vuc_cap_tren = null,
+    string? ly_do_tu_choi = null);
 
 /// <summary>
 /// Hồ sơ hiển thị khi xem trang cá nhân của một tài khoản (chính chủ hoặc người khác).
-/// Không bao giờ chứa <c>ngay_sinh</c>, <c>gioi_tinh</c>. Chỉ số cơ thể chỉ trả khi chính chủ hoặc <c>cong_khai_chi_so = true</c>.
+/// Không bao giờ chứa <c>ngay_sinh</c>, <c>gioi_tinh</c>; <c>ly_do_tu_choi</c> (xác minh PT) chỉ trả cho chính chủ. Chỉ số cơ thể chỉ trả khi chính chủ hoặc <c>cong_khai_chi_so = true</c>.
 /// </summary>
 public sealed record HoSoCongKhaiDto(
     Guid tai_khoan_id,
@@ -165,4 +167,5 @@ public sealed record HoSoCongKhaiDto(
     string? ten_khu_vuc = null,
     IReadOnlyList<ChungChiThanhTichItem>? chung_chi_thanh_tich = null,
     int so_bai_viet = 0,
-    TienDoHoSoDto? tien_do = null);
+    TienDoHoSoDto? tien_do = null,
+    string? ly_do_tu_choi = null);
