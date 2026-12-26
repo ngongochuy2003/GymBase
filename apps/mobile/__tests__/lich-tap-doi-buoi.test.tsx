@@ -119,6 +119,47 @@ describe('PT dời buổi tập từ lịch', () => {
     expect(screen.queryByLabelText('Hoàn tác')).toBeNull();
   });
 
+  test('chỉ đổi thời lượng cũng lưu được; Hoàn tác trả về thời lượng cũ', async () => {
+    const post = gaLap([buoi('2026-12-19')]);
+    const bang = within(await moBangDoi());
+
+    await fireEvent.changeText(bang.getByLabelText('Thời lượng buổi tập (phút)'), '90');
+    expect(bang.getByText('đến 19:00')).toBeTruthy();
+    await fireEvent.press(bang.getByLabelText('Dời buổi'));
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/lo-trinh/lt-1/buoi-tap/dong-2026-12-19/doi', {
+        ngay: '2026-12-19',
+        gio: '17:30',
+        phien_ban: 3,
+        thoi_luong_phut: 90,
+      }),
+    );
+    expect(await screen.findByText(/^Đã đổi thời lượng .* thành 90 phút$/)).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('Hoàn tác'));
+
+    await waitFor(() =>
+      expect(post).toHaveBeenLastCalledWith('/lo-trinh/lt-1/buoi-tap/dong-moi/doi', {
+        ngay: '2026-12-19',
+        gio: '17:30',
+        phien_ban: 4,
+        thoi_luong_phut: 60,
+        hoan_tac: true,
+      }),
+    );
+  });
+
+  test('thời lượng để trống thì báo lỗi và không lưu được', async () => {
+    gaLap([buoi('2026-12-19')]);
+    const bang = within(await moBangDoi());
+
+    await fireEvent.changeText(bang.getByLabelText('Thời lượng buổi tập (phút)'), '');
+
+    expect(bang.getByText('Thời lượng buổi tập từ 1 đến 600 phút.')).toBeTruthy();
+    expect(bang.getByLabelText('Dời buổi').props.accessibilityState.disabled).toBe(true);
+  });
+
   test('chưa đổi gì thì chưa dời được; giờ làm buổi vượt 24:00 thì báo lỗi và không dời được', async () => {
     const post = gaLap([buoi('2026-12-19')]);
     const bang = within(await moBangDoi());

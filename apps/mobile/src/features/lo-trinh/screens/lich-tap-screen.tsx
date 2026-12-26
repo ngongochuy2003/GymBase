@@ -192,9 +192,22 @@ export function LichTapScreen() {
             return;
           }
           const veCu = { ...b, dong_id: daDoi.dong_id, phien_ban: daDoi.phien_ban };
+          const chiDoiThoiLuong = dich.ngay === b.ngay && dich.gio === b.gio_bat_dau;
           thongBao.hien(
-            `Đã dời ${tenDayDuCuaBuoi(b)} sang ${nhanNgayCoThu(dich.ngay).replace(/\/\d{4}$/, '')} lúc ${dich.gio}`,
-            () => thucHienDoi(veCu, { ngay: b.ngay, gio: b.gio_bat_dau, hoanTac: true }, true),
+            chiDoiThoiLuong
+              ? `Đã đổi thời lượng ${tenDayDuCuaBuoi(b)} thành ${dich.thoiLuongPhut} phút`
+              : `Đã dời ${tenDayDuCuaBuoi(b)} sang ${nhanNgayCoThu(dich.ngay).replace(/\/\d{4}$/, '')} lúc ${dich.gio}`,
+            () =>
+              thucHienDoi(
+                veCu,
+                {
+                  ngay: b.ngay,
+                  gio: b.gio_bat_dau,
+                  ...(dich.thoiLuongPhut ? { thoiLuongPhut: b.thoi_luong_phut } : {}),
+                  hoanTac: true,
+                },
+                true,
+              ),
           );
         },
         onError: (loi) => baoLoi(loi, hoanTac ? 'Không hoàn tác được' : 'Không dời được buổi tập'),

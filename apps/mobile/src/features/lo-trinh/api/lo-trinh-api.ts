@@ -616,12 +616,18 @@ export const loTrinhApi = {
   },
   /**
    * `POST /lo-trinh/{id}/buoi-tap/{dongId}/doi`: dời buổi sang `ngay` (`yyyy-MM-dd`) và `gio` (`HH:mm`). `hoan_tac` là lần
-   * dời ngược: giờ cũ có thể có phút lẻ nên server không bắt bội số 15 phút.
+   * dời ngược: giờ cũ có thể có phút lẻ nên server không bắt bội số 15 phút. `thoi_luong_phut` bỏ trống thì giữ thời lượng cũ.
    */
   async doiBuoiTap(
     loTrinhId: string,
     dongId: string,
-    body: { ngay: string; gio: string; phien_ban: number; hoan_tac?: boolean },
+    body: {
+      ngay: string;
+      gio: string;
+      phien_ban: number;
+      hoan_tac?: boolean;
+      thoi_luong_phut?: number;
+    },
   ): Promise<BuoiDaDoiDto> {
     const { data } = await getMobClient().post<BuoiDaDoiDto>(
       `/lo-trinh/${loTrinhId}/buoi-tap/${dongId}/doi`,
