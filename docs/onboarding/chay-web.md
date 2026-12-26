@@ -42,7 +42,9 @@ Máy dev: chạy seed, rồi đăng nhập bằng email và mật khẩu ghi ở
 mysql -u root -p gymbase < database/seeds/05-quan-tri.sql
 ```
 
-**Không chạy seed này trên production.** Ở đó, hoặc khi muốn dùng email riêng, đăng ký một tài khoản thường (PowerShell, thay thông tin của bạn):
+Muốn các màn có sẵn dữ liệu để xem, chạy lần lượt `01` đến `06` trong [database/seeds](../../database/seeds/README.md) (`03` xóa mọi bài viết đang có).
+
+**Không chạy seed trên production.** Ở đó, hoặc khi muốn dùng email riêng, đăng ký một tài khoản thường (PowerShell, thay thông tin của bạn):
 
 ```powershell
 $body = @{ ho_ten = 'Quan tri'; email = '<email>'; mat_khau = '<mật-khẩu-từ-8-ký-tự>'; dong_y_dieu_khoan = $true } | ConvertTo-Json
@@ -92,5 +94,7 @@ cuối menu; môi trường thật nên có ít nhất hai Admin để gỡ giú
 | Đăng nhập trả 403 "Nguồn gọi không được phép." | Origin của trang chưa có trong `Cors:AllowedOrigins` |
 | Tải lại trang là phải đăng nhập lại | Trang và API khác site nên trình duyệt không gửi cookie; ở máy dev dùng `localhost` cho cả hai, không trộn với `127.0.0.1` |
 | Trang tổng quan hoặc các màn mới báo lỗi máy chủ sau khi lấy code mới | Database chưa có bảng, cột mới; chạy lại migration ([cach-chay-api.md](../api/cach-chay-api.md)) rồi khởi động lại API |
+| Menu mất nền, chữ trắng chìm vào nền trang sau khi lấy code mới | `tailwind-preset.js` đổi mà bản dev đang chạy vẫn giữ bản cũ; tắt rồi chạy lại `pnpm web:admin` |
+| "Không tìm thấy dữ liệu" ở mọi màn mới sau khi lấy code mới | API đang chạy bản cũ; tắt rồi chạy lại |
 | Màn Kiểm duyệt không hiện được ảnh, bấm Duyệt báo "Dịch vụ đang bận" | Kho tệp (MinIO, cổng 9000) chưa chạy |
 | Đăng nhập trả 429 | Quá 20 lần mỗi phút; chờ một phút |

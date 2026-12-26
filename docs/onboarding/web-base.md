@@ -122,6 +122,9 @@ Mẫu đầy đủ: `admin/src/features/tai-khoan`. Danh sách không phải CRU
   trong `core/nhan-chung.ts`.
 - Thao tác phải có lý do: `ReasonDialog`.
 - Mọi thao tác ghi tự làm mới tổng quan, số việc chờ và nhật ký (`core/query-client.ts`).
+- Màu theo khu: mỗi mục trong `navigation.ts` có một `tone` (`shared/src/lib/tone.ts`). `PageSection` và dòng menu gắn `data-tone`,
+  mọi thành phần bên trong dùng màu `section` (`bg-section`, `text-section`) nên tự đổi theo khu. Thêm tông: sửa file HTML bảng màu,
+  `tokens.css` và `TONES`; chữ trắng trên tông phải đạt tương phản 4,5:1.
 - Biểu đồ: mỗi chỉ số một biểu đồ và một màu `chart-1..3`, luôn có bảng số liệu đi kèm (`tong-quan/components/bieu-do-cot.tsx`).
 
 ## 7. Thêm app user

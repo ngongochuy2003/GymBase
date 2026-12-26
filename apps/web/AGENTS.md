@@ -24,7 +24,8 @@ snake_case như backend trả. Trạng thái danh sách (trang, tìm, lọc, s�
 **Bảo mật:** không ghi access token ra storage; không dùng `dangerouslySetInnerHTML`; không đặt khóa trong biến `VITE_*`;
 đường dẫn chuyển hướng lấy từ URL phải qua `safeRedirectPath`. Ẩn nút theo quyền chỉ là trình bày, backend mới quyết định quyền.
 
-**Giao diện:** Tailwind với token màu trong `shared/src/theme/tokens.css`; không hardcode hex. Chữ trên màn hình viết tiếng Việt.
+**Giao diện:** Tailwind với token màu trong `shared/src/theme/tokens.css`; không hardcode hex. Màu theo khu: khai `tone` ở
+`navigation.ts`, thành phần bên trong dùng màu `section` (không gọi thẳng `--tone-*`). Chữ trên màn hình viết tiếng Việt.
 
 Kiểm tra: `pnpm web:check` và `pnpm --filter "@gymbase/web-*" format:check`.
 
