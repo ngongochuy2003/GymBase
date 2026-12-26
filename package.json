@@ -6,14 +6,17 @@
   "engines": {
     "node": "^22.13.0 || ^24.3.0"
   },
-  "description": "GymBase monorepo: mobile, API and future web application",
+  "description": "GymBase monorepo: mobile, API and web applications",
   "scripts": {
     "check:repo": "node scripts/check-repo.mjs",
     "mobile": "pnpm --filter @gymbase/mobile start",
     "mobile:web": "pnpm --filter @gymbase/mobile web",
     "mobile:android": "pnpm --filter @gymbase/mobile android",
     "mobile:android:dev": "pnpm --filter @gymbase/mobile android:dev",
-    "mobile:check": "pnpm --filter @gymbase/mobile check"
+    "mobile:check": "pnpm --filter @gymbase/mobile check",
+    "web:admin": "pnpm --filter @gymbase/web-admin dev",
+    "web:admin:build": "pnpm --filter @gymbase/web-admin build",
+    "web:check": "pnpm --filter \"@gymbase/web-*\" check"
   },
   "dependencies": {
     "expo": "~58.0.23",
