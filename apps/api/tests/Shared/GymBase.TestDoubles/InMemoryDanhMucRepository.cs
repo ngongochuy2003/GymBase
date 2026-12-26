@@ -1,4 +1,5 @@
 using GymBase.Base.Entities;
+using GymBase.Base.Paging;
 using GymBase.DLDI.Contract.DLDanhMuc;
 using GymBase.Entities.DI;
 
@@ -16,6 +17,34 @@ public sealed class InMemoryDanhMucRepository : InMemoryBaseRepository<danh_muc>
     }
 
     protected override IEnumerable<string?>? GetSearchValues(danh_muc entity) => [entity.ten, entity.ma];
+
+    protected override QueryColumns<danh_muc> AllowedColumns => DanhMucQueryColumns.Allowed;
+
+    public Task<IReadOnlyList<danh_muc>> DLFindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<danh_muc>>(ids.Select(Store.Find).OfType<danh_muc>().ToList());
+
+    public Task<IReadOnlyList<danh_muc>> DLFindByMaDinhDanhAsync(string maDinhDanh, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<danh_muc>>(Store.All().Where(e => e.ma_dinh_danh == maDinhDanh).ToList());
+
+    public Task<bool> DLExistsMaAsync(string maDinhDanh, string ma, CancellationToken cancellationToken) =>
+        Task.FromResult(Store.All().Any(e => e.ma_dinh_danh == maDinhDanh && e.ma == ma));
+
+    public Task DLDoiTenChaTrongMucLucAsync(Guid chaId, string tenChaMoi, CancellationToken cancellationToken)
+    {
+        foreach (var con in Store.All().Where(e => e.danh_muc_cap_tren_id == chaId))
+        {
+            con.muc_luc = $"{tenChaMoi}/{con.ten}";
+            Store.TryReplace(con);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<SoMucDanhMuc>> DLCountTheoLoaiAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<SoMucDanhMuc>>(Store.All()
+            .GroupBy(e => e.ma_dinh_danh)
+            .Select(g => new SoMucDanhMuc(g.Key, g.Count(e => e.tinh_trang), g.Count()))
+            .ToList());
 
     public Task<IReadOnlyList<danh_muc>> DLFindDangDungAsync(
         IReadOnlyCollection<string>? maDinhDanhs, string? maCapTren, CancellationToken cancellationToken)

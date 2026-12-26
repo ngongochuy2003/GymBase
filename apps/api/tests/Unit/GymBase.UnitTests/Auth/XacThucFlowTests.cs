@@ -92,15 +92,21 @@ public class XacThucFlowTests
         var current = currentUser ?? new FakeCurrentUser();
         var issuer = new PhienIssuer(sessions, _issuer, _clock);
         var verifier = new MatKhauVerifier(hasher);
+        var nhatKy = new FakeNhatKyQuanTri();
+        var giaoDich = new NoOpGiaoDich();
+        var haiLop = new HaiLopService(
+            users, verifier, new FakeBaoMatBiMat(), _throttle, current, _clock, nhatKy, giaoDich,
+            new KhoiTaoHaiLopValidator(), new BatHaiLopValidator(), new TatHaiLopValidator());
 
         return new AuthFacade(
             new DangNhapService(
-                users, hasher, verifier, issuer, _throttle, _clock, new DangNhapValidator(), new DangKyValidator(),
+                users, hasher, verifier, issuer, haiLop, _throttle, _clock, new DangNhapValidator(), new DangKyValidator(),
                 new DangNhapGoogleValidator(), new FakeGoogleIdTokenVerifier(),
                 new InMemoryDangNhapNgoaiRepository(new InMemoryStore<dang_nhap_ngoai>())),
             new PhienService(users, sessions, cache, issuer, current, _clock, new LamMoiTokenValidator()),
             new MatKhauService(
-                users, sessions, cache, hasher, verifier, current, _clock, new DoiMatKhauValidator(), new DatLaiMatKhauValidator()),
+                users, sessions, cache, hasher, verifier, current, _clock, new DoiMatKhauValidator(), new DatLaiMatKhauValidator(),
+                nhatKy, giaoDich),
             new TaiKhoanHienTaiService(users, current, _clock));
     }
 

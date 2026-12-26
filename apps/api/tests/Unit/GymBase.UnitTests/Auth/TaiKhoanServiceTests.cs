@@ -36,7 +36,9 @@ public class TaiKhoanServiceTests
         new TaiKhoanUpdateValidator(),
         AuthTestHelpers.FastHasher,
         new InMemoryPhienDangNhapRepository(_sessionStore),
-        new PhienHieuLucCache());
+        new PhienHieuLucCache(),
+        new FakeNhatKyQuanTri(),
+        new NoOpGiaoDich());
 
     [Fact]
     public async Task Invalid_body_is_rejected_before_touching_data()

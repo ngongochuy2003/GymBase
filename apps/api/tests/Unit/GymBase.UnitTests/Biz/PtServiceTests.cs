@@ -38,6 +38,13 @@ public sealed class PtServiceTests
 
         public async Task<string?> BLTimTenDayDuTheoIdAsync(Guid id, CancellationToken ct = default) =>
             (await repo.DLGetByIdAsync(id, ct))?.ten;
+
+        public async Task<IReadOnlyDictionary<Guid, string>> BLLayTenDayDuAsync(
+            IReadOnlyCollection<Guid> ids, CancellationToken ct = default) =>
+            (await repo.DLFindByIdsAsync(ids, ct)).ToDictionary(e => e.Id, e => e.ten);
+
+        public async Task<IReadOnlyDictionary<string, string>> BLLayTenTheoMaAsync(string maDanhMuc, CancellationToken ct = default) =>
+            (await repo.DLFindByMaDinhDanhAsync(maDanhMuc, ct)).ToDictionary(e => e.ma, e => e.ten);
     }
 
     [Fact]

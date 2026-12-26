@@ -1,3 +1,5 @@
+using GymBase.Base;
+using GymBase.Base.Auth;
 using GymBase.Base.Entities;
 using GymBase.Base.Paging;
 using GymBase.DLAuth.Contract.DLTaiKhoan;
@@ -29,6 +31,44 @@ public sealed class InMemoryTaiKhoanRepository : InMemoryBaseRepository<tai_khoa
     public Task<tai_khoan?> DLFindByEmailAsync(string email, CancellationToken cancellationToken) =>
         Task.FromResult(Store.All().FirstOrDefault(user =>
             string.Equals(user.email, email, StringComparison.OrdinalIgnoreCase)));
+
+    public Task<IReadOnlyList<tai_khoan>> DLFindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<tai_khoan>>(ids.Select(Store.Find).OfType<tai_khoan>().ToList());
+
+    public Task<IReadOnlyList<Guid>> DLGetIdDangHoatDongAsync(
+        string vaiTro, Guid? sauId, int soLuong, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Guid>>(Store.All()
+            .Where(u => u.dang_hoat_dong && u.vai_tro == vaiTro)
+            .Select(u => u.Id)
+            .Where(id => sauId is null || string.CompareOrdinal(id.ToString(), sauId.ToString()) > 0)
+            .OrderBy(id => id.ToString(), StringComparer.Ordinal)
+            .Take(soLuong)
+            .ToList());
+
+    public Task<SoLieuTaiKhoan> DLCountTongHopAsync(CancellationToken cancellationToken)
+    {
+        var rows = Store.All();
+        return Task.FromResult(new SoLieuTaiKhoan(
+            rows.Count, rows.Count(u => !u.dang_hoat_dong), rows.Count(u => u.vai_tro == AppRoles.Admin)));
+    }
+
+    public Task<IReadOnlyDictionary<DateOnly, int>> DLCountMoiTheoNgayAsync(DateTime tuNgay, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<DateOnly, int>>(Store.All()
+            .Where(u => u.ngay_tao >= tuNgay)
+            .GroupBy(u => GioVietNam.NgayCua(u.ngay_tao))
+            .ToDictionary(g => g.Key, g => g.Count()));
+
+    public Task<bool> DLGhiBuocHaiLopAsync(Guid id, long buoc, CancellationToken cancellationToken)
+    {
+        var user = Store.Find(id);
+        if (user is null || user.hai_lop_buoc_cuoi >= buoc)
+        {
+            return Task.FromResult(false);
+        }
+
+        user.hai_lop_buoc_cuoi = buoc;
+        return Task.FromResult(Store.TryReplace(user));
+    }
 
     private static IEnumerable<tai_khoan> CreateMockUsers() =>
     [
