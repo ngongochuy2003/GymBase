@@ -54,6 +54,8 @@ public static class AppApiExtensions
             .WithOrigins(origins)
             .AllowAnyHeader()
             .AllowAnyMethod()
+            // Web gửi kèm cookie refresh token (RefreshTokenCookie). An toàn vì danh sách origin luôn tường minh, không có '*'.
+            .AllowCredentials()
             .WithExposedHeaders("Location")));
 
         return services.AddControllers(options =>

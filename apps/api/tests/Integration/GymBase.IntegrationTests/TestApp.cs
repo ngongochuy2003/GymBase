@@ -182,6 +182,18 @@ namespace GymBase.IntegrationTests
             GymBase.DLThongBao.MySql.ThongBaoDataExtensions.AddThongBaoData(services);
         }
 
+        /// <summary>Client như trình duyệt mở trang web được phép: mọi request có header <c>Origin</c> (kênh web bắt buộc khi ghi).</summary>
+        public static HttpClient WebClient(WebApplication app, string origin = AllowedOrigin)
+        {
+            var client = app.GetTestClient();
+            client.DefaultRequestHeaders.Add("Origin", origin);
+            return client;
+        }
+
+        /// <summary>Phần <c>tên=giá trị</c> của cookie refresh token vừa được đặt, để gửi lại ở header <c>Cookie</c>.</summary>
+        public static string RefreshCookieOf(HttpResponseMessage response) =>
+            response.Headers.GetValues("Set-Cookie").Single(value => value.StartsWith("gymbase_rt_", StringComparison.Ordinal)).Split(';')[0];
+
         /// <summary>
         /// Access token chỉ dùng được khi phiên của nó còn hiệu lực và tài khoản còn hoạt động, nên token dựng tay phải có
         /// phiên và tài khoản trong store. Tài khoản đã có (tạo qua API hoặc dữ liệu mẫu) thì giữ nguyên.

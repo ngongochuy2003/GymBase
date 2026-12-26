@@ -5,6 +5,8 @@ và export bundle Android/iOS/web. Chạy khi PR hoặc push develop/main thay �
 Mobile, packages hoặc cấu hình liên quan. Chưa chạy trên GitHub trong lần bàn giao local.
 `api-ci.yml` chạy khi PR hoặc push develop/main thay đổi `apps/api`: restore, build Release, toàn bộ test
 (unit, kiến trúc, tích hợp, không cần MySQL) và kiểm tra model EF khớp migration. Chưa chạy trên GitHub.
+`web-ci.yml` chạy khi PR hoặc push develop/main thay đổi `apps/web` hoặc cấu hình workspace: cài riêng phần web, `web:check`,
+Prettier và build trang quản trị. Chưa chạy trên GitHub.
 
 - Mobile: install từ lockfile, lint, typecheck và tests thực tế.
 - API: restore, build, tests thực tế và `dotnet ef migrations has-pending-model-changes` theo SDK đã chốt.

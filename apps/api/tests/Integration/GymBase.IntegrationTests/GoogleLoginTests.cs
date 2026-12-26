@@ -28,7 +28,7 @@ public sealed class GoogleLoginTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         _app = await TestApp.StartAsync();
-        _client = _app.GetTestClient();
+        _client = TestApp.WebClient(_app);
         _google = _app.Services.GetRequiredService<FakeGoogleIdTokenVerifier>();
     }
 
@@ -91,7 +91,8 @@ public sealed class GoogleLoginTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await Json(response);
         Assert.False(string.IsNullOrEmpty(body.GetProperty("access_token").GetString()));
-        Assert.False(string.IsNullOrEmpty(body.GetProperty("refresh_token").GetString()));
+        Assert.Equal(path == Mob, body.TryGetProperty("refresh_token", out _));
+        Assert.Equal(path == Web, response.Headers.Contains("Set-Cookie"));
         var user = body.GetProperty("user");
         Assert.True(user.GetProperty("is_dang_nhap_lan_dau").GetBoolean());
         Assert.Equal("nguoi.moi@gmail.test", user.GetProperty("email").GetString());
@@ -216,9 +217,9 @@ public sealed class GoogleLoginTests : IAsyncLifetime
     [Fact]
     public async Task Refresh_token_from_google_sign_in_works()
     {
-        var refreshToken = (await Json(await Google(Accept()))).GetProperty("refresh_token").GetString();
+        var refreshToken = (await Json(await Google(Accept(), Mob))).GetProperty("refresh_token").GetString();
 
-        var refreshed = await _client.PostAsJsonAsync($"{Web}/refresh", new { refresh_token = refreshToken });
+        var refreshed = await _client.PostAsJsonAsync($"{Mob}/refresh", new { refresh_token = refreshToken });
 
         Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
     }

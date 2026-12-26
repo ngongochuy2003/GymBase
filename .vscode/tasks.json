@@ -151,6 +151,48 @@
       }
     },
     {
+      "label": "Web: chạy admin",
+      "detail": "pnpm web:admin — trang quản trị ở http://localhost:5173 (cần API ở cổng 5020)",
+      "type": "shell",
+      "command": "pnpm web:admin",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "gymbase-web",
+        "pattern": {
+          "regexp": "^__never_matches__$"
+        },
+        "background": {
+          "activeBegin": true,
+          "beginsPattern": "vite",
+          "endsPattern": "ready in"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "dev"
+      }
+    },
+    {
+      "label": "Web: kiểm tra (lint + typecheck + test)",
+      "detail": "pnpm web:check",
+      "type": "shell",
+      "command": "pnpm web:check",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
       "label": "DB: migrate (database update)",
       "detail": "Áp mọi migration chưa chạy lên MySQL local (dotnet ef database update)",
       "type": "process",
@@ -262,6 +304,26 @@
       "dependsOn": [
         "API: build",
         "_run API (LAN) + Expo"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Dev: API + Web admin",
+      "detail": "Build API rồi chạy song song GymBase.API (5020) và web quản trị (5173)",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "API: build",
+        "_run API + Web admin"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "_run API + Web admin",
+      "hide": true,
+      "dependsOrder": "parallel",
+      "dependsOn": [
+        "_run API",
+        "Web: chạy admin"
       ],
       "problemMatcher": []
     },

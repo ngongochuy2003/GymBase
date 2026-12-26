@@ -35,15 +35,15 @@ public sealed class PhienIssuer(IPhienDangNhapRepository sessions, ITokenIssuer 
         };
         await sessions.DLInsertAsync(session, cancellationToken);
 
-        return BuildResult(user, session.Id, refreshToken);
+        return BuildResult(user, session.Id, refreshToken, session.ngay_het_han);
     }
 
-    public KetQuaDangNhapDto BuildResult(tai_khoan user, Guid sessionId, string refreshToken)
+    public KetQuaDangNhapDto BuildResult(tai_khoan user, Guid sessionId, string refreshToken, DateTime refreshExpiresAt)
     {
         // Không đưa email vào token (docs/api/xac-thuc.md: token không chứa dữ liệu cá nhân); không có tên thì dùng id.
         var name = user.ten_dang_nhap ?? user.Id.ToString();
         var token = tokenIssuer.CreateAccessToken(new AccessTokenRequest(user.Id, name, user.vai_tro, sessionId));
-        return new KetQuaDangNhapDto(token.Token, token.ExpiresInSeconds, refreshToken, TaiKhoanMapper.ToDto(user));
+        return new KetQuaDangNhapDto(token.Token, token.ExpiresInSeconds, refreshToken, TaiKhoanMapper.ToDto(user), refreshExpiresAt);
     }
 
     public static string NewRefreshToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));

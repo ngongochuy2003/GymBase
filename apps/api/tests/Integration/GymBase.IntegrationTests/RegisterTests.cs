@@ -22,7 +22,7 @@ public sealed class RegisterTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         _app = await TestApp.StartAsync();
-        _client = _app.GetTestClient();
+        _client = TestApp.WebClient(_app);
     }
 
     public async Task DisposeAsync() => await _app.DisposeAsync();

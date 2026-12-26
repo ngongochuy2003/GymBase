@@ -2,4 +2,5 @@
 # .NET dependencies are managed by NuGet, independently of this workspace.
 packages:
   - 'apps/*'
+  - 'apps/web/*'
   - 'packages/*'

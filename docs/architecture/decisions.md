@@ -1,5 +1,13 @@
 # Quyết định kiến trúc và các điểm còn mở
 
+## Cập nhật — Web là React SPA, tách app admin và user (26/12/2026)
+
+Web dùng **React SPA build bằng Vite**, thay hướng Next.js ghi ở các tài liệu trước: trang quản trị không cần SEO và API đã là
+ASP.NET riêng. Admin và user là **hai app riêng** (`apps/web/admin`, `apps/web/user`), mỗi app có đăng nhập và phiên riêng,
+deploy độc lập; phần dùng chung là package `@gymbase/web-shared` (`apps/web/shared`). Workspace pnpm thêm `apps/web/*`.
+Mới dựng `shared` và `admin`; `user` tạo khi có màn đầu tiên. Refresh token nằm trong cookie `HttpOnly`, mỗi origin một cookie (`docs/api/xac-thuc.md`, mục 4.1);
+access token chỉ ở bộ nhớ. Chi tiết: `docs/onboarding/web-base.md`.
+
 ## Cập nhật — Nâng lên .NET 10 (08/11/2026)
 
 Backend chuyển từ .NET 9 sang **.NET 10 LTS** vì .NET 9 hết hỗ trợ ngày 10/11/2026.

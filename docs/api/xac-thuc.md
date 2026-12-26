@@ -1,7 +1,7 @@
 # Thiết kế xác thực và phân quyền
 
-> **Trạng thái:** đã triển khai ở backend (mục 12 trong [viec-con-lai-base.md](viec-con-lai-base.md)). App mobile chưa
-> nối vào các endpoint này. Cách cấu hình và tạo tài khoản Admin đầu tiên: [cach-chay-api.md](cach-chay-api.md).
+> **Trạng thái:** đã triển khai ở backend (mục 12 trong [viec-con-lai-base.md](viec-con-lai-base.md)). App mobile và web quản trị
+> đã nối vào các endpoint này. Cách cấu hình và tạo tài khoản Admin đầu tiên: [cach-chay-api.md](cach-chay-api.md).
 
 ## 1. Quyết định
 
@@ -29,7 +29,7 @@ Có ở cả `/api/v1/web/auth` và `/api/v1/mob/auth`, dùng chung các service
 | `POST /login` | Không | Body `{ email, mat_khau }`. 200: token kèm thông tin người dùng. 401 `AUTH_INVALID_CREDENTIALS`. Email không đúng định dạng: 400 |
 | `POST /register` | Không | Body `{ ho_ten, email, so_dien_thoai?, mat_khau, dong_y_dieu_khoan, ma_gioi_thieu? }`. 200: thông tin tài khoản vừa tạo (`is_dang_nhap_lan_dau: true`), **không có token và không có phiên**. 409 `USER_EMAIL_TAKEN`, 400 nếu dữ liệu sai hoặc chưa đồng ý điều khoản |
 | `POST /google` | Không | Body `{ id_token, ten_thiet_bi? }`. 200: như `login`; tài khoản tạo mới có `user.is_dang_nhap_lan_dau: true`. 401 `AUTH_GOOGLE_TOKEN_INVALID` hoặc `AUTH_GOOGLE_EMAIL_UNVERIFIED`, 409 `AUTH_EMAIL_USED_PASSWORD` hoặc `USER_EMAIL_TAKEN` (mục 8) |
-| `POST /refresh` | Không | 200: cặp token mới. 401 `UNAUTHORIZED` |
+| `POST /refresh` | Không | Mobile gửi `refresh_token` trong body, web gửi bằng cookie (mục 4.1). 200: cặp token mới. 401 `UNAUTHORIZED` |
 | `POST /logout` | Có | 204: thu hồi phiên hiện tại |
 | `GET /me` | Có | 200: thông tin người dùng lấy từ DB |
 | `POST /hoan-tat-dang-nhap-lan-dau` | Có | 200: thông tin người dùng với `is_dang_nhap_lan_dau: false`. Gọi lại vẫn an toàn |
@@ -60,7 +60,7 @@ Tài khoản tạo ra có `vai_tro = User`, chưa có hồ sơ (app đưa ngư�
 Admin đặt lại mật khẩu cho người khác qua `POST /api/v1/web/users/{id}/reset-password`, mọi phiên của người đó bị thu hồi.
 Không có token hợp lệ thì mọi đường dẫn đều trả 401, kể cả đường dẫn không tồn tại, trừ `/health`, `/auth/login`, `/auth/register`, `/auth/refresh`.
 
-Response của `login` và `refresh`:
+Response của `login` và `refresh` ở kênh mobile (kênh web **không có** `refresh_token`, xem mục 4.1):
 
 ```json
 {
@@ -150,32 +150,41 @@ của mobile đã làm vậy).
 
 ### 4.1. Cách lưu token theo nền tảng
 
-> **Ngày viết:** 21/11/2026 · **Trạng thái:** mobile đã triển khai; web thiết kế đã chốt, chưa làm (chưa có web client)
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 26/12/2026 · **Trạng thái:** mobile và web đều đã triển khai
 
 Cả hai nền tảng dùng chung cặp access token và refresh token, xoay vòng và phát hiện dùng lại như mục 4. Chỉ khác chỗ lưu
 và cách gửi refresh token:
 
-| | Mobile (đã làm) | Web (thiết kế, chưa làm) |
+| | Mobile (`/api/v1/mob/auth`) | Web (`/api/v1/web/auth`) |
 | --- | --- | --- |
-| Access token | Bộ nhớ của app, đọc lại từ SecureStore khi khởi động | **Chỉ trong bộ nhớ** (store không persist); tải lại trang thì gọi `POST /refresh` để lấy lại |
+| Access token | Bộ nhớ của app, đọc lại từ SecureStore khi khởi động | **Chỉ trong bộ nhớ** của tab; tải lại trang thì gọi `POST /refresh` để lấy lại |
 | Refresh token | SecureStore (Keychain/Keystore); gửi trong body của `/refresh` | Cookie `HttpOnly; Secure; SameSite=Strict`; trình duyệt tự gửi, JavaScript không đọc được |
 | Response của `login`, `google`, `refresh` | Có `refresh_token` trong body | **Không có** `refresh_token` trong body (nếu có thì JavaScript đọc được và HttpOnly vô nghĩa); server đặt `Set-Cookie` |
 | `logout` | Thu hồi phiên, app xóa SecureStore | Thu hồi phiên, server xóa cookie |
 
-**Khi làm web, backend phải đổi (chỉ kênh `/api/v1/web/auth`, mobile giữ nguyên):**
+**Kênh web ở backend** (`RefreshTokenCookie` và `RequireAllowedOriginAttribute` trong `GymBase.Base.Hosting/Auth`):
 
-1. Cookie: `HttpOnly`, `Secure`, `SameSite=Strict` (web và API cùng site nên không cần `None`), `Path=/api/v1/web/auth` để chỉ
-   gửi kèm các endpoint xác thực, `Max-Age` khớp 30 ngày không dùng và 90 ngày tuyệt đối của phiên.
-2. `POST /refresh` đọc refresh token từ cookie; thiếu cookie thì 401.
-3. CSRF: cookie tự gửi theo request nên `refresh` và `logout` kiểm tra header `Origin` thuộc danh sách origin cho phép
-   (`Cors:AllowedOrigins`); không khớp thì 403. Kẻ tấn công không đọc được phản hồi nên không lấy được token, nhưng có thể
-   khiến token bị xoay, nên vẫn chặn.
-4. CORS: thêm `AllowCredentials()`. Danh sách origin đã tường minh (không dùng `*`) nên không vướng ràng buộc cấm kết hợp.
-5. Web phải gộp các lần `refresh` đồng thời giữa các tab và request; khoảng ân hạn 30 giây của mục 4 đỡ cho trường hợp hai
-   tab cùng gửi một cookie.
+1. **Cookie:** `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/web/auth` để chỉ gửi kèm các endpoint xác thực, không đặt
+   `Domain`. Hết hạn cùng lúc với refresh token (30 ngày không dùng, tối đa 90 ngày). Chỉ môi trường Development chạy `http` mới
+   bỏ `Secure`, vì Safari không nhận cookie `Secure` từ `http://localhost`.
+2. **Mỗi origin một cookie:** tên là `gymbase_rt_<mã băm của Origin>`. Trang quản trị và trang người dùng gọi chung một API, cùng tên
+   cookie thì đăng nhập trang này sẽ ghi đè phiên của trang kia.
+3. **`POST /refresh`** chỉ đọc refresh token từ cookie, bỏ qua body; thiếu cookie thì 401. Khi 401 server **không** xóa cookie: tab
+   khác có thể vừa xoay vòng xong và cookie mới của nó đang dùng được.
+4. **CSRF:** cookie tự gửi theo request nên mọi request ghi tới `/api/v1/web/auth` (kể cả `login`, `register`) phải có header
+   `Origin` thuộc `Cors:AllowedOrigins`, không thì 403 `FORBIDDEN`. Trình duyệt tự gửi header này; gọi bằng Postman hoặc script thì
+   tự thêm, ví dụ `Origin: http://localhost:5173`.
+5. **CORS** có `AllowCredentials()`. Danh sách origin luôn tường minh (không dùng `*`).
+
+**Web client** (`apps/web/shared/src/auth`): bật `withCredentials` chỉ ở login, refresh, logout; gộp các lần refresh đồng thời giữa các
+tab bằng Web Locks. `localStorage` chỉ có dấu `gymbase.<app>.session = 1` để biết có đáng gọi `/refresh` lúc mở trang và để báo đăng
+xuất giữa các tab; **không lưu token vào `localStorage` hay `sessionStorage`**, XSS đọc được.
+
+**Khi deploy:** trang web và API phải **cùng site** (cùng tên miền gốc, đều HTTPS, ví dụ `admin.gymbase.vn` và `api.gymbase.vn`). Khác
+tên miền gốc thì trình duyệt không gửi cookie `SameSite=Strict` và tải lại trang là mất phiên.
 
 Kiểm tra phiên mỗi request (mục 3, "Thu hồi access token") áp dụng cho cả hai nền tảng, nên đăng xuất và khóa tài khoản
-có hiệu lực ngay ở web như ở mobile. Không lưu token vào `localStorage` hay `sessionStorage` ở web: XSS đọc được.
+có hiệu lực ngay ở web như ở mobile.
 
 ## 5. Mật khẩu
 

@@ -252,7 +252,8 @@ public sealed class KetNoiServiceTests
         var timUsername = await f.Service.BLLayDanhSachBanBeAsync(null, null, "lan.fit", CancellationToken.None);
 
         Assert.Equal(2, chiPt.Count);
-        Assert.Equal(2, chiHv.Count);
+        // Người "cả hai" chỉ tính vào PT, khớp số đếm ở màn Danh sách kết nối của mobile (laVaiTroPt trong ket-noi/types.ts).
+        Assert.Equal(hv, Assert.Single(chiHv).tai_khoan_id);
         Assert.Single(timUsername);
         Assert.Equal(hv, timUsername[0].tai_khoan_id);
     }
