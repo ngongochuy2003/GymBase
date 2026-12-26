@@ -5,7 +5,7 @@ Một Git monorepo, nhiều ứng dụng có vòng đời chạy/deploy độc l
 ```text
 Mobile (Expo / React Native) ─┐
                              ├─ HTTPS → ASP.NET Core 10 API → MySQL
-Web (Next.js, dự kiến V2) ───┘
+Web (React SPA, Vite) ───────┘
 ```
 
 Mobile đã có demo chạy được; API/MySQL/Web vẫn là kiến trúc mục tiêu.
@@ -14,6 +14,7 @@ Backend dùng modular monolith theo BL / DL với một host `GymBase.API`, chư
 | Khu vực | Trách nhiệm và ranh giới |
 | --- | --- |
 | `apps/mobile` | UI, navigation, state, API adapters; không truy cập SQL |
+| `apps/web` | Trang quản trị (`admin`) và phần dùng chung (`shared`); gọi kênh `/api/v1/web` |
 | `apps/api` | Authentication, authorization, business rules, persistence |
 | `packages` | TypeScript dùng chung có consumer thật; không chứa C# |
 | `database` | ERD, SQL hỗ trợ, seed giả; không phải nguồn migration thứ hai |
