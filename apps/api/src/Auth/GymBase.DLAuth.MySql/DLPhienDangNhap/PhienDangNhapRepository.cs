@@ -31,4 +31,16 @@ public sealed class PhienDangNhapRepository(AppDbContext db) : BaseRepository<ph
     public Task DLRevokeAllOfUserAsync(Guid userId, Guid? exceptSessionId, DateTime revokedAt, CancellationToken cancellationToken) =>
         Set.Where(s => s.tai_khoan_id == userId && s.ngay_thu_hoi == null && s.Id != exceptSessionId)
             .ExecuteUpdateAsync(update => update.SetProperty(s => s.ngay_thu_hoi, revokedAt), cancellationToken);
+
+    public async Task<IReadOnlyList<phien_dang_nhap>> DLFindHieuLucAsync(
+        Guid userId, DateTime now, CancellationToken cancellationToken) =>
+        await Set.Where(s => s.tai_khoan_id == userId && s.ngay_thu_hoi == null && s.ngay_het_han > now && s.ngay_het_han_toi_da > now)
+            .OrderByDescending(s => s.ngay_xoay_vong ?? s.ngay_tao)
+            .ToListAsync(cancellationToken);
+
+    public Task<int> DLCountTaiKhoanDungAsync(DateTime tu, CancellationToken cancellationToken) =>
+        Set.Where(s => (s.ngay_xoay_vong ?? s.ngay_tao) >= tu)
+            .Select(s => s.tai_khoan_id)
+            .Distinct()
+            .CountAsync(cancellationToken);
 }

@@ -1,9 +1,9 @@
 using GymBase.Base.Exceptions;
-using GymBase.DLBiz.Contract;
+using GymBase.BLBiz.BaiViet;
 using GymBase.DLBiz.Contract.DLBaoCao;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
-using Microsoft.Extensions.Logging;
+using GymBase.ModuleContracts.QuanTri;
 
 namespace GymBase.BLBiz.BLBaoCao;
 
@@ -13,9 +13,10 @@ namespace GymBase.BLBiz.BLBaoCao;
 /// </summary>
 public sealed class BaoCaoService(
     IBaoCaoViPhamRepository baoCaos,
-    IBaiVietRepository baiViets,
-    TimeProvider timeProvider,
-    ILogger<BaoCaoService> logger)
+    BaoCaoDoiTuongService doiTuongs,
+    BaiVietQuanTriService baiVietQuanTri,
+    INhatKyQuanTri nhatKy,
+    TimeProvider timeProvider)
 {
     public async Task<BaoCaoDto> BLTaoBaoCaoAsync(Guid nguoiBaoCaoId, TaoBaoCaoRequestDto request, CancellationToken ct = default)
     {
@@ -72,7 +73,7 @@ public sealed class BaoCaoService(
         var p = Math.Max(1, page);
         var ps = Math.Clamp(pageSize, 1, 100);
         var (items, total) = await baoCaos.DLFindForAdminAsync(tt, loai, chiNghiemTrong, p, ps, ct);
-        return new DanhSachBaoCaoAdminDto(items.Select(ToDto).ToList(), total, p, ps);
+        return new DanhSachBaoCaoAdminDto(await doiTuongs.BLBoSungAsync(items, ct), total, p, ps);
     }
 
     public async Task<BaoCaoDto> BLXuLyAdminAsync(
@@ -87,29 +88,39 @@ public sealed class BaoCaoService(
             throw new ValidationFailedException("trang_thai", "Trạng thái xử lý phải là: dang_xu_ly, da_giai_quyet hoặc bo_qua.");
         }
 
+        // Ẩn trước rồi mới đóng báo cáo: ẩn lỗi thì báo cáo vẫn còn trong hàng chờ.
+        if (request.AnKhanCap)
+        {
+            await AnDoiTuongAsync(entity, ct);
+        }
+
         var now = timeProvider.GetUtcNow().UtcDateTime;
+        var trangThaiTruoc = entity.trang_thai;
         entity.trang_thai = trangThaiMoi;
         entity.nguoi_xu_ly_id = adminId;
         entity.ghi_chu_xu_ly = request.GhiChuXuLy?.Trim();
         entity.ngay_xu_ly = now;
         await baoCaos.DLUpdateAsync(entity, ct);
-
-        // Ẩn khẩn cấp bài viết nếu báo cáo có căn cứ nghiêm trọng
-        if (request.AnKhanCap && entity.loai_doi_tuong == LoaiDoiTuongBaoCao.bai_viet)
-        {
-            var baiViet = await baiViets.DLGetByIdAsync(entity.doi_tuong_id, ct);
-            if (baiViet != null && baiViet.trang_thai == TrangThaiBaiViet.da_dang)
-            {
-                baiViet.trang_thai = TrangThaiBaiViet.an;
-                await baiViets.DLUpdateAsync(baiViet, ct);
-            }
-        }
-
-        logger.LogInformation(
-            "AUDIT_ADMIN_REPORT_RESOLUTION: Admin {AdminId} xử lý báo cáo {ReportId} -> {Status} (AnKhanCap={Hide}).",
-            adminId, baoCaoId, trangThaiMoi, request.AnKhanCap);
+        await nhatKy.BLGhiAsync(
+            new MucNhatKy(
+                "bao_cao_vi_pham", baoCaoId, "xu_ly_bao_cao",
+                new { trang_thai = trangThaiTruoc.ToString() },
+                new { trang_thai = trangThaiMoi.ToString(), ghi_chu = entity.ghi_chu_xu_ly, an_noi_dung = request.AnKhanCap }),
+            ct);
 
         return ToDto(entity);
+    }
+
+    /// <summary>Chỉ bài viết và bình luận ẩn được từ đây; tệp xử lý ở kiểm duyệt, tài khoản thì khóa ở màn tài khoản.</summary>
+    private Task AnDoiTuongAsync(bao_cao_vi_pham baoCao, CancellationToken ct)
+    {
+        var lyDo = new AnNoiDungDto { ly_do = "Nội dung vi phạm tiêu chuẩn cộng đồng." };
+        return baoCao.loai_doi_tuong switch
+        {
+            LoaiDoiTuongBaoCao.bai_viet => baiVietQuanTri.BLAnBaiVietAsync(baoCao.doi_tuong_id, lyDo, ct),
+            LoaiDoiTuongBaoCao.tuong_tac_bai_viet => baiVietQuanTri.BLAnBinhLuanAsync(baoCao.doi_tuong_id, lyDo, ct),
+            _ => throw new BusinessRuleException("Loại đối tượng này không ẩn được từ báo cáo."),
+        };
     }
 
     private static BaoCaoDto ToDto(bao_cao_vi_pham b) => new(

@@ -21,4 +21,21 @@ public interface ITaiKhoanRepository : IBaseRepository<tai_khoan>
     Task<bool> DLExistsByEmailAsync(string email, Guid? exceptId, CancellationToken cancellationToken);
 
     /// <summary>Người dùng theo email đã chuẩn hóa chữ thường; null nếu không có.</summary>
-    Task<tai_khoan?> DLFindByEmailAsync(string email, CancellationToken cancellationToken);}
+    Task<tai_khoan?> DLFindByEmailAsync(string email, CancellationToken cancellationToken);
+
+    /// <summary>Nhiều tài khoản theo Id; Id không có thì vắng mặt.</summary>
+    Task<IReadOnlyList<tai_khoan>> DLFindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>Id tài khoản đang hoạt động có vai trò cho trước, sắp theo Id tăng dần, sau <paramref name="sauId"/>.</summary>
+    Task<IReadOnlyList<Guid>> DLGetIdDangHoatDongAsync(string vaiTro, Guid? sauId, int soLuong, CancellationToken cancellationToken);
+
+    Task<SoLieuTaiKhoan> DLCountTongHopAsync(CancellationToken cancellationToken);
+
+    /// <summary>Số tài khoản tạo từ <paramref name="tuNgay"/> (UTC), gộp theo ngày giờ Việt Nam; ngày không có thì vắng mặt.</summary>
+    Task<IReadOnlyDictionary<DateOnly, int>> DLCountMoiTheoNgayAsync(DateTime tuNgay, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ghi bước TOTP vừa dùng một cách nguyên tử; false nếu bước này (hoặc bước sau nó) đã được dùng.
+    /// </summary>
+    Task<bool> DLGhiBuocHaiLopAsync(Guid id, long buoc, CancellationToken cancellationToken);
+}

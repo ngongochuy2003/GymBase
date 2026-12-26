@@ -39,7 +39,8 @@ public sealed record MucHangChoKiemDuyetDto(
     [property: JsonPropertyName("moc_thoi_gian_gan_co")] string? MocThoiGianGanCo,
     [property: JsonPropertyName("co_khieu_nai_mo")] bool CoKhieuNaiMo,
     [property: JsonPropertyName("muc_uu_tien")] string MucUuTien,
-    [property: JsonPropertyName("ngay_tao")] DateTime NgayTao);
+    [property: JsonPropertyName("ngay_tao")] DateTime NgayTao,
+    [property: JsonPropertyName("nguoi_tai_len_ten")] string? NguoiTaiLenTen);
 
 public sealed record HangChoKiemDuyetResultDto(
     [property: JsonPropertyName("items")] IReadOnlyList<MucHangChoKiemDuyetDto> Items,
@@ -76,7 +77,8 @@ public sealed record ChiTietKiemDuyetAdminDto(
     [property: JsonPropertyName("preview_url")] string? PreviewUrl,
     [property: JsonPropertyName("preview_het_han")] DateTime? PreviewHetHan,
     [property: JsonPropertyName("khieu_nai_ly_do")] string? KhieuNaiLyDo,
-    [property: JsonPropertyName("lich_su_ket_qua")] IReadOnlyList<LichSuKetQuaKiemDuyetDto> LichSuKetQua);
+    [property: JsonPropertyName("lich_su_ket_qua")] IReadOnlyList<LichSuKetQuaKiemDuyetDto> LichSuKetQua,
+    [property: JsonPropertyName("nguoi_tai_len_ten")] string? NguoiTaiLenTen);
 
 public sealed record QuyetDinhKiemDuyetRequestDto(
     [property: JsonPropertyName("hanh_dong")] string? HanhDong,

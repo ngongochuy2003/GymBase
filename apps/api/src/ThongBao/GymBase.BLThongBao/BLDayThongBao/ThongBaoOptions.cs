@@ -17,6 +17,9 @@ public sealed class ThongBaoOptions
     /// <summary>Số dòng tối đa mỗi lượt của mỗi luồng (chat, nhắc lịch).</summary>
     public int BatchSize { get; set; } = 200;
 
+    /// <summary>Số tài khoản xét mỗi lô khi Admin gửi thông báo cho nhiều người.</summary>
+    public int DotThongBaoBatchSize { get; set; } = 500;
+
     /// <summary>Số lần gọi FCM chạy song song tối đa trong một luồng; thiết kế 20 đến 50.</summary>
     public int MaxParallelSends { get; set; } = 30;
 

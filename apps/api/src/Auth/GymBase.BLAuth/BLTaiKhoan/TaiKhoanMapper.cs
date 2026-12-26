@@ -15,5 +15,8 @@ public static class TaiKhoanMapper
         user.dang_hoat_dong,
         user.ngay_tao,
         user.ngay_chinh_sua,
-        user.is_dang_nhap_lan_dau);
+        user.is_dang_nhap_lan_dau,
+        user.ly_do_khoa,
+        user.ngay_khoa,
+        user.hai_lop_bat);
 }

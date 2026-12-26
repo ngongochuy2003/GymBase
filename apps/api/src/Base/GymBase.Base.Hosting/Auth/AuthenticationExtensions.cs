@@ -66,6 +66,7 @@ public static class AuthenticationExtensions
         services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
         services.AddSingleton<IGoogleIdTokenVerifier, GoogleIdTokenVerifier>();
         services.AddSingleton<RefreshTokenCookie>();
+        services.AddSingleton<IBaoMatBiMat, AesBaoMatBiMat>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
         {

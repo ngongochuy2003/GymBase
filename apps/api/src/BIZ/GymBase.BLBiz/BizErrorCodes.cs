@@ -104,4 +104,7 @@ public static class BizErrorCodes
 
     /// <summary>409: cuộc gọi nhóm đã đủ số người tối đa (video 8, thoại theo cấu hình).</summary>
     public const string CallFull = "CALL_FULL";
+
+    /// <summary>422: trạng thái xác minh PT không cho thao tác này, hoặc Admin khác vừa xử lý trước.</summary>
+    public const string PtVerificationStateChanged = "PT_VERIFICATION_STATE_CHANGED";
 }

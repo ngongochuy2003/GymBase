@@ -6,6 +6,8 @@ using GymBase.DLFile.Contract;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using GymBase.ModuleContracts.KiemDuyet;
+using GymBase.ModuleContracts.QuanTri;
+using GymBase.ModuleContracts.TaiKhoan;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -24,9 +26,13 @@ public sealed class KiemDuyetService(
     IImageProcessor imageProcessor,
     IEnumerable<IKiemDuyetHoanTatHandler> handlers,
     IOptions<StorageOptions> storageOptions,
+    ITaiKhoanTraCuu taiKhoans,
+    INhatKyQuanTri nhatKy,
     TimeProvider timeProvider,
     ILogger<KiemDuyetService> logger) : IKiemDuyetService
 {
+    private const string LoaiNhatKy = "tep_tin";
+
     private readonly StorageOptions _storageOptions = storageOptions.Value;
 
     public async Task<TrangThaiKiemDuyetDto> BLLayTrangThaiAsync(Guid nguoiDungId, Guid tepTinId, CancellationToken ct = default)
@@ -133,9 +139,10 @@ public sealed class KiemDuyetService(
             .ToList();
 
         var total = daSapXep.Count;
-        var items = daSapXep
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+        var trangHienTai = daSapXep.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        var nguoiTaiLens = await taiKhoans.BLLayTomTatAsync(
+            trangHienTai.Select(x => x.Tep.nguoi_tai_len_id).Distinct().ToList(), ct);
+        var items = trangHienTai
             .Select(x => new MucHangChoKiemDuyetDto(
                 FileId: x.Tep.Id,
                 NguoiTaiLenId: x.Tep.nguoi_tai_len_id,
@@ -148,13 +155,14 @@ public sealed class KiemDuyetService(
                 MocThoiGianGanCo: x.KetQua?.moc_thoi_gian_gan_co,
                 CoKhieuNaiMo: x.CoKhieuNai,
                 MucUuTien: x.UuTien,
-                NgayTao: x.Tep.ngay_tao))
+                NgayTao: x.Tep.ngay_tao,
+                NguoiTaiLenTen: nguoiTaiLens.GetValueOrDefault(x.Tep.nguoi_tai_len_id)?.HoTen))
             .ToList();
 
         return new HangChoKiemDuyetResultDto(items, total, page, pageSize);
     }
 
-    public async Task<ChiTietKiemDuyetAdminDto> BLLayChiTietChoAdminAsync(Guid adminId, Guid tepTinId, CancellationToken ct = default)
+    public async Task<ChiTietKiemDuyetAdminDto> BLLayChiTietChoAdminAsync(Guid tepTinId, CancellationToken ct = default)
     {
         var tep = await tepTins.DLGetByIdAsync(tepTinId, ct)
             ?? throw new NotFoundException("Không tìm thấy tệp tin.");
@@ -177,8 +185,8 @@ public sealed class KiemDuyetService(
 
         if (tep.che_do_truy_cap == CheDoTruyCap.rieng_tu)
         {
-            // Ghi log kiểm toán khi admin truy cập tệp riêng tư (tuyệt đối không ghi URL hoặc dữ liệu ảnh).
-            logger.LogInformation("AUDIT_ADMIN_VIEW_PRIVATE_MEDIA: Admin {AdminId} xem chi tiết kiểm duyệt tệp riêng tư {FileId}.", adminId, tep.Id);
+            // Admin mở tệp riêng tư thì để lại dấu vết (tuyệt đối không ghi URL hoặc dữ liệu ảnh).
+            await nhatKy.BLGhiAsync(new MucNhatKy(LoaiNhatKy, tep.Id, "xem_tep_rieng_tu", Sau: new { tep.muc_dich }), ct);
         }
 
         return new ChiTietKiemDuyetAdminDto(
@@ -200,7 +208,8 @@ public sealed class KiemDuyetService(
             KhieuNaiLyDo: khieuNaiMo?.ly_do,
             LichSuKetQua: lichSu.Select(k => new LichSuKetQuaKiemDuyetDto(
                 k.Id, k.model_version, k.policy_version, k.diem_toi_da, k.ma_ly_do, k.moc_thoi_gian_gan_co,
-                k.quyet_dinh.ToString(), k.nguoi_duyet_id, k.ghi_chu, k.ngay_duyet)).ToList());
+                k.quyet_dinh.ToString(), k.nguoi_duyet_id, k.ghi_chu, k.ngay_duyet)).ToList(),
+            NguoiTaiLenTen: (await taiKhoans.BLLayTomTatAsync([tep.nguoi_tai_len_id], ct)).GetValueOrDefault(tep.nguoi_tai_len_id)?.HoTen);
     }
 
     public async Task<TrangThaiKiemDuyetDto> BLQuyetDinhAdminAsync(
@@ -277,6 +286,7 @@ public sealed class KiemDuyetService(
         }, ct);
 
         // Đóng các khiếu nại đang mở nếu admin đã duyệt hoặc từ chối
+        var coKhieuNai = false;
         if (hanhDong is "APPROVE" or "REJECT")
         {
             var dsKhieuNai = await khieuNais.DLFindOpenByTepTinIdsAsync([tep.Id], ct);
@@ -287,10 +297,15 @@ public sealed class KiemDuyetService(
                 kn.ghi_chu_xu_ly = request.GhiChu?.Trim();
                 kn.ngay_xu_ly = now;
                 await khieuNais.DLUpdateAsync(kn, ct);
+                coKhieuNai = true;
             }
         }
 
-        logger.LogInformation("AUDIT_ADMIN_MODERATION_DECISION: Admin {AdminId} thực hiện {Action} trên tệp {FileId}.", adminId, hanhDong, tep.Id);
+        await nhatKy.BLGhiAsync(
+            new MucNhatKy(
+                LoaiNhatKy, tep.Id, coKhieuNai ? "xu_ly_khieu_nai" : "kiem_duyet",
+                Sau: new { quyet_dinh = quyetDinh.ToString(), ly_do = tep.ma_ly_do_kiem_duyet, ghi_chu = request.GhiChu?.Trim() }),
+            ct);
 
         var suKien = new SuKienKiemDuyetTepTin(
             tep.Id, tep.nguoi_tai_len_id, tep.loai_doi_tuong?.ToString(), tep.doi_tuong_id, tep.muc_dich,

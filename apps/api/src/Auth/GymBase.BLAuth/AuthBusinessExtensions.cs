@@ -1,3 +1,4 @@
+using GymBase.ModuleContracts.TaiKhoan;
 using GymBase.Base.Auth;
 using GymBase.BLAuth.BLTaiKhoan;
 using GymBase.BLAuth.BLXacThuc;
@@ -27,6 +28,10 @@ public static class AuthBusinessExtensions
         services.AddScoped<PhienService>();
         services.AddScoped<MatKhauService>();
         services.AddScoped<TaiKhoanHienTaiService>();
+        services.AddScoped<HaiLopService>();
+        services.AddScoped<KhoaTaiKhoanService>();
+        services.AddScoped<PhienQuanTriService>();
+        services.AddScoped<ITaiKhoanTraCuu, TaiKhoanTraCuuService>();
         services.AddScoped<ITaiKhoanTrangThaiProvider, TaiKhoanTrangThaiService>();
         services.AddScoped<ITaiKhoanHoTenProvider, TaiKhoanHoTenService>();
         return services;
