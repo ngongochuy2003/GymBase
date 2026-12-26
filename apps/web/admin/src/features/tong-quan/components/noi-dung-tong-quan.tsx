@@ -1,5 +1,15 @@
 import { formatNumber } from '@gymbase/web-shared/lib';
-import { Dumbbell, IdCard, UserPlus, Users } from 'lucide-react';
+import {
+  ClipboardList,
+  Dumbbell,
+  IdCard,
+  MessagesSquare,
+  Package,
+  Smartphone,
+  Target,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { laTheoTuan, taoCot, type ChiSo } from '../lib/theo-thoi-gian';
 import type { GoiDangDung, TongQuan } from '../types';
 import { BieuDoCot } from './bieu-do-cot';
@@ -31,7 +41,7 @@ function ChiSoChinh({ tongQuan }: { tongQuan: TongQuan }) {
         giaTri={nguoi_dung.tong}
         ghiChu={`${formatNumber(nguoi_dung.dung_gan_day)} người hoạt động trong 7 ngày qua`}
         icon={Users}
-        mau="bg-primary"
+        tone="blue"
         to="/tai-khoan"
       />
       <TheChiSo
@@ -39,7 +49,7 @@ function ChiSoChinh({ tongQuan }: { tongQuan: TongQuan }) {
         giaTri={pt.tong}
         ghiChu={`${formatNumber(pt.da_xac_minh)} đã xác minh, ${formatNumber(pt.cho_duyet)} chờ duyệt`}
         icon={IdCard}
-        mau="bg-warning-strong"
+        tone="teal"
         to="/duyet-pt"
       />
       <TheChiSo
@@ -47,7 +57,7 @@ function ChiSoChinh({ tongQuan }: { tongQuan: TongQuan }) {
         giaTri={lo_trinh.hoc_vien_dang_tap}
         ghiChu={`trong ${formatNumber(lo_trinh.dang_hoat_dong)} lộ trình đang chạy`}
         icon={Dumbbell}
-        mau="bg-info-strong"
+        tone="green"
         to="/lo-trinh?trang_thai=dang_hoat_dong"
       />
       <TheChiSo
@@ -55,7 +65,7 @@ function ChiSoChinh({ tongQuan }: { tongQuan: TongQuan }) {
         giaTri={nguoi_dung.moi}
         ghiChu={soVoiKyTruoc(nguoi_dung.moi, nguoi_dung.moi_ky_truoc, so_ngay)}
         icon={UserPlus}
-        mau="bg-success-strong"
+        tone="violet"
         to="/tai-khoan?sort=-ngay_tao"
       />
     </div>
@@ -103,6 +113,8 @@ export function NoiDungTongQuan({ tongQuan }: { tongQuan: TongQuan }) {
         <DanhSachViecUuTien viecs={tongQuan.viec_uu_tien} />
         <TheTongQuan
           tieuDe="Người dùng theo loại"
+          icon={Users}
+          tone="blue"
           moTa={`Ngoài ${formatNumber(nguoi_dung.quan_tri)} quản trị, ${formatNumber(nguoi_dung.bi_khoa)} đang bị khóa`}
           xemThem={{ to: '/tai-khoan', label: 'Tài khoản' }}
         >
@@ -114,6 +126,8 @@ export function NoiDungTongQuan({ tongQuan }: { tongQuan: TongQuan }) {
         </TheTongQuan>
         <TheTongQuan
           tieuDe="Gói dịch vụ đang dùng"
+          icon={Package}
+          tone="amber"
           moTa="Số tài khoản theo từng gói"
           xemThem={{ to: '/goi-dich-vu', label: 'Gói dịch vụ' }}
         >
@@ -126,7 +140,12 @@ export function NoiDungTongQuan({ tongQuan }: { tongQuan: TongQuan }) {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <TheTongQuan tieuDe="Lộ trình" xemThem={{ to: '/lo-trinh', label: 'Xem' }}>
+        <TheTongQuan
+          tieuDe="Lộ trình"
+          icon={ClipboardList}
+          tone="green"
+          xemThem={{ to: '/lo-trinh', label: 'Xem' }}
+        >
           <LuoiSoLieu
             mucs={[
               { nhan: 'Đang chạy', giaTri: lo_trinh.dang_hoat_dong },
@@ -139,6 +158,8 @@ export function NoiDungTongQuan({ tongQuan }: { tongQuan: TongQuan }) {
         </TheTongQuan>
         <TheTongQuan
           tieuDe={`Tương tác ${so_ngay} ngày`}
+          icon={MessagesSquare}
+          tone="rose"
           xemThem={{ to: '/bai-viet', label: 'Bài viết' }}
         >
           <LuoiSoLieu
@@ -152,13 +173,13 @@ export function NoiDungTongQuan({ tongQuan }: { tongQuan: TongQuan }) {
             ]}
           />
         </TheTongQuan>
-        <TheTongQuan tieuDe="Mục tiêu tập luyện">
+        <TheTongQuan tieuDe="Mục tiêu tập luyện" icon={Target} tone="violet">
           <ThanhNgang
             dong={muc_tieu.map((m) => ({ key: m.ma, nhan: m.ten, giaTri: m.so_luong }))}
             khiTrong="Chưa có học viên nào chọn mục tiêu."
           />
         </TheTongQuan>
-        <TheTongQuan tieuDe="Thiết bị nhận thông báo">
+        <TheTongQuan tieuDe="Thiết bị nhận thông báo" icon={Smartphone} tone="teal">
           <ThanhNgang
             dong={thiet_bi.map((t) => ({ key: t.ma, nhan: t.ten, giaTri: t.so_luong }))}
             tong={tongThietBi}

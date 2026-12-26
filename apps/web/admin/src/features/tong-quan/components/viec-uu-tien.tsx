@@ -1,5 +1,6 @@
 import { formatRelative } from '@gymbase/web-shared/lib';
 import { Badge } from '@gymbase/web-shared/ui';
+import { BellRing } from 'lucide-react';
 import { Link } from 'react-router';
 import type { ViecUuTien } from '../types';
 import { TheTongQuan } from './the-tong-quan';
@@ -18,7 +19,7 @@ const HIEN_THI: Record<ViecUuTien['loai'], { moTa: string; nhan: string; to(id: 
 /** Các việc nên làm trước: nghiêm trọng lên đầu, rồi tới việc chờ lâu nhất. */
 export function DanhSachViecUuTien({ viecs }: { viecs: readonly ViecUuTien[] }) {
   return (
-    <TheTongQuan tieuDe="Cần xử lý trước">
+    <TheTongQuan tieuDe="Cần xử lý trước" icon={BellRing} tone="orange">
       {viecs.length === 0 ? (
         <p className="text-sm text-muted-foreground">Không còn việc nào đang chờ.</p>
       ) : (
@@ -29,7 +30,7 @@ export function DanhSachViecUuTien({ viecs }: { viecs: readonly ViecUuTien[] }) 
               <li key={`${viec.loai}-${viec.id}`}>
                 <Link
                   to={to(viec.id)}
-                  className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-3 text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-3 text-sm hover:bg-section/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-medium">

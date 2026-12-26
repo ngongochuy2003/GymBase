@@ -9,7 +9,7 @@ export function LuoiSoLieu({ mucs }: { mucs: readonly MucSoLieu[] }) {
       {mucs.map(({ nhan, giaTri }) => (
         <div key={nhan} className="flex flex-col-reverse">
           <dt className="text-sm text-muted-foreground">{nhan}</dt>
-          <dd className="text-xl font-semibold">{formatNumber(giaTri)}</dd>
+          <dd className="text-xl font-semibold text-section">{formatNumber(giaTri)}</dd>
         </div>
       ))}
     </dl>

@@ -8,7 +8,7 @@ const LOGO_PATH =
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn('flex items-center gap-2.5 text-lg font-semibold text-white', className)}>
-      <svg viewBox="0 0 1000 955" className="size-7 text-sidebar-muted" aria-hidden>
+      <svg viewBox="0 0 1000 955" className="size-7 text-highlight" aria-hidden>
         <path d={LOGO_PATH} fill="currentColor" />
       </svg>
       GymBase

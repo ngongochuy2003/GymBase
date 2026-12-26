@@ -36,7 +36,7 @@ export function ThanhNgang({ dong, tong, khiTrong }: Props) {
           </div>
           <div aria-hidden className="h-2 rounded-r bg-muted">
             <div
-              className="h-full rounded-r bg-chart-1"
+              className="h-full rounded-r bg-section"
               style={{ width: `${(giaTri / mocDoDai) * PHAN_TRAM}%` }}
             />
           </div>

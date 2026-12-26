@@ -1,7 +1,7 @@
-import { cn, formatNumber } from '@gymbase/web-shared/lib';
-import { NavLink } from 'react-router';
+import { formatNumber } from '@gymbase/web-shared/lib';
 import { useViecCho } from '@/features/viec-cho';
-import { NAV_GROUPS, type NavItem } from '../navigation';
+import { NAV_GROUPS } from '../navigation';
+import { NavRow } from './nav-row';
 
 const MAX_BADGE = 99;
 
@@ -15,34 +15,6 @@ function NavBadge({ count }: { count: number }) {
   );
 }
 
-function NavRow({
-  item,
-  count,
-  onNavigate,
-}: {
-  item: NavItem;
-  count: number;
-  onNavigate?(): void;
-}) {
-  const { path, label, icon: Icon } = item;
-  return (
-    <NavLink
-      to={path}
-      onClick={onNavigate}
-      className={({ isActive }) =>
-        cn(
-          'flex min-h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight',
-          isActive ? 'bg-primary font-semibold text-white' : 'hover:bg-white/10 hover:text-white',
-        )
-      }
-    >
-      <Icon className="size-4 shrink-0" aria-hidden />
-      {label}
-      <NavBadge count={count} />
-    </NavLink>
-  );
-}
-
 /** Menu chia nhóm, kèm số việc đang chờ ở từng màn. */
 export function MainNav({ onNavigate }: { onNavigate?(): void }) {
   const { data: viecCho } = useViecCho();
@@ -50,14 +22,11 @@ export function MainNav({ onNavigate }: { onNavigate?(): void }) {
     <nav aria-label="Menu chính" className="flex flex-col gap-3">
       {NAV_GROUPS.map((group, index) => (
         <div key={group.label ?? index} className="flex flex-col gap-0.5">
-          {group.label && <p className="px-3 text-xs text-sidebar-muted">{group.label}</p>}
+          {group.label && <p className="px-2 pb-0.5 text-xs text-sidebar-muted">{group.label}</p>}
           {group.items.map((item) => (
-            <NavRow
-              key={item.path}
-              item={item}
-              count={viecCho && item.badge ? item.badge(viecCho) : 0}
-              onNavigate={onNavigate}
-            />
+            <NavRow key={item.path} section={item} onNavigate={onNavigate}>
+              <NavBadge count={viecCho && item.badge ? item.badge(viecCho) : 0} />
+            </NavRow>
           ))}
         </div>
       ))}
