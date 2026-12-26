@@ -23,6 +23,9 @@ public sealed class LichSuChinhSuaConfiguration : IEntityTypeConfiguration<lich_
 
         builder.HasIndex(e => new { e.loai_doi_tuong, e.doi_tuong_id, e.ngay_thuc_hien }).IsDescending(false, false, true);
 
+        // Màn nhật ký quản trị đọc toàn bảng, mới nhất trước.
+        builder.HasIndex(e => e.ngay_thuc_hien).IsDescending();
+
         builder.HasRestrictForeignKey(typeof(tai_khoan), e => e.nguoi_thuc_hien_id);
     }
 }

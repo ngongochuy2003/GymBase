@@ -15,4 +15,6 @@ public enum LoaiThongBao
     cap_nhat_lo_trinh,
     loi_moi_ket_ban,
     chap_nhan_ket_ban,
+    xac_minh_pt,
+    he_thong,
 }

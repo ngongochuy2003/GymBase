@@ -10,4 +10,12 @@ public enum LoaiDoiTuongLichSu
     bao_cao_vi_pham,
     tep_tin,
     khieu_nai_kiem_duyet,
+    tai_khoan,
+    ho_so_pt,
+    bai_viet,
+    tuong_tac_bai_viet,
+    danh_muc,
+    goi_dich_vu,
+    tai_khoan_goi,
+    dot_thong_bao,
 }
