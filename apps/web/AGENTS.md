@@ -1,6 +1,6 @@
 # Web (`apps/web`): quy tắc phải giữ
 
-React SPA (Vite). `admin/` là trang quản trị, `shared/` là phần dùng chung, `user/` chưa tạo. Mỗi app là một package, đăng nhập
+React SPA (Vite). `admin/` là trang quản trị, `shared/` là phần dùng chung, `user/` chưa tạo, `legal/` là trang pháp lý tĩnh (không phải React, xem [trang-phap-ly.md](../../docs/onboarding/trang-phap-ly.md)). Mỗi app là một package, đăng nhập
 và deploy riêng.
 
 **Chiều phụ thuộc:** `app → features → core → @gymbase/web-shared`. Feature dùng feature khác qua `index.ts` của nó. App chỉ
