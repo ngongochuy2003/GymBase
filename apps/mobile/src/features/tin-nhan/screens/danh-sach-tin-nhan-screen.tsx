@@ -12,7 +12,7 @@ import { UserAvatar } from '@/shared/components/user-avatar';
 import { useHeaderActions } from '@/shared/navigation';
 import { palette } from '@/shared/theme/palette';
 import { useTheme } from '@/shared/theme/theme';
-import { AppHeader } from '@/shared/ui-kit';
+import { MainHeader } from '@/shared/components/main-header';
 import { useDanhSachHoiThoai } from '../hooks/use-tin-nhan';
 import { laNhomChat } from '../logic/dong-bo-tin';
 import type { CuocTroChuyen } from '../types';
@@ -201,12 +201,14 @@ export function DanhSachTinNhanScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'left', 'right']}>
-      {/* Giữ nguyên Header giống Trang chủ */}
-      <AppHeader {...headerActions} />
+      <MainHeader
+        badgeThongBao={headerActions.rightActions.some((action) => action.id === 'notifications' && action.badge)}
+        onSearch={() => headerActions.onActionPress('search')}
+        onNotifications={() => headerActions.onActionPress('notifications')}
+      />
 
       <View className="flex-1">
         <View className="gap-3 px-4 pb-2 pt-1">
-          <Text className="text-2xl font-bold text-foreground">Tin nhắn</Text>
 
           {/* Thanh tìm kiếm */}
           <View className="flex-row items-center gap-2 rounded-full border border-border bg-card px-3.5 py-2">

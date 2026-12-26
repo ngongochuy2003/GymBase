@@ -25,6 +25,7 @@ export const tinNhanKeys = {
   hoiThoais: (nhom: string) => [...tinNhanKeys.hoiThoaiAll(), nhom] as const,
   hoiThoai: (id: string) => [...tinNhanKeys.all, 'chi-tiet', id] as const,
   tinNhans: (id: string) => [...tinNhanKeys.all, 'tin-nhan', id] as const,
+  tepTins: (id: string) => [...tinNhanKeys.all, 'tep-tin', id] as const,
   thanhVienAll: () => [...tinNhanKeys.all, 'thanh-vien'] as const,
   thanhViens: (id: string) => [...tinNhanKeys.thanhVienAll(), id] as const,
 };

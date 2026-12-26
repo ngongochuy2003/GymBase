@@ -37,6 +37,7 @@ public sealed class TepTinConfiguration : IEntityTypeConfiguration<tep_tin>
         builder.Property(e => e.object_version_hash).HasMaxLength(128);
         builder.Property(e => e.ma_ly_do_kiem_duyet).HasMaxLength(64);
         builder.Property(e => e.blurhash).HasMaxLength(64);
+        builder.Property(e => e.co_anh_xem_truoc).HasDefaultValue(false);
 
         builder.HasIndex(e => e.s3_key).IsUnique();
         builder.HasIndex(e => new { e.loai_doi_tuong, e.doi_tuong_id });

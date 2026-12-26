@@ -226,6 +226,23 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
         return await query.OrderByDescending(l => l.ngay_tao).ThenByDescending(l => l.Id).ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<lo_trinh>> DLFindByPtAsync(
+        Guid ptId, DateOnly? tuNgay, DateOnly? denNgay, CancellationToken cancellationToken)
+    {
+        var query = db.Set<lo_trinh>().Where(l => l.pt_id == ptId && l.nguoi_tao_id == ptId);
+        if (tuNgay is { } tu)
+        {
+            query = query.Where(l => l.ngay_ket_thuc == null || l.ngay_ket_thuc >= tu);
+        }
+
+        if (denNgay is { } den)
+        {
+            query = query.Where(l => l.ngay_bat_dau <= den);
+        }
+
+        return await query.OrderByDescending(l => l.ngay_tao).ThenByDescending(l => l.Id).ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<lo_trinh_thanh_vien>> DLFindThanhVienAsync(
         IReadOnlyCollection<Guid> loTrinhIds, CancellationToken cancellationToken) =>
         await db.Set<lo_trinh_thanh_vien>()

@@ -398,20 +398,8 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
   };
 
   const moThongTin = () => {
-    if (laNhom) {
-      setSheet({ loai: 'thanh_vien' });
-      return;
-    }
-    moHoSoDoiPhuong();
-  };
-
-  const moHoSoDoiPhuong = () => {
-    const targetId = hoiThoai?.doi_phuong_id ?? nguoiNhanId;
-    if (!targetId) return;
-    router.push({
-      pathname: '/ho-so',
-      params: { taiKhoanId: targetId },
-    } as unknown as Href);
+    if (!activeId) return;
+    router.push({ pathname: '/thong-tin-chat', params: { id: activeId } } as unknown as Href);
   };
 
   // Danh sách đảo ngược (mới nhất ở đáy): tin đang gửi nằm dưới cùng, rồi tới tin mới nhất.
@@ -521,7 +509,7 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
           </Pressable>
           <Pressable
             hitSlop={8}
-            accessibilityLabel={laNhom ? 'Thành viên nhóm' : 'Thông tin'}
+            accessibilityLabel="Thông tin cuộc trò chuyện"
             onPress={moThongTin}
             className="h-9 w-9 items-center justify-center rounded-full"
           >
@@ -657,7 +645,7 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
           />
         ) : (
           /* Thanh nhập tin nhắn giống Figma */
-          <View className="flex-row items-end gap-1.5 border-t border-border bg-card px-2.5 py-2.5">
+          <View className="flex-row items-center gap-1.5 border-t border-border bg-card px-2.5 py-2.5">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Đính kèm"
@@ -666,14 +654,14 @@ export function ChiTietChatScreen({ cuocTroChuyenId, nguoiNhanId }: Props) {
                 Keyboard.dismiss();
                 setMoDinhKem(true);
               }}
-              className={`mb-0.5 h-9 w-9 items-center justify-center rounded-full ${
+              className={`h-9 w-9 items-center justify-center rounded-full ${
                 choPhepMedia ? '' : 'opacity-40'
               }`}
             >
               <Ionicons name="add-circle" size={24} color={colors.primary} />
             </Pressable>
 
-            <View className="flex-1 flex-row items-end rounded-3xl border border-border bg-background px-3 py-1.5">
+            <View className="flex-1 flex-row items-center rounded-3xl border border-border bg-background px-3 py-1.5">
               <TextInput
                 editable={!khoaNhap}
                 value={noiDung}

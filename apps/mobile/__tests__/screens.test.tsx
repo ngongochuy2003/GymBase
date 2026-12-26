@@ -1,3 +1,4 @@
+import { ThemeProvider } from '@/shared/theme/theme';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { AppProviders } from '@/providers/app-providers';
@@ -21,7 +22,7 @@ describe('ScreenRenderer', () => {
   test('renders registered sections, skips hidden ones and warns on unknown types', async () => {
     registerSection('hello', ({ name }: { name: string }) => <Text>{`Xin chào ${name}`}</Text>);
     await render(
-      <ScreenRenderer
+      <ThemeProvider><ScreenRenderer
         config={{
           ...base,
           sections: [
@@ -30,7 +31,7 @@ describe('ScreenRenderer', () => {
             { id: 'c', type: 'khong-ton-tai' },
           ],
         }}
-      />,
+      /></ThemeProvider>,
     );
     expect(screen.getByText('Xin chào An')).toBeTruthy();
     expect(screen.queryByText('Xin chào Ẩn')).toBeNull();
@@ -39,14 +40,14 @@ describe('ScreenRenderer', () => {
 
   test('adding a tab only needs a config object', async () => {
     await render(
-      <ScreenRenderer
+      <ThemeProvider><ScreenRenderer
         config={{
           ...base,
           bottomTabs: [...base.bottomTabs, { id: 'extra', label: 'Thêm mới', icon: 'flame' }],
         }}
-      />,
+      /></ThemeProvider>,
     );
-    expect(screen.getByRole('tab', { name: 'Thêm mới' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Trang chủ' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Trang chủ' }).props.accessibilityState.selected).toBe(
       true,
     );

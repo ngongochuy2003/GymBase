@@ -6,6 +6,7 @@ using GymBase.BLBiz.BLChiSo;
 using GymBase.BLBiz.BLCuocGoi;
 using GymBase.BLBiz.BLGoiDichVu;
 using GymBase.BLBiz.BLKiemDuyet;
+using GymBase.BLBiz.BLLichTap;
 using GymBase.BLBiz.BLLoTrinh;
 using GymBase.BLBiz.BLHoSo;
 using GymBase.BLBiz.BLKetBan;
@@ -69,6 +70,7 @@ public static class BizBusinessExtensions
         services.AddScoped<DongLoTrinhService>();
         services.AddScoped<LoTrinhNhacGioService>();
         services.AddScoped<SuaLoTrinhService>();
+        services.AddScoped<LichTapService>();
         services.AddScoped<LoTrinhSaoChepService>();
         services.AddScoped<HoatDongLoTrinhService>();
         services.AddScoped<NhiemVuService>();

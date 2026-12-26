@@ -24,10 +24,19 @@ public sealed class TepTinXuLyServiceTests
     private readonly InMemoryTepTinRepository _repo = new(new InMemoryStore<tep_tin>());
     private readonly StorageOptions _options = new();
 
+    private sealed class GiaVideoThumbnailer(byte[]? anh) : IVideoThumbnailer
+    {
+        public Task<byte[]> LayKhungHinhAsync(Stream video, int canhDaiPx, CancellationToken ct = default) =>
+            anh is null ? throw new VideoThumbnailException("không có ffmpeg") : Task.FromResult(anh);
+    }
+
+    private byte[]? _khungHinhVideo = [0xFF, 0xD8, 0xFF, 0xD9];
+
     private TepTinXuLyService Service() => new(
         _repo,
         new MemoryStorageResolver(_storage),
         new SkiaImageProcessor(),
+        new GiaVideoThumbnailer(_khungHinhVideo),
         Options.Create(_options),
         new FixedTimeProvider(),
         NullLogger<TepTinXuLyService>.Instance);
@@ -107,6 +116,12 @@ public sealed class TepTinXuLyServiceTests
     {
         var khongCan = await ThemAsync(MauAnh.Tao(8, 8), xuLy: TrangThaiXuLyTepTin.khong_can);
         var xong = await ThemAsync(MauAnh.Tao(8, 8), xuLy: TrangThaiXuLyTepTin.xong);
+        // Đã có ảnh xem trước thì không làm bù nữa.
+        foreach (var t in new[] { khongCan, xong })
+        {
+            t.co_anh_xem_truoc = true;
+            await _repo.DLUpdateAsync(t, default);
+        }
 
         Assert.Equal(0, await Service().BLXuLyTepChoXuLyAsync());
 
@@ -143,7 +158,9 @@ public sealed class TepTinXuLyServiceTests
     [InlineData("image/png", TrangThaiXuLyTepTin.cho_xu_ly)]
     [InlineData("image/webp", TrangThaiXuLyTepTin.cho_xu_ly)]
     [InlineData("image/heic", TrangThaiXuLyTepTin.khong_can)]
-    [InlineData("video/mp4", TrangThaiXuLyTepTin.khong_can)]
+    [InlineData("video/mp4", TrangThaiXuLyTepTin.cho_xu_ly)]
+    [InlineData("video/quicktime", TrangThaiXuLyTepTin.cho_xu_ly)]
+    [InlineData("audio/mp4", TrangThaiXuLyTepTin.khong_can)]
     [InlineData("application/pdf", TrangThaiXuLyTepTin.khong_can)]
     public void TrangThaiXuLyBanDau_DependsOnMime(string mime, TrangThaiXuLyTepTin expected) =>
         Assert.Equal(expected, FilePolicy.TrangThaiXuLyBanDau(mime));
@@ -168,5 +185,95 @@ public sealed class TepTinXuLyServiceTests
 
         Assert.Equal(TrangThaiXuLyTepTin.cho_xu_ly, (await repo.DLGetByIdAsync(anh.FileId, default))!.trang_thai_xu_ly);
         Assert.Equal(TrangThaiXuLyTepTin.khong_can, (await repo.DLGetByIdAsync(pdf.FileId, default))!.trang_thai_xu_ly);
+    }
+
+    [Fact]
+    public async Task Image_GetsSmallPreviewSavedNextToIt()
+    {
+        var tep = await ThemAsync(MauAnh.Tao(1200, 800));
+
+        await Service().BLXuLyTepChoXuLyAsync();
+
+        var sau = await LayAsync(tep);
+        Assert.True(sau.co_anh_xem_truoc);
+        var nho = _storage.Objects[FilePolicy.KeyAnhXemTruoc(tep.s3_key)];
+        Assert.Equal("image/jpeg", nho.ContentType);
+        using var bitmap = SKBitmap.Decode(nho.Data);
+        Assert.Equal(480, bitmap.Width);
+        Assert.Equal(320, bitmap.Height);
+        Assert.True(nho.Data.Length < _storage.Objects[tep.s3_key].Data.Length);
+    }
+
+    [Fact]
+    public async Task Video_GetsPreviewFrame_AndVideoIsUntouched()
+    {
+        var video = new byte[] { 1, 2, 3, 4 };
+        var tep = await ThemAsync(video, "video/mp4");
+
+        await Service().BLXuLyTepChoXuLyAsync();
+
+        var sau = await LayAsync(tep);
+        Assert.True(sau.co_anh_xem_truoc);
+        Assert.Equal(TrangThaiXuLyTepTin.xong, sau.trang_thai_xu_ly);
+        Assert.Equal(TrangThaiTepTin.da_tai_len, sau.trang_thai);
+        Assert.Equal(video, _storage.Objects[tep.s3_key].Data);
+        Assert.Equal("image/jpeg", _storage.Objects[FilePolicy.KeyAnhXemTruoc(tep.s3_key)].ContentType);
+    }
+
+    [Fact]
+    public async Task Video_WhenFrameFails_StaysViewableWithoutPreview()
+    {
+        _khungHinhVideo = null;
+        var tep = await ThemAsync([1, 2, 3], "video/mp4");
+
+        await Service().BLXuLyTepChoXuLyAsync();
+
+        var sau = await LayAsync(tep);
+        Assert.False(sau.co_anh_xem_truoc);
+        Assert.Equal(TrangThaiXuLyTepTin.loi, sau.trang_thai_xu_ly);
+        Assert.Equal(TrangThaiTepTin.da_tai_len, sau.trang_thai);
+        Assert.True(_storage.Objects.ContainsKey(tep.s3_key));
+    }
+
+    [Fact]
+    public async Task NonProcessableFile_IsNeverDeleted()
+    {
+        var pdf = new byte[] { 0x25, 0x50, 0x44, 0x46 };
+        var tep = await ThemAsync(pdf, "application/pdf", TrangThaiXuLyTepTin.cho_xu_ly);
+
+        await Service().BLXuLyTepChoXuLyAsync();
+
+        var sau = await LayAsync(tep);
+        Assert.Equal(TrangThaiXuLyTepTin.khong_can, sau.trang_thai_xu_ly);
+        Assert.Equal(TrangThaiTepTin.da_tai_len, sau.trang_thai);
+        Assert.True(_storage.Objects.ContainsKey(tep.s3_key));
+    }
+
+    [Theory]
+    [InlineData("image/jpeg", TrangThaiXuLyTepTin.xong)]
+    [InlineData("video/mp4", TrangThaiXuLyTepTin.khong_can)]
+    public async Task OldFilesWithoutPreview_AreBackfilled(string mime, TrangThaiXuLyTepTin trangThaiCu)
+    {
+        var data = mime.StartsWith("video/") ? new byte[] { 1, 2, 3 } : MauAnh.Tao(600, 400);
+        var tep = await ThemAsync(data, mime, trangThaiCu);
+
+        var daXuLy = await Service().BLXuLyTepChoXuLyAsync();
+
+        Assert.Equal(1, daXuLy);
+        Assert.True((await LayAsync(tep)).co_anh_xem_truoc);
+        Assert.True(_storage.Objects.ContainsKey(FilePolicy.KeyAnhXemTruoc(tep.s3_key)));
+        Assert.Equal(0, await Service().BLXuLyTepChoXuLyAsync());
+    }
+
+    [Fact]
+    public async Task BackfillFailure_DoesNotRetryForever_AndKeepsFile()
+    {
+        _khungHinhVideo = null;
+        var tep = await ThemAsync([1, 2, 3], "video/mp4", TrangThaiXuLyTepTin.khong_can);
+
+        Assert.Equal(1, await Service().BLXuLyTepChoXuLyAsync());
+        Assert.Equal(0, await Service().BLXuLyTepChoXuLyAsync());
+
+        Assert.True(_storage.Objects.ContainsKey(tep.s3_key));
     }
 }

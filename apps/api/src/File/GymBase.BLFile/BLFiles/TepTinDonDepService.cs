@@ -35,6 +35,7 @@ public sealed class TepTinDonDepService(
                 var storage = storageResolver.Resolve(tep.s3_bucket);
                 await storage.DeleteAsync(FilePolicy.KeyTam(tep.Id), ct);
                 await storage.DeleteAsync(tep.s3_key, ct);
+                await storage.DeleteAsync(FilePolicy.KeyAnhXemTruoc(tep.s3_key), ct);
                 await tepTins.DLDeleteAsync(tep.Id, ct);
                 daXoa++;
             }

@@ -97,6 +97,7 @@ namespace GymBase.IntegrationTests
             // Upload hai bước (docs/architecture/upload-file.md) và controller file của mobile, trên kho giả.
             builder.Services.Configure<StorageOptions>(_ => { });
             builder.Services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
+            builder.Services.AddSingleton<IVideoThumbnailer, FfmpegVideoThumbnailer>();
             builder.Services.AddScoped<ITepTinService, TepTinService>();
             builder.Services.AddScoped<GymBase.BLFile.BLKiemDuyet.IKiemDuyetService, GymBase.BLFile.BLKiemDuyet.KiemDuyetService>();
             builder.Services.AddScoped<IFileLienKet>(sp => sp.GetRequiredService<ITepTinService>());

@@ -27,8 +27,8 @@ export const DUNG_LUONG_TOI_DA_BYTE = {
 
 const TEN_LOAI_TEP = { image: 'Ảnh', document: 'Tệp', video: 'Video', audio: 'Tin thoại' } as const;
 
-/** Cạnh dài tối đa của ảnh sau khi nén (px). Dùng chủ yếu trên điện thoại nên 1600 đã đủ nét; chỉ thu nhỏ, không phóng to. */
-export const CANH_DAI_ANH_TOI_DA_PX = 1600;
+/** Cạnh dài tối đa của ảnh sau khi nén (px). Điện thoại hiển thị ảnh rộng chừng 1080px nên 1280 đã đủ nét; chỉ thu nhỏ, không phóng to. */
+export const CANH_DAI_ANH_TOI_DA_PX = 1280;
 
 /** Video chọn từ thư viện được lấy tối đa mức này khi máy nén được video (thư viện nén bớt xuống dưới 100MB trước khi gửi). */
 export const DUNG_LUONG_CHON_VIDEO_KHI_NEN_BYTE = 500 * 1024 * 1024;
@@ -151,8 +151,8 @@ function replaceExt(fileName: string, newExt: string): string {
 
 /**
  * 1. Nén và chuẩn hóa ảnh phía Mobile bằng expo-image-manipulator.
- * - Cạnh dài tối đa `CANH_DAI_ANH_TOI_DA_PX` (1600px), giữ nguyên tỷ lệ; ảnh nhỏ hơn thì không phóng to.
- * - Nén chất lượng 0.90 JPEG để đảm bảo độ nét cao không bị vỡ/bóp méo.
+ * - Cạnh dài tối đa `CANH_DAI_ANH_TOI_DA_PX` (1280px), giữ nguyên tỷ lệ; ảnh nhỏ hơn thì không phóng to.
+ * - Nén chất lượng 0.80 JPEG để đảm bảo độ nét cao không bị vỡ/bóp méo.
  * - Tự động loại bỏ metadata EXIF nhạy cảm (GPS coordinates).
  */
 export async function compressImageOnDevice(
@@ -164,7 +164,7 @@ export async function compressImageOnDevice(
   if (activeManipulator) {
     const size = await activeManipulator.getSize?.(uri).catch(() => undefined);
     const result = await activeManipulator.manipulateAsync(uri, hanhDongThuNho(size), {
-      compress: 0.9,
+      compress: 0.8,
       format: 'jpeg',
     });
 
@@ -295,7 +295,7 @@ async function prepareFile(
     const origSize = sizeBytes;
     const origBlob = blob;
     try {
-      // Nén ảnh giữ độ nét cao bằng expo-image-manipulator (cạnh dài 1600px, JPEG 0.9, bỏ EXIF).
+      // Nén ảnh giữ độ nét cao bằng expo-image-manipulator (cạnh dài 1280px, JPEG 0.8, bỏ EXIF).
       const compressed = await compressImageOnDevice(localUri);
       uri = compressed.uri;
       type = compressed.contentType;

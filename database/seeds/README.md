@@ -13,6 +13,8 @@ mysql -u root -p gymbase < database/seeds/01-nguoi-dung-ket-ban.sql
 | --- | --- |
 | `01-nguoi-dung-ket-ban.sql` | 4 PT, 10 học viên (email `@gymbase.test`, mật khẩu `GymBase@123`) và quan hệ kết bạn ở đủ trạng thái, để thử mời học viên vào lộ trình. Chạy lại được; điền `@email_cua_toi` để tài khoản thật làm bạn với hai PT |
 | `02-lo-trinh.sql` | Hai lộ trình của PT Minh Khôi: một lộ trình đơn (học viên Minh Quân, tuần 3/8) và một lộ trình nhóm (Mai Anh, Khánh Vy đang tham gia, Đức Long chờ chấp nhận, tuần 2/12). Có ảnh bìa, bữa ăn, bài tập, check-in ở đủ trạng thái, cân nặng, ảnh cơ thể. Ngày tính từ hôm nay nên lộ trình luôn đang chạy. Chạy lại sẽ tạo lại hai lộ trình này từ đầu |
+| `03-bai-viet.sql` | 12 bài viết (văn bản, ảnh, video, hỗn hợp) của PT và học viên seed, kèm lượt thích và bình luận. **Xóa toàn bộ bài viết đang có** (kể cả bài thật), tương tác và tệp đính kèm của chúng rồi tạo lại. Cần `01-nguoi-dung-ket-ban.sql`; nạp ảnh, video bằng `nap-anh-seed-bai-viet.mjs` |
+| `04-tin-nhan.sql` | 4 cuộc trò chuyện trực tiếp (một cuộc đang chờ chấp nhận) và 1 Nhóm chat, có tin chữ, ảnh, video, ghi âm, tin thu hồi, cảm xúc, tin chưa đọc; đều có PT Minh Khôi hoặc Khánh Vy. Chỉ xóa và tạo lại dữ liệu seed (ID tiền tố `00000000-5eed-`); hai cuộc có sẵn (Minh Khôi và Minh Quân, Nhóm tăng cơ 12 tuần) được thay tin rác ("Hi", "a") bằng nội dung thật và thêm tin mới, tin khác không bị đụng tới. Cần `01-nguoi-dung-ket-ban.sql`; nạp tệp bằng `nap-anh-seed-tin-nhan.mjs` |
 
 ## Lộ trình mẫu và ảnh
 

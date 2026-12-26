@@ -122,4 +122,47 @@ public sealed class TinNhanDinhKemTests : IAsyncLifetime
         Assert.Equal(JsonValueKind.Null, sauThuHoi.GetProperty("tep_tin_id").ValueKind);
         Assert.Equal(HttpStatusCode.NotFound, await XemAsync(_b, anh));
     }
+
+    [Fact]
+    public async Task Lay_tep_tin_chi_tra_anh_video_chua_thu_hoi_moi_nhat_truoc_va_phan_trang()
+    {
+        var anh1 = await TaiLenAsync(_a, "tin_nhan_anh", "image/jpeg", Jpeg);
+        var ghiAm = await TaiLenAsync(_a, "tin_nhan_ghi_am", "audio/mp4", Mp4);
+        var video = await TaiLenAsync(_a, "tin_nhan_video", "video/mp4", Mp4);
+        var anhThuHoi = await TaiLenAsync(_a, "tin_nhan_anh", "image/jpeg", Jpeg);
+        var anh2 = await TaiLenAsync(_a, "tin_nhan_anh", "image/jpeg", Jpeg);
+        await GuiAsync(_a, _b, anh1);
+        await GuiAsync(_a, _b, ghiAm);
+        await GuiAsync(_a, _b, video);
+        var tinThuHoi = await GuiAsync(_a, _b, anhThuHoi);
+        var cuoi = await GuiAsync(_a, _b, anh2);
+        await Client(_a).PostAsync($"{Mob}/tin-nhan/{tinThuHoi.GetProperty("id").GetGuid()}/thu-hoi", null);
+        var hoiThoai = cuoi.GetProperty("cuoc_tro_chuyen_id").GetGuid();
+
+        var tatCa = await Client(_b).GetFromJsonAsync<JsonElement>($"{Mob}/tin-nhan/hoi-thoai/{hoiThoai}/tep-tin");
+        Assert.Equal(
+            [anh2, video, anh1],
+            tatCa.EnumerateArray().Select(t => t.GetProperty("tep_tin_id").GetGuid()).ToArray());
+
+        var trang1 = await Client(_b).GetFromJsonAsync<JsonElement>($"{Mob}/tin-nhan/hoi-thoai/{hoiThoai}/tep-tin?limit=1");
+        var dau = Assert.Single(trang1.EnumerateArray());
+        Assert.Equal(anh2, dau.GetProperty("tep_tin_id").GetGuid());
+        var trang2 = await Client(_b).GetFromJsonAsync<JsonElement>(
+            $"{Mob}/tin-nhan/hoi-thoai/{hoiThoai}/tep-tin?limit=5&truoc_thu_tu={dau.GetProperty("thu_tu").GetInt64()}");
+        Assert.Equal(
+            [video, anh1],
+            trang2.EnumerateArray().Select(t => t.GetProperty("tep_tin_id").GetGuid()).ToArray());
+    }
+
+    [Fact]
+    public async Task Lay_tep_tin_cua_nguoi_ngoai_cuoc_tro_chuyen_bi_cam()
+    {
+        var anh = await TaiLenAsync(_a, "tin_nhan_anh", "image/jpeg", Jpeg);
+        var tin = await GuiAsync(_a, _b, anh);
+        var hoiThoai = tin.GetProperty("cuoc_tro_chuyen_id").GetGuid();
+
+        var res = await Client(_la).GetAsync($"{Mob}/tin-nhan/hoi-thoai/{hoiThoai}/tep-tin");
+
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+    }
 }

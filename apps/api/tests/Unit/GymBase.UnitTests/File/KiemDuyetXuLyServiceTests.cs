@@ -32,8 +32,9 @@ internal sealed class FakeContentModerator(Func<string, KetQuaQuetAiDto> rule) :
 
 internal sealed class FakeImageProcessor : IImageProcessor
 {
-    public Task<ProcessedImage> XuLyAsync(Stream input, string mime, CancellationToken ct = default) =>
-        Task.FromResult(new ProcessedImage([0xFF, 0xD8, 0xFF, 0xD9], 1080, 1350, "LEHV6nWB2yk8pyo0adR*.7kCMdnj"));
+    public Task<ProcessedImage> XuLyAsync(
+        Stream input, string mime, int anhXemTruocCanhDaiPx = 480, int anhXemTruocChatLuong = 75, CancellationToken ct = default) =>
+        Task.FromResult(new ProcessedImage([0xFF, 0xD8, 0xFF, 0xD9], 1080, 1350, "LEHV6nWB2yk8pyo0adR*.7kCMdnj", [0xFF, 0xD8, 0xFF, 0xD9]));
 }
 
 internal sealed class RecordingKiemDuyetHandler : IKiemDuyetHoanTatHandler
@@ -66,6 +67,7 @@ public class KiemDuyetXuLyServiceTests
             moderator,
             [_handler],
             Options.Create(_options),
+            Options.Create(new StorageOptions()),
             TimeProvider.System,
             NullLogger<KiemDuyetXuLyService>.Instance);
 
@@ -125,6 +127,8 @@ public class KiemDuyetXuLyServiceTests
         Assert.Equal(TrangThaiKiemDuyet.da_duyet, tepMoi!.trang_thai_kiem_duyet);
         Assert.NotNull(tepMoi.blurhash);
         Assert.NotNull(tepMoi.ngay_duyet);
+        Assert.True(tepMoi.co_anh_xem_truoc);
+        Assert.True(_storage.Objects.ContainsKey(FilePolicy.KeyAnhXemTruoc(tep.s3_key)));
 
         var jobMoi = await _jobs.DLGetByIdAsync(job.Id, CancellationToken.None);
         Assert.Equal(TrangThaiJobKiemDuyet.xong, jobMoi!.trang_thai);
@@ -153,6 +157,21 @@ public class KiemDuyetXuLyServiceTests
         Assert.NotNull(kq);
         Assert.Equal(0.68, kq!.diem_toi_da);
         Assert.Contains("4.5", kq.moc_thoi_gian_gan_co);
+    }
+
+    [Fact]
+    public async Task Video_duoc_duyet_chep_nguyen_va_xep_hang_tao_anh_xem_truoc()
+    {
+        var (tep, _) = await TaoTepVaJobAsync("video/mp4");
+        var moderator = new FakeContentModerator(_ => new KetQuaQuetAiDto(
+            0.05, "APPROVED", "normal", null, 1280, 720, 12.0, null, "falconsai@v1", "v1.0"));
+
+        await TaoService(moderator).BLXuLyJobChoKiemDuyetAsync();
+
+        Assert.True(_storage.Objects.ContainsKey(tep.s3_key));
+        var tepMoi = await _tepTins.DLGetByIdAsync(tep.Id, CancellationToken.None);
+        Assert.Equal(TrangThaiKiemDuyet.da_duyet, tepMoi!.trang_thai_kiem_duyet);
+        Assert.Equal(TrangThaiXuLyTepTin.cho_xu_ly, tepMoi.trang_thai_xu_ly);
     }
 
     [Fact]
@@ -231,6 +250,7 @@ public class KiemDuyetXuLyServiceTests
         var urlChu = await service.BLLayUrlsAsync(chuSoHuu, [xin.FileId]);
         Assert.True(urlChu.ContainsKey(xin.FileId));
         Assert.Contains("quarantine/", urlChu[xin.FileId].Url);
+        Assert.Null(urlChu[xin.FileId].ThumbnailUrl);
 
         // Người khác tuyệt đối không nhận được URL khi chưa duyệt
         var urlKhac = await service.BLLayUrlsAsync(nguoiKhac, [xin.FileId]);

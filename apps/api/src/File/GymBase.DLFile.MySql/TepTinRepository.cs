@@ -19,7 +19,13 @@ public sealed class TepTinRepository(AppDbContext db) : BaseRepository<tep_tin>(
         await Set
             .AsNoTracking()
             .Where(t => t.trang_thai_xu_ly == TrangThaiXuLyTepTin.cho_xu_ly
-                        || (t.trang_thai_xu_ly == TrangThaiXuLyTepTin.dang_xu_ly && t.ngay_bat_dau_xu_ly < nhanTruoc))
+                        || (t.trang_thai_xu_ly == TrangThaiXuLyTepTin.dang_xu_ly && t.ngay_bat_dau_xu_ly < nhanTruoc)
+                        // Làm bù ảnh xem trước cho ảnh, video có từ trước khi có tính năng này.
+                        || (!t.co_anh_xem_truoc
+                            && (t.trang_thai == TrangThaiTepTin.da_tai_len || t.trang_thai == TrangThaiTepTin.da_lien_ket)
+                            && (t.trang_thai_xu_ly == TrangThaiXuLyTepTin.khong_can || t.trang_thai_xu_ly == TrangThaiXuLyTepTin.xong)
+                            && (t.loai_mime == "image/jpeg" || t.loai_mime == "image/png" || t.loai_mime == "image/webp"
+                                || t.loai_mime == "video/mp4" || t.loai_mime == "video/quicktime")))
             .OrderBy(t => t.ngay_tao)
             .Take(soLuong)
             .ToListAsync(ct);

@@ -1,5 +1,6 @@
 using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.Entities.Biz;
+using GymBase.Entities.Biz.Enums;
 using GymBase.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -72,6 +73,30 @@ public sealed class TinNhanRepository(AppDbContext db) : BaseRepository<tin_nhan
 
         rows.Reverse();
         return rows;
+    }
+
+    public async Task<IReadOnlyList<tin_nhan>> DLGetTepAnhVideoAsync(
+        Guid cuocTroChuyenId,
+        int limit,
+        long? truocThuTu,
+        long thuTuVao,
+        CancellationToken cancellationToken)
+    {
+        var query = Set.AsNoTracking()
+            .Where(t => t.cuoc_tro_chuyen_id == cuocTroChuyenId
+                && t.thu_tu > thuTuVao
+                && t.ngay_xoa == null
+                && t.tep_tin_id != null
+                && (t.loai_tep == LoaiTepTinNhan.anh || t.loai_tep == LoaiTepTinNhan.video));
+        if (truocThuTu.HasValue)
+        {
+            query = query.Where(t => t.thu_tu < truocThuTu.Value);
+        }
+
+        return await query
+            .OrderByDescending(t => t.thu_tu)
+            .Take(Math.Clamp(limit, 1, 100))
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<tin_nhan>> DLGetThayDoiAsync(

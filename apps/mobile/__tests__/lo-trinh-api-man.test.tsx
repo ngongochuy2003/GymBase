@@ -225,6 +225,7 @@ describe('PT-02 tạo lộ trình qua API', () => {
             thu: 2,
             ten: 'Lower',
             gio: '18:00',
+            thoiLuongPhut: 60,
             baiTap: [{ id: 'a', ten: 'Squat', soSet: 5, soLan: '5' }],
           },
         ],
@@ -259,7 +260,13 @@ describe('PT-02 tạo lộ trình qua API', () => {
     // Tuần 3 đã sửa riêng thành không có buổi nào nên không gửi.
     expect(lich.map((t) => t.tuan)).toEqual([1, 2, 4, 5, 6, 7, 8]);
     expect(lich[0]?.buoi).toEqual([
-      { thu: 2, ten: 'Lower', gio: '18:00', bai_tap: [{ ten: 'Squat', so_set: 5, so_lan: '5' }] },
+      {
+        thu: 2,
+        ten: 'Lower',
+        gio: '18:00',
+        thoi_luong_phut: 60,
+        bai_tap: [{ ten: 'Squat', so_set: 5, so_lan: '5' }],
+      },
     ]);
   });
 
@@ -299,6 +306,7 @@ describe('PT-02 ảnh và kiểm lịch tập', () => {
               thu: 2,
               ten: 'Lower',
               gio: '18:00',
+              thoiLuongPhut: 60,
               baiTap: [{ id: 'a', ten: ' ', soSet: 3, soLan: '8' }],
             },
           ],
@@ -312,6 +320,33 @@ describe('PT-02 ảnh và kiểm lịch tập', () => {
     await fireEvent.press(screen.getByLabelText('Tạo lộ trình'));
 
     expect(screen.getByText('Tuần 3, Thứ 3: vui lòng nhập tên bài tập 1.')).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [
+      'thiếu thời lượng',
+      { thoiLuongPhut: undefined, baiTap: [{ id: 'a', ten: 'Squat', soSet: 3, soLan: '8' }] },
+      'Tuần 3, Thứ 3: vui lòng nhập thời lượng buổi tập từ 1 đến 600 phút.',
+    ],
+    [
+      'thiếu bài tập',
+      { thoiLuongPhut: 60, baiTap: [] },
+      'Tuần 3, Thứ 3: vui lòng thêm ít nhất một bài tập.',
+    ],
+  ])('buổi tập %s thì chỉ ra tuần, thứ và không gửi', async (_ten, phan, thongBao) => {
+    gaLapGet({ laPt: false });
+    const post = jest.spyOn(getMobClient(), 'post');
+    await act(() =>
+      datLichTap({ chung: [], rieng: { 3: [{ thu: 2, ten: 'Lower', gio: '18:00', ...phan }] } }),
+    );
+    await ve(<TaoLoTrinhScreen />);
+    await choQuyen();
+    await dienFormToiThieu();
+
+    await fireEvent.press(screen.getByLabelText('Tạo lộ trình'));
+
+    expect(screen.getByText(thongBao)).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -399,6 +434,23 @@ describe('PT-01 danh sách thật', () => {
     expect(get).toHaveBeenCalledWith('/lo-trinh/quan-ly', {
       params: { trang_thai: 'dang_hoat_dong', thang: homNay.slice(0, 7), page: 1, page_size: 20 },
     });
+  });
+
+  test('bấm ô lịch tập hôm nay thì mở màn Lịch tập', async () => {
+    gaLapGet({
+      quanLy: () =>
+        trangQuanLy([the('a', 'Giảm mỡ 8 tuần')], {
+          so_hoc_vien: 7,
+          so_check_in_cho_duyet: 3,
+          so_buoi_tap_hom_nay: 2,
+        }),
+    });
+    await moQuanLy();
+    await screen.findByText('Giảm mỡ 8 tuần');
+
+    await fireEvent.press(screen.getByLabelText('2 lịch tập hôm nay'));
+
+    expect(mockPush).toHaveBeenCalledWith('/lich-tap');
   });
 
   test('không có thong_ke thì ẩn ba ô; đổi trạng thái thì lọc lại trên server', async () => {

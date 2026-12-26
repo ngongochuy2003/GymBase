@@ -1784,6 +1784,11 @@ namespace GymBase.Persistence.Migrations
                     b.Property<int?>("chieu_rong")
                         .HasColumnType("int");
 
+                    b.Property<bool>("co_anh_xem_truoc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("doi_tuong_id")
                         .HasMaxLength(36)
                         .HasColumnType("varchar(36)");

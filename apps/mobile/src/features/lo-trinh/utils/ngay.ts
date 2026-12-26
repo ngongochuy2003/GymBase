@@ -71,6 +71,11 @@ export function homNayVietNam(luc: Date = new Date()): string {
   return new Date(luc.getTime() + GIO_VIET_NAM_MS).toISOString().slice(0, 10);
 }
 
+/** Giờ `HH:mm` theo giờ Việt Nam của một thời điểm (mặc định bây giờ), cùng cách tính với `homNayVietNam`. */
+export function gioHienTaiVietNam(luc: Date = new Date()): string {
+  return new Date(luc.getTime() + GIO_VIET_NAM_MS).toISOString().slice(11, 16);
+}
+
 /** Cộng `soNgay` vào ngày `yyyy-MM-dd`. */
 export function congNgay(iso: string, soNgay: number): string {
   return layNgayLech(docNgayIso(iso), soNgay);

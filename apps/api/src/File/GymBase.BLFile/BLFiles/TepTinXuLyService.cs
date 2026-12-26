@@ -9,13 +9,15 @@ using Microsoft.Extensions.Options;
 namespace GymBase.BLFile.BLFiles;
 
 /// <summary>
-/// Xử lý nền sau khi tệp được xác nhận: với ảnh JPEG, PNG, WebP thì xoay đúng chiều, bỏ metadata (EXIF, GPS), ghi đè lại tệp và lưu blurhash.
+/// Xử lý nền sau khi tệp được xác nhận: ảnh JPEG, PNG, WebP thì xoay đúng chiều, bỏ metadata (EXIF, GPS), ghi đè lại tệp, lưu blurhash và tạo ảnh xem trước nhỏ;
+/// video thì lấy khung hình đầu làm ảnh xem trước (video giữ nguyên).
 /// Hàng đợi là cột <c>trang_thai_xu_ly</c> của <c>tep_tin</c>; worker nhận việc bằng cập nhật có điều kiện nên nhiều instance không xử lý trùng.
 /// </summary>
 public sealed class TepTinXuLyService(
     ITepTinRepository tepTins,
     IStorageResolver storageResolver,
     IImageProcessor imageProcessor,
+    IVideoThumbnailer videoThumbnailer,
     IOptions<StorageOptions> options,
     TimeProvider timeProvider,
     ILogger<TepTinXuLyService> logger)
@@ -53,7 +55,21 @@ public sealed class TepTinXuLyService(
             return;
         }
 
+        if (!FilePolicy.CoTheXuLyNen(hienTai.loai_mime))
+        {
+            // Loại tệp worker không xử lý (PDF, ghi âm, HEIC): để nguyên, tuyệt đối không xóa.
+            hienTai.trang_thai_xu_ly = TrangThaiXuLyTepTin.khong_can;
+            await tepTins.DLUpdateAsync(hienTai, ct);
+            return;
+        }
+
         var storage = storageResolver.Resolve(hienTai.s3_bucket);
+        if (hienTai.loai_mime.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
+        {
+            await XuLyVideoAsync(hienTai, storage, ct);
+            return;
+        }
+
         try
         {
             await using var goc = await storage.OpenReadAsync(hienTai.s3_key, ct);
@@ -61,13 +77,18 @@ public sealed class TepTinXuLyService(
             await goc.CopyToAsync(boNho, ct);
             boNho.Position = 0;
 
-            var anh = await imageProcessor.XuLyAsync(boNho, hienTai.loai_mime, ct);
+            var anh = await imageProcessor.XuLyAsync(
+                boNho, hienTai.loai_mime, _options.AnhXemTruocCanhDaiPx, _options.AnhXemTruocChatLuong, ct);
 
             await using var moi = new MemoryStream(anh.Data);
             await storage.SaveAsync(hienTai.s3_key, moi, hienTai.loai_mime, ct);
 
+            await using var nho = new MemoryStream(anh.AnhXemTruoc);
+            await storage.SaveAsync(FilePolicy.KeyAnhXemTruoc(hienTai.s3_key), nho, "image/jpeg", ct);
+
             hienTai.kich_thuoc_byte = anh.Data.Length;
             hienTai.blurhash = anh.Blurhash;
+            hienTai.co_anh_xem_truoc = true;
             hienTai.trang_thai_xu_ly = TrangThaiXuLyTepTin.xong;
             await tepTins.DLUpdateAsync(hienTai, ct);
         }
@@ -87,5 +108,26 @@ public sealed class TepTinXuLyService(
             hienTai.trang_thai_xu_ly = TrangThaiXuLyTepTin.loi;
             await tepTins.DLUpdateAsync(hienTai, ct);
         }
+    }
+
+    /// <summary>Video: lấy khung hình đầu làm ảnh xem trước. Lỗi (thiếu ffmpeg, video hỏng) thì video vẫn xem được, chỉ đánh dấu lỗi để khỏi lặp.</summary>
+    private async Task XuLyVideoAsync(tep_tin tep, IFileStorage storage, CancellationToken ct)
+    {
+        try
+        {
+            await using var goc = await storage.OpenReadAsync(tep.s3_key, ct);
+            var anh = await videoThumbnailer.LayKhungHinhAsync(goc, _options.AnhXemTruocCanhDaiPx, ct);
+            await using var nho = new MemoryStream(anh);
+            await storage.SaveAsync(FilePolicy.KeyAnhXemTruoc(tep.s3_key), nho, "image/jpeg", ct);
+            tep.co_anh_xem_truoc = true;
+            tep.trang_thai_xu_ly = TrangThaiXuLyTepTin.xong;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Không tạo được ảnh xem trước cho video {FileId}.", tep.Id);
+            tep.trang_thai_xu_ly = TrangThaiXuLyTepTin.loi;
+        }
+
+        await tepTins.DLUpdateAsync(tep, ct);
     }
 }

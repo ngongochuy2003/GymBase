@@ -7,20 +7,23 @@ import { cuocGoiApi } from '@/features/cuoc-goi/api/cuoc-goi-api';
 import type { CuocGoi } from '@/features/cuoc-goi/types';
 import { ThemeProvider } from '@/shared/theme/theme';
 
+const mockRouterPush = jest.fn();
+
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 // Ionicons nạp font qua expo-font, không chạy được trong Jest.
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('expo-router', () => ({
   useRouter: () => ({
-    push: jest.fn(),
+    push: mockRouterPush,
     back: jest.fn(),
     navigate: jest.fn(),
     canGoBack: () => true,
   }),
 }));
 jest.mock('@/shared/components/main-tab-bar', () => ({ MainTabBar: () => null }));
-jest.mock('@/shared/navigation', () => ({ useHeaderActions: () => ({}) }));
+jest.mock('@/shared/navigation', () => ({ useHeaderActions: () => ({ rightActions: [], onActionPress: jest.fn() }) }));
+jest.mock('@/shared/components/main-header', () => ({ MainHeader: () => null }));
 jest.mock('@/shared/ui-kit', () => ({ AppHeader: () => null }));
 jest.mock('@/shared/components/user-avatar', () => ({ UserAvatar: () => null }));
 jest.mock('@/features/tin-nhan/api/tin-nhan-api', () => ({
@@ -192,13 +195,11 @@ describe('khung chat nhóm', () => {
     await waitFor(() => expect(screen.getByLabelText('Tắt chuông nhóm')).toBeTruthy());
   });
 
-  it('mở thành viên: liệt kê người trong nhóm, tắt chuông từ đó', async () => {
+  it('mở màn thông tin nhóm từ nút thông tin', async () => {
     await moChat(nhom(), [tin(1)]);
 
-    fireEvent.press(await screen.findByLabelText('Thành viên nhóm'));
-    expect(await screen.findByText('Thành viên (3)')).toBeTruthy();
-    fireEvent.press(await screen.findByLabelText('Chuông nhóm'));
-    await waitFor(() => expect(api.datTatThongBao).toHaveBeenCalledWith('g1', true));
+    fireEvent.press(await screen.findByLabelText('Thông tin cuộc trò chuyện'));
+    expect(mockRouterPush).toHaveBeenCalledWith({ pathname: '/thong-tin-chat', params: { id: 'g1' } });
   });
 });
 

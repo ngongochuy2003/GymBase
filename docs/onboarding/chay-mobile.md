@@ -76,6 +76,22 @@ dotnet user-secrets set "Storage:PublicServiceUrl" "http://<IP-máy-tính>:9000"
 Đừng bật cùng lúc MinIO của `infrastructure/docker/docker-compose.minio.yml` (trùng cổng 9000). Đừng chạy `docker compose down -v`
 trong `deploy/development`: lệnh đó xóa cả file đã tải lên.
 
+### Khóa FCM cho backend (tùy chọn)
+
+Bật FCM khi cần gửi thông báo đẩy hoặc nhận chuông cuộc gọi khi app đã tắt. Mặc định API chỉ ghi log (`LOG`).
+
+1. Trong Firebase Console, vào **Project settings → Service accounts → Generate new private key**.
+2. Lưu file JSON chứa khóa riêng **ngoài repo**, ví dụ ở `~/.config/gymbase/gymbase-fcm.json`. Không commit file này. File `apps/mobile/google-services.json` dùng riêng cho Android.
+3. Tại `apps/api`, chạy hai lệnh sau với đường dẫn thực tế đến file khóa. API chỉ cần lưu đường dẫn trong user-secrets.
+
+```bash
+dotnet user-secrets set "ThongBao:Fcm:CredentialsPath" "$HOME/.config/gymbase/gymbase-fcm.json" --project src/Host/GymBase.API
+dotnet user-secrets set "ThongBao:PushProvider" "FCM" --project src/Host/GymBase.API
+```
+
+Khởi động lại API ở môi trường Development. Nếu đường dẫn sai hoặc thiếu file, API sẽ không khởi động.
+Xem mục 7 và 8 trong [hướng dẫn FCM](thong-bao-fcm.md) để cấu hình Android và gửi thông báo thử.
+
 ## 2. Cấu hình app
 
 Tạo `apps/mobile/.env` từ `.env.example`:
@@ -198,7 +214,7 @@ npx expo prebuild --platform android      # áp config plugin LiveKit, WebRTC, e
 pnpm mobile:android                       # build và cài dev client lên máy hoặc emulator
 ```
 
-- **Backend:** đặt `LiveKit:Url` là địa chỉ máy thật tới được (ví dụ `ws://192.168.1.13:7880`), cùng `LiveKit:ApiKey`, `LiveKit:ApiSecret` (mục 1, "MinIO và LiveKit"). API phải nghe trên `0.0.0.0` (task `Dev: API + Expo (LAN)`) để nhận webhook từ LiveKit. Chuông khi tắt app cần `ThongBao:PushProvider = FCM` và service account (thong-bao-fcm.md mục 7); thiếu thì chỉ chuông khi app đang mở (qua SignalR).
+- **Backend:** đặt `LiveKit:Url` là địa chỉ máy thật tới được (ví dụ `ws://192.168.1.13:7880`), cùng `LiveKit:ApiKey`, `LiveKit:ApiSecret` (mục 1, "MinIO và LiveKit"). API phải nghe trên `0.0.0.0` (task `Dev: API + Expo (LAN)`) để nhận webhook từ LiveKit. Để nhận chuông khi tắt app, xem phần [Khóa FCM cho backend](#khóa-fcm-cho-backend-tùy-chọn) ở mục 1. Nếu chưa bật FCM, app chỉ đổ chuông khi đang mở (qua SignalR).
 - **Thử:** hai máy, hai tài khoản đã là bạn bè và đã nhắn tin được. Mở khung chat, bấm biểu tượng điện thoại hoặc camera ở đầu màn. Máy kia thấy màn gọi đến của hệ điều hành, kể cả khi đã vuốt tắt app. Cho phép micro, camera khi được hỏi.
 - **Emulator:** gọi thoại thử được (micro ảo); video cần camera ảo. Âm thanh, chuông khi tắt app và đổi mạng nên thử trên máy thật.
 - iOS: chưa làm (cần VoIP push và Apple Developer).

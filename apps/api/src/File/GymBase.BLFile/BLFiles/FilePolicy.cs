@@ -60,10 +60,19 @@ public static class FilePolicy
 
     /// <summary>
     /// Trạng thái xử lý nền ngay sau khi xác nhận: ảnh JPEG, PNG, WebP cần bỏ EXIF và tính blurhash. HEIC và HEIF chưa giải mã được nên giữ
-    /// nguyên (app đã đổi sang JPEG khi nén); video và PDF không cần.
+    /// nguyên (app đã đổi sang JPEG khi nén); video cần lấy khung hình đầu làm ảnh xem trước; PDF không cần.
     /// </summary>
     public static TrangThaiXuLyTepTin TrangThaiXuLyBanDau(string mime) =>
-        mime is "image/jpeg" or "image/png" or "image/webp" ? TrangThaiXuLyTepTin.cho_xu_ly : TrangThaiXuLyTepTin.khong_can;
+        mime is "image/jpeg" or "image/png" or "image/webp" or "video/mp4" or "video/quicktime"
+            ? TrangThaiXuLyTepTin.cho_xu_ly
+            : TrangThaiXuLyTepTin.khong_can;
+
+    /// <summary>Loại tệp worker nền xử lý được: ảnh JPEG, PNG, WebP và video MP4, MOV.</summary>
+    public static bool CoTheXuLyNen(string mime) =>
+        mime is "image/jpeg" or "image/png" or "image/webp" or "video/mp4" or "video/quicktime";
+
+    /// <summary>Key của ảnh xem trước nhỏ đi kèm một tệp ảnh hoặc video.</summary>
+    public static string KeyAnhXemTruoc(string s3Key) => $"{s3Key}.thumb.jpg";
 
     /// <summary>Key tạm app POST vào. Sau confirm file được copy sang <c>tep_tin.s3_key</c> (hoặc vùng cách ly) nên form upload còn hạn không đè được file đã kiểm.</summary>
     public static string KeyTam(Guid fileId) => $"tmp/{fileId}";

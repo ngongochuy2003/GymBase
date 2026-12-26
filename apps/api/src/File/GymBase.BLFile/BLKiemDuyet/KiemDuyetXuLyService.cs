@@ -24,6 +24,7 @@ public sealed class KiemDuyetXuLyService(
     IContentModerator contentModerator,
     IEnumerable<IKiemDuyetHoanTatHandler> handlers,
     IOptions<ModerationOptions> options,
+    IOptions<StorageOptions> storageOptions,
     TimeProvider timeProvider,
     ILogger<KiemDuyetXuLyService> logger)
 {
@@ -198,17 +199,22 @@ public sealed class KiemDuyetXuLyService(
     private async Task PhatHanhBanSachAsync(
         IFileStorage storage, tep_tin tep, string keyCachLy, DateTime now, CancellationToken ct)
     {
-        // Với ảnh JPEG/PNG/WebP: re-encode bỏ toàn bộ EXIF/GPS và tính blurhash trước khi ghi sang vùng phát hành.
-        if (FilePolicy.TrangThaiXuLyBanDau(tep.loai_mime) == TrangThaiXuLyTepTin.cho_xu_ly)
+        // Với ảnh JPEG/PNG/WebP: re-encode bỏ toàn bộ EXIF/GPS, tính blurhash và tạo ảnh xem trước khi ghi sang vùng phát hành.
+        // Video chỉ chép sang; worker xử lý tệp sẽ lấy khung hình đầu làm ảnh xem trước.
+        if (FilePolicy.PhanLoai(tep.loai_mime) == LoaiFile.Anh && FilePolicy.CoTheXuLyNen(tep.loai_mime))
         {
             await using var goc = await storage.OpenReadAsync(keyCachLy, ct);
             using var boNho = new MemoryStream();
             await goc.CopyToAsync(boNho, ct);
             boNho.Position = 0;
 
-            var anhSach = await imageProcessor.XuLyAsync(boNho, tep.loai_mime, ct);
+            var anhSach = await imageProcessor.XuLyAsync(
+                boNho, tep.loai_mime, storageOptions.Value.AnhXemTruocCanhDaiPx, storageOptions.Value.AnhXemTruocChatLuong, ct);
             await using var moi = new MemoryStream(anhSach.Data);
             await storage.SaveAsync(tep.s3_key, moi, tep.loai_mime, ct);
+            await using var nho = new MemoryStream(anhSach.AnhXemTruoc);
+            await storage.SaveAsync(FilePolicy.KeyAnhXemTruoc(tep.s3_key), nho, "image/jpeg", ct);
+            tep.co_anh_xem_truoc = true;
 
             tep.kich_thuoc_byte = anhSach.Data.Length;
             tep.blurhash = anhSach.Blurhash;
@@ -217,7 +223,7 @@ public sealed class KiemDuyetXuLyService(
         else
         {
             await storage.CopyAsync(keyCachLy, tep.s3_key, ct);
-            tep.trang_thai_xu_ly = TrangThaiXuLyTepTin.khong_can;
+            tep.trang_thai_xu_ly = FilePolicy.TrangThaiXuLyBanDau(tep.loai_mime);
         }
 
         tep.trang_thai_kiem_duyet = TrangThaiKiemDuyet.da_duyet;

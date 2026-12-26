@@ -219,8 +219,13 @@ public sealed class TepTinService(
             var keyDoc = daPhatHanh ? tep.s3_key : FilePolicy.KeyCachLy(tep.s3_key);
             var congKhai = daPhatHanh && tep.che_do_truy_cap == CheDoTruyCap.cong_khai;
             var expiry = TimeSpan.FromMinutes(congKhai ? _options.GetPublicExpiryMinutes : _options.GetPrivateExpiryMinutes);
-            var url = storageResolver.Resolve(tep.s3_bucket).CreatePresignedGetUrl(keyDoc, expiry);
-            ketQua[tep.Id] = new FileUrlDto(tep.Id, url, now.Add(expiry), tep.loai_mime, tep.blurhash);
+            var storage = storageResolver.Resolve(tep.s3_bucket);
+            var url = storage.CreatePresignedGetUrl(keyDoc, expiry);
+            // Ảnh xem trước chỉ trả cho tệp đã phát hành, để nội dung chờ duyệt hoặc bị từ chối không lộ qua bản thu nhỏ.
+            var anhXemTruoc = daPhatHanh && tep.co_anh_xem_truoc
+                ? storage.CreatePresignedGetUrl(FilePolicy.KeyAnhXemTruoc(tep.s3_key), expiry)
+                : null;
+            ketQua[tep.Id] = new FileUrlDto(tep.Id, url, now.Add(expiry), tep.loai_mime, tep.blurhash, anhXemTruoc);
         }
 
         return ketQua;
@@ -457,6 +462,7 @@ public sealed class TepTinService(
         await storage.DeleteAsync(FilePolicy.KeyTam(entity.Id), ct);
         await storage.DeleteAsync(FilePolicy.KeyCachLy(entity.s3_key), ct);
         await storage.DeleteAsync(entity.s3_key, ct);
+        await storage.DeleteAsync(FilePolicy.KeyAnhXemTruoc(entity.s3_key), ct);
         await tepTins.DLDeleteAsync(entity.Id, ct);
     }
 

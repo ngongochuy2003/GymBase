@@ -24,6 +24,7 @@ export function TepDinhKem({
   onGiu?: () => void;
 }) {
   const urlKy = useFileUrl(fileId);
+  const urlNho = useFileUrl(fileId, 'nho');
   const nguon = uri ?? urlKy;
   const [phongTo, setPhongTo] = useState(false);
   if (loai === 'video') {
@@ -32,6 +33,7 @@ export function TepDinhKem({
       <View className="w-56">
         <PostVideoPlayer
           uri={nguon}
+          poster={urlNho !== urlKy ? urlNho : undefined}
           aspectRatio={1}
           loop={false}
           onLongPress={onGiu}
@@ -49,8 +51,8 @@ export function TepDinhKem({
         className="h-56 w-56 overflow-hidden rounded-2xl"
       >
         <RemoteImage
-          uri={nguon}
-          media={fileId ? { fileId } : undefined}
+          uri={uri ?? urlNho}
+          media={fileId ? { fileId: `${fileId}.nho` } : undefined}
           accessibilityLabel="Ảnh trong tin nhắn"
           style={DAY_KHUNG}
         />

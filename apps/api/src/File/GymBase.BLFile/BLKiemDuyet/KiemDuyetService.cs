@@ -230,6 +230,8 @@ public sealed class KiemDuyetService(
 
             case "REJECT":
                 await storage.DeleteAsync(tep.s3_key, ct);
+                await storage.DeleteAsync(FilePolicy.KeyAnhXemTruoc(tep.s3_key), ct);
+                tep.co_anh_xem_truoc = false;
                 tep.trang_thai_kiem_duyet = TrangThaiKiemDuyet.tu_choi;
                 tep.ma_ly_do_kiem_duyet = string.IsNullOrWhiteSpace(request.MaLyDo) ? "policy_violation" : request.MaLyDo.Trim();
                 quyetDinh = QuyetDinhKiemDuyet.tu_choi;
@@ -238,6 +240,8 @@ public sealed class KiemDuyetService(
             case "HIDE":
                 // Gỡ nội dung đã phát hành: xóa ngay object khỏi vùng phát hành để thu hồi truy cập mới.
                 await storage.DeleteAsync(tep.s3_key, ct);
+                await storage.DeleteAsync(FilePolicy.KeyAnhXemTruoc(tep.s3_key), ct);
+                tep.co_anh_xem_truoc = false;
                 tep.trang_thai_kiem_duyet = TrangThaiKiemDuyet.bi_go;
                 tep.trang_thai = TrangThaiTepTin.bi_go;
                 tep.ma_ly_do_kiem_duyet = string.IsNullOrWhiteSpace(request.MaLyDo) ? "admin_hidden" : request.MaLyDo.Trim();
@@ -333,15 +337,19 @@ public sealed class KiemDuyetService(
         var coCachLy = await storage.GetInfoAsync(keyCachLy, ct) != null;
         if (coCachLy)
         {
-            if (FilePolicy.TrangThaiXuLyBanDau(tep.loai_mime) == TrangThaiXuLyTepTin.cho_xu_ly)
+            if (FilePolicy.PhanLoai(tep.loai_mime) == LoaiFile.Anh && FilePolicy.CoTheXuLyNen(tep.loai_mime))
             {
                 await using var goc = await storage.OpenReadAsync(keyCachLy, ct);
                 using var boNho = new MemoryStream();
                 await goc.CopyToAsync(boNho, ct);
                 boNho.Position = 0;
-                var anhSach = await imageProcessor.XuLyAsync(boNho, tep.loai_mime, ct);
+                var anhSach = await imageProcessor.XuLyAsync(
+                    boNho, tep.loai_mime, _storageOptions.AnhXemTruocCanhDaiPx, _storageOptions.AnhXemTruocChatLuong, ct);
                 await using var moi = new MemoryStream(anhSach.Data);
                 await storage.SaveAsync(tep.s3_key, moi, tep.loai_mime, ct);
+                await using var nho = new MemoryStream(anhSach.AnhXemTruoc);
+                await storage.SaveAsync(FilePolicy.KeyAnhXemTruoc(tep.s3_key), nho, "image/jpeg", ct);
+                tep.co_anh_xem_truoc = true;
                 tep.kich_thuoc_byte = anhSach.Data.Length;
                 tep.blurhash = anhSach.Blurhash;
                 tep.trang_thai_xu_ly = TrangThaiXuLyTepTin.xong;
@@ -349,6 +357,7 @@ public sealed class KiemDuyetService(
             else
             {
                 await storage.CopyAsync(keyCachLy, tep.s3_key, ct);
+                tep.trang_thai_xu_ly = FilePolicy.TrangThaiXuLyBanDau(tep.loai_mime);
             }
         }
 

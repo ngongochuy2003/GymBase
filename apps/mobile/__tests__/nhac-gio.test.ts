@@ -3,6 +3,8 @@ import {
   chanDoanNhacGioAsync,
   datNhacThuAsync,
   huyTatCaNhacGioAsync,
+  huyNhacCuaNguoiKhacAsync,
+  moKhoaNhacGio,
   xinBaoThucChinhXacAsync,
   tinhLichNhac,
   SO_NHAC_TOI_DA,
@@ -390,5 +392,80 @@ describe('huyTatCaNhacGioAsync', () => {
 
   it('không có adapter thì bỏ qua', async () => {
     await expect(huyTatCaNhacGioAsync(null)).resolves.toBeUndefined();
+  });
+});
+
+describe('đăng xuất và đổi tài khoản', () => {
+  const suKien = [tap('a', '2026-11-25', '17:30')];
+  beforeEach(() => moKhoaNhacGio());
+  afterAll(() => moKhoaNhacGio());
+
+  it('đồng bộ đang chạy dở khi đăng xuất không đặt lại nhắc sau khi đã hủy', async () => {
+    const { adapter, mock, lap } = taoAdapter();
+    // Lần đồng bộ đã đọc xong danh sách nhắc, đang chờ hệ thống thì đăng xuất xen vào.
+    let thaChay!: () => void;
+    const cho = new Promise<void>((r) => (thaChay = r));
+    const docGoc = mock.getAllScheduledNotificationsAsync.getMockImplementation()!;
+    mock.getAllScheduledNotificationsAsync.mockImplementationOnce(async () => {
+      const ds = await docGoc();
+      await cho;
+      return ds;
+    });
+
+    const dongBo = dongBoNhacGioAsync(suKien, { adapter, now: NOW, nguoiDungId: 'u1' });
+    await huyTatCaNhacGioAsync(adapter);
+    thaChay();
+    await dongBo;
+
+    expect(mock.scheduleNotificationAsync).not.toHaveBeenCalled();
+    expect(lap.size).toBe(0);
+  });
+
+  it('sau khi đăng xuất, đồng bộ không đặt gì cho đến khi mở khóa (đăng nhập lại)', async () => {
+    const { adapter, mock, lap } = taoAdapter();
+    await huyTatCaNhacGioAsync(adapter);
+
+    await dongBoNhacGioAsync(suKien, { adapter, now: NOW, nguoiDungId: 'u1' });
+    expect(mock.scheduleNotificationAsync).not.toHaveBeenCalled();
+
+    moKhoaNhacGio();
+    await dongBoNhacGioAsync(suKien, { adapter, now: NOW, nguoiDungId: 'u1' });
+    expect(lap.size).toBe(2);
+  });
+
+  it('một nhắc hủy lỗi không chặn các nhắc còn lại, và vẫn báo lỗi', async () => {
+    const { adapter, mock, lap } = taoAdapter([
+      { identifier: 'nhac_tap:a:2026-11-25:truoc15' },
+      { identifier: 'nhac_tap:a:2026-11-25:dung_luc' },
+    ]);
+    mock.cancelScheduledNotificationAsync.mockRejectedValueOnce(new Error('hệ thống bận'));
+
+    await expect(huyTatCaNhacGioAsync(adapter)).rejects.toThrow('hệ thống bận');
+    expect(lap.size).toBe(1);
+  });
+
+  it('đổi tài khoản: nhắc của tài khoản trước bị hủy dù mã sự kiện trùng, nhắc của mình giữ nguyên', async () => {
+    const { adapter, mock, lap } = taoAdapter();
+    await dongBoNhacGioAsync(suKien, { adapter, now: NOW, nguoiDungId: 'u1' });
+    expect(lap.size).toBe(2);
+
+    await huyNhacCuaNguoiKhacAsync('u2', adapter);
+    expect(lap.size).toBe(0);
+
+    await dongBoNhacGioAsync(suKien, { adapter, now: NOW, nguoiDungId: 'u2' });
+    mock.scheduleNotificationAsync.mockClear();
+    await dongBoNhacGioAsync(suKien, { adapter, now: NOW, nguoiDungId: 'u2' });
+    expect(lap.size).toBe(2);
+    expect(mock.scheduleNotificationAsync).not.toHaveBeenCalled();
+    await huyNhacCuaNguoiKhacAsync('u2', adapter);
+    expect(lap.size).toBe(2);
+  });
+
+  it('đồng bộ cho tài khoản mới đặt lại nhắc còn mang chủ cũ hoặc chưa ghi chủ', async () => {
+    const { adapter, mock } = taoAdapter([
+      { identifier: 'nhac_tap:a:2026-11-25:truoc15', luc: luc(25, 17, 15).getTime() },
+    ]);
+    await dongBoNhacGioAsync(suKien, { adapter, now: NOW, nguoiDungId: 'u1' });
+    expect(mock.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
   });
 });

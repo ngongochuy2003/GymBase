@@ -47,6 +47,18 @@ public sealed class StorageOptions
     /// <summary>Worker xử lý ảnh nền quét việc mới mỗi bao nhiêu giây.</summary>
     public int ProcessingIntervalSeconds { get; set; } = 10;
 
+    /// <summary>Cạnh dài (px) của ảnh xem trước nhỏ.</summary>
+    public int AnhXemTruocCanhDaiPx { get; set; } = 480;
+
+    /// <summary>Chất lượng JPEG (1 đến 100) của ảnh xem trước.</summary>
+    public int AnhXemTruocChatLuong { get; set; } = 75;
+
+    /// <summary>Đường dẫn chương trình ffmpeg để lấy khung hình video; mặc định tìm trong PATH.</summary>
+    public string FfmpegPath { get; set; } = "ffmpeg";
+
+    /// <summary>Quá số giây này thì bỏ việc lấy khung hình video (video vẫn xem được, chỉ thiếu ảnh xem trước).</summary>
+    public int VideoXemTruocTimeoutSeconds { get; set; } = 30;
+
     /// <summary>Số tệp xử lý tối đa mỗi lượt.</summary>
     public int ProcessingBatchSize { get; set; } = 10;
 
