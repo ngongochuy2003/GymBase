@@ -165,6 +165,7 @@ public sealed class MySqlQuanTriTests : IAsyncLifetime
         var hocVien = await TaiKhoanAsync("Học viên", AppRoles.User, LoaiNguoiDung.hoc_vien);
         var caHai = await TaiKhoanAsync("Cả hai", AppRoles.User, LoaiNguoiDung.ca_hai);
         await TaiKhoanAsync("Chưa có hồ sơ", AppRoles.User, null);
+        await TaiKhoanAsync("Quản trị không tính là người dùng", AppRoles.Admin, null);
         await ThemAsync(new bai_viet { tac_gia_id = hocVien, noi_dung = "Bài", trang_thai = TrangThaiBaiViet.da_dang, ngay_tao = DateTime.UtcNow });
         var goi = await ThemAsync(new goi_dich_vu { ma = "g" + Guid.NewGuid().ToString("N")[..12], ten = "Gói thử", ngay_tao = DateTime.UtcNow });
         Assert.Equal(

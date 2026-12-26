@@ -50,7 +50,7 @@ public sealed class TaiKhoanRepository(AppDbContext db) : BaseRepository<tai_kho
 
     public async Task<IReadOnlyDictionary<DateOnly, int>> DLCountMoiTheoNgayAsync(DateTime tuNgay, CancellationToken cancellationToken)
     {
-        var rows = await Set.Where(u => u.ngay_tao >= tuNgay)
+        var rows = await Set.Where(u => u.ngay_tao >= tuNgay && u.vai_tro != AppRoles.Admin)
             .GroupBy(u => u.ngay_tao.AddHours(GioVietNam.LechGio).Date)
             .Select(g => new { Ngay = g.Key, SoLuong = g.Count() })
             .ToListAsync(cancellationToken);

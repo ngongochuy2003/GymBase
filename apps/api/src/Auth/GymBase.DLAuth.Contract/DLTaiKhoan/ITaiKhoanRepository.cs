@@ -31,7 +31,7 @@ public interface ITaiKhoanRepository : IBaseRepository<tai_khoan>
 
     Task<SoLieuTaiKhoan> DLCountTongHopAsync(CancellationToken cancellationToken);
 
-    /// <summary>Số tài khoản tạo từ <paramref name="tuNgay"/> (UTC), gộp theo ngày giờ Việt Nam; ngày không có thì vắng mặt.</summary>
+    /// <summary>Số tài khoản người dùng (không tính Admin) tạo từ <paramref name="tuNgay"/> (UTC), gộp theo ngày giờ Việt Nam; ngày không có thì vắng mặt.</summary>
     Task<IReadOnlyDictionary<DateOnly, int>> DLCountMoiTheoNgayAsync(DateTime tuNgay, CancellationToken cancellationToken);
 
     /// <summary>

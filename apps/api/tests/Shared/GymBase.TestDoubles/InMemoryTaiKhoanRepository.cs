@@ -54,7 +54,7 @@ public sealed class InMemoryTaiKhoanRepository : InMemoryBaseRepository<tai_khoa
 
     public Task<IReadOnlyDictionary<DateOnly, int>> DLCountMoiTheoNgayAsync(DateTime tuNgay, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<DateOnly, int>>(Store.All()
-            .Where(u => u.ngay_tao >= tuNgay)
+            .Where(u => u.ngay_tao >= tuNgay && u.vai_tro != AppRoles.Admin)
             .GroupBy(u => GioVietNam.NgayCua(u.ngay_tao))
             .ToDictionary(g => g.Key, g => g.Count()));
 
