@@ -1,9 +1,7 @@
 # Web base
 
-> **Ngày viết:** 26/12/2026 · **Trạng thái:** đã dựng `apps/web/shared` và `apps/web/admin` (đăng nhập, khung quản trị, màn
-> Tài khoản). `apps/web/user` chưa tạo. Lint, typecheck, 27 test và bản build đều qua. Đã chạy thử trên Chrome bằng bản build có
-> CSP với API thật ở chế độ Production và MySQL 8.4 (đăng nhập, khôi phục phiên, danh sách, tạo, sửa, xóa, đặt lại mật khẩu, đăng
-> xuất, hai tab cùng lúc).
+> **Ngày viết:** 26/12/2026, cập nhật 27/12/2026 · **Trạng thái:** trang quản trị đủ các màn ở mục 2.1, đã chạy thử trên Chrome với
+> API thật và MySQL 8.4. `apps/web/user` chưa tạo.
 
 ## 1. Quyết định
 
@@ -31,17 +29,36 @@ apps/web/
 │       ├── config/              # kiểm tra biến môi trường
 │       ├── lib/                 # cn, định dạng ngày và số, đổ lỗi API vào form, chặn chuyển hướng ra ngoài
 │       ├── ui/                  # thành phần thuần hiển thị: Button, Input, Select, Dialog, Table, Badge, Card
-│       ├── hooks/               # useListParams (trạng thái danh sách trên URL), createCrudHooks
-│       ├── components/          # DataTable, Pagination, SearchInput, FormField, ConfirmDialog, các trạng thái tải/lỗi/trống
+│       ├── hooks/               # useListParams (trạng thái danh sách trên URL), usePageQuery, useActionMutation, createCrudHooks
+│       ├── components/          # DataTable, QueryTable, FilterTabs, ReasonDialog, FormField, ConfirmDialog, trạng thái tải/lỗi/trống…
 │       └── theme/tokens.css
 └── admin/                       # @gymbase/web-admin
     └── src/
         ├── app/                 # ghép app: providers, router, navigation, layouts, trang lỗi
-        ├── core/                # env, runtime (client API + phiên của app này), query client
-        └── features/
-            ├── auth/            # màn đăng nhập
-            └── tai-khoan/       # api/ hooks/ schemas/ components/ pages/ config/ types.ts index.ts
+        ├── core/                # env, runtime (client API + phiên của app này), query client, nhãn tiếng Việt của enum
+        └── features/<ten>/      # api/ hooks/ schemas/ components/ pages/ config/ lib/ types.ts index.ts
 ```
+
+### 2.1. Các màn của trang quản trị
+
+| Feature | Đường dẫn | Việc |
+| --- | --- | --- |
+| `auth` | `/dang-nhap` | Đăng nhập, ô nhập mã hai lớp |
+| `tong-quan` | `/tong-quan` | Số liệu hệ thống, biểu đồ theo ngày hoặc tuần, việc cần xử lý trước |
+| `tai-khoan` | `/tai-khoan`, `/tai-khoan/:id` | Danh sách, chi tiết, khóa, phiên đăng nhập, gói, gỡ hai lớp |
+| `duyet-pt` | `/duyet-pt` | Duyệt, từ chối, thu hồi xác minh PT |
+| `kiem-duyet` | `/kiem-duyet` | Ảnh, video cần xem và khiếu nại; `ChiTietTepDialog` dùng lại ở màn khác |
+| `bao-cao` | `/bao-cao` | Báo cáo vi phạm |
+| `bai-viet` | `/bai-viet` | Bài viết và bình luận: ẩn, hiện lại |
+| `danh-muc` | `/danh-muc` | Mục tiêu, chuyên môn, trình độ, khu vực |
+| `goi-dich-vu` | `/goi-dich-vu` | Gói, hạn mức, gán gói |
+| `lo-trinh` | `/lo-trinh` | Theo dõi lộ trình, chỉ xem |
+| `thong-bao` | `/thong-bao` | Gửi thông báo hàng loạt |
+| `nhat-ky` | `/nhat-ky` | Nhật ký thao tác của Admin |
+| `bao-mat` | `/bao-mat` | Bật, tắt đăng nhập hai lớp |
+| `viec-cho` | (không có màn) | Số việc đang chờ cho menu và trang tổng quan |
+
+API và quy tắc nghiệp vụ: [quan-tri.md](../api/quan-tri.md).
 
 ## 3. Chiều phụ thuộc
 
@@ -98,16 +115,27 @@ Backend có controller kế thừa `BaseCrudController` thì phía web chỉ c�
 4. `pages/`: `useListParams()` + `DataTable` (khai báo cột) + `Pagination`; form dùng `FormField` và `applyApiError`.
 5. `index.ts` xuất trang; thêm **một dòng** vào `admin/src/app/navigation.ts` (menu và route cùng đọc từ đó).
 
-Mẫu đầy đủ: `admin/src/features/tai-khoan`.
+Mẫu đầy đủ: `admin/src/features/tai-khoan`. Danh sách không phải CRUD (có tham số riêng, thao tác riêng): `fetchPage`,
+`usePageQuery`, `QueryTable` và `useActionMutation`, mẫu ở `admin/src/features/bai-viet`.
+
+- Enum của API: khai nhãn và màu bằng `taoBoNhan` (`core/nhan.ts`), hiện bằng `NhanBadge`. Dùng ở từ hai feature trở lên thì đặt
+  trong `core/nhan-chung.ts`.
+- Thao tác phải có lý do: `ReasonDialog`.
+- Mọi thao tác ghi tự làm mới tổng quan, số việc chờ và nhật ký (`core/query-client.ts`).
+- Biểu đồ: mỗi chỉ số một biểu đồ và một màu `chart-1..3`, luôn có bảng số liệu đi kèm (`tong-quan/components/bieu-do-cot.tsx`).
 
 ## 7. Thêm app user
 
 Tạo `apps/web/user` như `admin` (`package.json` tên `@gymbase/web-user`, `vite.config.ts` cổng khác, ví dụ 5174), gọi
 `createAuthRuntime({ apiBaseUrl, appId: 'user' })` và không truyền `canAccess`. Thêm origin của nó vào `Cors:AllowedOrigins`.
-Kênh `/api/v1/web` hiện mới có auth, feed, users, kiểm duyệt, báo cáo: các màn người dùng khác cần backend bổ sung endpoint trước.
+Kênh `/api/v1/web` hiện có auth, feed và API quản trị: các màn người dùng khác cần backend bổ sung endpoint trước.
 
 ## 8. Chưa làm
 
-- Màn kiểm duyệt và báo cáo của Admin (API đã có).
 - Deploy production (nginx, tên miền riêng cho trang quản trị).
 - Chế độ tối: token màu tối đã có trong `tokens.css`, chưa có nút bật.
+- Vai trò quản trị chi tiết (ví dụ chỉ được duyệt PT): hiện mọi Admin có quyền như nhau.
+
+## 9. Ảnh
+
+`admin/src/assets/phong-tap.jpg` (màn đăng nhập, lời chào ở tổng quan): ảnh của Ivan S. trên Pexels, số 4164756, theo giấy phép Pexels.

@@ -222,6 +222,10 @@ HTTP của mã chung tương ứng**.
 | 404 | `PROFILE_NOT_FOUND` | `BizErrorCodes.ProfileNotFound` | Tài khoản chưa thiết lập hồ sơ mà đọc hồ sơ (`GET /mob/ho-so`) | Đang dùng |
 | 400 | `CATEGORY_INVALID` | `BizErrorCodes.CategoryInvalid` | Mã danh mục (mục tiêu, khu vực, chuyên môn) không tồn tại hoặc đã ẩn. `errors` có trường tương ứng | Đang dùng |
 | 400 | `ROLE_INVALID` | `BizErrorCodes.RoleInvalid` | `loai_nguoi_dung` không phải `hoc_vien`/`pt`/`ca_hai`, hoặc tài khoản học viên gửi thông tin PT | Đang dùng |
+| 401 | `AUTH_TOTP_REQUIRED` | `AuthErrorCodes.TotpRequired` | Mật khẩu đúng nhưng tài khoản bật hai lớp mà request chưa có `ma_hai_lop`; client hiện ô nhập mã rồi gửi lại | Đang dùng |
+| 401 | `AUTH_TOTP_INVALID` | `AuthErrorCodes.TotpInvalid` | Mã hai lớp lúc đăng nhập sai, hết hạn hoặc đã dùng | Đang dùng |
+| 422 | `AUTH_TOTP_ALREADY_ENABLED` | `AuthErrorCodes.TotpAlreadyEnabled` | Khởi tạo hai lớp khi đang bật | Đang dùng |
+| 422 | `PT_VERIFICATION_STATE_CHANGED` | `BizErrorCodes.PtVerificationStateChanged` | Duyệt, từ chối, thu hồi mà trạng thái xác minh không còn phù hợp (Admin khác vừa xử lý) | Đang dùng |
 
 Thêm mã mới thì thêm một dòng vào bảng này, cùng commit với code dùng mã đó.
 

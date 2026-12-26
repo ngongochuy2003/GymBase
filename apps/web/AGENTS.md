@@ -10,7 +10,11 @@ import `shared` qua các cửa trong `exports` (`/api`, `/auth`, `/ui`…). ESLi
 Trước khi viết mới, tìm trong `shared/src` (`ui`, `components`, `hooks`, `lib`).
 
 **Màn mới:** một thư mục trong `admin/src/features/<tên-tiếng-việt-không-dấu>` và một dòng trong `admin/src/app/navigation.ts`.
-CRUD dùng `createCrudApi`, `createCrudHooks`, `useListParams`, `DataTable`; mẫu là `features/tai-khoan`.
+CRUD dùng `createCrudApi`, `createCrudHooks`, `useListParams`, `DataTable`; mẫu là `features/tai-khoan`. Danh sách có tham số hay thao tác
+riêng dùng `fetchPage`, `usePageQuery`, `QueryTable`, `useActionMutation`; mẫu là `features/bai-viet`. Đổi nhiều tham số URL cùng lúc thì gọi
+`setParams` một lần.
+
+**Nhãn enum:** khai bằng `taoBoNhan` (`core/nhan.ts`), hiện bằng `NhanBadge`; dùng từ hai feature thì đặt ở `core/nhan-chung.ts`.
 
 **Gọi API:** chỉ trong `api/` của feature, qua `apiClient` ở `core/runtime.ts`; component không gọi HTTP. Tên trường giữ
 snake_case như backend trả. Trạng thái danh sách (trang, tìm, lọc, sắp xếp) nằm trên URL.
@@ -30,6 +34,7 @@ Kiểm tra: `pnpm web:check` và `pnpm --filter "@gymbase/web-*" format:check`.
 | --- | --- |
 | Cài đặt, cấu hình, chạy, gặp lỗi khi chạy | [chay-web.md](../../docs/onboarding/chay-web.md) |
 | Cần cây thư mục, lý do thiết kế, bảo mật, thêm app user | [web-base.md](../../docs/onboarding/web-base.md) |
+| Cần API và quy tắc nghiệp vụ của trang quản trị | [quan-tri.md](../../docs/api/quan-tri.md) |
 | Đụng đăng nhập, token (web chuyển sang cookie: mục 4.1) | [xac-thuc.md](../../docs/api/xac-thuc.md) |
 | Đọc response, lỗi, phân trang | [quy-uoc-response.md](../../docs/api/quy-uoc-response.md) |
 | Dùng sort, filter | [sort-va-filter.md](../../docs/api/sort-va-filter.md) |

@@ -55,7 +55,8 @@ rồi cấp quyền trong DB:
 UPDATE tai_khoan SET vai_tro = 'Admin' WHERE email = '<email>';
 ```
 
-Mở `http://localhost:5173`, đăng nhập bằng email đó. Vào được màn **Tài khoản** là xong.
+Mở `http://localhost:5173`, đăng nhập bằng email đó. Vào được màn **Tổng quan** là xong. Nên bật đăng nhập hai lớp ở mục **Bảo mật**
+cuối menu; môi trường thật nên có ít nhất hai Admin để gỡ giúp nhau khi mất điện thoại.
 
 ## 5. Cấu hình
 
@@ -90,4 +91,6 @@ Mở `http://localhost:5173`, đăng nhập bằng email đó. Vào được mà
 | "Tài khoản này không có quyền quản trị." | Tài khoản chưa có `vai_tro = 'Admin'`, xem mục 4 |
 | Đăng nhập trả 403 "Nguồn gọi không được phép." | Origin của trang chưa có trong `Cors:AllowedOrigins` |
 | Tải lại trang là phải đăng nhập lại | Trang và API khác site nên trình duyệt không gửi cookie; ở máy dev dùng `localhost` cho cả hai, không trộn với `127.0.0.1` |
+| Trang tổng quan hoặc các màn mới báo lỗi máy chủ sau khi lấy code mới | Database chưa có bảng, cột mới; chạy lại migration ([cach-chay-api.md](../api/cach-chay-api.md)) rồi khởi động lại API |
+| Màn Kiểm duyệt không hiện được ảnh, bấm Duyệt báo "Dịch vụ đang bận" | Kho tệp (MinIO, cổng 9000) chưa chạy |
 | Đăng nhập trả 429 | Quá 20 lần mỗi phút; chờ một phút |

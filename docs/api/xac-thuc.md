@@ -26,7 +26,7 @@ Có ở cả `/api/v1/web/auth` và `/api/v1/mob/auth`, dùng chung các service
 
 | Request | Đăng nhập? | Kết quả |
 | --- | --- | --- |
-| `POST /login` | Không | Body `{ email, mat_khau }`. 200: token kèm thông tin người dùng. 401 `AUTH_INVALID_CREDENTIALS`. Email không đúng định dạng: 400 |
+| `POST /login` | Không | Body `{ email, mat_khau, ma_hai_lop? }`. 200: token kèm thông tin người dùng. 401 `AUTH_INVALID_CREDENTIALS`, `AUTH_TOTP_REQUIRED` hoặc `AUTH_TOTP_INVALID` (mục 5.1). Email không đúng định dạng: 400 |
 | `POST /register` | Không | Body `{ ho_ten, email, so_dien_thoai?, mat_khau, dong_y_dieu_khoan, ma_gioi_thieu? }`. 200: thông tin tài khoản vừa tạo (`is_dang_nhap_lan_dau: true`), **không có token và không có phiên**. 409 `USER_EMAIL_TAKEN`, 400 nếu dữ liệu sai hoặc chưa đồng ý điều khoản |
 | `POST /google` | Không | Body `{ id_token, ten_thiet_bi? }`. 200: như `login`; tài khoản tạo mới có `user.is_dang_nhap_lan_dau: true`. 401 `AUTH_GOOGLE_TOKEN_INVALID` hoặc `AUTH_GOOGLE_EMAIL_UNVERIFIED`, 409 `AUTH_EMAIL_USED_PASSWORD` hoặc `USER_EMAIL_TAKEN` (mục 8) |
 | `POST /refresh` | Không | Mobile gửi `refresh_token` trong body, web gửi bằng cookie (mục 4.1). 200: cặp token mới. 401 `UNAUTHORIZED` |
@@ -201,6 +201,24 @@ có hiệu lực ngay ở web như ở mobile.
 lớp. Từ 15/11 chỉ còn kiểm tra độ dài, nên giới hạn đăng nhập sai (mục 6) là lớp chống dò mật khẩu duy nhất. Đăng nhập Google (mục 8) giúp giảm số người dùng mật khẩu. Nên
 xem lại mức này cho tài khoản `Admin`.
 
+### 5.1. Đăng nhập hai lớp (TOTP) cho Admin
+
+Tùy chọn, Admin tự bật ở trang quản trị, màn **Bảo mật**. Chuẩn RFC 6238 (6 số, 30 giây, SHA-1) nên dùng được mọi ứng dụng xác thực.
+
+| Bước | Endpoint (`/api/v1/web/auth/hai-lop`) | Ghi chú |
+| --- | --- | --- |
+| Lấy khóa | `POST /khoi-tao` | Cần mật khẩu. Trả khóa và URI `otpauth://`; mã QR vẽ ngay trên trình duyệt, không gửi khóa ra ngoài |
+| Bật | `POST /bat` | Cần một mã đúng, để chắc là đã quét xong |
+| Tắt | `POST /tat` | Cần cả mật khẩu và mã |
+
+- Đăng nhập: chỉ khi mật khẩu đúng mới trả `AUTH_TOTP_REQUIRED`. Mã sai nhiều lần thì bị khóa tạm như mật khẩu (mục 6).
+- Mỗi mã chỉ dùng được một lần (`hai_lop_buoc_cuoi`).
+- Khóa lưu trong DB ở dạng mã hóa AES-256-GCM bằng `BaoMat:KhoaMaHoa` (Base64 của 32 byte ngẫu nhiên). Bỏ trống thì suy ra từ
+  `Jwt:SigningKey`. **Đổi khóa đang dùng thì mọi Admin đã bật hai lớp không đăng nhập được** cho tới khi được gỡ, nên production
+  đặt khóa này riêng và không đổi.
+- Mất điện thoại: một Admin khác gỡ ở màn chi tiết tài khoản (`POST /users/{id}/tat-hai-lop`). Vì vậy nên có ít nhất hai Admin.
+  Chỉ còn một Admin thì gỡ trong DB: `UPDATE tai_khoan SET hai_lop_bat = 0, hai_lop_bi_mat = NULL, hai_lop_buoc_cuoi = NULL WHERE email = '<email>';`
+
 ## 6. Chống dò mật khẩu
 
 - Sai email, sai mật khẩu, tài khoản bị khóa hoặc ngừng hoạt động đều trả cùng
@@ -221,7 +239,7 @@ xem lại mức này cho tài khoản `Admin`.
 
 | Vai trò | Được làm |
 | --- | --- |
-| `Admin` | Quản lý người dùng, duyệt PT. Không tự xem được dữ liệu riêng của học viên |
+| `Admin` | Dùng trang quản trị ([quan-tri.md](quan-tri.md)). Không tự xem được dữ liệu riêng của học viên |
 | `User` | Dùng app; quyền cụ thể theo hồ sơ và theo kết nối PT |
 
 - API quản lý người dùng (`/users`) chỉ cho `Admin`, không mở cho học viên trên mobile.
@@ -297,7 +315,7 @@ làm phân quyền.
 | Việc | Ghi chú |
 | --- | --- |
 | Quên mật khẩu qua email | Trước mắt `Admin` đặt lại |
-| Xác thực nhiều lớp (TOTP) | Nên ưu tiên cho `Admin` |
+| Xác thực nhiều lớp cho `User` | `Admin` đã có (mục 5.1) |
 | Gắn token với thiết bị (DPoP) | RFC 9700 khuyến nghị, quá nặng cho V1 |
 | Cách lưu token cho web | Đã chốt thiết kế ở mục 4.1 (refresh token qua cookie `HttpOnly`); làm cùng web client (V2) |
 | Đăng nhập bằng mật khẩu cho bên thứ ba | Không hỗ trợ. Có ứng dụng bên ngoài thì dùng Authorization Code + PKCE, vì RFC 9700 cấm Password Grant |

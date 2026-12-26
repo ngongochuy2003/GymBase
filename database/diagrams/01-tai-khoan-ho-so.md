@@ -29,6 +29,11 @@ erDiagram
         string so_dien_thoai
         string vai_tro "Admin hoặc User"
         bool dang_hoat_dong
+        string ly_do_khoa "NULL, lý do Admin khóa"
+        datetime ngay_khoa "NULL"
+        bool hai_lop_bat "Admin đăng nhập hai lớp"
+        string hai_lop_bi_mat "NULL, khóa TOTP đã mã hóa"
+        bigint hai_lop_buoc_cuoi "NULL, bước thời gian của mã đã dùng, chống dùng lại"
         bool is_dang_nhap_lan_dau "true tới khi bấm nút ở màn onboarding sau lần đăng nhập đầu"
         datetime ngay_tao
         string nguoi_tao
