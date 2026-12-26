@@ -16,6 +16,7 @@ mysql -u root -p gymbase < database/seeds/01-nguoi-dung-ket-ban.sql
 | `03-bai-viet.sql` | 12 bài viết (văn bản, ảnh, video, hỗn hợp) của PT và học viên seed, kèm lượt thích và bình luận. **Xóa toàn bộ bài viết đang có** (kể cả bài thật), tương tác và tệp đính kèm của chúng rồi tạo lại. Cần `01-nguoi-dung-ket-ban.sql`; nạp ảnh, video bằng `nap-anh-seed-bai-viet.mjs` |
 | `04-tin-nhan.sql` | 4 cuộc trò chuyện trực tiếp (một cuộc đang chờ chấp nhận) và 1 Nhóm chat, có tin chữ, ảnh, video, ghi âm, tin thu hồi, cảm xúc, tin chưa đọc; đều có PT Minh Khôi hoặc Khánh Vy. Chỉ xóa và tạo lại dữ liệu seed (ID tiền tố `00000000-5eed-`); hai cuộc có sẵn (Minh Khôi và Minh Quân, Nhóm tăng cơ 12 tuần) được thay tin rác ("Hi", "a") bằng nội dung thật và thêm tin mới, tin khác không bị đụng tới. Cần `01-nguoi-dung-ket-ban.sql`; nạp tệp bằng `nap-anh-seed-tin-nhan.mjs` |
 | `05-quan-tri.sql` | Tài khoản Admin để đăng nhập web quản trị (email và mật khẩu ghi ở đầu file). Chạy độc lập, chạy lại được |
+| `06-du-lieu-quan-tri.sql` | Dữ liệu cho mọi màn của web quản trị: thêm 22 tài khoản rải trong 30 ngày, PT chờ duyệt và bị từ chối, gói dịch vụ, bài viết, lộ trình đủ trạng thái, ảnh cần kiểm duyệt, báo cáo, thông báo đã gửi, nhật ký. Cần `01`, `03`, `05`; chạy lại `03` thì chạy lại file này. Ảnh và chứng chỉ chỉ có dòng trong DB, chưa có tệp trên kho lưu trữ nên mở ra báo không tải được |
 
 ## Lộ trình mẫu và ảnh
 
