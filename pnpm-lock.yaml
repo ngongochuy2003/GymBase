@@ -323,6 +323,8 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.6)(jsdom@31.3.0)(vite@8.4.6(@types/node@26.6.6)(jiti@1.21.7)(terser@5.51.2))
 
+  apps/web/legal: {}
+
   apps/web/shared:
     dependencies:
       '@radix-ui/react-dialog':
