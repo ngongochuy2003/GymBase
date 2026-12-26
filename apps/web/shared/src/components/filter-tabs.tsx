@@ -26,8 +26,8 @@ export function FilterTabs({ label, tabs, value, onChange }: Props) {
             className={cn(
               'focus-visible:ring-ring inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2',
               active
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-card text-foreground hover:bg-accent',
+                ? 'border-section bg-section text-white'
+                : 'border-border bg-card text-foreground hover:border-section/40 hover:bg-section/10',
             )}
           >
             {tab.label}
@@ -35,7 +35,7 @@ export function FilterTabs({ label, tabs, value, onChange }: Props) {
               <span
                 className={cn(
                   'rounded-full px-2 text-xs',
-                  active ? 'bg-primary-foreground/20' : 'bg-muted text-muted-foreground',
+                  active ? 'bg-white/20' : 'bg-muted text-muted-foreground',
                 )}
               >
                 {formatNumber(tab.count)}

@@ -5,6 +5,7 @@ export { DescriptionList, type DescriptionItem } from './description-list';
 export { FilterTabs, type FilterTab } from './filter-tabs';
 export { FormField } from './form-field';
 export { PageHeader } from './page-header';
+export { PageSection } from './page-section';
 export { Pagination } from './pagination';
 export { QueryTable } from './query-table';
 export { ReasonDialog } from './reason-dialog';

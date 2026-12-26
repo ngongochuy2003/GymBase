@@ -11,7 +11,7 @@ export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>)
 }
 
 export function TableHeader({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn('bg-muted/60', className)} {...props} />;
+  return <thead className={cn('bg-section/10', className)} {...props} />;
 }
 
 export function TableBody({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
@@ -26,7 +26,7 @@ export function TableHead({ className, ...props }: ThHTMLAttributes<HTMLTableCel
   return (
     <th
       className={cn(
-        'text-muted-foreground h-11 whitespace-nowrap px-4 text-left font-medium',
+        'text-foreground/80 h-11 whitespace-nowrap px-4 text-left font-medium',
         className,
       )}
       {...props}
