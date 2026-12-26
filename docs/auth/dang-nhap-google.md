@@ -282,7 +282,9 @@ token chính là Web client ID đó, và backend kiểm tra `aud` với cùng gi
 
 1. Tạo project, cấu hình màn hình đồng ý OAuth (OAuth consent screen).
 2. Tạo OAuth client ID loại **Web application**: đây là giá trị đặt cho backend và app.
-3. Tạo OAuth client ID loại **Android** với package name `vn.gymbase.app` (khớp `apps/mobile/app.json`) và SHA-1 của keystore.
+3. Tạo OAuth client ID loại **Android** với package name `com.gymbasestudio.gymbase` (khớp `apps/mobile/app.json`) và SHA-1 của keystore.
+   Bản phát hành trên Google Play cần thêm một client ID Android với SHA-1 của **App signing key** (Play Console > Thiết lập >
+   Tính toàn vẹn của ứng dụng), vì Google ký lại AAB bằng khóa đó.
    Không đưa client ID Android vào code, nhưng phải tồn tại để Google chấp nhận app.
 
 Google báo `DEVELOPER_ERROR` thường do package name hoặc SHA-1 của client ID Android không khớp bản build.
