@@ -9,13 +9,15 @@ import {
 } from 'react';
 import { ApiError } from '../api/api-error';
 import type { AuthRuntime } from './runtime';
-import type { AuthUser } from './types';
+import type { AuthUser, LoginInput } from './types';
 
 export type Session = {
   status: 'loading' | 'guest' | 'authenticated';
   user: AuthUser | null;
-  /** Đăng nhập bằng email và mật khẩu; ném `ApiError` khi không thành công. */
-  signIn(email: string, password: string): Promise<AuthUser>;
+  /** Ném `ApiError` khi không thành công; mã `AUTH_TOTP_REQUIRED` nghĩa là phải nhập thêm mã hai lớp. */
+  signIn(input: LoginInput): Promise<AuthUser>;
+  /** Đọc lại thông tin của chính mình sau khi đổi (ví dụ vừa bật đăng nhập hai lớp). */
+  reload(): Promise<void>;
   signOut(): Promise<void>;
 };
 
@@ -80,8 +82,8 @@ export function SessionProvider({
   }, [authApi, tokens, canAccess, endSession]);
 
   const signIn = useCallback(
-    async (email: string, password: string) => {
-      const result = await authApi.login({ email: email.trim().toLowerCase(), mat_khau: password });
+    async (input: LoginInput) => {
+      const result = await authApi.login({ ...input, email: input.email.trim().toLowerCase() });
       tokens.save(result);
       if (!canAccess(result.user)) {
         await endSession();
@@ -93,14 +95,17 @@ export function SessionProvider({
     [authApi, tokens, canAccess, accessDeniedMessage, endSession],
   );
 
+  const reload = useCallback(async () => setUser(await authApi.me()), [authApi]);
+
   const session = useMemo<Session>(
     () => ({
       status: !ready ? 'loading' : user ? 'authenticated' : 'guest',
       user,
       signIn,
       signOut: endSession,
+      reload,
     }),
-    [ready, user, signIn, endSession],
+    [ready, user, signIn, endSession, reload],
   );
 
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;

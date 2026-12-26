@@ -1,7 +1,12 @@
+export { Avatar } from './avatar';
 export { ConfirmDialog } from './confirm-dialog';
 export { DataTable, type DataTableColumn } from './data-table';
+export { DescriptionList, type DescriptionItem } from './description-list';
+export { FilterTabs, type FilterTab } from './filter-tabs';
 export { FormField } from './form-field';
 export { PageHeader } from './page-header';
 export { Pagination } from './pagination';
+export { QueryTable } from './query-table';
+export { ReasonDialog } from './reason-dialog';
 export { SearchInput } from './search-input';
 export { EmptyView, ErrorView, FormAlert, FullPageLoading, LoadingView } from './state-views';

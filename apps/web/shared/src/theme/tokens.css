@@ -34,6 +34,15 @@
   --info-strong: 200 20.2% 37.8%;
   --pending: 144 2.2% 55.1%;
   --pending-strong: 150 2% 38.4%;
+  /* Riêng cho web quản trị: menu, số việc chờ và biểu đồ. */
+  --sidebar: 144 19.6% 20%;
+  --sidebar-foreground: 136.4 15.1% 85.7%;
+  --sidebar-muted: 139.1 14.7% 70.6%;
+  --highlight: 36.1 55% 66.9%;
+  --highlight-foreground: 120 4.5% 13.1%;
+  --chart-1: 146.9 48.6% 35.1%;
+  --chart-2: 36.5 66.2% 45.3%;
+  --chart-3: 204.2 59.8% 43.9%;
 }
 
 .dark:root {
