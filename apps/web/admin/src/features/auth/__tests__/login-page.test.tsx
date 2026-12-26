@@ -55,6 +55,31 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Email hoặc mật khẩu không đúng.');
   });
 
+  it('tài khoản bật hai lớp: hỏi mã rồi đăng nhập lại kèm mã', async () => {
+    const login = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('Nhập mã xác thực.', 401, 'AUTH_TOTP_REQUIRED'))
+      .mockRejectedValueOnce(new ApiError('Mã xác thực không đúng.', 401, 'AUTH_TOTP_INVALID'))
+      .mockResolvedValue({ access_token: 'a', expires_in: 900, user: user('Admin') });
+    setup(login);
+
+    await fillAndSubmit('an@gymbase.local', 'mat-khau-dung');
+    const nhapMa = async (ma: string) => {
+      await userEvent.type(await screen.findByLabelText('Mã xác thực'), ma);
+      await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
+    };
+    await nhapMa('000000');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Mã xác thực không đúng.');
+    expect(screen.getByLabelText('Mã xác thực')).toHaveValue('');
+
+    await nhapMa('123456');
+    expect(login).toHaveBeenLastCalledWith({
+      email: 'an@gymbase.local',
+      mat_khau: 'mat-khau-dung',
+      ma_hai_lop: '123456',
+    });
+  });
+
   it('tài khoản không phải Admin: thu hồi phiên vừa tạo và báo không có quyền', async () => {
     const login = vi.fn().mockResolvedValue({
       access_token: 'a',

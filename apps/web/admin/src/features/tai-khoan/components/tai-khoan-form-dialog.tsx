@@ -93,16 +93,7 @@ export function TaiKhoanFormDialog({ taiKhoan, onClose }: Props) {
               <Select options={VAI_TRO_OPTIONS} {...control} {...register('vai_tro')} />
             )}
           </FormField>
-          {isEdit ? (
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
-                {...register('dang_hoat_dong')}
-              />
-              Đang hoạt động (bỏ chọn để khóa tài khoản)
-            </label>
-          ) : (
+          {!isEdit && (
             <FormField label="Mật khẩu" required error={errors.mat_khau?.message}>
               {(control) => (
                 <Input

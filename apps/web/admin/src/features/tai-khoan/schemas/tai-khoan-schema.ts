@@ -17,6 +17,7 @@ const thongTinSchema = z.object({
   // Định dạng số điện thoại do backend kiểm tra (PhoneRules); lỗi trả về được gắn vào ô này.
   so_dien_thoai: z.string().trim(),
   vai_tro: z.enum(VAI_TRO, 'Chọn vai trò.'),
+  // Không có ô nhập: khóa và mở khóa là thao tác riêng, bắt buộc ghi lý do. API sửa vẫn cần gửi lại giá trị này.
   dang_hoat_dong: z.boolean(),
 });
 
