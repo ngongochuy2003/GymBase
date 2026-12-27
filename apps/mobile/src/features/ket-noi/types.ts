@@ -1,3 +1,10 @@
+/** Người mình đã chặn (`GET /ket-noi/chan`). */
+export type NguoiDaChan = {
+  tai_khoan_id: string;
+  ten_hien_thi: string;
+  anh_dai_dien_tep_tin_id: string | null;
+};
+
 export type TrangThaiKetBan =
   | 'chua_ket_ban'
   | 'da_gui_loi_moi'

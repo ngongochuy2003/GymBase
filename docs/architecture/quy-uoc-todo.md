@@ -30,7 +30,7 @@ viết cùng lúc với code. Extension Todo Tree (cấu hình ở `.vscode/sett
 | `PROFILE` | Màn thiết lập hồ sơ và chọn nhóm người dùng (hiện là màn giữ chỗ) |
 | `ASSET` | Logo, ảnh hero, carousel của màn chào mừng (hiện là khối màu giữ chỗ) |
 | `ROUTE` | Phần lộ trình còn thiếu: nút "Nhắn tin" chưa có màn đích, các menu `...`, ảnh xem toàn màn hình, tab của HV-02, và các thành phần tự dựng chưa có thiết kế |
-| `CAIDAT` | Màn cài đặt mobile mới có giao diện: tài khoản đã chặn, cài đặt thông báo chưa nối API (còn thiếu API ở backend) |
+| `CAIDAT` | Màn cài đặt mobile mới có giao diện: cài đặt thông báo chưa nối API (còn thiếu API ở backend) |
 | `UI` | `AppHeader` và `BottomTabBar` trong ui-kit còn dùng token cũ (chỉ sáng); gộp `main-header.tsx`, `main-tab-bar.tsx` vào đó khi ui-kit chuyển sang NativeWind |
 | `LINK-GOOGLE` | Liên kết Google vào tài khoản mật khẩu có sẵn từ tab Cá nhân (backend và mobile) |
 | `IOS` | Đăng nhập Google trên iOS (plugin `iosUrlScheme`, client ID iOS) và Sign in with Apple |

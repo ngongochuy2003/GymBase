@@ -36,6 +36,13 @@ export function useDanhSachKetNoi(tab: TabKetNoi, params?: DanhSachKetNoiParams)
   });
 }
 
+export function useDanhSachDaChan() {
+  return useQuery({
+    queryKey: [...ketNoiKeys.all, 'da-chan'],
+    queryFn: () => ketNoiApi.layDaChan(),
+  });
+}
+
 export function useKetNoiActions() {
   const queryClient = useQueryClient();
 
@@ -71,6 +78,10 @@ export function useKetNoiActions() {
     }),
     boTheoDoi: useMutation({
       mutationFn: (mucTieuId: string) => ketNoiApi.boTheoDoi(mucTieuId),
+      onSuccess: invalidate,
+    }),
+    boChan: useMutation({
+      mutationFn: (mucTieuId: string) => ketNoiApi.boChanTaiKhoan(mucTieuId),
       onSuccess: invalidate,
     }),
     chanTaiKhoan: useMutation({

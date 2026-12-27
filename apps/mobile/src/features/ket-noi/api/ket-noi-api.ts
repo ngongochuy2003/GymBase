@@ -1,5 +1,6 @@
 import { getMobClient } from '@/core/api/mobile-client';
 import type {
+  NguoiDaChan,
   NguoiKetNoi,
   TongQuanKetNoi,
   TrangThaiKetNoi,
@@ -102,6 +103,11 @@ export const ketNoiApi = {
     const { data } = await getMobClient().delete<TrangThaiKetNoi>(
       `/ket-noi/theo-doi/${mucTieuId}`,
     );
+    return data;
+  },
+
+  async layDaChan(): Promise<NguoiDaChan[]> {
+    const { data } = await getMobClient().get<NguoiDaChan[]>('/ket-noi/chan');
     return data;
   },
 
