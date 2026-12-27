@@ -4,7 +4,10 @@ server {
     http2 on;
     server_name ${FILES_DOMAIN};
 
+    # URL đã ký mang chữ ký trong query. Dòng error_log khi MinIO lỗi ghi nguyên request và nginx không che được, nên chỉ
+    # nhận từ mức crit; lỗi vẫn thấy qua access log (502/504) và log của MinIO.
     access_log /var/log/nginx/access.log gymbase_tep;
+    error_log /var/log/nginx/error.log crit;
 
     # Video lớn nhất 100 MB (Storage:MaxVideoBytes); chừa thêm cho phần bao multipart. Giới hạn thật theo từng loại tệp
     # nằm trong chính sách đã ký, MinIO tự kiểm.

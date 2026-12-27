@@ -52,6 +52,7 @@ cp .env.example .env && chmod 600 .env
 
 ```bash
 # Chạy thử với LETSENCRYPT_STAGING=1 trước để khỏi chạm giới hạn của Let's Encrypt, rồi đặt về 0 và chạy lại.
+# (Chạy lại trên máy chủ đã có chứng chỉ thật, ví dụ để thêm tên miền: script giữ chứng chỉ đang dùng và từ chối bản thử.)
 ./scripts/init-letsencrypt.sh                 # chứng chỉ HTTPS (script này bật nginx và các service phụ thuộc)
 docker compose --env-file .env up -d mysql
 docker compose --env-file .env --profile tools run --rm --build migrate    # build migrator, tạo bảng và danh mục
