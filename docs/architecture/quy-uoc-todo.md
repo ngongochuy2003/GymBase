@@ -34,7 +34,7 @@ viết cùng lúc với code. Extension Todo Tree (cấu hình ở `.vscode/sett
 | `UI` | `AppHeader` và `BottomTabBar` trong ui-kit còn dùng token cũ (chỉ sáng); gộp `main-header.tsx`, `main-tab-bar.tsx` vào đó khi ui-kit chuyển sang NativeWind |
 | `LINK-GOOGLE` | Liên kết Google vào tài khoản mật khẩu có sẵn từ tab Cá nhân (backend và mobile) |
 | `IOS` | Đăng nhập Google trên iOS (plugin `iosUrlScheme`, client ID iOS) và Sign in with Apple |
-| `LEGAL` | Điều khoản sử dụng và Chính sách bảo mật thật (hiện là URL giữ chỗ) |
+| `LEGAL` | Địa chỉ chính thức của các trang pháp lý (hiện là trang tạm trên GitHub Pages) |
 | `CHISO` | Mục tiêu tăng hoặc giảm mới chỉ có `can_nang`; thêm các chỉ số khác (tỷ lệ mỡ, vòng eo…) và cho chọn chỉ số khi tạo lộ trình |
 | `FILE` | Tệp: ảnh xem trước cho video, bỏ EXIF ảnh HEIC, dọn ảnh của đối tượng đã xóa, URL ảnh nháp hết hạn |
 | `THONGBAO` | Thông báo: mã thử (endpoint `thu-nghiem`, nút nhắc thử, màn chẩn đoán) chờ gỡ sau khi thử trên máy thật; bấm push mở đúng màn hình. Xem [thong-bao.md](thong-bao.md) |

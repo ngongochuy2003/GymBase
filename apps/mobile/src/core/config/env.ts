@@ -1,20 +1,17 @@
 import { z } from 'zod';
 
-// TODO(LEGAL): trang giữ chỗ cho tới khi có Điều khoản sử dụng và Chính sách bảo mật thật; đặt URL thật bằng
-//   EXPO_PUBLIC_TERMS_URL, EXPO_PUBLIC_PRIVACY_URL, EXPO_PUBLIC_COMMUNITY_URL và EXPO_PUBLIC_DELETE_ACCOUNT_URL.
-const PLACEHOLDER_TERMS_URL = 'https://gymbase.example/dieu-khoan-su-dung';
-const PLACEHOLDER_PRIVACY_URL = 'https://gymbase.example/chinh-sach-bao-mat';
-const PLACEHOLDER_COMMUNITY_URL = 'https://gymbase.example/tieu-chuan-cong-dong';
-const PLACEHOLDER_DELETE_ACCOUNT_URL = 'https://gymbase.example/xoa-tai-khoan';
+// TODO(LEGAL): trang pháp lý tạm trên GitHub Pages; đổi sang địa chỉ chính thức bằng EXPO_PUBLIC_TERMS_URL,
+//   EXPO_PUBLIC_PRIVACY_URL, EXPO_PUBLIC_COMMUNITY_URL và EXPO_PUBLIC_DELETE_ACCOUNT_URL.
+const TRANG_PHAP_LY = 'https://ngongochuy2003.github.io/gymbase-legal/';
 
 const schema = z.object({
   apiUrl: z.url({ error: 'EXPO_PUBLIC_API_URL là bắt buộc và phải là một URL hợp lệ.' }),
   // Web client ID của Google Cloud (cũng là `aud` mà backend kiểm tra); thiếu thì nút Google báo chưa cấu hình.
   googleWebClientId: z.string().min(1).optional(),
-  termsUrl: z.url().default(PLACEHOLDER_TERMS_URL),
-  privacyUrl: z.url().default(PLACEHOLDER_PRIVACY_URL),
-  communityUrl: z.url().default(PLACEHOLDER_COMMUNITY_URL),
-  deleteAccountUrl: z.url().default(PLACEHOLDER_DELETE_ACCOUNT_URL),
+  termsUrl: z.url().default(`${TRANG_PHAP_LY}#terms-of-service`),
+  privacyUrl: z.url().default(`${TRANG_PHAP_LY}#privacy-policy`),
+  communityUrl: z.url().default(`${TRANG_PHAP_LY}#community-guidelines`),
+  deleteAccountUrl: z.url().default(`${TRANG_PHAP_LY}#delete-account`),
 });
 
 export function parseEnv(input: {
