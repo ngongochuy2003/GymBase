@@ -36,7 +36,7 @@ test('bấm tiêu đề cụm thì thu gọn, bấm lần nữa thì mở lại'
   await fireEvent.press(screen.getByRole('button', { name: 'Cài đặt và quyền riêng tư' }));
 
   expect(screen.queryByRole('button', { name: 'Đổi mật khẩu' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Điều khoản sử dụng' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Điều khoản sử dụng' })).toBeTruthy();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Cài đặt và quyền riêng tư' }));
 

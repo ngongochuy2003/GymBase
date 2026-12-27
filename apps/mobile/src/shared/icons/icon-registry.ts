@@ -128,3 +128,4 @@ registerIcon('moon', Ionicons, 'moon-outline');
 registerIcon('document', Ionicons, 'document-text-outline');
 registerIcon('shield', Ionicons, 'shield-checkmark-outline');
 registerIcon('user-remove', Ionicons, 'person-remove-outline');
+registerIcon('external', Feather, 'arrow-up-right');

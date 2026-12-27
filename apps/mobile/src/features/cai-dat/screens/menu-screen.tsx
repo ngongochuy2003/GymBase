@@ -118,21 +118,25 @@ export function MenuScreen() {
           <DongMuc
             icon="document"
             nhan="Điều khoản sử dụng"
+            linkNgoai
             onPress={() => moLienKet(env.termsUrl)}
           />
           <DongMuc
             icon="shield"
             nhan="Chính sách quyền riêng tư"
+            linkNgoai
             onPress={() => moLienKet(env.privacyUrl)}
           />
           <DongMuc
             icon="followers"
             nhan="Tiêu chuẩn cộng đồng"
+            linkNgoai
             onPress={() => moLienKet(env.communityUrl)}
           />
           <DongMuc
             icon="user-remove"
             nhan="Xóa tài khoản"
+            linkNgoai
             onPress={() => moLienKet(env.deleteAccountUrl)}
           />
         </NhomMuc>

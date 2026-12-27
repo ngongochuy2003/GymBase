@@ -50,18 +50,29 @@ export function NhomMuc({
 
 const DONG = 'min-h-[52px] flex-row items-center gap-3 px-4 py-2';
 
-export function DongMuc({ icon, nhan, onPress }: { icon: string; nhan: string; onPress(): void }) {
+export function DongMuc({
+  icon,
+  nhan,
+  linkNgoai = false,
+  onPress,
+}: {
+  icon: string;
+  nhan: string;
+  /** Mở ra ngoài app: hiện mũi tên chéo lên thay cho mũi tên sang phải. */
+  linkNgoai?: boolean;
+  onPress(): void;
+}) {
   const { colors } = useTheme();
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={linkNgoai ? 'link' : 'button'}
       accessibilityLabel={nhan}
       onPress={onPress}
       className={DONG}
     >
       <Icon name={icon} size={22} color={colors.primary} />
       <Text className="flex-1 text-base text-foreground">{nhan}</Text>
-      <Icon name="chevron-right" size={18} color={colors.muted} />
+      <Icon name={linkNgoai ? 'external' : 'chevron-right'} size={18} color={colors.muted} />
     </Pressable>
   );
 }
