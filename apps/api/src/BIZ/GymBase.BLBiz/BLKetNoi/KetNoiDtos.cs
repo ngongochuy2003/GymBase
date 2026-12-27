@@ -34,3 +34,8 @@ public sealed record TongQuanKetNoiDto(
     int so_ban_be,
     int so_dang_theo_doi,
     int so_nguoi_theo_doi);
+
+public sealed record NguoiDaChanDto(
+    Guid tai_khoan_id,
+    string ten_hien_thi,
+    Guid? anh_dai_dien_tep_tin_id);

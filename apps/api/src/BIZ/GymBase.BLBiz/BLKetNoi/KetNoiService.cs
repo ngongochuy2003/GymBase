@@ -340,6 +340,26 @@ public sealed class KetNoiService(
         return await LayTrangThaiGiuaHaiNguoiAsync(userId, mucTieuId, cancellationToken);
     }
 
+    /// <summary>Những người mình đã chặn (không gồm người chặn mình), mới chặn trước.</summary>
+    public async Task<IReadOnlyList<NguoiDaChanDto>> BLLayDanhSachDaChanAsync(CancellationToken cancellationToken)
+    {
+        var ids = await chanRepository.DLGetDaChanIdsAsync(TaiKhoanIdHienTai(), cancellationToken);
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var hoSoById = (await hoSoRepository.DLFindByTaiKhoanIdsAsync(ids, cancellationToken))
+            .ToDictionary(h => h.tai_khoan_id);
+
+        // Tài khoản không còn hồ sơ vẫn phải liệt kê để bỏ chặn được.
+        return ids
+            .Select(id => hoSoById.TryGetValue(id, out var hoSo)
+                ? new NguoiDaChanDto(id, hoSo.ten_hien_thi, hoSo.anh_dai_dien_tep_tin_id)
+                : new NguoiDaChanDto(id, "Người dùng GymBase", null))
+            .ToList();
+    }
+
     public async Task<IReadOnlyList<NguoiKetNoiDto>> BLLayDanhSachBanBeAsync(
         Guid? taiKhoanId,
         string? vaiTro,

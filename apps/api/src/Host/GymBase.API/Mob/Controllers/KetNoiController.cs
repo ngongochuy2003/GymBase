@@ -98,6 +98,10 @@ public sealed class KetNoiController(KetNoiService ketNoiService) : BaseApiContr
         CancellationToken cancellationToken) =>
         Ok(await ketNoiService.BLBoTheoDoiAsync(mucTieuId, cancellationToken));
 
+    [HttpGet("chan")]
+    public async Task<ActionResult<IReadOnlyList<NguoiDaChanDto>>> LayDaChan(CancellationToken cancellationToken) =>
+        Ok(await ketNoiService.BLLayDanhSachDaChanAsync(cancellationToken));
+
     [HttpPost("chan/{mucTieuId:guid}")]
     public async Task<ActionResult<TrangThaiKetNoiDto>> Chan(
         Guid mucTieuId,
