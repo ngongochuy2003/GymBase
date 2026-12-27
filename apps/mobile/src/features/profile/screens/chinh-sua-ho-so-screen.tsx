@@ -353,7 +353,8 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
   const laHocVien = loaiNguoiDung === 'hoc_vien' || loaiNguoiDung === 'ca_hai';
 
   const quayVeHoSo = () => {
-    router.replace('/profile');
+    if (router.canGoBack()) router.back();
+    else router.replace('/profile');
   };
 
   const luuMutation = useMutation({

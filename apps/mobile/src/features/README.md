@@ -1,6 +1,6 @@
 # Ranh giới feature
 
-`auth` là màn chào mừng và đăng nhập; `profile` chứa tùy chỉnh giao diện/thoát phiên và các bước thiết lập hồ sơ.
+`auth` là màn chào mừng và đăng nhập; `profile` chứa trang cá nhân và các bước thiết lập hồ sơ; `cai-dat` chứa màn Menu (tab Cá nhân) và các màn cài đặt.
 
 `feed/config` và `composer/config` chỉ chứa cấu hình giao diện tĩnh (nhãn bộ lọc, chủ đề, hành động). Dữ liệu nghiệp vụ đi qua repository API, không có bộ dữ liệu mẫu ở runtime.
 

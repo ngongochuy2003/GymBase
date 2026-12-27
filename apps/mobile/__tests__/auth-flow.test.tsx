@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useQuery } from '@tanstack/react-query';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
@@ -71,6 +72,15 @@ async function fillAndSubmit(email: string, password: string) {
   await fireEvent.changeText(screen.getByLabelText('Email'), email);
   await fireEvent.changeText(screen.getByLabelText('Mật khẩu'), password);
   await fireEvent.press(screen.getByRole('button', { name: 'Đăng nhập' }));
+}
+
+/** Bấm "Đăng xuất" ở màn Menu rồi đồng ý trong hộp xác nhận. */
+async function dangXuat() {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, nut) => {
+    nut?.find((n) => n.style === 'destructive')?.onPress?.();
+  });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Đăng xuất' }));
+  expect(alert).toHaveBeenCalled();
 }
 
 afterEach(() => {
@@ -186,9 +196,8 @@ test('signing out revokes the session, clears the tokens and returns to the welc
   jest.spyOn(authApi, 'me').mockResolvedValue(user);
   const logout = jest.spyOn(authApi, 'logout').mockResolvedValue(undefined);
   await renderRouter(routes, { initialUrl: '/profile' });
-  expect(await screen.findByText('minh.anh@gymbase.local')).toBeTruthy();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Đăng xuất' }));
+  await dangXuat();
 
   await waitFor(() => expect(screen).toHavePathname('/welcome'));
   expect(logout).toHaveBeenCalled();
@@ -203,22 +212,23 @@ test('signing out still works when the server cannot be reached', async () => {
     .spyOn(authApi, 'logout')
     .mockRejectedValue(new ApiError('Không thể kết nối.', undefined, 'NETWORK'));
   await renderRouter(routes, { initialUrl: '/profile' });
-  await screen.findByText('minh.anh@gymbase.local');
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Đăng xuất' }));
+  await dangXuat();
 
   await waitFor(() => expect(screen).toHavePathname('/welcome'));
   expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('gymbase.session.tokens');
 });
 
-test('the theme can be switched from the profile tab', async () => {
+test('the theme can be switched from the menu tab', async () => {
   jest.mocked(SecureStore.getItemAsync).mockResolvedValue(storedTokens);
   jest.spyOn(authApi, 'me').mockResolvedValue(user);
   await renderRouter(routes, { initialUrl: '/profile' });
 
-  await fireEvent.press(await screen.findByRole('button', { name: 'Chuyển sang giao diện tối' }));
+  await fireEvent(await screen.findByRole('switch', { name: 'Chế độ tối' }), 'valueChange', true);
 
-  expect(await screen.findByText('Hiện tại: Tối')).toBeTruthy();
+  await waitFor(() =>
+    expect(screen.getByRole('switch', { name: 'Chế độ tối' }).props.value).toBe(true),
+  );
 });
 
 test('a PROFILE_REQUIRED error sends the signed-in user to the role picker', async () => {

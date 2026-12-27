@@ -79,6 +79,9 @@ export default function ProtectedLayout() {
         <Stack.Screen name="chinh-sua-ho-so" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="tim-pt" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="doi-mat-khau" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="da-chan" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="cai-dat-thong-bao" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="compose" />
         <Stack.Screen name="post-detail" />
         <Stack.Screen name="onboarding" />
