@@ -69,6 +69,10 @@ export const authApi = {
     const { data } = await client.post<AuthUser>('/auth/hoan-tat-dang-nhap-lan-dau');
     return data;
   },
+  /** Đổi mật khẩu của chính mình; server thu hồi các phiên khác. */
+  async doiMatKhau(input: { mat_khau_cu: string; mat_khau_moi: string }): Promise<void> {
+    await client.post('/auth/change-password', input);
+  },
   async me(): Promise<AuthUser> {
     const { data } = await client.get<AuthUser>('/auth/me');
     return data;

@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Alert } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Text } from '@/components/ui/font-text';
+import { toApiError } from '@/core/api/api-error';
+import { authApi } from '@/core/api/auth-api';
 import { Button, TextField } from '@/shared/components/ui';
 import { ManCon } from '../components/man-con';
 
@@ -15,6 +18,26 @@ export function DoiMatKhauScreen() {
   const [moi, setMoi] = useState('');
   const [nhapLai, setNhapLai] = useState('');
   const [loi, setLoi] = useState<Loi>({});
+  const [dangGui, setDangGui] = useState(false);
+  const router = useRouter();
+
+  const gui = async () => {
+    setDangGui(true);
+    try {
+      await authApi.doiMatKhau({ mat_khau_cu: cu, mat_khau_moi: moi });
+      Alert.alert('Đã đổi mật khẩu', 'Các thiết bị khác đã được đăng xuất.');
+      if (router.canGoBack()) router.back();
+      else router.replace('/profile');
+    } catch (error) {
+      const { fieldErrors, message } = toApiError(error);
+      const cuSai = fieldErrors.mat_khau_cu?.[0];
+      const moiSai = fieldErrors.mat_khau_moi?.[0];
+      if (cuSai || moiSai) setLoi({ cu: cuSai, moi: moiSai });
+      else Alert.alert('Không đổi được mật khẩu', message);
+    } finally {
+      setDangGui(false);
+    }
+  };
 
   const luu = () => {
     const moiLoi: Loi = {
@@ -27,9 +50,7 @@ export function DoiMatKhauScreen() {
     };
     setLoi(moiLoi);
     if (moiLoi.cu || moiLoi.moi || moiLoi.nhapLai) return;
-    // TODO(CAIDAT): gọi POST /auth/change-password (mat_khau_cu, mat_khau_moi), hiện lỗi server ở đúng ô và xử lý
-    //   tài khoản chỉ đăng nhập bằng Google (chưa có mật khẩu).
-    Alert.alert('Chưa hoạt động', 'Đổi mật khẩu sẽ được nối với máy chủ sau.');
+    void gui();
   };
 
   return (
@@ -58,7 +79,7 @@ export function DoiMatKhauScreen() {
       <Text className="text-sm text-muted-foreground">
         Đổi xong, các thiết bị khác sẽ bị đăng xuất.
       </Text>
-      <Button label="Cập nhật mật khẩu" onPress={luu} />
+      <Button label="Cập nhật mật khẩu" onPress={luu} loading={dangGui} disabled={dangGui} />
     </ManCon>
   );
 }
