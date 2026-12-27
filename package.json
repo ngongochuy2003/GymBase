@@ -14,6 +14,7 @@
     "mobile:android": "pnpm --filter @gymbase/mobile android",
     "mobile:android:dev": "pnpm --filter @gymbase/mobile android:dev",
     "mobile:check": "pnpm --filter @gymbase/mobile check",
+    "mobile:build:android": "pnpm --filter @gymbase/mobile build:android",
     "web:admin": "pnpm --filter @gymbase/web-admin dev",
     "web:admin:build": "pnpm --filter @gymbase/web-admin build",
     "web:legal": "pnpm --filter @gymbase/web-legal dev",
