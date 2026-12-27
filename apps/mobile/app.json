@@ -61,6 +61,7 @@
         "backgroundColor": "#F7F5F3"
       },
       "googleServicesFile": "./google-services.json",
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "permissions": [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.WAKE_LOCK",
