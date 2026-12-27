@@ -77,24 +77,26 @@ Một lệnh dựng MySQL 8.4, áp migration và chạy API, không cần cài .
 ## 2. Chạy bằng VS Code (task)
 
 Mở **thư mục gốc repo** (`GymBase`) trong VS Code. Các task khai báo ở `.vscode/tasks.json`.
-Nhấn `Ctrl+Shift+P`, chọn **Tasks: Run Task**, rồi chọn task. `API: chạy`, `API: test`, `Mobile: chạy Expo` và `Mobile: kiểm tra` đang ẩn
-khỏi menu (`"hide": true`); xóa dòng đó trong `tasks.json` nếu muốn thấy lại:
+Nhấn `Ctrl+Shift+P`, chọn **Tasks: Run Task**. Ba task hay dùng nhất:
 
 | Task | Việc làm |
 | --- | --- |
-| `API: chạy` | Build rồi chạy `GymBase.API` (5020) |
-| `API: chạy cho điện thoại thật (LAN)` | Như trên nhưng nghe trên mọi địa chỉ mạng (xem mục 5) |
-| `API: build` | Build solution. Phím tắt `Ctrl+Shift+B` |
-| `API: test` | Chạy toàn bộ test (Unit, Integration, Architecture) |
-| **`Dev: API + Expo`** | Build API, rồi chạy song song `GymBase.API` (5020) và Expo (8081). Dùng khi làm app mobile |
-| **`Dev: API + Expo (LAN)`** | Như `Dev: API + Expo` nhưng API nghe `0.0.0.0:5020`, dùng cho điện thoại thật (mục 5). Chỉ bật khi cần, vì mọi máy cùng mạng gọi được API |
+| **`Dev: API + Mobile + Admin (LAN)`** | Build API, rồi chạy song song `GymBase.API` (`0.0.0.0:5020`), Expo (8081) và web quản trị (5173). Mọi máy cùng mạng gọi được API |
 | `Dev: đổi IP LAN` | Hỏi IP rồi ghi `apps/mobile/.env`, user-secret `Storage:PublicServiceUrl` (MinIO), user-secret `LiveKit:Url` và `LIVEKIT_NODE_IP` trong `deploy/development/.env` (tạo lại container `livekit` nếu đang chạy). Dùng khi chuyển mạng, sau đó chạy lại API và Expo (xóa cache) |
+| `DB: migrate (database update)` | Áp các migration chưa chạy lên MySQL local |
+
+Chạy riêng từng phần, kiểm tra và build (hai task `_run …` là task phụ, đang ẩn):
+
+| Task | Việc làm |
+| --- | --- |
+| `API: chạy` | Build rồi chạy `GymBase.API` (`0.0.0.0:5020`) |
 | `Mobile: chạy Expo` | `pnpm mobile`. Trong terminal của task nhấn `a` (Android), `w` (web), `r` (reload) |
-| `Mobile: chạy Expo (xóa cache)` | Như trên kèm `-c`, dùng khi app hiển thị code cũ hoặc lỗi bundle lạ |
-| `Mobile: kiểm tra (lint + typecheck + test)` | `pnpm mobile:check` |
-| **`Dev: API + Web admin`** | Build API, rồi chạy song song `GymBase.API` (5020) và web quản trị (5173). Dùng khi làm web |
 | `Web: chạy admin` | `pnpm web:admin`, chỉ chạy web (API chạy bằng cách khác, ví dụ Docker) |
+| `Mobile: build Android` | `pnpm mobile:build:android` ([build-android.md](../onboarding/build-android.md)) |
+| `API: test` | Chạy toàn bộ test (Unit, Integration, Architecture) |
+| `Mobile: kiểm tra (lint + typecheck + test)` | `pnpm mobile:check` |
 | `Web: kiểm tra (lint + typecheck + test)` | `pnpm web:check` |
+| `API: build` | Build solution. Phím tắt `Ctrl+Shift+B` |
 
 App mobile cần `apps/mobile/.env` trỏ tới API (xem mục 5 và [chay-mobile.md](../onboarding/chay-mobile.md)). Muốn dừng API thì bấm vào terminal của task rồi nhấn Ctrl+C,
 
@@ -138,7 +140,7 @@ EXPO_PUBLIC_API_URL=<địa chỉ ở bảng dưới>
 
 **Điện thoại thật:** mặc định API chỉ nghe ở `localhost`, nên điện thoại không gọi tới được.
 
-1. Chạy API cho nghe trên mọi địa chỉ mạng (hoặc dùng task `API: chạy cho điện thoại thật (LAN)`):
+1. Chạy API cho nghe trên mọi địa chỉ mạng (hoặc dùng task `Dev: API + Mobile + Admin (LAN)`):
 
    ```bash
    dotnet run --project src/Host/GymBase.API --launch-profile http --urls "http://0.0.0.0:5020"

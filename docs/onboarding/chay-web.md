@@ -32,7 +32,8 @@ cp apps/web/admin/.env.example apps/web/admin/.env
 pnpm web:admin                                             # http://localhost:5173
 ```
 
-Trong VS Code: **Tasks: Run Task**, chọn `Dev: API + Web admin` (API chạy tay và web), hoặc `Web: chạy admin` (chỉ web).
+Trong VS Code: **Tasks: Run Task**, chọn `Dev: API + Mobile + Admin (LAN)` (API chạy tay, Expo và web).
+Chỉ cần web thì chạy `pnpm web:admin`.
 
 ## 4. Tạo tài khoản Admin (một lần)
 
