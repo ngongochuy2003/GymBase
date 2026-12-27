@@ -106,7 +106,7 @@ export function MenuScreen() {
           ))}
         </View>
 
-        <NhomMuc tieuDe="Cài đặt và quyền riêng tư">
+        <NhomMuc tieuDe="Cài đặt và quyền riêng tư" thuGonDuoc>
           <DongMuc icon="edit" nhan="Chỉnh sửa hồ sơ" onPress={() => mo('/chinh-sua-ho-so')} />
           <DongMuc icon="lock" nhan="Đổi mật khẩu" onPress={() => mo('/doi-mat-khau')} />
           <DongMuc icon="bell" nhan="Cài đặt thông báo" onPress={() => mo('/cai-dat-thong-bao')} />
@@ -114,7 +114,7 @@ export function MenuScreen() {
           <DongCongTac icon="moon" nhan="Chế độ tối" bat={choDoi ?? isDark} onDoi={doiCheDoToi} />
         </NhomMuc>
 
-        <NhomMuc tieuDe="Trợ giúp và hỗ trợ">
+        <NhomMuc tieuDe="Trợ giúp và hỗ trợ" thuGonDuoc>
           <DongMuc
             icon="document"
             nhan="Điều khoản sử dụng"

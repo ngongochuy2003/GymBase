@@ -1,28 +1,49 @@
-import { Children, type PropsWithChildren } from 'react';
+import { Children, useState, type PropsWithChildren } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 
-/** Một nhóm mục: tiêu đề nhỏ và một thẻ chứa các dòng, ngăn nhau bằng đường kẻ mảnh. */
-export function NhomMuc({ tieuDe, children }: PropsWithChildren<{ tieuDe?: string }>) {
+/**
+ * Một nhóm mục: tiêu đề nhỏ và một thẻ chứa các dòng, ngăn nhau bằng đường kẻ mảnh. `thuGonDuoc` thì bấm tiêu đề để ẩn
+ * hoặc hiện thẻ; mặc định đang mở.
+ */
+export function NhomMuc({
+  tieuDe,
+  thuGonDuoc = false,
+  children,
+}: PropsWithChildren<{ tieuDe?: string; thuGonDuoc?: boolean }>) {
+  const { colors } = useTheme();
+  const [mo, setMo] = useState(true);
+  const chu = <Text className="flex-1 text-sm font-semibold text-muted-foreground">{tieuDe}</Text>;
   return (
     <View className="gap-2">
-      {tieuDe ? (
-        <Text
-          accessibilityRole="header"
-          className="px-1 text-sm font-semibold text-muted-foreground"
+      {!tieuDe ? null : thuGonDuoc ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tieuDe}
+          accessibilityState={{ expanded: mo }}
+          hitSlop={8}
+          onPress={() => setMo((dangMo) => !dangMo)}
+          className="flex-row items-center gap-2 px-1 py-1"
         >
-          {tieuDe}
-        </Text>
+          {chu}
+          <Icon name={mo ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+        </Pressable>
+      ) : (
+        <View accessibilityRole="header" className="flex-row px-1">
+          {chu}
+        </View>
+      )}
+      {mo ? (
+        <View className="overflow-hidden rounded-2xl border border-border bg-card">
+          {Children.toArray(children).map((dong, i) => (
+            <View key={i} className={i > 0 ? 'border-t border-border' : undefined}>
+              {dong}
+            </View>
+          ))}
+        </View>
       ) : null}
-      <View className="overflow-hidden rounded-2xl border border-border bg-card">
-        {Children.toArray(children).map((dong, i) => (
-          <View key={i} className={i > 0 ? 'border-t border-border' : undefined}>
-            {dong}
-          </View>
-        ))}
-      </View>
     </View>
   );
 }
