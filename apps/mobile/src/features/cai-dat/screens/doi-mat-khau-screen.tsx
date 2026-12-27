@@ -77,7 +77,8 @@ export function DoiMatKhauScreen() {
         passwordToggle
       />
       <Text className="text-sm text-muted-foreground">
-        Đổi xong, các thiết bị khác sẽ bị đăng xuất.
+        Đổi xong, các thiết bị khác sẽ bị đăng xuất. Tài khoản chỉ đăng nhập bằng Google chưa có mật
+        khẩu nên không đổi ở đây được.
       </Text>
       <Button label="Cập nhật mật khẩu" onPress={luu} loading={dangGui} disabled={dangGui} />
     </ManCon>
