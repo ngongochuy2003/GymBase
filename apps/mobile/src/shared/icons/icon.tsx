@@ -1,6 +1,5 @@
 import { View } from 'react-native';
 import { useThemeColors } from '../theme/theme';
-import { theme } from '../theme/tokens';
 import { getIcon } from './icon-registry';
 
 export interface IconProps {
@@ -10,7 +9,7 @@ export interface IconProps {
 }
 
 /** Hiển thị icon theo tên đã đăng ký; tên lạ → vòng tròn viền để dễ phát hiện. */
-export function Icon({ name, size = theme.iconSize.md, color: mauRieng }: IconProps) {
+export function Icon({ name, size = 22, color: mauRieng }: IconProps) {
   const { colors } = useThemeColors();
   const color = mauRieng ?? colors.text;
   const found = getIcon(name);

@@ -58,7 +58,7 @@ export function AppHeader({
               {action.badge ? (
                 <View
                   testID={`badge-${action.id}`}
-                  className="absolute right-[1px] top-0 h-[8px] w-[8px] rounded-full border-[1.5px] border-background bg-[#E5484D]"
+                  className="absolute right-[1px] top-0 h-[8px] w-[8px] rounded-full border-[1.5px] border-background bg-like"
                 />
               ) : null}
             </Pressable>

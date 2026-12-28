@@ -4,9 +4,9 @@ import { ScrollView } from '@/components/ui/scroll';
 import { Text } from '@/components/ui/font-text';
 import { Icon } from '@/shared/icons';
 import { isVideoUrl } from '@/shared/file';
-import { theme } from '@/shared/theme/tokens';
 import { useThemeColors } from '@/shared/theme/theme';
 import { resolveMediaUrl } from '@/core/config/api-origin';
+import { cn } from '@/lib/utils';
 import { RemoteImage, Surface } from '@/shared/ui-kit';
 import { PostVideoPlayer } from './post-video-player';
 
@@ -379,7 +379,7 @@ function DefaultAction({ action }: { action: PostCardAction }) {
   const name = action.active && action.activeIcon ? action.activeIcon : action.icon;
   const color = action.active
     ? isLike
-      ? theme.colors.like
+      ? colors.like
       : isSave
         ? colors.primary
         : colors.text
@@ -397,8 +397,7 @@ function DefaultAction({ action }: { action: PostCardAction }) {
       <Icon name={name} size={20} color={color} />
       {action.count !== undefined ? (
         <Text
-          className="text-[13px] text-foreground"
-          style={action.active && isLike ? { color: theme.colors.like } : undefined}
+          className={cn('text-[13px]', action.active && isLike ? 'text-like' : 'text-foreground')}
         >
           {formatCount(action.count)}
         </Text>

@@ -1,33 +1,23 @@
-/**
- * Bảng màu dạng HEX cho chỗ không dùng được `className` (tab bar, ActivityIndicator, placeholder...).
- * Nguồn: Tài liệu dự án/GymBase_Color_Palette.html. Phải khớp với token HSL trong `global.css`.
- */
-const light = {
-  background: '#F7F5F3',
-  surface: '#FFFFFF',
-  text: '#202320',
-  muted: '#686C68',
-  border: '#E5E2DF',
-  inputBorder: '#85827D',
-  primary: '#526959',
-  onPrimary: '#FFFFFF',
-  error: '#A6504A',
-  warning: '#B58A51',
-  warningStrong: '#7C5D35',
-};
-const dark: typeof light = {
-  background: '#222D35',
-  surface: '#2D3943',
-  text: '#F5F6F5',
-  muted: '#BAC3C8',
-  border: '#43515B',
-  inputBorder: '#7F8E98',
-  primary: '#89A5A0',
-  onPrimary: '#222D35',
-  error: '#E08E87',
-  warning: '#D4A96A',
-  warningStrong: '#D9B47C',
-};
+import mau from './palette.json';
 
-export const palette = { light, dark };
-export type Colors = typeof light;
+/**
+ * Bảng màu cho chỗ không dùng được `className` (tab bar, ActivityIndicator, placeholder, icon...).
+ * Không ghi mã màu ở đây: mọi giá trị nằm trong `palette.json`, cùng nguồn với class Tailwind.
+ */
+const layMau = (m: typeof mau.light) => ({
+  background: m.background,
+  surface: m.card,
+  text: m.foreground,
+  muted: m['muted-foreground'],
+  border: m.border,
+  inputBorder: m.input,
+  primary: m.primary,
+  onPrimary: m['primary-foreground'],
+  error: m.destructive,
+  warning: m.warning,
+  warningStrong: m['warning-strong'],
+  like: m.like,
+});
+
+export const palette = { light: layMau(mau.light), dark: layMau(mau.dark) };
+export type Colors = typeof palette.light;
