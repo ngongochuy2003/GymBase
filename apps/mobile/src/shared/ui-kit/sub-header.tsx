@@ -1,14 +1,15 @@
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/components/ui/font-text';
+import { cn } from '@/lib/utils';
 import { Icon } from '../icons';
 import { useThemeColors } from '../theme/theme';
-import { theme } from '../theme/tokens';
 
 export interface SubHeaderConfig {
   title: string;
   onBack?(): void;
   action?: { label: string; onPress(): void; disabled?: boolean };
   style?: StyleProp<ViewStyle>;
+  className?: string;
   titleSize?: number;
   backIconSize?: number;
 }
@@ -19,15 +20,18 @@ export function SubHeader({
   onBack,
   action,
   style,
+  className,
   titleSize,
   backIconSize,
 }: SubHeaderConfig) {
   const { colors } = useThemeColors();
-  const iconSize = backIconSize ?? theme.iconSize.lg - 2;
-  const resolvedTitleSize = titleSize ?? theme.font.size.lg;
+  const iconSize = backIconSize ?? 24;
 
   return (
-    <View style={[styles.subHeader, style]}>
+    <View
+      className={cn('flex-row items-center gap-[16px] px-[14px] pb-[1px] pt-[16px]', className)}
+      style={style}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Quay lại"
@@ -38,7 +42,8 @@ export function SubHeader({
       </Pressable>
       <Text
         accessibilityRole="header"
-        style={[styles.title, { fontSize: resolvedTitleSize, color: colors.text }]}
+        className="flex-1 text-[18px] font-bold text-foreground"
+        style={titleSize ? { fontSize: titleSize } : undefined}
       >
         {title}
       </Text>
@@ -49,39 +54,14 @@ export function SubHeader({
           accessibilityState={{ disabled: action.disabled }}
           disabled={action.disabled}
           onPress={action.onPress}
-          style={[styles.pill, { backgroundColor: colors.primary }, action.disabled && { opacity: 0.5 }]}
+          className={cn(
+            'rounded-full bg-primary px-[28px] py-[12px]',
+            action.disabled && 'opacity-50',
+          )}
         >
-          <Text style={[styles.pillText, { color: colors.onPrimary }]}>{action.label}</Text>
+          <Text className="text-[16px] font-bold text-primary-foreground">{action.label}</Text>
         </Pressable>
       ) : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  subHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.lg,
-    paddingHorizontal: theme.spacing.lg - 2,
-    paddingTop: theme.spacing.md + 4,
-    paddingBottom: theme.spacing.sm - 3,
-  },
-  title: {
-    flex: 1,
-    fontSize: theme.font.size.xl,
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.text,
-  },
-  pill: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 28,
-    paddingVertical: 12,
-    borderRadius: theme.radius.chip,
-  },
-  pillText: {
-    color: theme.colors.onPrimary,
-    fontWeight: theme.font.weight.bold,
-    fontSize: theme.font.size.md,
-  },
-});

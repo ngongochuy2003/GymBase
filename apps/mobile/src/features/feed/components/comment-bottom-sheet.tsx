@@ -1,12 +1,12 @@
 import { memo, useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, View } from 'react-native';
 import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { useOptionalSession } from '@/core/auth/session';
+import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
 import { useThemeColors } from '@/shared/theme/theme';
-import { theme } from '@/shared/theme/tokens';
 import { RemoteImage } from '@/shared/ui-kit';
 import { formatRelativeTimeVi, type BinhLuanDto } from '../api/feed-api';
 import { useAddCommentMutation, usePostComments } from '../hooks/use-post-comments';
@@ -69,49 +69,51 @@ const CommentItem = memo(function CommentItem({
   return (
     <View
       testID={`comment-item-${comment.id}`}
-      style={[styles.commentRow, isReply && styles.replyRow]}
+      className={cn('flex-row items-start gap-[8px]', isReply && 'pl-[38px]')}
     >
       <RemoteImage
         uri={comment.anh_dai_dien_url ?? undefined}
         circle
-        style={isReply ? styles.replyAvatar : styles.commentAvatar}
+        className={cn('mt-[2px]', isReply ? 'h-[28px] w-[28px]' : 'h-[36px] w-[36px]')}
       />
-      <View style={styles.commentBody}>
+      <View className="flex-1">
         {/* Hàng tên & thời gian & nút tùy chọn */}
-        <View style={styles.commentHeader}>
-          <Text style={[styles.authorName, { color: colors.text }]} numberOfLines={1}>
+        <View className="flex-row items-center">
+          <Text className="text-[14px] font-bold text-foreground" numberOfLines={1}>
             {comment.ten_nguoi_dung}
           </Text>
-          <Text style={[styles.timeDot, { color: colors.muted }]}> · </Text>
-          <Text style={[styles.timeLabel, { color: colors.muted }]}>
+          <Text className="text-[12px] text-muted-foreground"> · </Text>
+          <Text className="text-[12px] text-muted-foreground">
             {formatRelativeTimeVi(comment.ngay_tao)}
           </Text>
-          <View style={styles.spacer} />
+          <View className="flex-1" />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Tùy chọn bình luận"
             hitSlop={8}
-            style={styles.moreButton}
+            className="p-[2px]"
           >
-            <Icon name="more" size={theme.iconSize.sm} color={colors.muted} />
+            <Icon name="more" size={18} color={colors.muted} />
           </Pressable>
         </View>
 
         {/* Nội dung bình luận */}
-        <Text style={[styles.commentContent, { color: colors.text }]}>{comment.noi_dung}</Text>
+        <Text className="mt-[2px] text-[14px] leading-[20px] text-foreground">
+          {comment.noi_dung}
+        </Text>
 
         {/* Hàng action tương tác bên dưới comment */}
-        <View style={styles.commentActions}>
+        <View className="mt-[6px] flex-row items-center gap-[12px]">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Thích bình luận"
             onPress={handleToggleLike}
             hitSlop={6}
-            style={styles.commentActionBtn}
+            className="p-[2px]"
           >
             <Icon
               name={liked ? 'thumbs-up-filled' : 'thumbs-up'}
-              size={theme.iconSize.xs + 2}
+              size={16}
               color={liked ? colors.primary : colors.muted}
             />
           </Pressable>
@@ -121,11 +123,11 @@ const CommentItem = memo(function CommentItem({
             accessibilityLabel="Không thích bình luận"
             onPress={handleToggleDislike}
             hitSlop={6}
-            style={styles.commentActionBtn}
+            className="p-[2px]"
           >
             <Icon
               name={disliked ? 'thumbs-down-filled' : 'thumbs-down'}
-              size={theme.iconSize.xs + 2}
+              size={16}
               color={disliked ? colors.text : colors.muted}
             />
           </Pressable>
@@ -136,17 +138,17 @@ const CommentItem = memo(function CommentItem({
             accessibilityLabel="Trả lời bình luận"
             onPress={() => onReplyPress(comment)}
             hitSlop={6}
-            style={styles.commentActionBtn}
+            className="p-[2px]"
           >
-            <Text style={[styles.replyButtonText, { color: colors.muted }]}>Trả lời</Text>
+            <Text className="text-[12px] font-medium text-muted-foreground">Trả lời</Text>
           </Pressable>
 
           {likeCount > 0 ? (
-            <View style={styles.reactionBadge}>
-              <View style={styles.thumbMiniBadge}>
+            <View className="ml-auto flex-row items-center gap-[3px]">
+              <View className="h-[16px] w-[16px] items-center justify-center rounded-full bg-[#1877F2]">
                 <Icon name="thumbs-up-filled" size={10} color="#FFFFFF" />
               </View>
-              <Text style={[styles.reactionCountText, { color: colors.muted }]}>{likeCount}</Text>
+              <Text className="text-[11px] font-medium text-muted-foreground">{likeCount}</Text>
             </View>
           ) : null}
         </View>
@@ -161,7 +163,7 @@ export function CommentBottomSheet({
   onClose,
   currentUserAvatar,
 }: CommentBottomSheetProps) {
-  const { colors, isDark } = useThemeColors();
+  const { colors } = useThemeColors();
   const session = useOptionalSession();
   const user = session?.user;
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -242,8 +244,6 @@ export function CommentBottomSheet({
   const userAvatarUri =
     currentUserAvatar ?? (user as unknown as { anh_dai_dien_url?: string })?.anh_dai_dien_url;
 
-  const mutedSurfaceBg = isDark ? colors.background : theme.colors.surfaceMuted;
-
   return (
     <Modal
       testID="comment-bottom-sheet-modal"
@@ -252,106 +252,96 @@ export function CommentBottomSheet({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View testID="comment-sheet-container" style={styles.modalOverlay}>
-        <Pressable testID="comment-modal-backdrop" style={styles.backdrop} onPress={onClose} />
+      <View testID="comment-sheet-container" className="flex-1 justify-end bg-black/60">
+        <Pressable testID="comment-modal-backdrop" className="absolute inset-0" onPress={onClose} />
 
-        <KeyboardAvoider style={[styles.sheetContainer, { backgroundColor: colors.surface }]}>
+        <KeyboardAvoider className="h-[80%] max-h-[85%] rounded-t-[20px] bg-card">
           {/* Thanh kéo handle bar */}
-          <View style={styles.handleBarContainer}>
-            <View style={[styles.handleBar, { backgroundColor: colors.border }]} />
+          <View className="items-center py-[6px]">
+            <View className="h-[4px] w-[36px] rounded-full bg-border" />
           </View>
 
           {/* Header Modal */}
-          <View style={styles.header}>
-            <Text style={[styles.headerTitle, { color: colors.text }]}>Bình luận</Text>
+          <View className="flex-row items-center justify-between px-[12px] pb-[4px]">
+            <Text className="text-[16px] font-bold text-foreground">Bình luận</Text>
             <Pressable
               testID="comment-modal-close-button"
               accessibilityRole="button"
               accessibilityLabel="Đóng bình luận"
               onPress={onClose}
               hitSlop={8}
-              style={styles.closeButton}
+              className="p-[4px]"
             >
-              <Icon name="close" size={theme.iconSize.sm + 2} color={colors.text} />
+              <Icon name="close" size={20} color={colors.text} />
             </Pressable>
           </View>
 
           {/* 1. Hàng thống kê tương tác: Like, bình luận, chia sẻ + reaction icon cụm tròn */}
-          <View style={[styles.statsBar, { borderBottomColor: colors.border }]}>
-            <View style={styles.statsLeft}>
-              <View style={styles.statItem}>
-                <Icon
-                  name="thumbs-up-filled"
-                  size={theme.iconSize.xs + 2}
-                  color={colors.muted}
-                />
-                <Text style={[styles.statText, { color: colors.muted }]}>
+          <View className="flex-row items-center justify-between border-b border-border px-[12px] py-[6px]">
+            <View className="flex-row items-center gap-[16px]">
+              <View className="flex-row items-center gap-[6px]">
+                <Icon name="thumbs-up-filled" size={16} color={colors.muted} />
+                <Text className="text-[12px] font-medium text-muted-foreground">
                   {formatStatsCount(totalLikes)}
                 </Text>
               </View>
-              <View style={styles.statItem}>
-                <Icon name="comment" size={theme.iconSize.xs + 2} color={colors.muted} />
-                <Text style={[styles.statText, { color: colors.muted }]}>
+              <View className="flex-row items-center gap-[6px]">
+                <Icon name="comment" size={16} color={colors.muted} />
+                <Text className="text-[12px] font-medium text-muted-foreground">
                   {formatStatsCount(totalComments)}
                 </Text>
               </View>
-              <View style={styles.statItem}>
-                <Icon name="send" size={theme.iconSize.xs + 2} color={colors.muted} />
-                <Text style={[styles.statText, { color: colors.muted }]}>6</Text>
+              <View className="flex-row items-center gap-[6px]">
+                <Icon name="send" size={16} color={colors.muted} />
+                <Text className="text-[12px] font-medium text-muted-foreground">6</Text>
               </View>
             </View>
 
             {/* Cụm icon reaction xếp chồng giống trong ảnh: Like xanh + Tim đỏ */}
-            <View style={styles.reactionIconsGroup}>
-              <View
-                style={[styles.reactionBubble, styles.bubbleBlue, { borderColor: colors.surface }]}
-              >
+            <View className="flex-row items-center">
+              <View className="z-[2] h-[20px] w-[20px] items-center justify-center rounded-full border-[1.5px] border-card bg-[#1877F2]">
                 <Icon name="thumbs-up-filled" size={11} color="#FFFFFF" />
               </View>
-              <View
-                style={[styles.reactionBubble, styles.bubbleRed, { borderColor: colors.surface }]}
-              >
+              <View className="z-[1] -ml-[6px] h-[20px] w-[20px] items-center justify-center rounded-full border-[1.5px] border-card bg-[#FA383E]">
                 <Icon name="heart-filled" size={11} color="#FFFFFF" />
               </View>
             </View>
           </View>
 
           {/* 2. Bộ lọc: Phù hợp nhất ▼ / Mới nhất ▼ */}
-          <View style={styles.filterBar}>
+          <View className="px-[12px] py-[6px]">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Chọn bộ lọc bình luận"
               onPress={handleToggleFilter}
-              style={styles.filterButton}
+              className="flex-row items-center gap-[4px] self-start"
             >
-              <Text style={[styles.filterText, { color: colors.text }]}>
+              <Text className="text-[14px] font-bold text-foreground">
                 {filter === 'relevant' ? 'Phù hợp nhất' : 'Mới nhất'}
               </Text>
-              <Icon name="chevron-down" size={theme.iconSize.xs} color={colors.text} />
+              <Icon name="chevron-down" size={14} color={colors.text} />
             </Pressable>
           </View>
 
           {/* 3. Danh sách bình luận */}
           <ScrollView
             testID="comment-list-scrollview"
-            style={styles.listContainer}
-            contentContainerStyle={styles.listContent}
+            className="flex-1"
+            contentContainerClassName="gap-[12px] px-[12px] py-[4px]"
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
             {isLoading && comments.length === 0 ? (
-              <View style={styles.centered}>
+              <View className="items-center justify-center gap-[4px] py-[20px]">
                 <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={[styles.loadingText, { color: colors.muted }]}>
-                  Đang tải bình luận...
-                </Text>
+                <Text className="text-[12px] text-muted-foreground">Đang tải bình luận...</Text>
               </View>
             ) : groupedComments.rootComments.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <Text style={[styles.emptyText, { color: colors.text }]}>
+              <View className="items-center justify-center gap-[4px] py-[20px]">
+                <Text className="text-[14px] font-bold text-foreground">
                   Chưa có bình luận nào.
                 </Text>
-                <Text style={[styles.emptySubText, { color: colors.muted }]}>
+                <Text className="text-center text-[12px] text-muted-foreground">
                   Hãy là người đầu tiên chia sẻ suy nghĩ của bạn!
                 </Text>
               </View>
@@ -359,7 +349,7 @@ export function CommentBottomSheet({
               groupedComments.rootComments.map((rootComment) => {
                 const replies = groupedComments.repliesMap.get(rootComment.id) ?? [];
                 return (
-                  <View key={rootComment.id} style={styles.commentBlock}>
+                  <View key={rootComment.id} className="gap-[8px]">
                     <CommentItem comment={rootComment} onReplyPress={handleReplyPress} />
                     {replies.map((reply) => (
                       <CommentItem
@@ -379,16 +369,11 @@ export function CommentBottomSheet({
           {replyingTo ? (
             <View
               testID="replying-bar"
-              style={[
-                styles.replyingBar,
-                { backgroundColor: mutedSurfaceBg, borderTopColor: colors.border },
-              ]}
+              className="flex-row items-center justify-between border-t border-border bg-muted px-[12px] py-[4px] dark:bg-background"
             >
-              <Text style={[styles.replyingText, { color: colors.muted }]} numberOfLines={1}>
+              <Text className="text-[12px] text-muted-foreground" numberOfLines={1}>
                 Đang trả lời{' '}
-                <Text style={[styles.replyingName, { color: colors.primary }]}>
-                  @{replyingTo.ten_nguoi_dung}
-                </Text>
+                <Text className="font-bold text-primary">@{replyingTo.ten_nguoi_dung}</Text>
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -396,30 +381,21 @@ export function CommentBottomSheet({
                 onPress={handleCancelReply}
                 hitSlop={6}
               >
-                <Icon name="close" size={theme.iconSize.xs} color={colors.muted} />
+                <Icon name="close" size={14} color={colors.muted} />
               </Pressable>
             </View>
           ) : null}
 
           {/* 5. Ô nhập bình luận cố định ở đáy */}
-          <View
-            style={[
-              styles.inputContainer,
-              { backgroundColor: colors.surface, borderTopColor: colors.border },
-            ]}
-          >
-            <RemoteImage uri={userAvatarUri} circle style={styles.inputAvatar} />
+          <View className="flex-row items-start gap-[8px] border-t border-border bg-card px-[12px] pt-[8px]">
+            <RemoteImage uri={userAvatarUri} circle className="mt-[4px] h-[36px] w-[36px]" />
 
-            <View
-              style={[
-                styles.inputBox,
-                { backgroundColor: mutedSurfaceBg, borderColor: colors.border },
-              ]}
-            >
+            <View className="flex-1 rounded-[16px] border border-border bg-muted px-[10px] py-[6px] dark:bg-background">
               <TextInput
                 ref={inputRef}
                 testID="comment-text-input"
-                style={[styles.textInput, { color: colors.text }]}
+                textAlignVertical="top"
+                className="max-h-[100px] min-h-[36px] pb-[4px] pt-0 text-[14px] text-foreground"
                 placeholder="Viết bình luận..."
                 placeholderTextColor={colors.muted}
                 value={inputText}
@@ -429,16 +405,16 @@ export function CommentBottomSheet({
               />
 
               {/* Hàng icon tiện ích và nút gửi */}
-              <View style={styles.inputToolbar}>
-                <View style={styles.toolbarIcons}>
-                  <Pressable hitSlop={6} style={styles.toolIconBtn}>
-                    <Icon name="sparkles" size={theme.iconSize.sm} color={colors.muted} />
+              <View className="flex-row items-center justify-between pt-[4px]">
+                <View className="flex-row items-center gap-[10px]">
+                  <Pressable hitSlop={6} className="p-[2px]">
+                    <Icon name="sparkles" size={18} color={colors.muted} />
                   </Pressable>
-                  <Pressable hitSlop={6} style={styles.toolIconBtn}>
-                    <Icon name="happy" size={theme.iconSize.sm} color={colors.muted} />
+                  <Pressable hitSlop={6} className="p-[2px]">
+                    <Icon name="happy" size={18} color={colors.muted} />
                   </Pressable>
-                  <Pressable hitSlop={6} style={styles.toolIconBtn}>
-                    <Icon name="camera" size={theme.iconSize.sm} color={colors.muted} />
+                  <Pressable hitSlop={6} className="p-[2px]">
+                    <Icon name="camera" size={18} color={colors.muted} />
                   </Pressable>
                 </View>
 
@@ -449,14 +425,14 @@ export function CommentBottomSheet({
                   onPress={handleSendComment}
                   disabled={!inputText.trim() || isSubmitting}
                   hitSlop={8}
-                  style={[styles.sendButton, Boolean(inputText.trim()) && styles.sendButtonActive]}
+                  className="p-[4px]"
                 >
                   {isSubmitting ? (
                     <ActivityIndicator size="small" color={colors.primary} />
                   ) : (
                     <Icon
                       name="send-filled"
-                      size={theme.iconSize.sm}
+                      size={18}
                       color={inputText.trim() ? colors.primary : colors.muted}
                     />
                   )}
@@ -471,306 +447,3 @@ export function CommentBottomSheet({
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: theme.colors.overlay,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-  },
-  sheetContainer: {
-    backgroundColor: theme.colors.card,
-    borderTopLeftRadius: theme.radius.card,
-    borderTopRightRadius: theme.radius.card,
-    maxHeight: '85%',
-    height: '80%',
-  },
-  handleBarContainer: {
-    alignItems: 'center',
-    paddingVertical: theme.spacing.xs + 2,
-  },
-  handleBar: {
-    width: 36,
-    height: 4,
-    borderRadius: theme.radius.chip,
-    backgroundColor: theme.colors.border,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing.md,
-    paddingBottom: theme.spacing.xs,
-  },
-  headerTitle: {
-    fontSize: theme.font.size.md,
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.text,
-  },
-  closeButton: {
-    padding: theme.spacing.xs,
-  },
-  // Hàng thống kê: Like, Comment, Share & Cụm bubble reaction
-  statsBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.xs + 2,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  statsLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.lg,
-  },
-  statItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs + 2,
-  },
-  statText: {
-    fontSize: theme.font.size.xs,
-    color: theme.colors.muted,
-    fontWeight: theme.font.weight.medium,
-  },
-  reactionIconsGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  reactionBubble: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: theme.colors.card,
-  },
-  bubbleBlue: {
-    backgroundColor: '#1877F2',
-    zIndex: 2,
-  },
-  bubbleRed: {
-    backgroundColor: '#FA383E',
-    marginLeft: -6,
-    zIndex: 1,
-  },
-  // Bộ lọc Phù hợp nhất
-  filterBar: {
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.xs + 2,
-  },
-  filterButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-    alignSelf: 'flex-start',
-  },
-  filterText: {
-    fontSize: theme.font.size.sm,
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.text,
-  },
-  // Danh sách bình luận
-  listContainer: {
-    flex: 1,
-  },
-  listContent: {
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.xs,
-    gap: theme.spacing.md,
-  },
-  commentBlock: {
-    gap: theme.spacing.sm,
-  },
-  commentRow: {
-    flexDirection: 'row',
-    gap: theme.spacing.sm,
-    alignItems: 'flex-start',
-  },
-  replyRow: {
-    paddingLeft: 38,
-  },
-  commentAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    marginTop: 2,
-  },
-  replyAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    marginTop: 2,
-  },
-  commentBody: {
-    flex: 1,
-  },
-  commentHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  authorName: {
-    fontSize: theme.font.size.sm,
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.text,
-  },
-  timeDot: {
-    fontSize: theme.font.size.xs,
-    color: theme.colors.muted,
-  },
-  timeLabel: {
-    fontSize: theme.font.size.xs,
-    color: theme.colors.muted,
-  },
-  spacer: {
-    flex: 1,
-  },
-  moreButton: {
-    padding: 2,
-  },
-  commentContent: {
-    fontSize: theme.font.size.sm,
-    lineHeight: 20,
-    color: theme.colors.text,
-    marginTop: 2,
-  },
-  commentActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.md,
-    marginTop: theme.spacing.xs + 2,
-  },
-  commentActionBtn: {
-    paddingVertical: 2,
-    paddingHorizontal: 2,
-  },
-  replyButtonText: {
-    fontSize: theme.font.size.xs,
-    fontWeight: theme.font.weight.medium,
-    color: theme.colors.muted,
-  },
-  reactionBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    marginLeft: 'auto',
-  },
-  thumbMiniBadge: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#1877F2',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  reactionCountText: {
-    fontSize: theme.font.size.xs - 1,
-    color: theme.colors.muted,
-    fontWeight: theme.font.weight.medium,
-  },
-  // Ô nhập bình luận cố định ở đáy
-  replyingBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.xs,
-    backgroundColor: theme.colors.surfaceMuted,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-  },
-  replyingText: {
-    fontSize: theme.font.size.xs,
-    color: theme.colors.muted,
-  },
-  replyingName: {
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.primary,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.md,
-    paddingTop: theme.spacing.xs + 4,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
-  },
-  inputAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    marginTop: 4,
-  },
-  inputBox: {
-    flex: 1,
-    backgroundColor: theme.colors.surfaceMuted,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    paddingHorizontal: theme.spacing.sm + 2,
-    paddingVertical: theme.spacing.xs + 2,
-  },
-  textInput: {
-    fontSize: theme.font.size.sm,
-    color: theme.colors.text,
-    minHeight: 36,
-    maxHeight: 100,
-    paddingTop: 0,
-    paddingBottom: 4,
-    textAlignVertical: 'top',
-  },
-  inputToolbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 4,
-  },
-  toolbarIcons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm + 2,
-  },
-  toolIconBtn: {
-    padding: 2,
-  },
-  sendButton: {
-    padding: 4,
-  },
-  sendButtonActive: {
-    opacity: 1,
-  },
-  centered: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: theme.spacing.xl,
-    gap: theme.spacing.xs,
-  },
-  loadingText: {
-    fontSize: theme.font.size.xs,
-    color: theme.colors.muted,
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: theme.spacing.xl,
-    gap: theme.spacing.xs,
-  },
-  emptyText: {
-    fontSize: theme.font.size.sm,
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.text,
-  },
-  emptySubText: {
-    fontSize: theme.font.size.xs,
-    color: theme.colors.muted,
-    textAlign: 'center',
-  },
-});

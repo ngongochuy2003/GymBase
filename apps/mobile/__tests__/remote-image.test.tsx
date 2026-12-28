@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { theme } from '@/shared/theme/tokens';
 import { resolveMediaUrl } from '@/core/config/api-origin';
 import { RemoteImage } from '@/shared/ui-kit/remote-image';
 
@@ -38,9 +37,7 @@ describe('RemoteImage Component', () => {
 
     const image = screen.getByLabelText('Avatar tròn');
     expect(image).toBeTruthy();
-    // Kiểm tra style có borderRadius của chip (999)
-    const flatStyle = Object.assign({}, ...[image.props.style].flat().filter(Boolean));
-    expect(flatStyle.borderRadius).toBe(theme.radius.chip);
+    expect(image.props.className).toContain('rounded-full');
 
     // 2. Trường hợp fallback (không có URI): View fallback có borderRadius bo tròn
     await render(
@@ -54,8 +51,7 @@ describe('RemoteImage Component', () => {
 
     const fallback = screen.getByLabelText('Fallback tròn');
     expect(fallback).toBeTruthy();
-    const fallbackFlatStyle = Object.assign({}, ...[fallback.props.style].flat().filter(Boolean));
-    expect(fallbackFlatStyle.borderRadius).toBe(theme.radius.chip);
+    expect(fallback.props.className).toContain('rounded-full');
   });
 
   it('thử tải lại ảnh khi uri thay đổi sau một lần lỗi', async () => {

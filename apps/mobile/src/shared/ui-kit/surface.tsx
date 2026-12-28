@@ -1,28 +1,19 @@
 import type { PropsWithChildren } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { useThemeColors } from '../theme/theme';
-import { theme } from '../theme/tokens';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { cn } from '@/lib/utils';
 
 /** Card nền sáng, bo góc lớn dùng chung cho mọi khối nội dung. */
-export function Surface({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
-  const { colors } = useThemeColors();
+export function Surface({
+  children,
+  className,
+  style,
+}: PropsWithChildren<{ className?: string; style?: StyleProp<ViewStyle> }>) {
   return (
-    <View style={[styles.surface, { backgroundColor: colors.surface, borderColor: colors.border }, style]}>
+    <View
+      className={cn('gap-[8px] border border-border bg-card shadow-sm shadow-black/5', className)}
+      style={style}
+    >
       {children}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  surface: {
-    backgroundColor: theme.colors.card,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    gap: theme.spacing.sm,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 1,
-  },
-});

@@ -4,15 +4,14 @@ import {
   Platform,
   Pressable,
   RefreshControl,
-  StyleSheet,
   View,
   type ListRenderItemInfo,
 } from 'react-native';
 import { FlatList } from '@/components/ui/scroll';
 import { Text } from '@/components/ui/font-text';
+import { cn } from '@/lib/utils';
 import { useCollapsibleHeaderContext } from '@/shared/screen-config';
 import { useThemeColors } from '@/shared/theme/theme';
-import { theme } from '@/shared/theme/tokens';
 import { FilterChips, type FilterChipsProps } from '@/shared/ui-kit';
 import type { FeedPostData, PostActionTemplate } from '../types';
 import { PostCard, type PostCardAction, type PostCardProps } from './post-card';
@@ -182,7 +181,7 @@ export function PostList({
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<FeedPostData>) => {
       return (
-        <View style={isFaded && styles.fadedItem}>
+        <View className={isFaded ? 'opacity-35' : undefined}>
           <PostListItem
             post={item}
             actionTemplates={actionTemplates}
@@ -219,77 +218,87 @@ export function PostList({
   const ListHeader = useMemo(() => {
     if (!filterChipsProps) return undefined;
     return (
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+      <View className="w-full border-b border-border">
         <FilterChips {...filterChipsProps} />
       </View>
     );
-  }, [colors.border, filterChipsProps]);
+  }, [filterChipsProps]);
 
   const ListEmpty = useMemo(() => {
     if (isLoading) {
       return (
-        <View testID="feed-body-loading" style={styles.bodyCenter}>
+        <View
+          testID="feed-body-loading"
+          className="min-h-[280px] flex-1 items-center justify-center gap-[12px] px-[16px] py-[40px]"
+        >
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={[styles.loadingText, { color: colors.muted }]}>Đang tải bài viết...</Text>
+          <Text className="text-[14px] text-muted-foreground">Đang tải bài viết...</Text>
         </View>
       );
     }
     if (isError) {
       return (
-        <View testID="feed-body-error" style={styles.bodyCenter}>
-          <Text style={[styles.errorTitle, { color: colors.text }]}>Không tải được bảng tin</Text>
-          <Text style={[styles.errorSubtitle, { color: colors.muted }]}>
+        <View
+          testID="feed-body-error"
+          className="min-h-[280px] flex-1 items-center justify-center gap-[12px] px-[16px] py-[40px]"
+        >
+          <Text className="text-[18px] font-bold text-foreground">Không tải được bảng tin</Text>
+          <Text className="max-w-[300px] text-center text-[14px] text-muted-foreground">
             Vui lòng kiểm tra kết nối mạng và thử lại.
           </Text>
           {onRetry ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Thử lại"
-              style={[styles.retryButton, { backgroundColor: colors.primary }]}
+              className="mt-[4px] rounded-full bg-primary px-[16px] py-[8px]"
               onPress={onRetry}
             >
-              <Text style={[styles.retryButtonText, { color: colors.onPrimary }]}>Thử lại</Text>
+              <Text className="text-[14px] font-bold text-primary-foreground">Thử lại</Text>
             </Pressable>
           ) : null}
         </View>
       );
     }
     return (
-      <View testID="feed-body-empty" style={styles.bodyCenter}>
-        <Text style={[styles.emptyTitle, { color: colors.text }]}>Chưa có bài viết</Text>
-        <Text style={[styles.emptySubtitle, { color: colors.muted }]}>
+      <View
+        testID="feed-body-empty"
+        className="min-h-[280px] flex-1 items-center justify-center gap-[12px] px-[16px] py-[40px]"
+      >
+        <Text className="text-[18px] font-bold text-foreground">Chưa có bài viết</Text>
+        <Text className="max-w-[300px] text-center text-[14px] text-muted-foreground">
           Hãy là người đầu tiên chia sẻ tiến trình tập luyện trong chủ đề này.
         </Text>
       </View>
     );
-  }, [colors.muted, colors.onPrimary, colors.primary, colors.text, isError, isLoading, onRetry]);
+  }, [colors.primary, isError, isLoading, onRetry]);
 
   const ListFooter = useMemo(() => {
     if (isFetchingNextPage) {
       return (
-        <View testID="feed-loading-more" style={styles.footerLoading}>
+        <View
+          testID="feed-loading-more"
+          className="flex-row items-center justify-center gap-[8px] py-[12px]"
+        >
           <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={[styles.footerText, { color: colors.muted }]}>
-            Đang tải thêm bài viết...
-          </Text>
+          <Text className="text-[14px] text-muted-foreground">Đang tải thêm bài viết...</Text>
         </View>
       );
     }
     if (hasNextPage === false && posts.length > 0) {
       return (
-        <View testID="feed-end-of-list" style={styles.footerEnd}>
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          <Text style={[styles.endText, { color: colors.muted }]}>
+        <View testID="feed-end-of-list" className="items-center justify-center gap-[8px] py-[16px]">
+          <View className="h-[2px] w-[60px] rounded-full bg-border" />
+          <Text className="text-[12px] text-muted-foreground">
             Bạn đã xem hết bài viết mới nhất
           </Text>
         </View>
       );
     }
-    return <View style={styles.footerSpacer} />;
-  }, [colors.border, colors.muted, colors.primary, hasNextPage, isFetchingNextPage, posts.length]);
+    return <View className="h-[12px]" />;
+  }, [colors.primary, hasNextPage, isFetchingNextPage, posts.length]);
 
   return (
-    <View style={styles.wrapper}>
+    <View className="relative w-full flex-1">
       <FlatList
         testID="screen-scroll-view"
         data={posts}
@@ -302,12 +311,12 @@ export function PostList({
         onEndReachedThreshold={0.5}
         onScroll={isCollapsible ? onScroll : undefined}
         scrollEventThrottle={16}
-        contentContainerStyle={[
-          styles.content,
-          isCollapsible && { paddingTop: headerHeight },
-          posts.length === 0 && styles.emptyContent,
-        ]}
-        style={styles.list}
+        contentContainerClassName={cn(
+          'w-full max-w-[680px] self-center pb-[20px]',
+          posts.length === 0 && 'grow',
+        )}
+        contentContainerStyle={isCollapsible ? { paddingTop: headerHeight } : undefined}
+        className="w-full flex-1"
         refreshControl={
           onRefresh ? (
             <RefreshControl
@@ -326,156 +335,16 @@ export function PostList({
       {isLoading && posts.length > 0 ? (
         <View
           testID="feed-body-loading-overlay"
-          style={[styles.floatingLoading, { top: headerHeight + 56 }]}
+          className="absolute left-0 right-0 z-20 items-center justify-center"
+          style={{ top: headerHeight + 56 }}
           pointerEvents="none"
         >
-          <View
-            style={[
-              styles.floatingBubble,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
+          <View className="flex-row items-center gap-[8px] rounded-full border border-border bg-card px-[12px] py-[8px] shadow-md shadow-black/10">
             <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={[styles.floatingText, { color: colors.text }]}>Đang cập nhật...</Text>
+            <Text className="text-[12px] font-medium text-foreground">Đang cập nhật...</Text>
           </View>
         </View>
       ) : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  wrapper: {
-    flex: 1,
-    position: 'relative',
-    width: '100%',
-  },
-  list: {
-    flex: 1,
-    width: '100%',
-  },
-  content: {
-    paddingHorizontal: 0,
-    paddingBottom: theme.spacing.xl,
-    width: '100%',
-    maxWidth: 680,
-    alignSelf: 'center',
-  },
-  emptyContent: {
-    flexGrow: 1,
-  },
-  fadedItem: {
-    opacity: 0.35,
-  },
-  bodyCenter: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: theme.spacing.xl * 2,
-    paddingHorizontal: theme.spacing.lg,
-    gap: theme.spacing.md,
-    minHeight: 280,
-  },
-  loadingText: {
-    fontSize: theme.font.size.sm,
-    color: theme.colors.muted,
-  },
-  floatingLoading: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 20,
-  },
-  floatingBubble: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    backgroundColor: theme.colors.card,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
-    borderRadius: theme.radius.chip,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  floatingText: {
-    fontSize: theme.font.size.xs,
-    color: theme.colors.text,
-    fontWeight: theme.font.weight.medium,
-  },
-  emptyTitle: {
-    fontSize: theme.font.size.lg,
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.text,
-  },
-  emptySubtitle: {
-    fontSize: theme.font.size.sm,
-    color: theme.colors.muted,
-    textAlign: 'center',
-    maxWidth: 300,
-  },
-  errorTitle: {
-    fontSize: theme.font.size.lg,
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.text,
-  },
-  errorSubtitle: {
-    fontSize: theme.font.size.sm,
-    color: theme.colors.muted,
-    textAlign: 'center',
-    maxWidth: 300,
-  },
-  retryButton: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.sm,
-    borderRadius: theme.radius.chip,
-    marginTop: theme.spacing.xs,
-  },
-  retryButtonText: {
-    color: theme.colors.onPrimary,
-    fontWeight: theme.font.weight.bold,
-    fontSize: theme.font.size.sm,
-  },
-  header: {
-    width: '100%',
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  footerLoading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing.sm,
-    paddingVertical: theme.spacing.md,
-  },
-  footerText: {
-    fontSize: theme.font.size.sm,
-    color: theme.colors.muted,
-  },
-  footerEnd: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: theme.spacing.lg,
-    gap: theme.spacing.sm,
-  },
-  divider: {
-    width: 60,
-    height: 2,
-    backgroundColor: theme.colors.border,
-    borderRadius: 1,
-  },
-  endText: {
-    fontSize: theme.font.size.xs,
-    color: theme.colors.muted,
-  },
-  footerSpacer: {
-    height: theme.spacing.md,
-  },
-});

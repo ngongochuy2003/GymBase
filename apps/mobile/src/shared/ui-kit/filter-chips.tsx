@@ -1,9 +1,6 @@
 import type { ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll';
 import { Chip } from './chip';
-import { useThemeColors } from '../theme/theme';
-import { theme } from '../theme/tokens';
 
 export interface FilterChipItem {
   id: string;
@@ -21,13 +18,12 @@ export interface FilterChipsProps {
 
 /** Thanh subheader chip danh mục cuộn ngang, tách nhau ra thêm một chút và cho phép vuốt sang phải xem thêm. */
 export function FilterChips({ items, activeId, onChange, renderItem }: FilterChipsProps) {
-  const { colors } = useThemeColors();
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.scrollContent}
-      style={[styles.container, { backgroundColor: colors.background }]}
+      className="w-full bg-background"
+      contentContainerClassName="flex-row items-center gap-[10px] px-[10px] pb-[6px] pt-[4px]"
     >
       {items.map((item) => {
         const active = item.id === activeId;
@@ -47,18 +43,3 @@ export function FilterChips({ items, activeId, onChange, renderItem }: FilterChi
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-    backgroundColor: theme.colors.background,
-  },
-  scrollContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 10,
-    paddingTop: 4,
-    paddingBottom: 6,
-  },
-});

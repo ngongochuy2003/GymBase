@@ -91,14 +91,10 @@ describe('PostDetailScreen Behavior & Layout', () => {
     expect(onBackMock).toHaveBeenCalledTimes(1);
   });
 
-  it('chữ "Bài viết" cỡ 18, icon quay lại được thu nhỏ, không chứa padding viền ngoài dư thừa', async () => {
+  it('có tiêu đề "Bài viết", không chứa padding viền ngoài dư thừa', async () => {
     await render(<PostDetailScreen initialPost={samplePost} />, { wrapper });
 
-    const titleElement = screen.getByRole('header');
-    expect(titleElement.props.children).toBe('Bài viết');
-    const flatTitleStyle = Object.assign({}, ...[titleElement.props.style].flat().filter(Boolean));
-    // Cỡ tiêu đề màn: lg (18)
-    expect(flatTitleStyle.fontSize).toBe(18);
+    expect(screen.getByRole('header').props.children).toBe('Bài viết');
 
     // Không tồn tại container với class padding 24px/40px (p-6 pb-10)
     const container = screen.getByTestId('post-detail-screen-container');

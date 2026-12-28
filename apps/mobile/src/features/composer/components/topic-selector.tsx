@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
-import { useThemeColors } from '@/shared/theme/theme';
-import { theme } from '@/shared/theme/tokens';
 import { Chip, Surface } from '@/shared/ui-kit';
 
 export interface TopicItem {
@@ -31,7 +29,6 @@ export function TopicSelector({
   onChange,
   renderItem,
 }: TopicSelectorProps) {
-  const { colors } = useThemeColors();
   const toggle = (id: string) => {
     if (multiple) {
       onChange(
@@ -43,11 +40,11 @@ export function TopicSelector({
   };
   return (
     <Surface>
-      <View style={{ gap: 2 }}>
-        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-        <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text>
+      <View className="gap-[2px]">
+        <Text className="text-[16px] font-bold text-foreground">{title}</Text>
+        <Text className="text-[14px] text-muted-foreground">{subtitle}</Text>
       </View>
-      <View style={styles.row}>
+      <View className="flex-row flex-wrap gap-[8px]">
         {topics.map((topic) => {
           const selected = selectedIds.includes(topic.id);
           return renderItem ? (
@@ -68,13 +65,3 @@ export function TopicSelector({
     </Surface>
   );
 }
-
-const styles = StyleSheet.create({
-  title: {
-    fontSize: theme.font.size.md,
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.text,
-  },
-  subtitle: { fontSize: theme.font.size.sm, color: theme.colors.muted },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-});

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
+import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
 import { useThemeColors } from '@/shared/theme/theme';
-import { theme } from '@/shared/theme/tokens';
 import { Surface } from '@/shared/ui-kit';
 
 export interface VisibilityOption {
@@ -33,11 +33,11 @@ export function VisibilitySelector({
   const { colors } = useThemeColors();
   return (
     <Surface>
-      <View style={{ gap: 2 }}>
-        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-        <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text>
+      <View className="gap-[2px]">
+        <Text className="text-[16px] font-bold text-foreground">{title}</Text>
+        <Text className="text-[14px] text-muted-foreground">{subtitle}</Text>
       </View>
-      <View style={{ gap: theme.spacing.xs }}>
+      <View className="gap-[4px]">
         {options.map((option) => {
           const selected = option.id === value;
           const select = () => onChange(option.id);
@@ -50,15 +50,23 @@ export function VisibilitySelector({
               accessibilityLabel={option.label}
               accessibilityState={{ selected }}
               onPress={select}
-              style={[styles.option, selected && { backgroundColor: colors.background }]}
+              className={cn(
+                'flex-row items-center gap-[12px] rounded-[16px] p-[12px]',
+                selected && 'bg-background',
+              )}
             >
-              <Icon name={option.icon} size={theme.iconSize.lg} color={colors.text} />
-              <View style={styles.text}>
-                <Text style={[styles.label, { color: colors.text }]}>{option.label}</Text>
-                <Text style={[styles.subtitle, { color: colors.muted }]}>{option.description}</Text>
+              <Icon name={option.icon} size={26} color={colors.text} />
+              <View className="flex-1 gap-[2px]">
+                <Text className="text-[16px] font-bold text-foreground">{option.label}</Text>
+                <Text className="text-[14px] text-muted-foreground">{option.description}</Text>
               </View>
-              <View style={[styles.radio, { borderColor: selected ? colors.primary : colors.border }]}>
-                {selected ? <View style={[styles.dot, { backgroundColor: colors.primary }]} /> : null}
+              <View
+                className={cn(
+                  'h-[24px] w-[24px] items-center justify-center rounded-full border-2',
+                  selected ? 'border-primary' : 'border-border',
+                )}
+              >
+                {selected ? <View className="h-[12px] w-[12px] rounded-full bg-primary" /> : null}
               </View>
             </Pressable>
           );
@@ -67,35 +75,3 @@ export function VisibilitySelector({
     </Surface>
   );
 }
-
-const styles = StyleSheet.create({
-  title: {
-    fontSize: theme.font.size.md,
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.text,
-  },
-  subtitle: { fontSize: theme.font.size.sm, color: theme.colors.muted },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.md,
-    padding: theme.spacing.md,
-    borderRadius: theme.radius.image,
-  },
-  text: { flex: 1, gap: 2 },
-  label: {
-    fontSize: theme.font.size.md,
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.text,
-  },
-  radio: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: theme.colors.muted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: theme.colors.primary },
-});
