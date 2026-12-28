@@ -36,6 +36,10 @@ public sealed class BaiVietRepository(AppDbContext db) : BaseRepository<bai_viet
                 || p.tac_gia_id == uid
                 || (p.che_do_hien_thi == CheDoHienThi.nguoi_theo_doi
                     && Db.Set<theo_doi>().Any(f => f.nguoi_theo_doi_id == uid && f.nguoi_duoc_theo_doi_id == p.tac_gia_id)));
+
+            // Bài người này đã báo cáo thì ẩn với chính họ, kể cả khi Admin đã xử lý.
+            query = query.Where(p => !Db.Set<bao_cao_vi_pham>().Any(b =>
+                b.nguoi_bao_cao_id == uid && b.loai_doi_tuong == LoaiDoiTuongBaoCao.bai_viet && b.doi_tuong_id == p.Id));
         }
         else
         {

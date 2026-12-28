@@ -259,4 +259,46 @@ public sealed class KiemDuyetVaBaoCaoTests : IAsyncLifetime
         });
         Assert.Equal(HttpStatusCode.OK, xuLy.StatusCode);
     }
+
+    [Fact]
+    public async Task Noi_dung_da_bao_cao_bi_an_voi_nguoi_bao_cao()
+    {
+        var tacGia = Guid.CreateVersion7();
+        var baiId = Guid.CreateVersion7();
+        var binhLuanId = Guid.CreateVersion7();
+        _app.Services.GetRequiredService<InMemoryStore<bai_viet>>().TryAdd(new bai_viet
+        {
+            Id = baiId,
+            tac_gia_id = tacGia,
+            noi_dung = "Bài quảng cáo",
+            trang_thai = TrangThaiBaiViet.da_dang,
+            che_do_hien_thi = CheDoHienThi.cong_khai,
+            ngay_tao = DateTime.UtcNow,
+        });
+        _app.Services.GetRequiredService<InMemoryStore<tuong_tac_bai_viet>>().TryAdd(new tuong_tac_bai_viet
+        {
+            Id = binhLuanId,
+            bai_viet_id = baiId,
+            tai_khoan_id = tacGia,
+            loai_tuong_tac = LoaiTuongTac.binh_luan,
+            noi_dung = "Bình luận xúc phạm",
+            ngay_tao = DateTime.UtcNow,
+        });
+
+        async Task<int> SoBinhLuanThay() =>
+            (await UserClient.GetFromJsonAsync<JsonElement>($"/api/v1/mob/baiviet/{baiId}/binh-luan")).GetArrayLength();
+        async Task<int> SoBaiThay() =>
+            (await UserClient.GetFromJsonAsync<JsonElement>("/api/v1/mob/baiviet/feed")).GetProperty("meta").GetProperty("total").GetInt32();
+        async Task BaoCao(string loai, Guid id) => Assert.Equal(HttpStatusCode.Created,
+            (await UserClient.PostAsJsonAsync(MobBaoCao, new { loai_doi_tuong = loai, doi_tuong_id = id, ly_do = "spam" })).StatusCode);
+
+        var baiTruoc = await SoBaiThay();
+        Assert.Equal(1, await SoBinhLuanThay());
+
+        await BaoCao("tuong_tac_bai_viet", binhLuanId);
+        Assert.Equal(0, await SoBinhLuanThay());
+
+        await BaoCao("bai_viet", baiId);
+        Assert.Equal(baiTruoc - 1, await SoBaiThay());
+    }
 }

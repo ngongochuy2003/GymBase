@@ -6,7 +6,7 @@ using GymBase.Entities.Biz.Enums;
 namespace GymBase.TestDoubles;
 
 /// <summary><see cref="IBaiVietRepository"/> trong bộ nhớ dùng cho unit/integration test.</summary>
-public sealed class InMemoryBaiVietRepository(InMemoryStore<bai_viet> store)
+public sealed class InMemoryBaiVietRepository(InMemoryStore<bai_viet> store, InMemoryStore<bao_cao_vi_pham>? baoCaos = null)
     : InMemoryBaseRepository<bai_viet>(store), IBaiVietRepository
 {
     private readonly List<tep_tin> _files = [];
@@ -48,6 +48,9 @@ public sealed class InMemoryBaiVietRepository(InMemoryStore<bai_viet> store)
             .Where(p => currentUserId.HasValue
                 ? p.che_do_hien_thi != CheDoHienThi.rieng_tu || p.tac_gia_id == currentUserId.Value
                 : p.che_do_hien_thi != CheDoHienThi.rieng_tu);
+
+        items = items.Where(p => baoCaos?.All().Any(b =>
+            b.nguoi_bao_cao_id == currentUserId && b.loai_doi_tuong == LoaiDoiTuongBaoCao.bai_viet && b.doi_tuong_id == p.Id) != true);
 
         if (normalized.search is { Length: > 0 } search)
         {

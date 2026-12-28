@@ -20,6 +20,10 @@ public interface IBaoCaoViPhamRepository : IBaseRepository<bao_cao_vi_pham>
     Task<bool> DLExistsOpenReportAsync(
         Guid nguoiBaoCaoId, LoaiDoiTuongBaoCao loaiDoiTuong, Guid doiTuongId, CancellationToken ct = default);
 
+    /// <summary>Trong các đối tượng đưa vào, những đối tượng người này đã báo cáo (mọi trạng thái), để ẩn với chính họ.</summary>
+    Task<IReadOnlySet<Guid>> DLFindReportedIdsAsync(
+        Guid nguoiBaoCaoId, LoaiDoiTuongBaoCao loaiDoiTuong, IReadOnlyCollection<Guid> doiTuongIds, CancellationToken ct = default);
+
     /// <summary>Lấy danh sách báo cáo cho Admin, ưu tiên báo cáo nghiêm trọng lên đầu.</summary>
     Task<(IReadOnlyList<bao_cao_vi_pham> Items, int Total)> DLFindForAdminAsync(
         TrangThaiBaoCao? trangThai, LoaiDoiTuongBaoCao? loaiDoiTuong, bool? chiNghiemTrong, int page, int pageSize, CancellationToken ct = default);

@@ -86,7 +86,8 @@ public sealed class BaiVietServiceTests
         new BaiVietUpdateValidator(),
         new BinhLuanCreateValidator(),
         _fileLienKet,
-        _fileUrls);
+        _fileUrls,
+        new InMemoryBaoCaoViPhamRepository(new InMemoryStore<bao_cao_vi_pham>()));
 
     [Fact]
     public async Task Create_with_file_ids_links_files_to_the_new_post_and_returns_signed_urls()

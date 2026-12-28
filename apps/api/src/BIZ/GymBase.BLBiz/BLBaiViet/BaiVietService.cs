@@ -6,6 +6,7 @@ using GymBase.Base.Exceptions;
 using GymBase.Base.Paging;
 using GymBase.Base.Validation;
 using GymBase.DLBiz.Contract;
+using GymBase.DLBiz.Contract.DLBaoCao;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using GymBase.ModuleContracts.TepTin;
@@ -25,6 +26,7 @@ public sealed class BaiVietService
     private readonly IValidator<BinhLuanCreateDto> _commentValidator;
     private readonly IFileLienKet _fileLienKet;
     private readonly IFileUrlProvider _fileUrls;
+    private readonly IBaoCaoViPhamRepository _baoCaoRepository;
 
     public BaiVietService(
         IBaiVietRepository baiVietRepository,
@@ -35,7 +37,8 @@ public sealed class BaiVietService
         IValidator<BaiVietUpdateDto> updateValidator,
         IValidator<BinhLuanCreateDto> commentValidator,
         IFileLienKet fileLienKet,
-        IFileUrlProvider fileUrls)
+        IFileUrlProvider fileUrls,
+        IBaoCaoViPhamRepository baoCaoRepository)
         : base(baiVietRepository, timeProvider, currentUser, createValidator, updateValidator)
     {
         _baiVietRepository = baiVietRepository;
@@ -44,6 +47,7 @@ public sealed class BaiVietService
         _commentValidator = commentValidator;
         _fileLienKet = fileLienKet;
         _fileUrls = fileUrls;
+        _baoCaoRepository = baoCaoRepository;
     }
     private static readonly HashSet<string> SystemSeedUserNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -84,6 +88,8 @@ public sealed class BaiVietService
     {
         var baoGomRiengTu = CurrentUser.UserId == tacGiaId;
         var rows = await _baiVietRepository.DLGetByTacGiaAsync(tacGiaId, baoGomRiengTu, limit, cancellationToken);
+        var daBaoCao = await LayDaBaoCaoAsync(LoaiDoiTuongBaoCao.bai_viet, rows.Select(b => b.Id).ToList(), cancellationToken);
+        rows = rows.Where(b => !daBaoCao.Contains(b.Id)).ToList();
         return await EnrichPostsAsync(rows, cancellationToken);
     }
 
@@ -197,6 +203,9 @@ public sealed class BaiVietService
         _ = await LayBaiXemDuocAsync(baiVietId, cancellationToken);
 
         var comments = await _tuongTacRepository.DLGetCommentsByPostIdAsync(baiVietId, cancellationToken);
+        var daBaoCao = await LayDaBaoCaoAsync(
+            LoaiDoiTuongBaoCao.tuong_tac_bai_viet, comments.Select(c => c.Id).ToList(), cancellationToken);
+        comments = comments.Where(c => !daBaoCao.Contains(c.Id)).ToList();
         if (comments.Count == 0)
         {
             return [];
@@ -346,6 +355,12 @@ public sealed class BaiVietService
 
     /// <summary>Bài người gọi được xem, cùng quy tắc với <see cref="BaiVietFileTruyCapPolicy"/>.</summary>
     /// <exception cref="NotFoundException">Không có bài, hoặc bài nháp, đã ẩn, riêng tư của người khác (không lộ là có tồn tại).</exception>
+    private async Task<IReadOnlySet<Guid>> LayDaBaoCaoAsync(
+        LoaiDoiTuongBaoCao loai, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        CurrentUser.UserId is { } userId
+            ? await _baoCaoRepository.DLFindReportedIdsAsync(userId, loai, ids, cancellationToken)
+            : new HashSet<Guid>();
+
     private async Task<bai_viet> LayBaiXemDuocAsync(Guid id, CancellationToken cancellationToken)
     {
         var baiViet = await BLGetEntityOrThrowAsync(id, cancellationToken);

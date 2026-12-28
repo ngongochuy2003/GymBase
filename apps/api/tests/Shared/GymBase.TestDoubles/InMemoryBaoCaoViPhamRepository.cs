@@ -20,6 +20,13 @@ public sealed class InMemoryBaoCaoViPhamRepository(InMemoryStore<bao_cao_vi_pham
                  && b.doi_tuong_id == doiTuongId
                  && b.trang_thai is TrangThaiBaoCao.moi or TrangThaiBaoCao.dang_xu_ly));
 
+    public Task<IReadOnlySet<Guid>> DLFindReportedIdsAsync(
+        Guid nguoiBaoCaoId, LoaiDoiTuongBaoCao loaiDoiTuong, IReadOnlyCollection<Guid> doiTuongIds, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlySet<Guid>>(Store.All()
+            .Where(b => b.nguoi_bao_cao_id == nguoiBaoCaoId && b.loai_doi_tuong == loaiDoiTuong && doiTuongIds.Contains(b.doi_tuong_id))
+            .Select(b => b.doi_tuong_id)
+            .ToHashSet());
+
     public Task<(IReadOnlyList<bao_cao_vi_pham> Items, int Total)> DLFindForAdminAsync(
         TrangThaiBaoCao? trangThai, LoaiDoiTuongBaoCao? loaiDoiTuong, bool? chiNghiemTrong, int page, int pageSize, CancellationToken ct = default)
     {
