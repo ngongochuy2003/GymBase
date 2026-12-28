@@ -392,14 +392,19 @@ export function TimKiemScreen() {
         </ScrollView>
       ) : (
         <View className="flex-1">
-          <FilterChips items={TABS} activeId={tab} onChange={(id) => setTab(id as Tab)} />
+          {/* ScrollView ngang tự giãn theo chiều cao còn trống; bọc View để hàng chip chỉ cao bằng chip. */}
+          <View>
+            <FilterChips items={TABS} activeId={tab} onChange={(id) => setTab(id as Tab)} />
+          </View>
           {tab === 'nguoi' ? (
             <>
-              <FilterChips
-                items={LOC_NGUOI}
-                activeId={loai}
-                onChange={(id) => setLoai(id as LoaiNguoi)}
-              />
+              <View>
+                <FilterChips
+                  items={LOC_NGUOI}
+                  activeId={loai}
+                  onChange={(id) => setLoai(id as LoaiNguoi)}
+                />
+              </View>
               {veNguoi()}
             </>
           ) : (
