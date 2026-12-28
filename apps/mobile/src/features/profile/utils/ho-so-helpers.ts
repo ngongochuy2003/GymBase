@@ -1,3 +1,4 @@
+import * as Linking from 'expo-linking';
 export { useFileUrl } from '@/shared/components/user-avatar';
 
 export type LienKetHoSo = {
@@ -49,4 +50,9 @@ export function serializeLienKet(lk: LienKetHoSo): string | undefined {
   };
   if (!clean.instagram && !clean.tiktok && !clean.website) return undefined;
   return JSON.stringify(clean);
+}
+
+/** Link mở hồ sơ trong app (`gymbase://ho-so?taiKhoanId=...`). */
+export function buildProfileLink(taiKhoanId: string): string {
+  return Linking.createURL('/ho-so', { queryParams: { taiKhoanId } });
 }

@@ -16,7 +16,12 @@ import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
 import { useTheme } from '@/shared/theme/theme';
 import { PostVideoPlayer, RemoteImage } from '@/shared/ui-kit';
 import { type ChungChiThanhTichItem, profileApi } from '../api/profile-api';
-import { parseLienKet, TEN_CHUYEN_MON_MAC_DINH, useFileUrl } from '../utils/ho-so-helpers';
+import {
+  buildProfileLink,
+  parseLienKet,
+  TEN_CHUYEN_MON_MAC_DINH,
+  useFileUrl,
+} from '../utils/ho-so-helpers';
 
 type Props = {
   taiKhoanId: string;
@@ -222,9 +227,9 @@ export function HoSoNguoiDungScreen({ taiKhoanId }: Props) {
 
   const handleChiaSe = () => {
     if (hoSo) {
-      void Share.share({
-        message: `Xem hồ sơ ${hoSo.ten_hien_thi} trên GymBase`,
-      });
+      const url = buildProfileLink(hoSo.tai_khoan_id);
+      // Android bỏ qua `url` nên link phải nằm trong `message`.
+      void Share.share({ message: `Xem hồ sơ ${hoSo.ten_hien_thi} trên GymBase\n${url}` });
     }
   };
 
