@@ -49,7 +49,12 @@ public sealed record BaoCaoQuanTriDto(
     DateTime? ngay_xu_ly,
     NguoiDungNganDto? nguoi_bao_cao,
     NguoiDungNganDto? nguoi_xu_ly,
-    DoiTuongBiBaoCaoDto doi_tuong);
+    DoiTuongBiBaoCaoDto doi_tuong,
+    BanChupNoiDungDto? ban_chup,
+    string? bien_phap);
+
+/// <summary>Nội dung tại lúc bị báo cáo, lưu dạng JSON trong <c>bao_cao_vi_pham.ban_chup</c>.</summary>
+public sealed record BanChupNoiDungDto(Guid chu_so_huu_id, string? noi_dung, IReadOnlyList<Guid> tep_tin_ids);
 
 public sealed record DanhSachBaoCaoAdminDto(
     [property: JsonPropertyName("items")] IReadOnlyList<BaoCaoQuanTriDto> Items,

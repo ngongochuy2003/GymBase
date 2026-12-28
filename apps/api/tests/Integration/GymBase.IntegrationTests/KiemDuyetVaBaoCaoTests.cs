@@ -158,6 +158,15 @@ public sealed class KiemDuyetVaBaoCaoTests : IAsyncLifetime
         var listJson = await listResp.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(1, listJson.GetProperty("total").GetInt32());
 
+        // Sửa bài sau khi bị báo cáo: bản chụp vẫn giữ nội dung lúc gửi.
+        var daSua = baiVietStore.Find(baiVietId)!;
+        daSua.noi_dung = "Đã sửa";
+        baiVietStore.TryReplace(daSua);
+        var sauKhiSua = await (await AdminClient.GetAsync(WebBaoCao)).Content.ReadFromJsonAsync<JsonElement>();
+        var dong = sauKhiSua.GetProperty("items")[0];
+        Assert.Equal("Bài viết cần kiểm tra", dong.GetProperty("ban_chup").GetProperty("noi_dung").GetString());
+        Assert.Equal("Đã sửa", dong.GetProperty("doi_tuong").GetProperty("noi_dung").GetString());
+
         var resolveResp = await AdminClient.PostAsJsonAsync($"{WebBaoCao}/{reportId}/xu-ly", new
         {
             trang_thai = "da_giai_quyet",
@@ -168,5 +177,8 @@ public sealed class KiemDuyetVaBaoCaoTests : IAsyncLifetime
 
         var baiVietSau = baiVietStore.Find(baiVietId);
         Assert.Equal(TrangThaiBaiViet.an, baiVietSau!.trang_thai);
+
+        var daXuLy = await (await AdminClient.GetAsync($"{WebBaoCao}?trang_thai=da_giai_quyet")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("an_noi_dung", daXuLy.GetProperty("items")[0].GetProperty("bien_phap").GetString());
     }
 }

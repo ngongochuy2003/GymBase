@@ -279,6 +279,13 @@ namespace GymBase.Persistence.Migrations
                         .HasMaxLength(36)
                         .HasColumnType("varchar(36)");
 
+                    b.Property<string>("ban_chup")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("bien_phap")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<string>("doi_tuong_id")
                         .IsRequired()
                         .HasMaxLength(36)
@@ -337,9 +344,11 @@ namespace GymBase.Persistence.Migrations
 
                     b.ToTable("bao_cao_vi_pham", null, t =>
                         {
+                            t.HasCheckConstraint("CK_bao_cao_vi_pham_bien_phap", "`bien_phap` IN ('an_noi_dung', 'khoa_tai_khoan', 'an_va_khoa', 'khac')");
+
                             t.HasCheckConstraint("CK_bao_cao_vi_pham_loai_doi_tuong", "`loai_doi_tuong` IN ('bai_viet', 'tuong_tac_bai_viet', 'tai_khoan', 'tin_nhan', 'tep_tin')");
 
-                            t.HasCheckConstraint("CK_bao_cao_vi_pham_ly_do", "`ly_do` IN ('spam', 'gia_mao', 'quay_roi', 'noi_dung_xau', 'khac')");
+                            t.HasCheckConstraint("CK_bao_cao_vi_pham_ly_do", "`ly_do` IN ('spam', 'gia_mao', 'quay_roi', 'noi_dung_xau', 'khac', 'an_toan_tre_em', 'tinh_duc', 'nguy_hiem', 'suc_khoe_sai_lech', 'lua_dao', 'rieng_tu', 'ban_quyen', 'quan_he_pt')");
 
                             t.HasCheckConstraint("CK_bao_cao_vi_pham_trang_thai", "`trang_thai` IN ('moi', 'dang_xu_ly', 'da_giai_quyet', 'bo_qua')");
                         });

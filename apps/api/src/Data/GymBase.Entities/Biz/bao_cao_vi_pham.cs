@@ -33,4 +33,10 @@ public sealed class bao_cao_vi_pham : BaseEntity
 
     /// <summary>Đánh dấu báo cáo mức độ nghiêm trọng cần ưu tiên hàng đầu và ẩn khẩn cấp.</summary>
     public bool muc_do_nghiem_trong { get; set; }
+
+    /// <summary>JSON nội dung bị báo cáo tại lúc gửi, giữ làm bằng chứng khi nội dung bị sửa hoặc xóa.</summary>
+    public string? ban_chup { get; set; }
+
+    /// <summary>NULL khi chưa áp biện pháp nào.</summary>
+    public BienPhapXuLy? bien_phap { get; set; }
 }
