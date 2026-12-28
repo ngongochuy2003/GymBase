@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
-  StyleSheet,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useVideoPlayer, VideoView, type VideoPlayer, type VideoThumbnail } from 'expo-video';
+import { cssInterop } from 'nativewind';
 import { Icon } from '@/shared/icons';
-import { useThemeColors } from '@/shared/theme/theme';
-import { theme } from '@/shared/theme/tokens';
 import { resolveMediaUrl } from '@/core/config/api-origin';
+
+// Thành phần của bên thứ ba không tự nhận `className`.
+cssInterop(ExpoImage, { className: 'style' });
 
 export interface PostVideoPlayerProps {
   uri: string;
@@ -74,7 +75,6 @@ export function PostVideoPlayer({
   const [showControls, setShowControls] = useState(true);
   const [daPhat, setDaPhat] = useState(autoPlay);
   const hideControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { colors, isDark } = useThemeColors();
 
   const resolvedUri = useMemo(() => resolveMediaUrl(uri) ?? uri, [uri]);
 
@@ -156,17 +156,13 @@ export function PostVideoPlayer({
       testID="post-video-player-container"
       accessibilityRole="none"
       accessibilityLabel={accessibilityLabel}
-      style={[
-        styles.container,
-        { backgroundColor: isDark ? colors.background : colors.surface },
-        aspectRatio ? { aspectRatio } : undefined,
-        !isDark && { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-        style,
-      ]}
+      className="relative w-full overflow-hidden rounded-[16px] border-hairline border-border bg-card dark:border-0 dark:bg-background"
+      style={[aspectRatio ? { aspectRatio } : undefined, style]}
     >
       <VideoView
         player={player}
-        style={styles.video}
+        // VideoView trên web báo lỗi nếu nhận `className` qua cssInterop, nên đặt bằng `style`.
+        style={{ width: '100%', height: '100%' }}
         contentFit="cover"
         nativeControls={false}
       />
@@ -177,7 +173,7 @@ export function PostVideoPlayer({
           source={anhBia}
           contentFit="cover"
           pointerEvents="none"
-          style={StyleSheet.absoluteFill}
+          className="absolute inset-0"
         />
       ) : null}
 
@@ -192,7 +188,7 @@ export function PostVideoPlayer({
             togglePlay();
           }
         }}
-        style={styles.touchArea}
+        className="absolute inset-0 items-center justify-center"
       >
         {/* Nút Play/Pause ở chính giữa */}
         {(!isPlaying || showControls) && (
@@ -202,12 +198,12 @@ export function PostVideoPlayer({
             accessibilityLabel={isPlaying ? 'Tạm dừng video' : 'Phát video'}
             onPress={togglePlay}
             hitSlop={8}
-            style={styles.centerButton}
+            className="h-[48px] w-[48px] items-center justify-center rounded-full bg-black/60"
           >
             <Icon
               name={isPlaying ? 'pause' : 'play'}
               size={24}
-              color={theme.colors.onPrimary}
+              color="white"
             />
           </Pressable>
         )}
@@ -220,12 +216,12 @@ export function PostVideoPlayer({
             accessibilityLabel={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
             onPress={toggleMute}
             hitSlop={8}
-            style={styles.muteButton}
+            className="absolute bottom-[8px] right-[8px] h-[32px] w-[32px] items-center justify-center rounded-full bg-black/60"
           >
             <Icon
               name={isMuted ? 'volume-mute' : 'volume-high'}
               size={16}
-              color={theme.colors.onPrimary}
+              color="white"
             />
           </Pressable>
         )}
@@ -233,45 +229,3 @@ export function PostVideoPlayer({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-    backgroundColor: theme.colors.surfaceMuted,
-    borderRadius: theme.radius.image,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  video: {
-    width: '100%',
-    height: '100%',
-  },
-  touchArea: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  centerButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: theme.colors.overlay,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  muteButton: {
-    position: 'absolute',
-    bottom: theme.spacing.sm,
-    right: theme.spacing.sm,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: theme.colors.overlay,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

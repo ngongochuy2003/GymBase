@@ -1,8 +1,8 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable } from 'react-native';
 import { Text } from '@/components/ui/font-text';
+import { cn } from '@/lib/utils';
 import { Icon } from '../icons';
 import { useThemeColors } from '../theme/theme';
-import { theme } from '../theme/tokens';
 
 export interface ChipProps {
   label: string;
@@ -31,31 +31,25 @@ export function Chip({
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[
-        styles.chip,
+      className={cn(
+        'flex-row items-center gap-[7px] rounded-full border px-[9px] py-[5px]',
         selected
-          ? { backgroundColor: colors.primary, borderColor: colors.primary }
+          ? 'border-primary bg-primary'
           : tone === 'soft'
-            ? { backgroundColor: colors.background, borderColor: colors.background }
-            : { backgroundColor: colors.surface, borderColor: colors.border },
-      ]}
+            ? 'border-background bg-background'
+            : 'border-border bg-card',
+      )}
     >
-      {icon ? <Icon name={icon} size={theme.iconSize.xs - 1} color={fg} /> : null}
-      <Text style={[styles.label, { color: fg }]}>{label}</Text>
-      {selected && showCheck ? <Icon name="check" size={theme.iconSize.sm - 1} color={fg} /> : null}
+      {icon ? <Icon name={icon} size={13} color={fg} /> : null}
+      <Text
+        className={cn(
+          'text-[12px] font-medium',
+          selected ? 'text-primary-foreground' : 'text-foreground',
+        )}
+      >
+        {label}
+      </Text>
+      {selected && showCheck ? <Icon name="check" size={17} color={fg} /> : null}
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm - 1,
-    paddingHorizontal: theme.spacing.md - 3,
-    paddingVertical: 8 - 3,
-    borderRadius: theme.radius.chip,
-    borderWidth: 1,
-  },
-  label: { fontSize: theme.font.size.xs, fontWeight: theme.font.weight.medium },
-});
