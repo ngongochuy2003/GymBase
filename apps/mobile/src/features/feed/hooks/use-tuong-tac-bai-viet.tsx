@@ -55,11 +55,7 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
   const handleCopyLink = useCallback(
     (post: FeedPostData) => {
       void copyPostLink(post.id)
-        .then((mode) => {
-          if (mode === 'copied') {
-            showToast('Đã sao chép liên kết');
-          }
-        })
+        .then(() => showToast('Đã sao chép liên kết'))
         .catch(() => {
           showToast('Không thể sao chép liên kết');
         });
