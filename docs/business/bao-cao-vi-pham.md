@@ -162,11 +162,11 @@ Còn thiếu:
 - Bản chụp mới giữ chữ và mã tệp: tệp bị xóa khỏi kho thì không xem lại được; báo cáo tài khoản chỉ chụp phần giới thiệu,
   chưa chụp tên và ảnh đại diện.
 - Backend đã từ chối đối tượng không tồn tại và tự báo cáo, nhưng chưa kiểm người báo cáo có xem được tin nhắn hay tệp đó.
-- Bài và bình luận đã báo cáo mới ẩn trên app tới khi đóng app (`TODO(BAO_CAO)`).
+- Bài và bình luận đã báo cáo ẩn với người báo cáo ở server (bảng tin, hồ sơ, bình luận); mở thẳng một bài theo id vẫn xem được.
 - Quan hệ PT – học viên đang suy từ quan hệ bạn bè (`TODO(BAO_CAO)`).
 - Chưa thông báo cho người báo cáo, chưa đánh dấu báo cáo quá hạn, chưa gom báo cáo cùng đối tượng.
 - Chưa có biện pháp theo tính năng; khóa tài khoản chưa phân biệt tạm với hẳn, chưa đụng tới lộ trình.
-- `tai_khoan.ngay_dong_y_dieu_khoan` chưa được ghi ở đâu.
+- `tai_khoan.ngay_dong_y_dieu_khoan` ghi lúc đăng ký và lúc tạo tài khoản bằng Google. Tài khoản cũ và tài khoản Admin tạo vẫn để trống, chưa hỏi đồng ý lại.
 - Link pháp lý mặc định trong app còn là trang giữ chỗ, cần đặt biến môi trường `EXPO_PUBLIC_*_URL`.
 
 ## 11. Chưa chốt
