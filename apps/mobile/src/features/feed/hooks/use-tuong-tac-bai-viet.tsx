@@ -12,7 +12,7 @@ import { PostOptionsSheet } from '../components/post-options-sheet';
 import type { FeedPostData } from '../types';
 import { copyPostLink } from '../utils/post-actions';
 import { useDeletePostMutation, useToggleLikeMutation } from './use-feed-posts';
-import { useSavedPosts } from './use-saved-posts';
+import { thongBaoLuu, useSavedPosts } from './use-saved-posts';
 
 /**
  * Tương tác trên một danh sách bài viết (thích, lưu, bình luận, chia sẻ, ẩn, xóa, báo cáo), dùng chung cho bảng tin và
@@ -38,18 +38,16 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
         ...post,
         initialActive: {
           ...post.initialActive,
-          save: isSaved(post.id),
+          save: isSaved(post),
         },
       }));
   }, [hiddenPostIds, isSaved, posts]);
 
   const handleToggleSave = useCallback(
-    (postId: string) => {
-      const nextSaved = !isSaved(postId);
-      void toggleSave(postId);
-      showToast(nextSaved ? 'Đã lưu bài viết' : 'Đã bỏ lưu bài viết');
+    (post: FeedPostData) => {
+      void toggleSave(post).then((ketQua) => showToast(thongBaoLuu(ketQua)));
     },
-    [isSaved, showToast, toggleSave],
+    [showToast, toggleSave],
   );
 
   const handleCopyLink = useCallback(
@@ -68,7 +66,10 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
       if (actionId === 'like') {
         toggleLike(postId);
       } else if (actionId === 'save') {
-        handleToggleSave(postId);
+        const targetPost = posts.find((p) => p.id === postId);
+        if (targetPost) {
+          handleToggleSave(targetPost);
+        }
       } else if (actionId === 'comment') {
         const targetPost = postsWithSaved.find((p) => p.id === postId);
         if (targetPost) {
@@ -81,7 +82,7 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
         }
       }
     },
-    [handleCopyLink, handleToggleSave, postsWithSaved, toggleLike],
+    [handleCopyLink, handleToggleSave, posts, postsWithSaved, toggleLike],
   );
 
   const handleInterested = useCallback(
@@ -219,12 +220,12 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
       />
       <PostOptionsSheet
         post={optionsPost}
-        isSaved={optionsPost ? isSaved(optionsPost.id) : false}
+        isSaved={optionsPost ? isSaved(optionsPost) : false}
         coTheBaoCao={!optionsPost?.authorId || optionsPost.authorId !== user?.id}
         onClose={() => setOptionsPost(null)}
         onInterested={handleInterested}
         onNotInterested={handleNotInterested}
-        onToggleSave={(post) => handleToggleSave(post.id)}
+        onToggleSave={handleToggleSave}
         onReport={setBaiBaoCao}
         onCopyLink={handleCopyLink}
       />

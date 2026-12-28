@@ -43,6 +43,12 @@ export interface PostListProps {
   onAuthorPress?(post: FeedPostData): void;
 }
 
+/**
+ * Tải đoạn sau khi phần chưa cuộn còn chừng này lần chiều cao màn hình (khoảng 3 bài có ảnh), để bài mới về trước khi người
+ * đọc tới cuối.
+ */
+const NGUONG_TAI_TIEP = 2;
+
 interface ActionOverrideEntry {
   value: boolean;
   baseInitial: boolean;
@@ -95,7 +101,7 @@ const PostListItem = memo(function PostListItem({
       active,
       count,
       onPress: () => {
-        if (template.toggle) {
+        if (template.toggle && !template.tuCha) {
           onToggleAction(key, !active, initial);
         }
         onActionPress?.(post.id, template.id);
@@ -325,7 +331,7 @@ export function PostList({
         ListEmptyComponent={ListEmpty}
         ListFooterComponent={ListFooter}
         onEndReached={onEndReached}
-        onEndReachedThreshold={0.5}
+        onEndReachedThreshold={NGUONG_TAI_TIEP}
         onScroll={isCollapsible ? onScroll : undefined}
         scrollEventThrottle={16}
         contentContainerClassName={cn(

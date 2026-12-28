@@ -12,7 +12,7 @@ import { SubHeader, useToast } from '@/shared/ui-kit';
 import { feedRepository, type FeedPageResult } from '../api/feed-api';
 import { postActionTemplates } from '../config/feed-config';
 import { FEED_QUERY_KEY, useToggleLikeMutation } from '../hooks/use-feed-posts';
-import { useSavedPosts } from '../hooks/use-saved-posts';
+import { thongBaoLuu, useSavedPosts } from '../hooks/use-saved-posts';
 import type { FeedPostData } from '../types';
 import { CommentBottomSheet } from '../components/comment-bottom-sheet';
 import { PostCard, type PostCardAction } from '../components/post-card';
@@ -178,7 +178,7 @@ export function PostDetailScreen({
           ? isLikedOverride
           : initial
         : isSaveAction
-          ? isSaved(post.id)
+          ? isSaved(post)
           : initial;
 
       const base = post.counts?.[template.id];
@@ -198,14 +198,14 @@ export function PostDetailScreen({
           if (isLikeAction) {
             handleToggleLike();
           } else if (isSaveAction) {
-            void toggleSave(post.id);
+            void toggleSave(post).then((ketQua) => showToast(thongBaoLuu(ketQua)));
           } else if (template.id === 'comment') {
             setIsCommentVisible(true);
           }
         },
       };
     });
-  }, [handleToggleLike, isLikedOverride, isSaved, post, toggleSave]);
+  }, [handleToggleLike, isLikedOverride, isSaved, post, showToast, toggleSave]);
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'left', 'right', 'bottom']}>
@@ -270,7 +270,7 @@ export function PostDetailScreen({
           })()}
           commentCount={post?.counts?.comment ?? 0}
           shareCount={post?.counts?.share ?? 0}
-          isSaved={post ? isSaved(post.id) : false}
+          isSaved={post ? isSaved(post) : false}
           onLike={handleToggleLike}
           onComment={() => {
             setIsViewerVisible(false);
@@ -278,9 +278,7 @@ export function PostDetailScreen({
           }}
           onToggleSave={() => {
             if (!post) return;
-            const nextSaved = !isSaved(post.id);
-            void toggleSave(post.id);
-            showToast(nextSaved ? 'Đã lưu bài viết' : 'Đã bỏ lưu bài viết');
+            void toggleSave(post).then((ketQua) => showToast(thongBaoLuu(ketQua)));
           }}
           onAuthorPress={() => {
             setIsViewerVisible(false);

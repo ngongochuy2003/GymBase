@@ -20,6 +20,8 @@ export interface PostActionTemplate {
   activeIcon?: string;
   /** Có thể bật/tắt (tim, bookmark). */
   toggle?: boolean;
+  /** Trạng thái bật tắt do màn cha giữ (`post.initialActive`), thẻ bài không tự nhớ. */
+  tuCha?: boolean;
   /** Hiện số lấy từ `post.counts[id]`. */
   showCount?: boolean;
   /** Căn phải hàng action. */

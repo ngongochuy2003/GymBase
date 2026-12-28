@@ -8,7 +8,6 @@ import {
   PostList,
   type BaiVietDto,
   type FeedPostData,
-  type PagingResultDto,
 } from '@/features/feed';
 
 jest.mock('expo-router', () => ({
@@ -40,59 +39,51 @@ function createMockPostDto(id: string, authorName: string): BaiVietDto {
 }
 
 describe('Feed Pagination & Lazy Loading', () => {
-  test('createFeedRepository.getPaginatedFeed gửi đúng params và tính hasNextPage', async () => {
-    const page1Data: PagingResultDto<BaiVietDto> = {
-      data: [createMockPostDto('1', 'Minh Lê'), createMockPostDto('2', 'Văn Nam')],
-      meta: {
-        page: 1,
-        page_size: 2,
-        total: 3,
-        total_pages: 2,
+  test('createFeedRepository.getPaginatedFeed gửi con trỏ và biết còn đoạn sau hay không', async () => {
+    const get = jest.fn().mockResolvedValueOnce({
+      data: {
+        data: [createMockPostDto('1', 'Minh Lê'), createMockPostDto('2', 'Văn Nam')],
+        meta: { page_size: 2, has_more: true, cursor: 'c1' },
       },
-    };
-
-    const mockClient = {
-      get: jest.fn().mockResolvedValue({ data: page1Data }),
-      post: jest.fn(),
-    } as unknown as AxiosInstance;
-
-    const repo = createFeedRepository(mockClient);
-    const result = await repo.getPaginatedFeed('for-you', 1, 2);
-
-    expect(mockClient.get).toHaveBeenCalledWith('/baiviet/feed', {
-      params: { tab: 'for-you', page: 1, page_size: 2 },
     });
-    expect(result.posts.length).toBe(2);
-    expect(result.posts[0]?.author.name).toBe('Minh Lê');
-    expect(result.page).toBe(1);
-    expect(result.pageSize).toBe(2);
-    expect(result.total).toBe(3);
-    expect(result.totalPages).toBe(2);
-    expect(result.hasNextPage).toBe(true);
+    get.mockResolvedValueOnce({
+      data: {
+        data: [createMockPostDto('3', 'Tuấn Minh')],
+        meta: { page_size: 2, has_more: false, cursor: null },
+      },
+    });
+    const repo = createFeedRepository({ get, post: jest.fn() } as unknown as AxiosInstance);
+
+    const dau = await repo.getPaginatedFeed('for-you', null, 2);
+    const sau = await repo.getPaginatedFeed('for-you', dau.cursor, 2);
+
+    expect(get).toHaveBeenNthCalledWith(1, '/baiviet/feed', {
+      params: { tab: 'for-you', page_size: 2 },
+    });
+    expect(get).toHaveBeenNthCalledWith(2, '/baiviet/feed', {
+      params: { tab: 'for-you', page_size: 2, cursor: 'c1' },
+    });
+    expect(dau.posts[0]?.author.name).toBe('Minh Lê');
+    expect(dau.hasNextPage).toBe(true);
+    expect(sau.hasNextPage).toBe(false);
   });
 
-  test('createFeedRepository.getPaginatedFeed đặt hasNextPage = false khi ở trang cuối', async () => {
-    const page2Data: PagingResultDto<BaiVietDto> = {
-      data: [createMockPostDto('3', 'Tuấn Minh')],
-      meta: {
-        page: 2,
-        page_size: 2,
-        total: 3,
-        total_pages: 2,
-      },
-    };
+  test('bài đã lưu tải từ đường riêng, lưu và bỏ lưu gọi đúng API', async () => {
+    const get = jest.fn().mockResolvedValue({
+      data: { data: [{ ...createMockPostDto('1', 'Minh Lê'), da_luu: true }], meta: {} },
+    });
+    const post = jest.fn().mockResolvedValue({ data: {} });
+    const xoa = jest.fn().mockResolvedValue({ data: {} });
+    const repo = createFeedRepository({ get, post, delete: xoa } as unknown as AxiosInstance);
 
-    const mockClient = {
-      get: jest.fn().mockResolvedValue({ data: page2Data }),
-      post: jest.fn(),
-    } as unknown as AxiosInstance;
+    const ds = await repo.getPaginatedFeed('da-luu', null, 10);
+    await repo.setSaved('1', true);
+    await repo.setSaved('1', false);
 
-    const repo = createFeedRepository(mockClient);
-    const result = await repo.getPaginatedFeed('for-you', 2, 2);
-
-    expect(result.posts.length).toBe(1);
-    expect(result.page).toBe(2);
-    expect(result.hasNextPage).toBe(false);
+    expect(get).toHaveBeenCalledWith('/baiviet/da-luu', { params: { page_size: 10 } });
+    expect(ds.posts[0]?.initialActive?.save).toBe(true);
+    expect(post).toHaveBeenCalledWith('/baiviet/1/luu');
+    expect(xoa).toHaveBeenCalledWith('/baiviet/1/luu');
   });
 
   test('useFeedPosts hook hỗ trợ infinite scrolling với fetchNextPage', async () => {
@@ -110,10 +101,11 @@ describe('Feed Pagination & Lazy Loading', () => {
       getFeedPosts: jest.fn(),
       getPostById: jest.fn(),
       toggleLike: jest.fn(),
+      setSaved: jest.fn(),
       getComments: jest.fn(),
       addComment: jest.fn(),
-      getPaginatedFeed: jest.fn().mockImplementation((_tab, page) => {
-        if (page === 1) {
+      getPaginatedFeed: jest.fn().mockImplementation((_tab, cursor) => {
+        if (cursor === null) {
           return Promise.resolve({
             posts: [
               {
@@ -123,10 +115,7 @@ describe('Feed Pagination & Lazy Loading', () => {
                 content: 'Bài viết 1',
               },
             ],
-            page: 1,
-            pageSize: 1,
-            total: 2,
-            totalPages: 2,
+            cursor: 'c1',
             hasNextPage: true,
           });
         }
@@ -139,10 +128,7 @@ describe('Feed Pagination & Lazy Loading', () => {
               content: 'Bài viết 2',
             },
           ],
-          page: 2,
-          pageSize: 1,
-          total: 2,
-          totalPages: 2,
+          cursor: null,
           hasNextPage: false,
         });
       }),
@@ -164,6 +150,12 @@ describe('Feed Pagination & Lazy Loading', () => {
     await waitFor(() => expect(result.current.posts.length).toBe(2));
     expect(result.current.posts[1]?.content).toBe('Bài viết 2');
     expect(result.current.hasNextPage).toBe(false);
+  });
+
+  test('PostList tải đoạn sau từ lúc còn cách cuối hai màn hình', async () => {
+    await render(<PostList posts={[]} actionTemplates={[]} />);
+
+    expect(screen.getByTestId('screen-scroll-view').props.onEndReachedThreshold).toBe(2);
   });
 
   test('PostList render danh sách với loading indicator và end-of-list message', async () => {

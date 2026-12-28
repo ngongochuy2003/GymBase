@@ -67,6 +67,7 @@ export function MenuScreen() {
     },
     { icon: 'search', nhan: 'Tìm PT', href: '/tim-pt' },
     { icon: 'calendar', nhan: 'Lịch tập', href: '/lich-tap' },
+    { icon: 'bookmark', nhan: 'Đã lưu', href: '/da-luu' },
   ];
 
   return (

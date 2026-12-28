@@ -15,7 +15,8 @@ Base Expo/React Native theo kiến trúc feature-first. Đăng nhập và bảng
 ## Kết nối hiện có
 
 - Đăng nhập, khôi phục `/auth/me`, refresh token xoay vòng và đăng xuất.
-- Bảng tin và lượt thích qua `/baiviet/feed` và `/baiviet/{id}/thich`.
+- Bảng tin (tải theo con trỏ) và lượt thích qua `/baiviet/feed` và `/baiviet/{id}/thich`.
+- Lưu bài qua `POST`/`DELETE /baiviet/{id}/luu`; màn "Đã lưu" (tab Cá nhân) đọc `/baiviet/da-luu`, cũng tải theo con trỏ.
 - Đăng bài qua `/baiviet`; ảnh/video từ thiết bị được upload trước qua `/files`.
 - Lỗi kết nối/API hiển thị trạng thái lỗi; không thay bằng dữ liệu minh họa.
 

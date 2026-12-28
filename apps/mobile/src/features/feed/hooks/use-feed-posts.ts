@@ -16,9 +16,9 @@ export function useFeedPosts(
 ) {
   const query = useInfiniteQuery({
     queryKey: [...FEED_QUERY_KEY, tab, pageSize],
-    queryFn: ({ pageParam = 1 }) => repository.getPaginatedFeed(tab, pageParam, pageSize),
-    initialPageParam: 1,
-    getNextPageParam: (lastPage) => (lastPage.hasNextPage ? lastPage.page + 1 : undefined),
+    queryFn: ({ pageParam }) => repository.getPaginatedFeed(tab, pageParam, pageSize),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.cursor ?? undefined,
   });
 
   const posts = query.data?.pages.flatMap((page) => page.posts) ?? [];
