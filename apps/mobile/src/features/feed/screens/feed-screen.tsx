@@ -125,8 +125,7 @@ export function FeedScreen() {
     [showToast],
   );
 
-  // Gửi xong thì ẩn bài với riêng người báo cáo.
-  // TODO(BAO_CAO): ẩn ở phía server để còn hiệu lực sau khi mở lại app.
+  // Gửi xong thì ẩn bài ngay; các lần tải sau server đã lọc bài người này báo cáo.
   const handleDaBaoCao = useCallback(() => {
     if (!baiBaoCao) return;
     setHiddenPostIds((prev) => new Set(prev).add(baiBaoCao.id));

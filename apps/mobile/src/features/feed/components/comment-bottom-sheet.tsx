@@ -182,7 +182,7 @@ export function CommentBottomSheet({
   const [replyingTo, setReplyingTo] = useState<BinhLuanDto | null>(null);
   const [tuyChon, setTuyChon] = useState<BinhLuanDto | null>(null);
   const [baoCao, setBaoCao] = useState<BinhLuanDto | null>(null);
-  // TODO(BAO_CAO): server chưa lọc nội dung người dùng đã báo cáo, mới ẩn tạm trên máy tới khi đóng app.
+  // Ẩn ngay trên máy; các lần tải sau server đã lọc bình luận người này báo cáo.
   const [daBaoCao, setDaBaoCao] = useState<ReadonlySet<string>>(new Set());
 
   const postId = post?.id;
