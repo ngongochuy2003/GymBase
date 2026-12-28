@@ -288,7 +288,7 @@ public sealed class KiemDuyetVaBaoCaoTests : IAsyncLifetime
         async Task<int> SoBinhLuanThay() =>
             (await UserClient.GetFromJsonAsync<JsonElement>($"/api/v1/mob/baiviet/{baiId}/binh-luan")).GetArrayLength();
         async Task<int> SoBaiThay() =>
-            (await UserClient.GetFromJsonAsync<JsonElement>("/api/v1/mob/baiviet/feed")).GetProperty("meta").GetProperty("total").GetInt32();
+            (await UserClient.GetFromJsonAsync<JsonElement>("/api/v1/mob/baiviet/feed?page_size=50")).GetProperty("data").GetArrayLength();
         async Task BaoCao(string loai, Guid id) => Assert.Equal(HttpStatusCode.Created,
             (await UserClient.PostAsJsonAsync(MobBaoCao, new { loai_doi_tuong = loai, doi_tuong_id = id, ly_do = "spam" })).StatusCode);
 

@@ -1,3 +1,4 @@
+using GymBase.DLBiz.Contract;
 using GymBase.DLBiz.Contract.DLTimKiem;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
@@ -74,7 +75,7 @@ public sealed class TimKiemRepository(AppDbContext db, int cuaSoLike = 10_000) :
             .Where(p => p.noi_dung != null && EF.Functions.Like(p.noi_dung, mau, Thoat));
         if (sau is not null)
         {
-            query = CuHon(query, sau);
+            query = query.CuHon(sau);
         }
 
         // LIKE nhanh với từ hay gặp (đủ trang là dừng) nhưng quét hết bảng với từ hiếm; FULLTEXT thì ngược lại. Nên LIKE một
@@ -82,19 +83,20 @@ public sealed class TimKiemRepository(AppDbContext db, int cuaSoLike = 10_000) :
         var moc = DungFullText(tuKhoa) ? await LayMocAsync(sau, ct) : null;
         if (moc is null)
         {
-            return await MoiNhatTruoc(query).Take(soLuong).ToListAsync(ct);
+            return await query.MoiNhatTruoc().Take(soLuong).ToListAsync(ct);
         }
 
-        var moi = await MoiNhatTruoc(query.Where(p => p.ngay_dang >= moc)).Take(soLuong).ToListAsync(ct);
+        var moi = await query.Where(p => p.ngay_dang >= moc).MoiNhatTruoc().Take(soLuong).ToListAsync(ct);
         if (moi.Count == soLuong)
         {
             return moi;
         }
 
         var cum = $"\"{tuKhoa}\"";
-        var cu = await MoiNhatTruoc(query
+        var cu = await query
                 .Where(p => p.ngay_dang < moc)
-                .Where(p => EF.Functions.IsMatch(p.noi_dung!, cum, MySqlMatchSearchMode.Boolean)))
+                .Where(p => EF.Functions.IsMatch(p.noi_dung!, cum, MySqlMatchSearchMode.Boolean))
+            .MoiNhatTruoc()
             .Take(soLuong - moi.Count)
             .ToListAsync(ct);
         return [.. moi, .. cu];
@@ -122,16 +124,10 @@ public sealed class TimKiemRepository(AppDbContext db, int cuaSoLike = 10_000) :
             .FirstOrDefaultAsync(ct);
     }
 
-    /// <summary>
-    /// <paramref name="loaiTru"/> cộng những người đã chặn nhau với người tìm. Lấy trước thành danh sách vì điều kiện
-    /// <c>NOT EXISTS ... OR ...</c> khiến MySQL dùng hash antijoin, mất thứ tự của index và phải sắp toàn bộ kết quả.
-    /// </summary>
+    /// <summary><paramref name="loaiTru"/> cộng những người đã chặn nhau với người tìm.</summary>
     private async Task<List<Guid>> LayAnAsync(Guid nguoiTimId, IReadOnlyCollection<Guid> loaiTru, CancellationToken ct)
     {
-        var chan = await db.Set<chan_tai_khoan>().AsNoTracking()
-            .Where(c => c.nguoi_chan_id == nguoiTimId || c.nguoi_bi_chan_id == nguoiTimId)
-            .Select(c => c.nguoi_chan_id == nguoiTimId ? c.nguoi_bi_chan_id : c.nguoi_chan_id)
-            .ToListAsync(ct);
+        var chan = await NguoiDaChan.LayAsync(db, nguoiTimId, ct);
         return [.. loaiTru, .. chan];
     }
 
@@ -144,16 +140,6 @@ public sealed class TimKiemRepository(AppDbContext db, int cuaSoLike = 10_000) :
                             && db.Set<theo_doi>().Any(f => f.nguoi_theo_doi_id == nguoiTimId && f.nguoi_duoc_theo_doi_id == p.tac_gia_id)))
             .Where(p => !db.Set<bao_cao_vi_pham>().Any(b => b.nguoi_bao_cao_id == nguoiTimId
                 && b.loai_doi_tuong == LoaiDoiTuongBaoCao.bai_viet && b.doi_tuong_id == p.Id));
-
-    private static IQueryable<bai_viet> CuHon(IQueryable<bai_viet> query, ConTroBaiViet sau) =>
-        query.Where(p => p.ngay_dang < sau.ngay_dang || (p.ngay_dang == sau.ngay_dang && p.Id.CompareTo(sau.id) > 0));
-
-    /// <summary>
-    /// Id tăng dần khi trùng ngày để thứ tự khớp index <c>(trang_thai, ngay_dang DESC)</c>: MySQL đọc theo index và dừng khi đủ,
-    /// không phải gom hết bài khớp rồi sắp.
-    /// </summary>
-    private static IOrderedQueryable<bai_viet> MoiNhatTruoc(IQueryable<bai_viet> query) =>
-        query.OrderByDescending(p => p.ngay_dang).ThenBy(p => p.Id);
 
     /// <summary>Mẫu "chứa từ khóa", thoát <c>%</c>, <c>_</c> và <c>\</c> để tìm đúng ký tự đó.</summary>
     private static string MauLike(string tuKhoa) =>

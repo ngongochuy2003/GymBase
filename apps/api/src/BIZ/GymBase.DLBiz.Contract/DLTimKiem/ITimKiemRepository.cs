@@ -22,9 +22,6 @@ public sealed record NguoiTimThay(
 /// <summary>Vị trí của người cuối đoạn trước, theo đúng thứ tự xếp (nhóm, tên, Id).</summary>
 public sealed record ConTroNguoi(NhomQuanHe nhom, string ten, Guid id);
 
-/// <summary>Vị trí của bài cuối đoạn trước, theo đúng thứ tự xếp: ngày đăng giảm dần, rồi Id tăng dần.</summary>
-public sealed record ConTroBaiViet(DateTime ngay_dang, Guid id);
-
 /// <summary>Tìm người và bài viết. Mọi điều kiện ai thấy gì nằm trong truy vấn, không lọc sau khi đã cắt đoạn.</summary>
 public interface ITimKiemRepository
 {

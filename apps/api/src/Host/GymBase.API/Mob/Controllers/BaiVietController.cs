@@ -14,13 +14,17 @@ namespace GymBase.API.Mob.Controllers;
 public sealed class BaiVietController(BaiVietService baiVietService)
     : BaseCrudController<BaiVietDto, BaiVietCreateDto, BaiVietUpdateDto>(baiVietService)
 {
-    /// <summary>Lấy danh sách bài viết hiển thị trên bảng tin theo tab (<c>for-you</c>, <c>trending</c>, <c>workout</c>, <c>knowledge</c>).</summary>
+    /// <summary>
+    /// Bảng tin theo tab (<c>for-you</c>, <c>trending</c>, <c>workout</c>, <c>knowledge</c>), tải theo con trỏ: gửi lại
+    /// <c>meta.cursor</c> để lấy đoạn sau.
+    /// </summary>
     [HttpGet("feed")]
-    public async Task<ActionResult<PagingResult<BaiVietDto>>> GetFeed(
+    public async Task<ActionResult<CursorResult<BaiVietDto>>> GetFeed(
         [FromQuery] string? tab,
-        [FromQuery] PagingRequest request,
-        CancellationToken cancellationToken) =>
-        Ok(await baiVietService.BLGetFeedAsync(tab, request, cancellationToken));
+        [FromQuery] string? cursor,
+        [FromQuery(Name = "page_size")] int pageSize = 10,
+        CancellationToken cancellationToken = default) =>
+        Ok(await baiVietService.BLGetFeedCursorAsync(tab, cursor, pageSize, cancellationToken));
 
     /// <summary>Lấy danh sách bài viết đã đăng của một tài khoản (hồ sơ cá nhân).</summary>
     [HttpGet("cua-tai-khoan/{taiKhoanId:guid}")]
@@ -29,6 +33,24 @@ public sealed class BaiVietController(BaiVietService baiVietService)
         [FromQuery] int limit = 20,
         CancellationToken cancellationToken = default) =>
         Ok(await baiVietService.BLGetByTacGiaAsync(taiKhoanId, limit, cancellationToken));
+
+    /// <summary>Bài đã lưu, mới lưu trước; gửi lại <c>meta.cursor</c> để lấy đoạn sau.</summary>
+    [HttpGet("da-luu")]
+    public async Task<ActionResult<CursorResult<BaiVietDto>>> GetSaved(
+        [FromQuery] string? cursor,
+        [FromQuery(Name = "page_size")] int pageSize = 10,
+        CancellationToken cancellationToken = default) =>
+        Ok(await baiVietService.BLGetSavedAsync(cursor, pageSize, cancellationToken));
+
+    /// <summary>Lưu bài viết.</summary>
+    [HttpPost("{id:guid}/luu")]
+    public async Task<ActionResult<KetQuaLuuBaiVietDto>> Save(Guid id, CancellationToken cancellationToken) =>
+        Ok(await baiVietService.BLSetSavedAsync(id, true, cancellationToken));
+
+    /// <summary>Bỏ lưu bài viết.</summary>
+    [HttpDelete("{id:guid}/luu")]
+    public async Task<ActionResult<KetQuaLuuBaiVietDto>> Unsave(Guid id, CancellationToken cancellationToken) =>
+        Ok(await baiVietService.BLSetSavedAsync(id, false, cancellationToken));
 
     /// <summary>Bật/tắt lượt thích trên bài viết.</summary>
     [HttpPost("{id:guid}/thich")]

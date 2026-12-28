@@ -276,6 +276,29 @@ namespace GymBase.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymBase.Entities.Biz.bai_viet_luu", b =>
+                {
+                    b.Property<string>("tai_khoan_id")
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<string>("bai_viet_id")
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<DateTime>("ngay_luu")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("tai_khoan_id", "bai_viet_id");
+
+                    b.HasIndex("bai_viet_id");
+
+                    b.HasIndex("tai_khoan_id", "ngay_luu")
+                        .IsDescending(false, true);
+
+                    b.ToTable("bai_viet_luu", (string)null);
+                });
+
             modelBuilder.Entity("GymBase.Entities.Biz.bao_cao_vi_pham", b =>
                 {
                     b.Property<string>("Id")
@@ -2503,6 +2526,21 @@ namespace GymBase.Persistence.Migrations
                     b.HasOne("GymBase.Entities.Auth.tai_khoan", null)
                         .WithMany()
                         .HasForeignKey("tac_gia_id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymBase.Entities.Biz.bai_viet_luu", b =>
+                {
+                    b.HasOne("GymBase.Entities.Biz.bai_viet", null)
+                        .WithMany()
+                        .HasForeignKey("bai_viet_id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymBase.Entities.Auth.tai_khoan", null)
+                        .WithMany()
+                        .HasForeignKey("tai_khoan_id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -12,13 +12,13 @@ Thứ tự làm: **phản hồi → telemetry → xếp hạng bằng công th�
 
 | Phần | Đang làm gì |
 | --- | --- |
-| "Dành cho bạn" | Mọi bài được xem, mới nhất trước (`BaiVietRepository.DLGetFeedPagingAsync`) |
+| "Dành cho bạn" | Mọi bài được xem, mới nhất trước (`BaiVietRepository.DLGetFeedAsync`); không gồm bài của người đã chặn nhau |
 | "Quan tâm" | Chỉ hiện thông báo (`TODO(QUAN_TAM_BAI_VIET)`) |
 | "Không quan tâm" | Ẩn trên máy, tải lại là hiện |
 | Tín hiệu đã lưu ở server | Thích, bình luận, theo dõi, kết bạn, chặn, báo cáo |
 | Tín hiệu chưa có ở server | Lượt hiển thị, mở bài, thời gian xem, lưu bài (đang lưu trên máy), sao chép liên kết |
 | Chủ đề bài viết | `chu_de` được gộp vào nội dung, chưa có cột riêng |
-| Tốc độ | Mỗi trang đếm toàn bộ bài và phân trang bằng `Skip`; chưa đo với 100 nghìn bài |
+| Tốc độ | Tải theo con trỏ. Với 100 nghìn bài trên máy dev: trang đầu 24 đến 52 ms; tab `trending` (app chưa dùng) khoảng 700 ms |
 
 ## 3. Giai đoạn 1: phản hồi có tác dụng
 

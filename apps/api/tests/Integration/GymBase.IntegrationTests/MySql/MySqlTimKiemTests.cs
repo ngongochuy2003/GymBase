@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using GymBase.Base.Auth;
+using GymBase.DLBiz.Contract;
 using GymBase.DLBiz.Contract.DLTimKiem;
 using GymBase.DLBiz.MySql.DLTimKiem;
 using GymBase.Entities.Auth;
