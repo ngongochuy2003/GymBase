@@ -38,6 +38,8 @@ export interface PostListProps {
   onImagePress?(post: FeedPostData, imageIndex: number): void;
   onMorePress?(post: FeedPostData): void;
   onDeletePress?(post: FeedPostData): void;
+  /** Bài nào hiện nút X (xóa); không truyền thì mọi bài đều hiện khi có `onDeletePress`. */
+  coTheXoa?(post: FeedPostData): boolean;
   onAuthorPress?(post: FeedPostData): void;
 }
 
@@ -169,6 +171,7 @@ export function PostList({
   onImagePress,
   onMorePress,
   onDeletePress,
+  coTheXoa,
   onAuthorPress,
 }: PostListProps) {
   const [overrides, setOverrides] = useState<Record<string, ActionOverrideEntry>>({});
@@ -198,7 +201,7 @@ export function PostList({
             onPostPress={onPostPress}
             onImagePress={onImagePress}
             onMorePress={onMorePress}
-            onDeletePress={onDeletePress}
+            onDeletePress={coTheXoa && !coTheXoa(item) ? undefined : onDeletePress}
             onAuthorPress={onAuthorPress}
           />
         </View>
@@ -206,6 +209,7 @@ export function PostList({
     },
     [
       actionTemplates,
+      coTheXoa,
       handleToggleAction,
       isFaded,
       onActionPress,

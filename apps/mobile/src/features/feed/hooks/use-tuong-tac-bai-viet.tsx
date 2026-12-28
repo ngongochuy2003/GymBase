@@ -114,20 +114,14 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
     setHiddenPostIds((prev) => new Set(prev).add(baiBaoCao.id));
   }, [baiBaoCao]);
 
+  // Chỉ xóa bài của mình; muốn ẩn bài người khác thì dùng "Không quan tâm" trong menu ba chấm.
+  const coTheXoa = useCallback(
+    (post: FeedPostData) => Boolean(user?.id && post.authorId === user.id),
+    [user],
+  );
+
   const executeDeletePost = useCallback(
     (post: FeedPostData) => {
-      const currentUserId = user?.id;
-      const isOwner = Boolean(currentUserId && post.authorId && currentUserId === post.authorId);
-      if (!isOwner) {
-        setHiddenPostIds((prev) => {
-          const next = new Set(prev);
-          next.add(post.id);
-          return next;
-        });
-        showToast('Đã ẩn bài viết');
-        return;
-      }
-
       deletePostMutation.mutate(post.id, {
         onSuccess: () => {
           setHiddenPostIds((prev) => new Set(prev).add(post.id));
@@ -138,17 +132,13 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
         },
       });
     },
-    [deletePostMutation, showToast, user],
+    [deletePostMutation, showToast],
   );
 
   const handleDeletePress = useCallback(
     (post: FeedPostData) => {
-      const currentUserId = user?.id;
-      const isOwner = Boolean(currentUserId && post.authorId && currentUserId === post.authorId);
-      const title = isOwner ? 'Xóa bài viết' : 'Ẩn bài viết';
-      const message = isOwner
-        ? 'Bạn có chắc chắn muốn xóa bài viết này không?'
-        : 'Bạn muốn ẩn bài viết này khỏi bảng tin?';
+      const title = 'Xóa bài viết';
+      const message = 'Bạn có chắc chắn muốn xóa bài viết này không?';
 
       if (Platform.OS === 'web') {
         const confirmFn = globalThis.confirm;
@@ -160,14 +150,10 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
 
       Alert.alert(title, message, [
         { text: 'Hủy', style: 'cancel' },
-        {
-          text: isOwner ? 'Xóa' : 'Ẩn',
-          style: 'destructive',
-          onPress: () => executeDeletePost(post),
-        },
+        { text: 'Xóa', style: 'destructive', onPress: () => executeDeletePost(post) },
       ]);
     },
-    [executeDeletePost, user],
+    [executeDeletePost],
   );
 
   const handleOpenPostDetail = useCallback(
@@ -267,6 +253,7 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
       onImagePress: handleOpenPostDetail,
       onMorePress: setOptionsPost,
       onDeletePress: handleDeletePress,
+      coTheXoa,
       onAuthorPress: handleOpenAuthorProfile,
     },
     overlays,

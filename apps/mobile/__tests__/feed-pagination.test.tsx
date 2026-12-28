@@ -220,11 +220,7 @@ describe('Feed Pagination & Lazy Loading', () => {
     ];
 
     await render(
-      <PostList
-        posts={samplePosts}
-        actionTemplates={[]}
-        onEndReached={handleEndReached}
-      />,
+      <PostList posts={samplePosts} actionTemplates={[]} onEndReached={handleEndReached} />,
     );
 
     const flatList = screen.getByTestId('screen-scroll-view');
@@ -232,4 +228,23 @@ describe('Feed Pagination & Lazy Loading', () => {
 
     expect(handleEndReached).toHaveBeenCalled();
   });
+});
+
+test('nút X chỉ hiện ở bài được phép xóa', async () => {
+  const bai = (id: string) => ({
+    id,
+    author: { name: id },
+    timeLabel: 'vừa xong',
+    content: id,
+  });
+  await render(
+    <PostList
+      posts={[bai('cua-toi'), bai('nguoi-khac')] as never}
+      actionTemplates={[]}
+      onDeletePress={jest.fn()}
+      coTheXoa={(p) => p.id === 'cua-toi'}
+    />,
+  );
+
+  expect(screen.getAllByTestId('post-delete-button')).toHaveLength(1);
 });
