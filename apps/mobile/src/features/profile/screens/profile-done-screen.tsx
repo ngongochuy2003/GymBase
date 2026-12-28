@@ -12,7 +12,7 @@ import { parseVaiTro } from '../types/vai-tro';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-/** Gợi ý ở màn chào mừng học viên: chỉ nêu chức năng đã có, phần chưa làm ghi rõ là sắp ra mắt. */
+/** Gợi ý ở màn chào mừng học viên: chỉ nêu chức năng đã có. */
 const GOI_Y: readonly { icon: IconName; title: string; description: string }[] = [
   {
     icon: 'newspaper-outline',
@@ -27,7 +27,7 @@ const GOI_Y: readonly { icon: IconName; title: string; description: string }[] =
   {
     icon: 'sparkles-outline',
     title: 'Lộ trình và tin nhắn',
-    description: 'Sắp ra mắt. GymBase sẽ báo ngay khi sẵn sàng.',
+    description: 'Theo dõi kế hoạch tập, ăn và trò chuyện với PT.',
   },
 ];
 
