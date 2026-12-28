@@ -49,6 +49,8 @@ export function useKetNoiActions() {
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ketNoiKeys.all });
     await queryClient.invalidateQueries({ queryKey: ['ho-so-cong-khai'] });
+    // Chặn, bỏ chặn hoặc đổi quan hệ làm kết quả tìm kiếm đã cache sai.
+    await queryClient.invalidateQueries({ queryKey: ['tim-kiem'] });
   };
 
   return {

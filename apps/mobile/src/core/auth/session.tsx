@@ -13,6 +13,7 @@ import { xoaCacheAnh } from '@/shared/file/image-cache';
 import { huyTatCaNhacGioAsync } from '@/shared/notifications/nhac-gio';
 import { goThietBiAsync } from '@/shared/notifications/thiet-bi';
 import { userStorage } from '../storage/user-storage';
+import { lichSuTimKiem } from '../storage/lich-su-tim-kiem';
 import { googleSignIn } from './google-sign-in';
 import type { AuthResult, AuthUser } from './types';
 
@@ -140,6 +141,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       await huyTatCaNhacGioAsync().catch(() => undefined);
       await authRuntime.clear();
       await userStorage.clear();
+      await lichSuTimKiem.xoaHet();
       // Máy dùng chung: không để ảnh riêng tư của người vừa đăng xuất nằm lại trong cache.
       await xoaCacheAnh();
       await googleSignIn.signOut();

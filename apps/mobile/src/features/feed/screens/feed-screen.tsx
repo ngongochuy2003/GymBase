@@ -59,6 +59,10 @@ export function FeedScreen() {
       scrollable: laTabKhamPha, // Dùng FlatList ảo hóa trong PostList cho Dành cho bạn; ScrollView cho Tập luyện / Kiến thức
       header: {
         ...headerActions,
+        onActionPress: (id: string) => {
+          if (id === 'search') router.push('/tim-kiem' as unknown as Href);
+          else headerActions.onActionPress(id);
+        },
       },
       sections: laTabKhamPha
         ? [
@@ -118,6 +122,7 @@ export function FeedScreen() {
     isLoading,
     listProps,
     postsHienThi,
+    router,
   ]);
 
   return (
