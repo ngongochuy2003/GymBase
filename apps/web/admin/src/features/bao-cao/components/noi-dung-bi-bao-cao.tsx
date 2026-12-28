@@ -8,7 +8,12 @@ import type { BaoCao } from '../types';
 
 /** Đúng nội dung bị báo cáo: chữ, tệp đính kèm và người đăng. */
 export function NoiDungBiBaoCao({ baoCao }: { baoCao: BaoCao }) {
-  const { doi_tuong, loai_doi_tuong } = baoCao;
+  const { doi_tuong, loai_doi_tuong, ban_chup } = baoCao;
+  // Chỉ hiện bản chụp khi nội dung bây giờ đã khác lúc bị báo cáo.
+  const daDoi =
+    ban_chup !== null &&
+    (ban_chup.noi_dung !== doi_tuong.noi_dung ||
+      ban_chup.tep_tin_ids.join() !== doi_tuong.tep_tin_ids.join());
   const [tepDangXem, setTepDangXem] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-3 rounded-lg bg-muted p-4 text-sm">
@@ -33,6 +38,26 @@ export function NoiDungBiBaoCao({ baoCao }: { baoCao: BaoCao }) {
               Xem tệp {index + 1}
             </Button>
           ))}
+        </div>
+      )}
+      {daDoi && (
+        <div className="flex flex-col gap-2 border-t border-border pt-3">
+          <span className="font-medium">Lúc bị báo cáo (nội dung đã thay đổi)</span>
+          {ban_chup.noi_dung && (
+            <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words">
+              {ban_chup.noi_dung}
+            </p>
+          )}
+          {ban_chup.tep_tin_ids.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {ban_chup.tep_tin_ids.map((id, index) => (
+                <Button key={id} variant="outline" size="sm" onClick={() => setTepDangXem(id)}>
+                  <Image aria-hidden />
+                  Xem tệp cũ {index + 1}
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {tepDangXem && <ChiTietTepDialog fileId={tepDangXem} onClose={() => setTepDangXem(null)} />}
