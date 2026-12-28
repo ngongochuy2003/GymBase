@@ -1,12 +1,12 @@
 import type { Ionicons } from '@expo/vector-icons';
 import type { LyDoBaoCao } from '../types';
 
-export type DoiTuongBaoCaoUi = 'bai_viet' | 'tai_khoan';
+export type DoiTuongBaoCaoUi = 'bai_viet' | 'tuong_tac_bai_viet' | 'tai_khoan';
 
 interface TruongHop {
   nhan: string;
   /** Không có là dùng cho cả bài viết lẫn người dùng. */
-  chi?: DoiTuongBaoCaoUi;
+  chi?: 'bai_viet' | 'tai_khoan';
 }
 
 export interface NhomLyDo {
@@ -123,14 +123,15 @@ const NHOM_LY_DO: readonly NhomLyDo[] = [
   { id: 'khac', nhan: 'Lý do khác', icon: 'ellipsis-horizontal-circle-outline', truongHop: [] },
 ];
 
-/** Bản quyền chỉ hiện cho bài viết; quan hệ PT – học viên chỉ cho người dùng có quan hệ đó. */
+/** Bình luận dùng chung cây với bài viết. Bản quyền chỉ hiện cho nội dung; quan hệ PT – học viên chỉ cho người dùng có quan hệ đó. */
 export function layNhomLyDo(loai: DoiTuongBaoCaoUi, coQuanHePt = false): NhomLyDo[] {
+  const kieu = loai === 'tai_khoan' ? 'tai_khoan' : 'bai_viet';
   return NHOM_LY_DO.filter((nhom) => {
-    if (nhom.id === 'ban_quyen') return loai === 'bai_viet';
+    if (nhom.id === 'ban_quyen') return kieu === 'bai_viet';
     if (nhom.id === 'quan_he_pt') return loai === 'tai_khoan' && coQuanHePt;
     return true;
   }).map((nhom) => ({
     ...nhom,
-    truongHop: nhom.truongHop.filter((t) => !t.chi || t.chi === loai),
+    truongHop: nhom.truongHop.filter((t) => !t.chi || t.chi === kieu),
   }));
 }

@@ -8,6 +8,12 @@ import { palette } from '@/shared/theme/palette';
 import { type DoiTuongBaoCaoUi, layNhomLyDo, type NhomLyDo } from '../config/ly-do-bao-cao';
 import { useGuiBaoCaoViPham } from '../hooks/use-trang-thai-kiem-duyet';
 
+const TIEU_DE: Record<DoiTuongBaoCaoUi, string> = {
+  bai_viet: 'Báo cáo bài viết',
+  tuong_tac_bai_viet: 'Báo cáo bình luận',
+  tai_khoan: 'Báo cáo người dùng',
+};
+
 export interface BaoCaoSheetProps {
   /** null là đóng. */
   doiTuong: { loai: DoiTuongBaoCaoUi; id: string } | null;
@@ -73,7 +79,7 @@ function NoiDung({
 
   return (
     <ToPhuDuoi
-      tieuDe={laNguoiDung ? 'Báo cáo người dùng' : 'Báo cáo bài viết'}
+      tieuDe={TIEU_DE[doiTuong.loai]}
       onClose={onClose}
       onQuayLai={coQuayLai ? quayLai : undefined}
     >

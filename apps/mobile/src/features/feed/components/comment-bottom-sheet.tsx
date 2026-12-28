@@ -4,6 +4,8 @@ import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { useOptionalSession } from '@/core/auth/session';
+import { BaoCaoSheet } from '@/features/kiem-duyet';
+import { DongChon, TheDong, ToPhuDuoi } from '@/shared/components/to-phu-duoi';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
 import { useThemeColors } from '@/shared/theme/theme';
@@ -34,12 +36,15 @@ interface CommentItemProps {
   comment: BinhLuanDto;
   isReply?: boolean;
   onReplyPress: (comment: BinhLuanDto) => void;
+  /** Vắng mặt thì không hiện nút tùy chọn (bình luận của chính mình). */
+  onMorePress?: (comment: BinhLuanDto) => void;
 }
 
 const CommentItem = memo(function CommentItem({
   comment,
   isReply = false,
   onReplyPress,
+  onMorePress,
 }: CommentItemProps) {
   const { colors } = useThemeColors();
   const [liked, setLiked] = useState(false);
@@ -87,14 +92,18 @@ const CommentItem = memo(function CommentItem({
             {formatRelativeTimeVi(comment.ngay_tao)}
           </Text>
           <View className="flex-1" />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Tùy chọn bình luận"
-            hitSlop={8}
-            className="p-[2px]"
-          >
-            <Icon name="more" size={18} color={colors.muted} />
-          </Pressable>
+          {onMorePress ? (
+            <Pressable
+              testID={`more-btn-${comment.id}`}
+              accessibilityRole="button"
+              accessibilityLabel="Tùy chọn bình luận"
+              onPress={() => onMorePress(comment)}
+              hitSlop={8}
+              className="p-[2px]"
+            >
+              <Icon name="more" size={18} color={colors.muted} />
+            </Pressable>
+          ) : null}
         </View>
 
         {/* Nội dung bình luận */}
@@ -171,6 +180,10 @@ export function CommentBottomSheet({
   const [filter, setFilter] = useState<SortFilter>('relevant');
   const [inputText, setInputText] = useState('');
   const [replyingTo, setReplyingTo] = useState<BinhLuanDto | null>(null);
+  const [tuyChon, setTuyChon] = useState<BinhLuanDto | null>(null);
+  const [baoCao, setBaoCao] = useState<BinhLuanDto | null>(null);
+  // TODO(BAO_CAO): server chưa lọc nội dung người dùng đã báo cáo, mới ẩn tạm trên máy tới khi đóng app.
+  const [daBaoCao, setDaBaoCao] = useState<ReadonlySet<string>>(new Set());
 
   const postId = post?.id;
   const { data: comments = [], isLoading } = usePostComments(visible ? postId : undefined);
@@ -178,12 +191,12 @@ export function CommentBottomSheet({
 
   // Sắp xếp bình luận
   const sortedComments = useMemo(() => {
-    const list = [...comments];
+    const list = comments.filter((c) => !daBaoCao.has(c.id));
     if (filter === 'newest') {
       list.sort((a, b) => new Date(b.ngay_tao).getTime() - new Date(a.ngay_tao).getTime());
     }
     return list;
-  }, [comments, filter]);
+  }, [comments, daBaoCao, filter]);
 
   // Phân tách bình luận gốc và câu trả lời
   const groupedComments = useMemo(() => {
@@ -214,6 +227,10 @@ export function CommentBottomSheet({
       // bỏ qua lỗi focus trong test/môi trường không hỗ trợ
     }
   }, []);
+
+  // Trả `undefined` cho bình luận của mình để không hiện nút tùy chọn.
+  const moTuyChon = (comment: BinhLuanDto) =>
+    comment.tai_khoan_id === user?.id ? undefined : setTuyChon;
 
   const handleCancelReply = useCallback(() => {
     setReplyingTo(null);
@@ -350,13 +367,18 @@ export function CommentBottomSheet({
                 const replies = groupedComments.repliesMap.get(rootComment.id) ?? [];
                 return (
                   <View key={rootComment.id} className="gap-[8px]">
-                    <CommentItem comment={rootComment} onReplyPress={handleReplyPress} />
+                    <CommentItem
+                      comment={rootComment}
+                      onReplyPress={handleReplyPress}
+                      onMorePress={moTuyChon(rootComment)}
+                    />
                     {replies.map((reply) => (
                       <CommentItem
                         key={reply.id}
                         comment={reply}
                         isReply
                         onReplyPress={handleReplyPress}
+                        onMorePress={moTuyChon(reply)}
                       />
                     ))}
                   </View>
@@ -443,6 +465,31 @@ export function CommentBottomSheet({
           {/* Khoảng đáy của bảng: đặt trong khung vì khung né bàn phím tự ghi đè padding đáy của nó. */}
           <View className={Platform.OS === 'ios' ? undefined : 'h-[12px]'} />
         </KeyboardAvoider>
+
+        {/* Đặt trong Modal bình luận để hai sheet dưới hiện đè lên nó. */}
+        {tuyChon ? (
+          <ToPhuDuoi tieuDe="Tùy chọn" onClose={() => setTuyChon(null)}>
+            <TheDong>
+              <DongChon
+                nhan="Báo cáo bình luận"
+                icon="flag-outline"
+                onPress={() => {
+                  setBaoCao(tuyChon);
+                  setTuyChon(null);
+                }}
+              />
+            </TheDong>
+          </ToPhuDuoi>
+        ) : null}
+        <BaoCaoSheet
+          doiTuong={baoCao ? { loai: 'tuong_tac_bai_viet', id: baoCao.id } : null}
+          onClose={() => setBaoCao(null)}
+          onQuayLai={() => {
+            setTuyChon(baoCao);
+            setBaoCao(null);
+          }}
+          onDaGui={() => setDaBaoCao((cu) => new Set(cu).add(baoCao!.id))}
+        />
       </View>
     </Modal>
   );
