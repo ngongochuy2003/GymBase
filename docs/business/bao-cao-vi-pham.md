@@ -1,6 +1,6 @@
 # Báo cáo vi phạm, chặn và khóa tài khoản
 
-> **Ngày viết:** 26/12/2026 · **Trạng thái:** đã triển khai một phần (báo cáo bài viết, bình luận và người dùng, xem mục 10) · **Đối chiếu code:** 4e0ed7c (+ thay đổi chưa commit) · **Cập nhật:** 28/12/2026
+> **Ngày viết:** 26/12/2026 · **Trạng thái:** đã triển khai một phần (báo cáo bài viết, bình luận và người dùng, xem mục 10) · **Đối chiếu code:** cea25a2 · **Cập nhật:** 28/12/2026
 
 Nguồn cam kết với người dùng: [Quy tắc cộng đồng và Điều khoản V1.0](https://ngongochuy2003.github.io/gymbase-legal/), hiệu lực
 từ 01/01/2027. Tài liệu này ghi nghiệp vụ; mục 10 ghi những gì code hiện chưa đáp ứng.
@@ -176,3 +176,64 @@ Còn thiếu:
 - Điều khoản còn nhắc xác nhận và khiếu nại buổi tập, trong khi [phạm vi nghiệp vụ](README.md) ghi đã bỏ buổi PT từ
   27/11/2026. Cần đối lại hai bên.
 - Báo cáo tin nhắn làm cùng đợt đầu hay sau.
+
+## Phụ lục: chức năng đã code (26/12 đến 28/12/2026)
+
+Trên nhánh `quantv_bao-cao-and-more`. Bấm vào từng dòng để mở.
+
+<details>
+<summary><b>A. Báo cáo trên app mobile</b></summary>
+
+- Báo cáo **bài viết**: từ bảng tin và trình xem ảnh ở màn chi tiết.
+- Báo cáo **bình luận**: nút ⋯ ở bình luận của người khác.
+- Báo cáo **người dùng**: từ màn hồ sơ, bắt buộc mô tả.
+- Lý do chọn theo hai cấp (nhóm rồi trường hợp, xem mục 3); gửi xong hiện mã báo cáo và gợi ý chặn.
+- Sheet báo cáo theo giao diện sáng và tối, có nút quay lại, vùng bấm lớn hơn.
+
+</details>
+
+<details>
+<summary><b>B. Xử lý báo cáo ở backend</b></summary>
+
+- Nhận các mã lý do mới, đánh dấu báo cáo nghiêm trọng.
+- Lưu bản chụp nội dung lúc bị báo cáo (`ban_chup`) và biện pháp đã áp (`bien_phap`).
+- Từ chối báo cáo nội dung không tồn tại hoặc của chính mình.
+- Ẩn bài và bình luận đã báo cáo với người báo cáo (bảng tin, hồ sơ, bình luận).
+- Hai migration: `ThemLyDoBaoCao`, `ThemBanChupVaBienPhap`.
+
+</details>
+
+<details>
+<summary><b>C. Màn Admin</b></summary>
+
+- Hiện bản chụp khi nội dung đã đổi, và biện pháp đã áp.
+- Báo cáo bình luận có đường dẫn sang các bình luận cùng bài.
+- Báo cáo người dùng ghi rõ đoạn chữ hiện ra là phần giới thiệu trên hồ sơ.
+- Ẩn nội dung, khóa người vi phạm, giải quyết và bỏ qua là chức năng đã có từ trước, dùng chung cho các loại báo cáo mới.
+
+</details>
+
+<details>
+<summary><b>D. Đồng ý điều khoản</b></summary>
+
+- Ghi `ngay_dong_y_dieu_khoan` khi đăng ký bằng mật khẩu và khi tạo tài khoản bằng Google.
+- Thêm dòng đồng ý điều khoản ở màn đăng nhập, cạnh nút Google.
+
+</details>
+
+<details>
+<summary><b>E. Dọn giao diện mobile (không thuộc nghiệp vụ báo cáo)</b></summary>
+
+- Chuyển giao diện từ `StyleSheet` sang `className` của NativeWind.
+- Gom màu của mobile về `apps/mobile/src/shared/theme/palette.json`, bỏ `tokens.ts`.
+- Sửa các chỗ sai màu ở chế độ tối.
+
+</details>
+
+<details>
+<summary><b>F. Kiểm tra</b></summary>
+
+- Test tự động của backend, web và mobile đã qua.
+- **Chưa thử** trên MySQL thật và trên điện thoại; cần áp hai migration và khởi động lại API.
+
+</details>
