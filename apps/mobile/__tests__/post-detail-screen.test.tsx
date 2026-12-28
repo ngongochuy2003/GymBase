@@ -94,13 +94,11 @@ describe('PostDetailScreen Behavior & Layout', () => {
   it('có tiêu đề "Bài viết", không chứa padding viền ngoài dư thừa', async () => {
     await render(<PostDetailScreen initialPost={samplePost} />, { wrapper });
 
-    expect(screen.getByRole('header').props.children).toBe('Bài viết');
-
+    const titleElement = screen.getByRole('header');
+    expect(titleElement.props.children).toBe('Bài viết');
     // Không tồn tại container với class padding 24px/40px (p-6 pb-10)
     const container = screen.getByTestId('post-detail-screen-container');
     expect(container).toBeTruthy();
-    const flatContainerStyle = Object.assign({}, ...[container.props.style].flat().filter(Boolean));
-    expect(flatContainerStyle.paddingHorizontal).toBeUndefined();
-    expect(flatContainerStyle.padding).toBeUndefined();
+    expect(container.props.className).toBe('flex-1');
   });
 });

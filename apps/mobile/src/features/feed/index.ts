@@ -49,7 +49,6 @@ export {
   FEED_QUERY_KEY,
   useDeletePostMutation,
   useFeedPosts,
-  useReportPostMutation,
   useToggleLikeMutation,
 } from './hooks/use-feed-posts';
 export {
@@ -59,4 +58,4 @@ export {
 } from './hooks/use-post-comments';
 export { savedPostsStorage } from './storage/saved-posts-storage';
 export { useSavedPosts } from './hooks/use-saved-posts';
-export type { FeedPostData, PostActionTemplate, ReportReasonId } from './types';
+export type { FeedPostData, PostActionTemplate } from './types';

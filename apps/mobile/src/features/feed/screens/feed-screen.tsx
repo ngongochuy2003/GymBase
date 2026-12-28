@@ -2,9 +2,9 @@ import { useCallback, useMemo, useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { type Href, useRouter } from 'expo-router';
-import { toApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import { useSession } from '@/core/auth/session';
+import { BaoCaoSheet } from '@/features/kiem-duyet';
 import { useHeaderActions, useTabNavigation } from '@/shared/navigation';
 import { ScreenRenderer, registerSection, type ScreenConfig } from '@/shared/screen-config';
 import { useToast } from '@/shared/ui-kit';
@@ -19,11 +19,10 @@ import { feedTabs } from '../config/tabs';
 import {
   useDeletePostMutation,
   useFeedPosts,
-  useReportPostMutation,
   useToggleLikeMutation,
 } from '../hooks/use-feed-posts';
 import { useSavedPosts } from '../hooks/use-saved-posts';
-import type { FeedPostData, ReportReasonId } from '../types';
+import type { FeedPostData } from '../types';
 import { copyPostLink } from '../utils/post-actions';
 
 registerSection('postList', PostList);
@@ -42,7 +41,7 @@ export function FeedScreen() {
   const posts = feed.posts;
   const { mutate: toggleLike } = useToggleLikeMutation();
   const deletePostMutation = useDeletePostMutation();
-  const reportPostMutation = useReportPostMutation();
+  const [baiBaoCao, setBaiBaoCao] = useState<FeedPostData | null>(null);
   const { isSaved, toggleSave } = useSavedPosts();
 
   const [hiddenPostIds, setHiddenPostIds] = useState<Set<string>>(() => new Set());
@@ -126,21 +125,12 @@ export function FeedScreen() {
     [showToast],
   );
 
-  const handleReportPost = useCallback(
-    (post: FeedPostData, reason: ReportReasonId) => {
-      reportPostMutation.mutate(
-        { postId: post.id, reason },
-        {
-          onSuccess: () => {
-            setOptionsPost(null);
-            showToast('Đã gửi báo cáo bài viết');
-          },
-          onError: (error) => showToast(toApiError(error).message),
-        },
-      );
-    },
-    [reportPostMutation, showToast],
-  );
+  // Gửi xong thì ẩn bài với riêng người báo cáo.
+  // TODO(BAO_CAO): ẩn ở phía server để còn hiệu lực sau khi mở lại app.
+  const handleDaBaoCao = useCallback(() => {
+    if (!baiBaoCao) return;
+    setHiddenPostIds((prev) => new Set(prev).add(baiBaoCao.id));
+  }, [baiBaoCao]);
 
   const executeDeletePost = useCallback(
     (post: FeedPostData) => {
@@ -339,24 +329,23 @@ export function FeedScreen() {
       activeTabId: 'home',
     };
   }, [
-      activeFilter,
-      feed.hasNextPage,
-      feed.isError,
-      feed.isFetchingNextPage,
-      feed.isRefetching,
-      handleActionPress,
-      handleDeletePress,
-      handleEndReached,
-      handleFilterChange,
-      handleOpenAuthorProfile,
-      handleOpenPostDetail,
-      handleRefresh,
-      handleRetry,
-      headerActions,
-      isLoading,
-      postsWithSaved,
-    ],
-  );
+    activeFilter,
+    feed.hasNextPage,
+    feed.isError,
+    feed.isFetchingNextPage,
+    feed.isRefetching,
+    handleActionPress,
+    handleDeletePress,
+    handleEndReached,
+    handleFilterChange,
+    handleOpenAuthorProfile,
+    handleOpenPostDetail,
+    handleRefresh,
+    handleRetry,
+    headerActions,
+    isLoading,
+    postsWithSaved,
+  ]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -370,13 +359,22 @@ export function FeedScreen() {
       <PostOptionsSheet
         post={optionsPost}
         isSaved={optionsPost ? isSaved(optionsPost.id) : false}
-        isReporting={reportPostMutation.isPending}
+        coTheBaoCao={!optionsPost?.authorId || optionsPost.authorId !== user?.id}
         onClose={() => setOptionsPost(null)}
         onInterested={handleInterested}
         onNotInterested={handleNotInterested}
         onToggleSave={(post) => handleToggleSave(post.id)}
-        onReport={handleReportPost}
+        onReport={setBaiBaoCao}
         onCopyLink={handleCopyLink}
+      />
+      <BaoCaoSheet
+        doiTuong={baiBaoCao ? { loai: 'bai_viet', id: baiBaoCao.id } : null}
+        onClose={() => setBaiBaoCao(null)}
+        onQuayLai={() => {
+          setOptionsPost(baiBaoCao);
+          setBaiBaoCao(null);
+        }}
+        onDaGui={handleDaBaoCao}
       />
       {toast}
     </View>

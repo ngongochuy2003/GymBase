@@ -13,8 +13,6 @@ export interface FeedPostData {
   initialActive?: Record<string, boolean>;
 }
 
-export type ReportReasonId = 'spam' | 'gia_mao' | 'quay_roi' | 'noi_dung_xau' | 'khac';
-
 /** Mẫu cấu hình một action trên PostCard; thêm action mới = thêm một object. */
 export interface PostActionTemplate {
   id: string;

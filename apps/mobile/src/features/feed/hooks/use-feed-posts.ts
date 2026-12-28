@@ -5,7 +5,6 @@ import {
   type InfiniteData,
 } from '@tanstack/react-query';
 import { feedRepository, type FeedPageResult, type FeedRepository } from '../api/feed-api';
-import type { ReportReasonId } from '../types';
 
 export const FEED_QUERY_KEY = ['feed', 'posts'] as const;
 export const DEFAULT_FEED_PAGE_SIZE = 10;
@@ -84,19 +83,5 @@ export function useDeletePostMutation(repository: FeedRepository = feedRepositor
       );
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY });
     },
-  });
-}
-
-export function useReportPostMutation(repository: FeedRepository = feedRepository) {
-  return useMutation({
-    mutationFn: ({
-      postId,
-      reason,
-      description,
-    }: {
-      postId: string;
-      reason: ReportReasonId;
-      description?: string;
-    }) => repository.reportPost(postId, reason, description),
   });
 }

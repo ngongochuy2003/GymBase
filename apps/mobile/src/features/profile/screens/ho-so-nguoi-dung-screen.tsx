@@ -6,7 +6,9 @@ import { Alert, Image, Modal, Pressable, Share, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { ScrollView } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { DongChon, TheDong, ToPhuDuoi } from '@/shared/components/to-phu-duoi';
 import { useKetNoiActions, useTrangThaiKetNoi } from '@/features/ket-noi';
+import { BaoCaoSheet } from '@/features/kiem-duyet';
 import { useLoTrinhDeMoi, useMoiVaoLoTrinh } from '@/features/lo-trinh';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/ui';
 import { isVideoUrl, resolveMediaUrl } from '@/shared/file';
@@ -142,6 +144,8 @@ export function HoSoNguoiDungScreen({ taiKhoanId }: Props) {
   const { colors } = useTheme();
   const [tab, setTab] = useState<TabHoSo>('ho_so');
   const [moChonLoTrinh, setMoChonLoTrinh] = useState(false);
+  const [moMenu, setMoMenu] = useState(false);
+  const [moBaoCao, setMoBaoCao] = useState(false);
 
   const danhMuc = useDanhMuc(['chuyen_mon_pt', 'khu_vuc', 'muc_tieu_tap_luyen', 'trinh_do_tap']);
 
@@ -225,49 +229,61 @@ export function HoSoNguoiDungScreen({ taiKhoanId }: Props) {
   };
 
   const handleTuyChon = () => {
-    if (!hoSo) return;
-    if (hoSo.la_chinh_chu) return;
-    Alert.alert(hoSo.ten_hien_thi, 'Tùy chọn hồ sơ', [
-      ...(coTheThemVaoLoTrinh
-        ? [
-            {
-              text: 'Thêm vào lộ trình',
-              onPress: () => setMoChonLoTrinh(true),
-            },
-          ]
-        : []),
-      ...(trangThai?.trang_thai_ket_ban === 'ban_be'
-        ? [
-            {
-              text: 'Hủy kết bạn',
-              onPress: () => ketNoiActions.huyKetBan.mutate(hoSo.tai_khoan_id),
-            },
-          ]
-        : []),
-      {
-        text: 'Chặn tài khoản',
-        style: 'destructive' as const,
-        onPress: () => {
-          Alert.alert(
-            'Xác nhận chặn',
-            `Chặn ${hoSo.ten_hien_thi} sẽ hủy kết bạn, xóa theo dõi hai chiều và chấm dứt các lộ trình đang chạy giữa hai bên.`,
-            [
-              { text: 'Hủy', style: 'cancel' },
-              {
-                text: 'Chặn',
-                style: 'destructive',
-                onPress: () =>
-                  ketNoiActions.chanTaiKhoan.mutate(hoSo.tai_khoan_id, {
-                    onSuccess: () => router.back(),
-                  }),
-              },
-            ],
-          );
-        },
-      },
-      { text: 'Đóng', style: 'cancel' },
-    ]);
+    if (!hoSo || hoSo.la_chinh_chu) return;
+    setMoMenu(true);
   };
+
+  const handleChan = () => {
+    if (!hoSo) return;
+    Alert.alert(
+      'Xác nhận chặn',
+      `Chặn ${hoSo.ten_hien_thi} sẽ hủy kết bạn, xóa theo dõi hai chiều và chấm dứt các lộ trình đang chạy giữa hai bên.`,
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Chặn',
+          style: 'destructive',
+          onPress: () =>
+            ketNoiActions.chanTaiKhoan.mutate(hoSo.tai_khoan_id, {
+              onSuccess: () => router.back(),
+            }),
+        },
+      ],
+    );
+  };
+
+  // Android chỉ hiện tối đa 3 nút trong Alert nên menu hồ sơ dùng tờ phủ dưới.
+  const mucTuyChon = [
+    ...(coTheThemVaoLoTrinh
+      ? [
+          {
+            nhan: 'Thêm vào lộ trình',
+            icon: 'map-outline' as const,
+            nguyHiem: false,
+            onPress: () => setMoChonLoTrinh(true),
+          },
+        ]
+      : []),
+    ...(trangThai?.trang_thai_ket_ban === 'ban_be'
+      ? [
+          {
+            nhan: 'Hủy kết bạn',
+            icon: 'person-remove-outline' as const,
+            nguyHiem: false,
+            onPress: () => {
+              if (hoSo) ketNoiActions.huyKetBan.mutate(hoSo.tai_khoan_id);
+            },
+          },
+        ]
+      : []),
+    {
+      nhan: 'Báo cáo người dùng',
+      icon: 'flag-outline' as const,
+      nguyHiem: false,
+      onPress: () => setMoBaoCao(true),
+    },
+    { nhan: 'Chặn tài khoản', icon: 'ban-outline' as const, nguyHiem: true, onPress: handleChan },
+  ];
 
   const headerView = (
     <View className="flex-row items-center justify-between bg-card px-4 py-2.5">
@@ -1157,6 +1173,38 @@ export function HoSoNguoiDungScreen({ taiKhoanId }: Props) {
           </Pressable>
         </Pressable>
       </Modal>
+      {moMenu ? (
+        <ToPhuDuoi tieuDe={hoSo.ten_hien_thi} onClose={() => setMoMenu(false)}>
+          <TheDong>
+            {mucTuyChon.map((muc) => (
+              <DongChon
+                key={muc.nhan}
+                nhan={muc.nhan}
+                icon={muc.icon}
+                nguyHiem={muc.nguyHiem}
+                onPress={() => {
+                  setMoMenu(false);
+                  muc.onPress();
+                }}
+              />
+            ))}
+          </TheDong>
+        </ToPhuDuoi>
+      ) : null}
+      {/* TODO(BAO_CAO): đang coi là bạn bè thì có quan hệ PT – học viên; cần API cho biết quan hệ thật. */}
+      <BaoCaoSheet
+        doiTuong={moBaoCao ? { loai: 'tai_khoan', id: hoSo.tai_khoan_id } : null}
+        coQuanHePt={trangThai?.trang_thai_ket_ban === 'ban_be'}
+        onClose={() => setMoBaoCao(false)}
+        onQuayLai={() => {
+          setMoBaoCao(false);
+          setMoMenu(true);
+        }}
+        onChan={() => {
+          setMoBaoCao(false);
+          handleChan();
+        }}
+      />
     </SafeAreaView>
   );
 }

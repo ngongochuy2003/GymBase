@@ -1,6 +1,6 @@
 import type { AxiosInstance } from 'axios';
 import { getMobClient } from '@/core/api/mobile-client';
-import type { FeedPostData, ReportReasonId } from '../types';
+import type { FeedPostData } from '../types';
 import { ghiNhoThongTinAnh, resolveMediaUrl } from '@/shared/file';
 
 export { resolveMediaUrl };
@@ -153,7 +153,6 @@ export interface FeedRepository {
   getComments(postId: string): Promise<BinhLuanDto[]>;
   addComment(postId: string, dto: BinhLuanCreateDto): Promise<BinhLuanDto>;
   deletePost(postId: string): Promise<void>;
-  reportPost(postId: string, reason: ReportReasonId, description?: string): Promise<void>;
 }
 
 export function createFeedRepository(client: AxiosInstance = getMobClient()): FeedRepository {
@@ -222,15 +221,6 @@ export function createFeedRepository(client: AxiosInstance = getMobClient()): Fe
 
     async deletePost(postId: string): Promise<void> {
       await client.delete(`/baiviet/${postId}`);
-    },
-
-    async reportPost(postId: string, reason: ReportReasonId, description?: string): Promise<void> {
-      await client.post('/bao-cao', {
-        loai_doi_tuong: 'bai_viet',
-        doi_tuong_id: postId,
-        ly_do: reason,
-        mo_ta: description?.trim() || null,
-      });
     },
   };
 }
