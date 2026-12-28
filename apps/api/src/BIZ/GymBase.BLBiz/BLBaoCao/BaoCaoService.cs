@@ -40,6 +40,8 @@ public sealed class BaoCaoService(
             throw new ValidationFailedException("ly_do", "Lý do báo cáo không hợp lệ.");
         }
 
+        var banChup = await doiTuongs.BLKiemTraVaChupAsync(nguoiBaoCaoId, loai, request.DoiTuongId, ct);
+
         var daCo = await baoCaos.DLExistsOpenReportAsync(nguoiBaoCaoId, loai, request.DoiTuongId, ct);
         if (daCo)
         {
@@ -59,7 +61,7 @@ public sealed class BaoCaoService(
             muc_do_nghiem_trong = request.MucDoNghiemTrong || lyDo is LyDoBaoCao.an_toan_tre_em or LyDoBaoCao.tinh_duc
                 or LyDoBaoCao.nguy_hiem or LyDoBaoCao.suc_khoe_sai_lech or LyDoBaoCao.noi_dung_xau,
             ngay_tao = now,
-            ban_chup = await doiTuongs.BLChupAsync(loai, request.DoiTuongId, ct),
+            ban_chup = banChup,
         };
         await baoCaos.DLInsertAsync(entity, ct);
 

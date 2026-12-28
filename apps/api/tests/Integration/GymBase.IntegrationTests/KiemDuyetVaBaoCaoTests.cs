@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using GymBase.BLFile.BLStorage;
+using GymBase.Entities.Auth;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using GymBase.TestDoubles;
@@ -180,5 +181,82 @@ public sealed class KiemDuyetVaBaoCaoTests : IAsyncLifetime
 
         var daXuLy = await (await AdminClient.GetAsync($"{WebBaoCao}?trang_thai=da_giai_quyet")).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("an_noi_dung", daXuLy.GetProperty("items")[0].GetProperty("bien_phap").GetString());
+    }
+
+    [Fact]
+    public async Task Bao_cao_binh_luan_kiem_ton_tai_va_tu_bao_cao()
+    {
+        var nguoiViet = Guid.CreateVersion7();
+        var binhLuanId = Guid.CreateVersion7();
+        var cuaMinhId = Guid.CreateVersion7();
+        var store = _app.Services.GetRequiredService<InMemoryStore<tuong_tac_bai_viet>>();
+        foreach (var (id, tacGia) in new[] { (binhLuanId, nguoiViet), (cuaMinhId, UserId) })
+        {
+            store.TryAdd(new tuong_tac_bai_viet
+            {
+                Id = id,
+                bai_viet_id = Guid.CreateVersion7(),
+                tai_khoan_id = tacGia,
+                loai_tuong_tac = LoaiTuongTac.binh_luan,
+                noi_dung = "Bình luận xúc phạm",
+                ngay_tao = DateTime.UtcNow,
+            });
+        }
+
+        Task<HttpResponseMessage> Gui(string loai, Guid id) => UserClient.PostAsJsonAsync(MobBaoCao, new
+        {
+            loai_doi_tuong = loai,
+            doi_tuong_id = id,
+            ly_do = "quay_roi",
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Gui("tuong_tac_bai_viet", Guid.CreateVersion7())).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Gui("tai_khoan", Guid.CreateVersion7())).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Gui("tuong_tac_bai_viet", cuaMinhId)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Gui("tuong_tac_bai_viet", binhLuanId)).StatusCode);
+
+        var danhSach = await (await AdminClient.GetAsync($"{WebBaoCao}?loai_doi_tuong=tuong_tac_bai_viet"))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var dong = Assert.Single(danhSach.GetProperty("items").EnumerateArray());
+        Assert.Equal("Bình luận xúc phạm", dong.GetProperty("ban_chup").GetProperty("noi_dung").GetString());
+
+        var xuLy = await AdminClient.PostAsJsonAsync($"{WebBaoCao}/{dong.GetProperty("id").GetGuid()}/xu-ly", new
+        {
+            trang_thai = "da_giai_quyet",
+            ghi_chu_xu_ly = "Vi phạm.",
+            an_khan_cap = true,
+        });
+        Assert.Equal(HttpStatusCode.OK, xuLy.StatusCode);
+        Assert.NotNull(store.Find(binhLuanId)!.ngay_xoa);
+    }
+
+    [Fact]
+    public async Task Bao_cao_nguoi_dung_hien_o_man_admin_va_dong_duoc()
+    {
+        var biBaoCao = Guid.CreateVersion7();
+        _app.Services.GetRequiredService<InMemoryStore<tai_khoan>>()
+            .TryAdd(new tai_khoan { Id = biBaoCao, ho_ten = "Người Bị Báo Cáo", vai_tro = "User" });
+
+        var gui = await UserClient.PostAsJsonAsync(MobBaoCao, new
+        {
+            loai_doi_tuong = "tai_khoan",
+            doi_tuong_id = biBaoCao,
+            ly_do = "quay_roi",
+            mo_ta = "Nhắn tin đe dọa.",
+        });
+        Assert.Equal(HttpStatusCode.Created, gui.StatusCode);
+
+        var danhSach = await (await AdminClient.GetAsync($"{WebBaoCao}?loai_doi_tuong=tai_khoan"))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var dong = Assert.Single(danhSach.GetProperty("items").EnumerateArray());
+        Assert.True(dong.GetProperty("doi_tuong").GetProperty("ton_tai").GetBoolean());
+        Assert.Equal("Người Bị Báo Cáo", dong.GetProperty("doi_tuong").GetProperty("chu_so_huu").GetProperty("ten").GetString());
+
+        var xuLy = await AdminClient.PostAsJsonAsync($"{WebBaoCao}/{dong.GetProperty("id").GetGuid()}/xu-ly", new
+        {
+            trang_thai = "bo_qua",
+            ghi_chu_xu_ly = "Chưa đủ căn cứ.",
+        });
+        Assert.Equal(HttpStatusCode.OK, xuLy.StatusCode);
     }
 }
