@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import { tinNhanApi } from '../api/tin-nhan-api';
 import type {
   CuocTroChuyen,
@@ -97,12 +97,16 @@ type VaHoiThoai = (h: CuocTroChuyen) => CuocTroChuyen;
 /** Sửa hội thoại trong mọi cache (các danh sách và chi tiết); trả `true` nếu thấy trong ít nhất một danh sách. */
 function vaHoiThoai(client: QueryClient, id: string, va: VaHoiThoai): boolean {
   let thay = false;
-  client.setQueriesData<CuocTroChuyen[]>({ queryKey: tinNhanKeys.hoiThoaiAll() }, (ds) => {
-    if (!ds?.some((h) => h.id === id)) return ds;
+  client.setQueriesData<InfiniteData<CuocTroChuyen[]>>({ queryKey: tinNhanKeys.hoiThoaiAll() }, (data) => {
+    const ds = data?.pages.flat();
+    if (!data || !ds?.some((h) => h.id === id)) return data;
     thay = true;
-    return ds
+    const moi = ds
       .map((h) => (h.id === id ? va(h) : h))
       .sort((a, b) => new Date(b.ngay_cap_nhat).getTime() - new Date(a.ngay_cap_nhat).getTime());
+    // Sắp trên toàn bộ rồi chia lại đúng cỡ từng trang: hội thoại ở trang sau có thể nhảy lên đầu.
+    let dau = 0;
+    return { ...data, pages: data.pages.map((trang) => moi.slice(dau, (dau += trang.length))) };
   });
   client.setQueryData<CuocTroChuyen>(tinNhanKeys.hoiThoai(id), (h) => (h ? va(h) : h));
   return thay;

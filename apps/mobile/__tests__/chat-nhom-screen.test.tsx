@@ -286,6 +286,18 @@ describe('danh sách có nhóm', () => {
     expect(screen.queryByText('Trần Văn B')).toBeNull();
   });
 
+  it('đủ một trang thì tải thêm từ hội thoại cuối', async () => {
+    const trangDau = Array.from({ length: 50 }, (_, i) => nhom({ id: `g${i}`, ten_nhom: `Nhóm ${i}` }));
+    api.layDanhSachHoiThoai.mockImplementation(async (_nhom, sau) => (sau ? [rieng] : trangDau));
+    await render(<DanhSachTinNhanScreen />, { wrapper: wrapper() });
+    await screen.findByText('Nhóm 0');
+
+    // Chip PT của tôi không có gì ở trang đầu nên phải tự tải tiếp.
+    await fireEvent.press(screen.getByText('PT của tôi'));
+    expect(await screen.findByText('Trần Văn B')).toBeTruthy();
+    expect(api.layDanhSachHoiThoai).toHaveBeenCalledWith('chinh', trangDau[49]);
+  });
+
   it('chip PT của tôi không lẫn nhóm', async () => {
     api.layDanhSachHoiThoai.mockResolvedValue([nhom(), rieng]);
     await render(<DanhSachTinNhanScreen />, { wrapper: wrapper() });

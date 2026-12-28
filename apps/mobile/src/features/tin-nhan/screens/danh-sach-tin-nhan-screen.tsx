@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useRouter } from 'expo-router';
 import { useColorScheme } from 'nativewind';
-import { Modal, Pressable, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, View } from 'react-native';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { FlatList, ScrollView } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -131,10 +131,10 @@ export function DanhSachTinNhanScreen() {
   const [noteInput, setNoteInput] = useState('');
   const [moNoteModal, setMoNoteModal] = useState(false);
 
-  const { data: hoiThoaiChinh, isLoading: loadingChinh, isError: errorChinh, refetch: refetchChinh } =
-    useDanhSachHoiThoai('chinh');
-  const { data: hoiThoaiCho, isLoading: loadingCho, isError: errorCho, refetch: refetchCho } =
-    useDanhSachHoiThoai('cho');
+  const chinh = useDanhSachHoiThoai('chinh');
+  const cho = useDanhSachHoiThoai('cho');
+  const hoiThoaiChinh = chinh.data;
+  const hoiThoaiCho = cho.data;
 
   const soTinChoNhan = (hoiThoaiCho ?? []).filter((x) => !x.la_nguoi_khoi_tao).length;
 
@@ -177,9 +177,18 @@ export function DanhSachTinNhanScreen() {
     });
   }, [filter, hoiThoaiChinh, hoiThoaiCho, search]);
 
-  const isLoading = filter === 'cho' ? loadingCho : loadingChinh;
-  const isError = filter === 'cho' ? errorCho : errorChinh;
-  const refetch = filter === 'cho' ? refetchCho : refetchChinh;
+  const { isLoading, isLoadingError, refetch, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } =
+    filter === 'cho' ? cho : chinh;
+  const taiThem = () => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  };
+
+  // Chip và ô tìm kiếm lọc trên phần đã tải: còn ít kết quả thì tải tiếp, kẻo báo trống trong khi trang sau có.
+  const dangLoc = search.trim() !== '' || (filter !== 'tat_ca' && filter !== 'cho');
+  const canTaiThem = dangLoc && danhSach.length < 10 && hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
+  useEffect(() => {
+    if (canTaiThem) void fetchNextPage();
+  }, [canTaiThem, fetchNextPage]);
 
   const filterChips: {
     key: FilterTinNhan;
@@ -345,7 +354,7 @@ export function DanhSachTinNhanScreen() {
           <View className="flex-1 px-4 pt-2">
             <LoadingState />
           </View>
-        ) : isError ? (
+        ) : isLoadingError ? (
           <View className="flex-1 px-4 pt-2">
             <ErrorState
               message="Không tải được danh sách tin nhắn."
@@ -370,6 +379,9 @@ export function DanhSachTinNhanScreen() {
                 }
               />
             )}
+            onEndReached={taiThem}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={isFetchingNextPage ? <ActivityIndicator color={colors.primary} /> : undefined}
             ListEmptyComponent={
               <EmptyState
                 message={

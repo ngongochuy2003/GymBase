@@ -7,13 +7,16 @@ import type {
   ThanhVienNhom,
   TinNhan,
 } from '../types';
+import { SO_HOI_THOAI_MOT_TRANG } from '../logic/dong-bo-tin';
 
 export const tinNhanApi = {
-  async layDanhSachHoiThoai(nhom?: NhomHoiThoai): Promise<CuocTroChuyen[]> {
+  /** Một trang hộp thư, mới cập nhật trước; `sau` là hội thoại cuối của trang trước. */
+  async layDanhSachHoiThoai(nhom?: NhomHoiThoai, sau?: CuocTroChuyen): Promise<CuocTroChuyen[]> {
     const { data } = await getMobClient().get<CuocTroChuyen[]>('/tin-nhan/hoi-thoai', {
-      params: { nhom },
+      params: { nhom, limit: SO_HOI_THOAI_MOT_TRANG, truoc_ngay: sau?.ngay_cap_nhat, truoc_id: sau?.id },
     });
-    return data;
+    // Trang rỗng thay cho thân trống: phân trang đọc độ dài của từng trang.
+    return data ?? [];
   },
 
   async layHoiThoai(id: string): Promise<CuocTroChuyen> {
