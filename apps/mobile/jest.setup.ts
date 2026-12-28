@@ -1,4 +1,8 @@
+import { configure } from '@testing-library/react-native';
 import mockSafeAreaContext from 'react-native-safe-area-context/jest/mock';
+
+// Các suite chạy song song nên máy tải nặng: 1 giây mặc định của `findBy`/`waitFor` không đủ.
+configure({ asyncUtilTimeout: 5000 });
 
 // Đặt trước khi test import `@/core/config/env` (setupFilesAfterEnv chạy trước file test).
 process.env.EXPO_PUBLIC_API_URL = 'http://localhost:5020';

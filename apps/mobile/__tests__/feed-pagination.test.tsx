@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AxiosInstance } from 'axios';
 import type { ReactNode } from 'react';
@@ -152,21 +152,16 @@ describe('Feed Pagination & Lazy Loading', () => {
     const { result } = await renderHook(() => useFeedPosts('for-you', 1, mockRepo), { wrapper });
 
     // Đợi query trang 1 hoàn tất
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
-
-    expect(result.current.posts.length).toBe(1);
+    await waitFor(() => expect(result.current.posts.length).toBe(1));
     expect(result.current.posts[0]?.content).toBe('Bài viết 1');
     expect(result.current.hasNextPage).toBe(true);
 
     // Kích hoạt fetchNextPage
     await act(async () => {
       await result.current.fetchNextPage();
-      await new Promise((resolve) => setTimeout(resolve, 50));
     });
 
-    expect(result.current.posts.length).toBe(2);
+    await waitFor(() => expect(result.current.posts.length).toBe(2));
     expect(result.current.posts[1]?.content).toBe('Bài viết 2');
     expect(result.current.hasNextPage).toBe(false);
   });
