@@ -58,4 +58,5 @@ export {
 } from './hooks/use-post-comments';
 export { savedPostsStorage } from './storage/saved-posts-storage';
 export { useSavedPosts } from './hooks/use-saved-posts';
+export { useTuongTacBaiViet } from './hooks/use-tuong-tac-bai-viet';
 export type { FeedPostData, PostActionTemplate } from './types';

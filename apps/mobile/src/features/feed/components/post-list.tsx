@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState, type ReactElement } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -22,6 +22,10 @@ export interface PostListProps {
   onActionPress?(postId: string, actionId: string): void;
   renderAction?: PostCardProps['renderAction'];
   filterChipsProps?: FilterChipsProps;
+  /** Khối đặt trên bài đầu tiên, cuộn cùng danh sách. */
+  header?: ReactElement;
+  /** Câu thay cho "Chưa có bài viết" khi danh sách rỗng. */
+  emptyText?: string;
   onEndReached?(): void;
   isFetchingNextPage?: boolean;
   hasNextPage?: boolean;
@@ -151,6 +155,8 @@ export function PostList({
   onActionPress,
   renderAction,
   filterChipsProps,
+  header,
+  emptyText,
   onEndReached,
   isFetchingNextPage,
   hasNextPage,
@@ -216,13 +222,13 @@ export function PostList({
   const keyExtractor = useCallback((item: FeedPostData) => item.id, []);
 
   const ListHeader = useMemo(() => {
-    if (!filterChipsProps) return undefined;
+    if (!filterChipsProps) return header;
     return (
       <View className="w-full border-b border-border">
         <FilterChips {...filterChipsProps} />
       </View>
     );
-  }, [filterChipsProps]);
+  }, [filterChipsProps, header]);
 
   const ListEmpty = useMemo(() => {
     if (isLoading) {
@@ -259,6 +265,13 @@ export function PostList({
         </View>
       );
     }
+    if (emptyText) {
+      return (
+        <View testID="feed-body-empty" className="items-center px-[16px] py-[40px]">
+          <Text className="text-center text-[14px] text-muted-foreground">{emptyText}</Text>
+        </View>
+      );
+    }
     return (
       <View
         testID="feed-body-empty"
@@ -270,7 +283,7 @@ export function PostList({
         </Text>
       </View>
     );
-  }, [colors.primary, isError, isLoading, onRetry]);
+  }, [colors.primary, emptyText, isError, isLoading, onRetry]);
 
   const ListFooter = useMemo(() => {
     if (isFetchingNextPage) {
