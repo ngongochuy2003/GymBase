@@ -8,4 +8,5 @@ export * from './gop-lan-goi';
 export * from './thong-bao-api';
 export * from './dieu-huong';
 export * from './hooks';
+export * from './use-cai-dat-thong-bao';
 export { ThongBaoSync } from './thong-bao-sync';

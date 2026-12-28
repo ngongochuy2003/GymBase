@@ -1,6 +1,6 @@
 # Thông báo: thiết kế chi tiết
 
-> **Ngày viết:** 25/11/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, `FcmPushSender`, nhắc ăn, nhắc tập, nhắc cân nặng và ảnh cơ thể đặt lịch trên máy, màn thông báo và chuông ở header); chưa làm: thử `FcmPushSender` với Firebase thật, cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được, iOS, transaction chung với nghiệp vụ sinh thông báo, dọn dòng `thong_bao` cũ · **Cập nhật:** 09/12/2026 · **Đối chiếu code:** fa247f9
+> **Ngày viết:** 25/11/2026 · **Trạng thái:** đã triển khai (hộp thư, đăng ký thiết bị, worker đẩy push, `FcmPushSender`, nhắc ăn, nhắc tập, nhắc cân nặng và ảnh cơ thể đặt lịch trên máy, màn thông báo và chuông ở header, cài đặt bật/tắt từng loại); chưa làm: thử `FcmPushSender` với Firebase thật, push dự phòng khi lịch local không phủ được, iOS, transaction chung với nghiệp vụ sinh thông báo, dọn dòng `thong_bao` cũ · **Cập nhật:** 28/12/2026 · **Đối chiếu code:** 538db6e (+ thay đổi chưa commit)
 
 Loại `tin_nhan` không nằm trong hộp thư (danh sách, đếm chưa đọc, đọc tất cả đều bỏ qua); nó chỉ là push, xem [ADR-6](../adr/0006-push-tin-nhan-hien-noi-dung.md).
 Người nhận đã tắt loại này trong cài đặt thông báo thì `ThongBaoService` không tạo dòng, để không sinh dòng chỉ-hộp-thư mà không ai thấy.
@@ -195,7 +195,7 @@ Bảng này nằm ở **một nơi duy nhất** trong BL: `ThongBaoPolicy`.
 | `nhac_anh_co_the` | `local` | cao | 10 phút | `nhac_anh_co_the` |
 
 - Thông báo có giờ giấc dùng TTL ngắn: quá giờ thì thôi, không giao muộn (ADR-2, quyết định 8). Ưu tiên cao ánh xạ sang `priority: HIGH` (Android) và `apns-priority: 10`.
-- Người dùng đã tắt loại nào trong `cai_dat_thong_bao` thì dòng mới của loại đó có `kenh = chi_hop_thu` (quyết định 19). Chưa có API để người dùng đổi cài đặt, nên hiện bảng luôn rỗng và mọi loại theo kênh mặc định.
+- Người dùng đã tắt loại nào trong `cai_dat_thong_bao` thì dòng mới của loại đó có `kenh = chi_hop_thu` (quyết định 19). Người dùng đổi ở màn Cài đặt thông báo qua `GET /api/v1/mob/thong-bao/cai-dat` (đủ mọi loại, chưa có dòng nghĩa là đang bật) và `PUT /api/v1/mob/thong-bao/cai-dat/{loai}` với `{ "bat": false }` (204; loại không hợp lệ trả 400). Nhắc đặt lịch trên máy thuộc loại đã tắt thì app không đặt và hủy nhắc đã đặt.
 - Loại thông báo là enum `LoaiThongBao`; thêm loại mới phải sửa cùng lúc: enum, `ThongBaoPolicy`, `KENH_ANDROID` ở mobile (kênh Android cùng tên loại).
 
 ## 5. Gửi qua FCM
