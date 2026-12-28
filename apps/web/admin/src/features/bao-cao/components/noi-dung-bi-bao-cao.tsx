@@ -1,6 +1,7 @@
 import { Badge, Button } from '@gymbase/web-shared/ui';
 import { Image } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { NguoiDungLink } from '@/core/components/nguoi-dung-link';
 import { ChiTietTepDialog } from '@/features/kiem-duyet';
 import { LOAI_DOI_TUONG } from '../config/nhan-bao-cao';
@@ -25,6 +26,11 @@ export function NoiDungBiBaoCao({ baoCao }: { baoCao: BaoCao }) {
         {!doi_tuong.ton_tai && <Badge>Đã xóa</Badge>}
         {doi_tuong.ton_tai && !doi_tuong.dang_hien && <Badge variant="info">Đang ẩn</Badge>}
       </div>
+      {loai_doi_tuong === 'tai_khoan' && (
+        <span className="font-medium">
+          {doi_tuong.noi_dung ? 'Phần giới thiệu trên hồ sơ' : 'Hồ sơ không có phần giới thiệu.'}
+        </span>
+      )}
       {doi_tuong.noi_dung && (
         <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words">
           {doi_tuong.noi_dung}
@@ -39,6 +45,14 @@ export function NoiDungBiBaoCao({ baoCao }: { baoCao: BaoCao }) {
             </Button>
           ))}
         </div>
+      )}
+      {loai_doi_tuong === 'tuong_tac_bai_viet' && doi_tuong.bai_viet_id && (
+        <Link
+          className="w-fit font-medium text-primary underline-offset-4 hover:underline"
+          to={`/bai-viet?muc=binh-luan&bai_viet_id=${encodeURIComponent(doi_tuong.bai_viet_id)}`}
+        >
+          Xem các bình luận của bài này
+        </Link>
       )}
       {daDoi && (
         <div className="flex flex-col gap-2 border-t border-border pt-3">
