@@ -1,6 +1,6 @@
 # Báo cáo vi phạm, chặn và khóa tài khoản
 
-> **Ngày viết:** 26/12/2026 · **Trạng thái:** đã triển khai một phần (báo cáo bài viết và người dùng, xem mục 10) · **Đối chiếu code:** 6bc20b5 (+ thay đổi chưa commit) · **Cập nhật:** 27/12/2026
+> **Ngày viết:** 26/12/2026 · **Trạng thái:** đã triển khai một phần (báo cáo bài viết, bình luận và người dùng, xem mục 10) · **Đối chiếu code:** 4e0ed7c (+ thay đổi chưa commit) · **Cập nhật:** 28/12/2026
 
 Nguồn cam kết với người dùng: [Quy tắc cộng đồng và Điều khoản V1.0](https://ngongochuy2003.github.io/gymbase-legal/), hiệu lực
 từ 01/01/2027. Tài liệu này ghi nghiệp vụ; mục 10 ghi những gì code hiện chưa đáp ứng.
@@ -150,19 +150,19 @@ Thông báo cho bên còn lại **không nêu lý do khóa**, để bảo vệ n
 - Thanh toán huấn luyện diễn ra ngoài GymBase, GymBase không thu hộ. Khóa PT không kéo theo nghĩa vụ hoàn phí trong app.
 - Khóa hoặc vô hiệu hóa không thay cho xóa tài khoản.
 
-## 10. Khoảng cách với code (27/12/2026)
+## 10. Khoảng cách với code (28/12/2026)
 
-Đã làm: báo cáo bài viết (bảng tin, trình xem ảnh ở màn chi tiết) và người dùng (hồ sơ) theo cây trên, hiện mã báo cáo, gợi ý
+Đã làm: báo cáo bài viết (bảng tin, trình xem ảnh ở màn chi tiết), bình luận (nút ⋯ ở bình luận của người khác) và người dùng (hồ sơ) theo cây trên, hiện mã báo cáo, gợi ý
 chặn; Admin ẩn được bài viết, bình luận và có nhật ký xử lý. Mỗi báo cáo lưu bản chụp nội dung lúc gửi (`ban_chup`) và
 biện pháp đã áp (`bien_phap`); màn Admin hiện bản chụp khi nội dung đã đổi.
 
 Còn thiếu:
 
-- Chưa có nút báo cáo bình luận và tin nhắn; chưa có chức năng hỗ trợ.
+- Chưa có nút báo cáo tin nhắn; chưa có chức năng hỗ trợ.
 - Bản chụp mới giữ chữ và mã tệp: tệp bị xóa khỏi kho thì không xem lại được; báo cáo tài khoản chỉ chụp phần giới thiệu,
   chưa chụp tên và ảnh đại diện.
-- Backend chưa kiểm đối tượng bị báo cáo có tồn tại, chưa chặn tự báo cáo bài viết và bình luận (app đã ẩn nút ở bảng tin).
-- Bài đã báo cáo mới ẩn trên app tới khi đóng app (`TODO(BAO_CAO)`).
+- Backend đã từ chối đối tượng không tồn tại và tự báo cáo, nhưng chưa kiểm người báo cáo có xem được tin nhắn hay tệp đó.
+- Bài và bình luận đã báo cáo mới ẩn trên app tới khi đóng app (`TODO(BAO_CAO)`).
 - Quan hệ PT – học viên đang suy từ quan hệ bạn bè (`TODO(BAO_CAO)`).
 - Chưa thông báo cho người báo cáo, chưa đánh dấu báo cáo quá hạn, chưa gom báo cáo cùng đối tượng.
 - Chưa có biện pháp theo tính năng; khóa tài khoản chưa phân biệt tạm với hẳn, chưa đụng tới lộ trình.
