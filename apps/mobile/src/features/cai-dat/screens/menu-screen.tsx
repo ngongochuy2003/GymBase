@@ -27,7 +27,7 @@ export function MenuScreen() {
   });
   const ten = hoSo?.ten_hien_thi ?? user?.ho_ten ?? '';
 
-  // Cho công tắc trượt xong rồi mới đổi theme: đổi ngay thì cả màn vẽ lại cùng lúc và nuốt mất chuyển động.
+  // Cho công tắc trượt xong rồi mới đổi theme: đổi ngay thì cả màn vẽ lại cùng lúc và làm công tắc bị giật.
   const [choDoi, setChoDoi] = useState<boolean | null>(null);
   const hen = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(hen.current), []);
@@ -37,7 +37,7 @@ export function MenuScreen() {
     hen.current = setTimeout(() => {
       if (bat !== isDark) toggle();
       setChoDoi(null);
-    }, 250);
+    }, 200);
   };
 
   const mo = (href: string) => router.push(href as Href);
