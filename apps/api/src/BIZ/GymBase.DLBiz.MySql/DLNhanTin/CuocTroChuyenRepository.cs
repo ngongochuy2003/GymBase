@@ -23,6 +23,7 @@ public sealed class CuocTroChuyenRepository(AppDbContext db)
         TrangThaiHoiThoai? trangThai,
         int limit,
         DateTime? truocNgayCapNhat,
+        Guid? truocId,
         CancellationToken cancellationToken)
     {
         var cuaToi = Db.Set<thanh_vien_cuoc_tro_chuyen>()
@@ -38,9 +39,12 @@ public sealed class CuocTroChuyenRepository(AppDbContext db)
             query = query.Where(c => c.trang_thai_hoi_thoai == trangThai.Value);
         }
 
-        if (truocNgayCapNhat.HasValue)
+        if (truocNgayCapNhat is { } moc)
         {
-            query = query.Where(c => c.ngay_cap_nhat < truocNgayCapNhat.Value);
+            // Id giảm dần khi trùng ngày, khớp với OrderByDescending bên dưới.
+            query = truocId is { } id
+                ? query.Where(c => c.ngay_cap_nhat < moc || (c.ngay_cap_nhat == moc && c.Id.CompareTo(id) < 0))
+                : query.Where(c => c.ngay_cap_nhat < moc);
         }
 
         return await query

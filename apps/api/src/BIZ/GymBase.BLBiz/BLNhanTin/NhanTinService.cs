@@ -68,6 +68,7 @@ public sealed class NhanTinService(
         string? nhom,
         int limit,
         DateTime? truocNgay,
+        Guid? truocId,
         CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
@@ -84,6 +85,7 @@ public sealed class NhanTinService(
             trangThai,
             limit <= 0 ? SoHoiThoaiMacDinh : limit,
             truocNgay,
+            truocId,
             cancellationToken);
         if (trang.Count == 0)
         {

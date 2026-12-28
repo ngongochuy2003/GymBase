@@ -17,8 +17,9 @@ public sealed class TinNhanController(NhanTinService nhanTinService) : BaseApiCo
         [FromQuery] string? nhom,
         [FromQuery] int limit = 0,
         [FromQuery] DateTime? truoc_ngay = null,
+        [FromQuery] Guid? truoc_id = null,
         CancellationToken cancellationToken = default) =>
-        Ok(await nhanTinService.BLLayDanhSachHoiThoaiAsync(nhom, limit, truoc_ngay, cancellationToken));
+        Ok(await nhanTinService.BLLayDanhSachHoiThoaiAsync(nhom, limit, truoc_ngay, truoc_id, cancellationToken));
 
     [HttpGet("hoi-thoai/{id:guid}")]
     public async Task<ActionResult<CuocTroChuyenDto>> LayHoiThoai(

@@ -137,6 +137,7 @@ public sealed class InMemoryCuocTroChuyenRepository(
         TrangThaiHoiThoai? trangThai,
         int limit,
         DateTime? truocNgayCapNhat,
+        Guid? truocId,
         CancellationToken cancellationToken)
     {
         SoLanTruyVan++;
@@ -149,9 +150,10 @@ public sealed class InMemoryCuocTroChuyenRepository(
             query = query.Where(c => c.trang_thai_hoi_thoai == trangThai.Value);
         }
 
-        if (truocNgayCapNhat.HasValue)
+        if (truocNgayCapNhat is { } moc)
         {
-            query = query.Where(c => c.ngay_cap_nhat < truocNgayCapNhat.Value);
+            query = query.Where(c => c.ngay_cap_nhat < moc
+                || (truocId is { } id && c.ngay_cap_nhat == moc && c.Id.CompareTo(id) < 0));
         }
 
         IReadOnlyList<cuoc_tro_chuyen> list = query
