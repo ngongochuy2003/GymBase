@@ -10,6 +10,7 @@ import { useSession } from '@/core/auth/session';
 import { Screen, TextField } from '@/shared/components/ui';
 import { AuthHeader } from '../components/auth-header';
 import { GoogleSignInButton } from '../components/google-sign-in-button';
+import { LegalNotice } from '../components/legal-notice';
 import { OrDivider } from '../components/or-divider';
 import { loginSchema, type LoginForm } from '../schemas/login-schema';
 
@@ -143,6 +144,7 @@ export function LoginScreen() {
       </View>
       <OrDivider />
       <GoogleSignInButton />
+      <LegalNotice />
     </Screen>
   );
 }
