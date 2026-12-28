@@ -48,6 +48,19 @@ public sealed class ThongBaoController(
     public async Task<IActionResult> DanhDauTatCaDaDoc(CancellationToken ct) =>
         Ok(new { so_dong = await thongBaoService.BLDanhDauTatCaDaDocAsync(TaiKhoanId, ct) });
 
+    /// <summary>Cài đặt chuông của chính mình, đủ mọi loại.</summary>
+    [HttpGet("cai-dat")]
+    public async Task<IActionResult> LayCaiDat(CancellationToken ct) =>
+        Ok(await thongBaoService.BLLayCaiDatAsync(TaiKhoanId, ct));
+
+    [HttpPut("cai-dat/{loai}")]
+    public async Task<IActionResult> DoiCaiDat(string loai, [FromBody] DoiCaiDatThongBaoDto dto, CancellationToken ct)
+    {
+        var bat = dto.Bat ?? throw new ValidationFailedException("bat", "Thiếu trạng thái bật hay tắt.");
+        await thongBaoService.BLDoiCaiDatAsync(TaiKhoanId, loai, bat, ct);
+        return NoContent();
+    }
+
     /// <summary>
     /// Chỉ môi trường Development: tạo một thông báo cho chính người gọi để thử hộp thư và push (worker gửi tới thiết bị đã đăng ký).
     /// <c>tre_giay</c> (0 đến 300) hẹn giờ gửi, để kịp tắt app rồi xem push tới khi app đã đóng; dòng chưa tới giờ thì chưa hiện trong hộp thư.
@@ -81,3 +94,5 @@ public sealed record ThuNghiemDto(
     string? LoaiThongBao,
     string? TieuDe,
     [property: JsonPropertyName("tre_giay")] int? TreGiay);
+
+public sealed record DoiCaiDatThongBaoDto([property: JsonPropertyName("bat")] bool? Bat);

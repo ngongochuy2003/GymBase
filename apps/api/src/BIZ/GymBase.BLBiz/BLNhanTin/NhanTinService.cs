@@ -170,6 +170,14 @@ public sealed class NhanTinService(
             ?? throw new NotFoundException("Không tìm thấy thông tin đối phương.");
     }
 
+    /// <summary>Nhóm chat của một lộ trình, cho nút "Nhắn tin" ở màn lộ trình nhóm; chỉ thành viên nhóm xem được.</summary>
+    public async Task<CuocTroChuyenDto> BLXemNhomChatCuaLoTrinhAsync(Guid loTrinhId, CancellationToken cancellationToken)
+    {
+        var nhom = await cuocTroChuyenRepository.DLFindByLoTrinhIdAsync(loTrinhId, cancellationToken)
+            ?? throw new NotFoundException("Lộ trình chưa có nhóm chat.");
+        return await BLXemHoiThoaiAsync(nhom.Id, cancellationToken);
+    }
+
     public async Task<CuocTroChuyenDto> BLMoHoiThoaiVoiNguoiAsync(
         Guid nguoiNhanId,
         CancellationToken cancellationToken)

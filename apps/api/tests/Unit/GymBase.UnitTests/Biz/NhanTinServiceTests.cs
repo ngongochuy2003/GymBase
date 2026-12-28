@@ -218,6 +218,32 @@ public sealed class NhanTinServiceTests
     }
 
     [Fact]
+    public async Task NhomChatCuaLoTrinh_ThanhVienLayDuocNhom()
+    {
+        var f = new Fixture();
+        var (nhom, loTrinh, nguoi) = f.SeedNhom(3);
+        f.CurrentUser.UserId = nguoi[1];
+
+        var hoiThoai = await f.Service.BLXemNhomChatCuaLoTrinhAsync(loTrinh.Id, CancellationToken.None);
+
+        Assert.Equal(nhom.Id, hoiThoai.id);
+        Assert.Equal(loTrinh.Id, hoiThoai.lo_trinh_id);
+    }
+
+    [Fact]
+    public async Task NhomChatCuaLoTrinh_NguoiNgoaiBiTuChoi_LoTrinhKhongCoNhomThiKhongTimThay()
+    {
+        var f = new Fixture();
+        var (_, loTrinh, _) = f.SeedNhom(2);
+        f.CurrentUser.UserId = f.SeedHoSo("Người ngoài");
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            f.Service.BLXemNhomChatCuaLoTrinhAsync(loTrinh.Id, CancellationToken.None));
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            f.Service.BLXemNhomChatCuaLoTrinhAsync(Guid.CreateVersion7(), CancellationToken.None));
+    }
+
+    [Fact]
     public async Task NguoiChuaKetBan_ChiDuocGuiMotTinVanBanVaoTinNhanCho()
     {
         var f = new Fixture();

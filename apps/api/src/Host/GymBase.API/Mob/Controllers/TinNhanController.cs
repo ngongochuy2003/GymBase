@@ -27,6 +27,12 @@ public sealed class TinNhanController(NhanTinService nhanTinService) : BaseApiCo
         CancellationToken cancellationToken) =>
         Ok(await nhanTinService.BLXemHoiThoaiAsync(id, cancellationToken));
 
+    [HttpGet("hoi-thoai/lo-trinh/{loTrinhId:guid}")]
+    public async Task<ActionResult<CuocTroChuyenDto>> LayNhomChatCuaLoTrinh(
+        Guid loTrinhId,
+        CancellationToken cancellationToken) =>
+        Ok(await nhanTinService.BLXemNhomChatCuaLoTrinhAsync(loTrinhId, cancellationToken));
+
     [HttpGet("hoi-thoai/{id:guid}/thanh-vien")]
     public async Task<ActionResult<IReadOnlyList<ThanhVienNhomDto>>> LayThanhVienNhom(
         Guid id,

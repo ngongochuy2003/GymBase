@@ -21,3 +21,8 @@ public sealed record HopThuDto(
     [property: JsonPropertyName("con_nua")] bool ConNua);
 
 public sealed record SoChuaDocDto([property: JsonPropertyName("so_chua_doc")] int SoChuaDoc);
+
+/// <summary>Một loại thông báo đang bật chuông hay không.</summary>
+public sealed record CaiDatThongBaoDto(
+    [property: JsonPropertyName("loai_thong_bao")] string loai_thong_bao,
+    [property: JsonPropertyName("bat")] bool bat);
