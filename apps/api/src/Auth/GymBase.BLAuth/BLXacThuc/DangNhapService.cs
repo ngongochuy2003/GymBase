@@ -94,6 +94,7 @@ public sealed class DangNhapService(
             ho_ten = dto.ho_ten.Trim(),
             so_dien_thoai = PhoneRules.NormalizeMobile(dto.so_dien_thoai),
             vai_tro = AppRoles.User,
+            ngay_dong_y_dieu_khoan = now,
         };
         user.mat_khau_hash = passwordHasher.HashPassword(user, dto.mat_khau);
         user.MarkCreated(email, now);
@@ -161,6 +162,8 @@ public sealed class DangNhapService(
             email = email,
             ho_ten = DisplayName(identity.Name, email),
             vai_tro = AppRoles.User,
+            // Màn chào mừng và đăng nhập ghi rõ "tiếp tục là đồng ý Điều khoản" ngay cạnh nút Google.
+            ngay_dong_y_dieu_khoan = now,
         };
         user.MarkCreated(email, now);
         await users.DLInsertAsync(user, cancellationToken);

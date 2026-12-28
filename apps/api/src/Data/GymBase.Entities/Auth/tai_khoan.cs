@@ -33,7 +33,7 @@ public sealed class tai_khoan : BaseAuditableEntity
     /// </summary>
     public bool is_dang_nhap_lan_dau { get; set; } = true;
 
-    /// <summary>Thời điểm người dùng đồng ý Điều khoản cộng đồng UGC (UTC). Null nếu chưa xác nhận.</summary>
+    /// <summary>Thời điểm người dùng đồng ý Điều khoản sử dụng lúc tạo tài khoản (UTC). Null với tài khoản tạo trước khi ghi nhận hoặc do Admin tạo.</summary>
     public DateTime? ngay_dong_y_dieu_khoan { get; set; }
 
     /// <summary>Lý do Admin khóa tài khoản; null khi đang hoạt động hoặc khóa mà không ghi lý do.</summary>

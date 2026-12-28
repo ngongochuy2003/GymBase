@@ -109,9 +109,18 @@ public sealed class GoogleLoginTests : IAsyncLifetime
         var user = (await StoredUser("nguoi.moi@gmail.test"))!;
         Assert.Null(user.mat_khau_hash);
         Assert.Null(user.ten_dang_nhap);
+        Assert.NotNull(user.ngay_dong_y_dieu_khoan);
         var link = (await StoredLink("sub-luu"))!;
         Assert.Equal(user.Id, link.tai_khoan_id);
         Assert.Equal(DateTimeKind.Utc, link.ngay_tao.Kind);
+    }
+
+    [Fact]
+    public async Task Password_registration_records_when_terms_were_accepted()
+    {
+        await RegisterWithPassword("dong.y@gmail.test");
+
+        Assert.NotNull((await StoredUser("dong.y@gmail.test"))!.ngay_dong_y_dieu_khoan);
     }
 
     [Fact]
