@@ -29,6 +29,9 @@ public interface ITaiKhoanRepository : IBaseRepository<tai_khoan>
     /// <summary>Id tài khoản đang hoạt động có vai trò cho trước, sắp theo Id tăng dần, sau <paramref name="sauId"/>.</summary>
     Task<IReadOnlyList<Guid>> DLGetIdDangHoatDongAsync(string vaiTro, Guid? sauId, int soLuong, CancellationToken cancellationToken);
 
+    /// <summary>Id tài khoản bị khóa, thêm cả Admin khi <paramref name="gomAdmin"/>.</summary>
+    Task<IReadOnlyList<Guid>> DLGetIdBiKhoaAsync(bool gomAdmin, CancellationToken cancellationToken);
+
     Task<SoLieuTaiKhoan> DLCountTongHopAsync(CancellationToken cancellationToken);
 
     /// <summary>Số tài khoản người dùng (không tính Admin) tạo từ <paramref name="tuNgay"/> (UTC), gộp theo ngày giờ Việt Nam; ngày không có thì vắng mặt.</summary>

@@ -17,6 +17,7 @@ using GymBase.BLBiz.BLNhatKyQuanTri;
 using GymBase.BLBiz.BLPt;
 using GymBase.BLBiz.BLQuyenHan;
 using GymBase.BLBiz.BLTienDo;
+using GymBase.BLBiz.BLTimKiem;
 using GymBase.BLBiz.BLTongQuan;
 using GymBase.BLBiz.BLTruyCap;
 using GymBase.BLBiz.BLXacMinhPt;
@@ -87,6 +88,7 @@ public static class BizBusinessExtensions
         services.AddScoped<IFileTruyCapPolicy, ChiSoFileTruyCapPolicy>();
         services.AddScoped<TienDoService>();
         services.AddScoped<BaoCaoService>();
+        services.AddScoped<TimKiemService>();
         services.AddScoped<IKiemDuyetHoanTatHandler, KiemDuyetHoanTatHandler>();
         AddQuanTri(services);
         return services;

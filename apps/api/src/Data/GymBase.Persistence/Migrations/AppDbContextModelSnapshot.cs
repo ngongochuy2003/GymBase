@@ -256,6 +256,10 @@ namespace GymBase.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("noi_dung")
+                        .HasAnnotation("MySql:FullTextIndex", true)
+                        .HasAnnotation("MySql:FullTextParser", "ngram");
+
                     b.HasIndex("tac_gia_id", "ngay_dang")
                         .IsDescending(false, true);
 

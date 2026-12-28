@@ -18,6 +18,9 @@ public class QuyenHanServiceTests
 
     private sealed class FakeTrangThai(bool hoatDong) : ITaiKhoanTrangThaiProvider
     {
+        public Task<IReadOnlyList<Guid>> BLLayIdCanAnAsync(bool gomAdmin, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Guid>>([]);
+
         public Task<bool> BLKiemTraHoatDongAsync(Guid taiKhoanId, CancellationToken cancellationToken) => Task.FromResult(hoatDong);
     }
 

@@ -16,6 +16,11 @@ public static class AuthenticationExtensions
     /// <summary>Tên chính sách giới hạn số lần gọi cho các endpoint nhạy cảm như đăng nhập.</summary>
     public const string AuthRateLimitPolicy = "auth";
 
+    /// <summary>Giới hạn tìm kiếm theo tài khoản.</summary>
+    public const string TimKiemRateLimitPolicy = "tim-kiem";
+
+    private const int TimKiemRequestsPerMinute = 60;
+
     private const int AuthRequestsPerMinute = 20;
 
     /// <summary>Tiền tố đường hub. WebSocket không gửi được header nên chỉ các đường này được đưa token qua query.</summary>
@@ -116,6 +121,14 @@ public static class AuthenticationExtensions
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = AuthRequestsPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
+            options.AddPolicy(TimKiemRateLimitPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.User.FindFirst(JwtClaimNames.Subject)?.Value ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = TimKiemRequestsPerMinute,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                 }));

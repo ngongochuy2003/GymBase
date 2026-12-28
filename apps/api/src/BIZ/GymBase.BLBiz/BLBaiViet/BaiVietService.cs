@@ -353,14 +353,14 @@ public sealed class BaiVietService
     private static bool TacGiaDoiDuoc(TrangThaiBaiViet trangThai) =>
         trangThai is TrangThaiBaiViet.nhap or TrangThaiBaiViet.da_dang;
 
-    /// <summary>Bài người gọi được xem, cùng quy tắc với <see cref="BaiVietFileTruyCapPolicy"/>.</summary>
-    /// <exception cref="NotFoundException">Không có bài, hoặc bài nháp, đã ẩn, riêng tư của người khác (không lộ là có tồn tại).</exception>
     private async Task<IReadOnlySet<Guid>> LayDaBaoCaoAsync(
         LoaiDoiTuongBaoCao loai, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         CurrentUser.UserId is { } userId
             ? await _baoCaoRepository.DLFindReportedIdsAsync(userId, loai, ids, cancellationToken)
             : new HashSet<Guid>();
 
+    /// <summary>Bài người gọi được xem, cùng quy tắc với <see cref="BaiVietFileTruyCapPolicy"/>.</summary>
+    /// <exception cref="NotFoundException">Không có bài, hoặc bài nháp, đã ẩn, riêng tư của người khác (không lộ là có tồn tại).</exception>
     private async Task<bai_viet> LayBaiXemDuocAsync(Guid id, CancellationToken cancellationToken)
     {
         var baiViet = await BLGetEntityOrThrowAsync(id, cancellationToken);
@@ -377,6 +377,14 @@ public sealed class BaiVietService
             throw new ForbiddenException("Bạn chỉ sửa hoặc xóa được bài viết của mình.");
         }
     }
+
+    /// <summary>Dựng DTO cho các bài đã lọc quyền xem, giữ nguyên thứ tự (dùng cho tìm kiếm).</summary>
+    public Task<IReadOnlyList<BaiVietDto>> BLDungDtoAsync(IReadOnlyList<bai_viet> posts, CancellationToken cancellationToken) =>
+        EnrichPostsAsync(posts, cancellationToken);
+
+    /// <summary>URL của các ảnh đại diện.</summary>
+    public Task<IReadOnlyDictionary<Guid, string>> BLLayUrlAnhAsync(IReadOnlyCollection<Guid> fileIds, CancellationToken cancellationToken) =>
+        ResolveFileUrlsAsync(fileIds, cancellationToken);
 
     private Guid ResolveActorId() => CurrentUser.UserId ?? throw new UnauthorizedException();
 
