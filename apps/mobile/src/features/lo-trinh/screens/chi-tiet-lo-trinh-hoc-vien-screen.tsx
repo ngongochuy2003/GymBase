@@ -18,6 +18,7 @@ import { NoiDungLoTrinh } from '../components/thong-tin-lo-trinh';
 import { TabTienDo } from '../components/quan-ly/tab-tien-do';
 import { useThongBaoDanhGia, xoaThongBaoDanhGia } from '../data/danh-gia-check-in-store';
 import { useToastSuaKeHoach } from '../hooks/use-toast-sua-ke-hoach';
+import { useNhanTin } from '../hooks/use-nhan-tin';
 import { useChiTietQuanLyApi, useDongLoTrinh } from '../hooks/use-chi-tiet-quan-ly';
 import { useLoiMoi } from '../hooks/use-lo-trinh-cua-toi';
 import { soNguoiDuocBaoKhiDong } from '../utils/nhiem-vu-nhom';
@@ -68,7 +69,6 @@ function NutHanhDong({
  * hiện tại; bốn tab Hôm nay, Kế hoạch, Tiến độ, Check-in; thanh hành động dưới cùng. Menu `...` có "Đóng lộ trình" (N28);
  * lộ trình đã đóng chỉ xem: khóa sửa kế hoạch và ẩn mục đóng. Mở từ "Xem chi tiết" ở PT-01.
  */
-// TODO(ROUTE): "Nhắn tin" chưa có màn; nút này chưa dẫn đi đâu.
 export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -79,6 +79,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
   const [moMenu, setMoMenu] = useState(false);
   const [moDong, setMoDong] = useState(false);
   const dongLoTrinh = useDongLoTrinh(id);
+  const nhanTin = useNhanTin();
   // Kế hoạch giống học viên: lời nhắn, mô tả, bữa ăn và buổi tập (chọn tuần), theo dõi định kỳ.
   const { duLieu: thongTin } = useLoiMoi(id);
   const [tuan, setTuan] = useState<number | null>(null);
@@ -92,6 +93,9 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
     });
 
   const dangChay = chiTiet?.loTrinh.trangThai === 'dang_hoat_dong';
+  const laNhom = chiTiet?.loTrinh.loai === 'nhom';
+  // Lộ trình đơn nhắn thẳng học viên; lộ trình tự tạo chỉ có chính mình nên không có ai để nhắn.
+  const nguoiNhan = chiTiet?.thanhVien.find((t) => t.id !== user?.id);
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -184,8 +188,11 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
             <NutHanhDong
               icon="message"
               nhan="Nhắn tin"
-              // TODO(ROUTE): mở cuộc trò chuyện với học viên, hoặc với nhóm (phần 15 của tài liệu thiết kế).
-              onPress={() => undefined}
+              tat={!laNhom && !nguoiNhan}
+              onPress={() => {
+                if (laNhom) void nhanTin.voiNhom(id!);
+                else if (nguoiNhan) nhanTin.voiNguoi(nguoiNhan.id);
+              }}
             />
           </View>
 

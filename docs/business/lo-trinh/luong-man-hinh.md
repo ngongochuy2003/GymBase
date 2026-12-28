@@ -1,6 +1,6 @@
 # Lộ trình: luồng màn hình (học viên và PT)
 
-> **Ngày viết:** 21/11/2026 · **Cập nhật:** 06/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** a3450bb (+ thay đổi chưa commit)
+> **Ngày viết:** 21/11/2026 · **Cập nhật:** 28/12/2026 · **Trạng thái:** PoC (PT-01, PT-02, PT-03 gồm đóng lộ trình và hoạt động gần đây, HV-01, HV-01a, HV-02 phần tiến độ, HV-04, HV-05, HV-06, HV-07a, HV-07b, HV-07c, HV-08a, HV-08b, PT-04, PT-05, PT-06 dùng API; chưa làm HV-02 đủ bốn tab, HV-03) · **Đối chiếu code:** a3450bb (+ thay đổi chưa commit)
 
 Nguồn: `Tài liệu dự án/GymBase_V1_Workflow_Thiet_Ke.docx`, phần 05 đến 14, đã áp các quyết định trong [adr.md](adr.md), và các màn
 app đã tự dựng khi thiết kế gốc chưa vẽ. Phần chữ của docx rất ngắn, nội dung nằm trong ảnh storyboard nên tài liệu này đọc từ ảnh.
@@ -253,7 +253,7 @@ Ba trạng thái (N13; PT mở lại bản đã duyệt đang tạm hoãn, nên 
 | Thao tác | Đích |
 | --- | --- |
 | "Chỉnh sửa check-in" | HV-04 hoặc HV-06 với dữ liệu đã nhập |
-| "Nhắn PT" | Cuộc trò chuyện với PT (chưa nối) |
+| "Nhắn PT" | Cuộc trò chuyện 1-1 với PT của lộ trình |
 | Quay lại | Màn trước đó |
 
 Lộ trình tự tạo (HV-09) không có PT: check-in gửi là duyệt luôn (N49) và người tạo vẫn sửa được sau đó (N64), màn không có "Nhắn PT". Khung check-in chỉ chặn lần gửi đầu; sửa thì không theo khung (N69).
@@ -401,7 +401,7 @@ Ngưỡng "sắp hết" trên app tạm là 7 ngày, chờ quyết định (M20)
 | Bấm ô "check-in cần duyệt" | PT-05, mọi lộ trình đang chạy (N43) |
 | Đổi trạng thái hoặc tháng | Lọc lại danh sách và ba ô thống kê |
 | Bấm ô "lịch tập hôm nay" | Chưa có thiết kế |
-| Menu `...` trên thẻ | Chưa có thiết kế; trên app nút chưa mở gì |
+| Menu `...` trên thẻ | Chưa có thiết kế; trên app thẻ chưa có nút này |
 | Chuyển sub-tab "Lộ trình của tôi" | HV-01 |
 
 Trạng thái trống: ở bộ lọc mặc định (đang hoạt động, tháng này) hiện "Chưa có lộ trình nào đang chạy" kèm nút "Tạo lộ trình"; đã đổi trạng thái hoặc tháng thì hiện "Không có lộ trình nào ở bộ lọc này" kèm nút "Xóa bộ lọc" đưa về bộ lọc mặc định. Người chưa phải PT đã xác minh vẫn tạo được lộ trình
@@ -500,7 +500,7 @@ Chưa có: tải tệp video hướng dẫn (N29, N41), danh sách bài tập c�
 | Bấm vào dòng "Nhóm n người" | Mở, đóng danh sách thành viên |
 | Chip thành viên ở tab Tiến độ | Đổi sang tiến độ của người đó |
 | "Chỉnh sửa kế hoạch" | PT-06: form giống PT-02 với dữ liệu hiện có. Lịch (bữa ăn, lịch tập, theo dõi định kỳ) áp dụng **từ ngày mai**, hôm nay và quá khứ giữ nguyên (N52); tên, ghi chú, ảnh bìa, mục tiêu đổi ngay (N73). Khóa khi lộ trình đã đóng; đổi lịch vào ngày cuối của lộ trình thì server từ chối và báo lỗi trên form |
-| "Nhắn tin" | Cuộc trò chuyện 1-1 với học viên. Nhắn cả nhóm làm sau (N56). Trên app nút chưa dẫn đi đâu |
+| "Nhắn tin" | Lộ trình đơn: cuộc trò chuyện 1-1 với học viên. Lộ trình nhóm: Nhóm chat của lộ trình. Lộ trình tự tạo: nút mờ vì không có ai để nhắn |
 | Menu `...` | "Đóng lộ trình" (chỉ khi lộ trình đang chạy), mở hộp xác nhận |
 | Hộp "Đóng lộ trình?" | PT chọn Hoàn thành hoặc Thất bại (đề xuất cho M19), **bắt buộc nhập lý do** tối đa 300 ký tự (N28). Xác nhận: lộ trình đóng, chỉ còn xem; thành viên đang tham gia chuyển "Đã kết thúc", lời mời còn chờ bị hủy (N55); người đang tham gia và người có lời mời bị hủy được thông báo (không báo người đóng, và không ghi lý do trong thông báo; người có lời mời nhận câu nói lời mời không còn hiệu lực). Hộp nói "học viên sẽ nhận thông báo" (hoặc "cả n học viên") chỉ khi có người được báo; lộ trình tự tạo hoặc chưa ai tham gia thì chỉ nói lộ trình sẽ chỉ để xem; không có lý do thì không đóng được; server từ chối thì giữ hộp, giữ lý do và hiện lỗi |
 
@@ -524,7 +524,7 @@ Thiết kế gốc chỉ vẽ cho bữa ăn; buổi tập dựng theo màn chi t
 | --- | --- |
 | "Duyệt" | Nhận xét **tùy chọn**. Quay về màn trước (mở từ PT-03 thì có banner "Đã gửi đánh giá cho học viên", đóng được), check-in thành "Đã duyệt", số "chờ duyệt" giảm (cả ở thẻ PT-01), mục "Hoạt động gần đây" thêm dòng. Học viên thấy nhận xét ở HV-05, không sửa được nữa |
 | "Yêu cầu bổ sung" | Nhận xét **bắt buộc** (không có thì báo "Nhập nội dung cần học viên bổ sung"). Check-in thành "Cần bổ sung"; học viên thấy ở HV-05 và sửa được (N13) |
-| "Nhắn tin học viên" | Mở cuộc trò chuyện với học viên (phần 15 của tài liệu thiết kế; chưa có màn) |
+| "Nhắn tin học viên" | Mở cuộc trò chuyện 1-1 với học viên (phần 15 của tài liệu thiết kế) |
 
 **Xem lại (không có nút đánh giá):**
 - Check-in **đã duyệt**: hiện nhận xét đã gửi và ghi học viên không sửa được nữa.
@@ -629,7 +629,6 @@ Chưa có màn trên app:
 - PT-06 Chỉnh sửa kế hoạch: thiết kế chính thức (app đang tự dựng theo PT-02).
 - Ô "lịch tập hôm nay" (PT-01), xem ảnh cơ thể lớn. Ô "Tuân thủ kế hoạch" đã bấm được, mở lịch sử check-in không lọc; màn riêng cho ô này (nếu có) chờ thiết kế.
 - Menu `...` ở thẻ lộ trình (HV-01, PT-01) và HV-02.
-- Màn tin nhắn từ "Nhắn PT", "Nhắn tin", "Nhắn tin học viên"; nhắn nhóm làm sau (N56).
 
 Có màn nhưng còn thiếu so với quyết định:
 

@@ -27,6 +27,7 @@ import { NhanDuyet } from '../components/quan-ly/thanh-phan';
 import { TrangThaiTai } from '../components/trang-thai-tai';
 import { datThongBaoDanhGia } from '../data/danh-gia-check-in-store';
 import { useCheckIn, useGuiDanhGia } from '../hooks/use-check-in';
+import { useNhanTin } from '../hooks/use-nhan-tin';
 import type { NguoiLoTrinh } from '../types';
 import { gioVietNam } from '../utils/ngay';
 
@@ -156,6 +157,7 @@ export function DanhGiaCheckInScreen({
   const { colors } = useTheme();
   const query = useCheckIn(checkInId, true);
   const gui = useGuiDanhGia(checkInId);
+  const nhanTin = useNhanTin();
   const checkIn = query.data;
   const [nhanXet, setNhanXet] = useState('');
   const [loi, setLoi] = useState<string>();
@@ -363,8 +365,7 @@ export function DanhGiaCheckInScreen({
               variant="outline"
               shape="pill"
               accessibilityLabel="Nhắn tin học viên"
-              // TODO(ROUTE): mở cuộc trò chuyện với học viên khi có màn tin nhắn (phần 15 của tài liệu thiết kế).
-              onPress={() => undefined}
+              onPress={() => nhanTin.voiNguoi(checkIn.hoc_vien.tai_khoan_id)}
               className="min-h-0 px-0 py-3.5"
             >
               <Icon name="message" size={18} color={colors.text} />

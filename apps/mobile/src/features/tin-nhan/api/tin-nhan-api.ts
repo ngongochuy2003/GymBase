@@ -24,6 +24,14 @@ export const tinNhanApi = {
     return data;
   },
 
+  /** Nhóm chat của một lộ trình nhóm; 404 khi lộ trình chưa có nhóm. */
+  async layNhomChatCuaLoTrinh(loTrinhId: string): Promise<CuocTroChuyen> {
+    const { data } = await getMobClient().get<CuocTroChuyen>(
+      `/tin-nhan/hoi-thoai/lo-trinh/${loTrinhId}`,
+    );
+    return data;
+  },
+
   async moHoiThoai(nguoiNhanId: string): Promise<CuocTroChuyen> {
     const { data } = await getMobClient().post<CuocTroChuyen>(
       `/tin-nhan/hoi-thoai/mo/${nguoiNhanId}`,
