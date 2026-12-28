@@ -10,6 +10,7 @@ using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GymBase.IntegrationTests.MySql;
@@ -26,6 +27,7 @@ public sealed class MySqlTimKiemTests : IAsyncLifetime
     private const string Bai = "/api/v1/mob/tim-kiem/bai-viet";
 
     private readonly string _ma = "z" + Guid.NewGuid().ToString("N")[..10];
+    private readonly List<Guid> _admins = [];
     private WebApplication _app = null!;
 
     public async Task InitializeAsync()
@@ -45,6 +47,13 @@ public sealed class MySqlTimKiemTests : IAsyncLifetime
         {
             await _app.DisposeAsync();
         }
+
+        // Trang tổng quan coi Admin là không có hồ sơ: để lại hồ sơ Admin thì số "chưa có hồ sơ" của test khác bị sai.
+        if (_admins.Count > 0)
+        {
+            await using var db = MySqlThat.TaoDb();
+            await db.Set<ho_so_nguoi_dung>().Where(h => _admins.Contains(h.tai_khoan_id)).ExecuteDeleteAsync();
+        }
     }
 
     private async Task<HttpClient> ClientAsync(Guid taiKhoanId)
@@ -57,7 +66,7 @@ public sealed class MySqlTimKiemTests : IAsyncLifetime
         return client;
     }
 
-    private static async Task<Guid> TaoNguoiAsync(
+    private async Task<Guid> TaoNguoiAsync(
         string ten, LoaiNguoiDung loai = LoaiNguoiDung.hoc_vien, bool hoatDong = true, string vaiTro = "User")
     {
         await using var db = MySqlThat.TaoDb();
@@ -72,6 +81,11 @@ public sealed class MySqlTimKiemTests : IAsyncLifetime
         db.Add(tk);
         db.Add(new ho_so_nguoi_dung { tai_khoan_id = tk.Id, ten_hien_thi = ten, loai_nguoi_dung = loai, ngay_tao = DateTime.UtcNow });
         await db.SaveChangesAsync();
+        if (vaiTro == "Admin")
+        {
+            _admins.Add(tk.Id);
+        }
+
         return tk.Id;
     }
 
