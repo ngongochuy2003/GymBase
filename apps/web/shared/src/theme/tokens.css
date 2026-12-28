@@ -1,6 +1,6 @@
 /*
  * Token màu của GymBase cho web, dạng HSL để dùng được opacity.
- * Nguồn: Tài liệu dự án/GymBase_Color_Palette.html. Giá trị phải khớp apps/mobile/global.css;
+ * Nguồn: Tài liệu dự án/GymBase_Color_Palette.html. Giá trị phải khớp apps/mobile/src/shared/theme/palette.json;
  * đổi màu thì sửa file HTML rồi đồng bộ cả hai nơi.
  */
 :root {

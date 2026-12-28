@@ -11,7 +11,7 @@
 | Admin và user | **Hai app riêng**, đăng nhập riêng, deploy riêng | Người dùng thường không tải mã của trang quản trị; hai bên phát hành độc lập |
 | Phần dùng chung | Một package `@gymbase/web-shared`, app dùng thẳng mã nguồn TypeScript (không build riêng) | Sửa là thấy ngay, không có bước build trung gian |
 | Thư viện | TanStack Query, Axios, React Hook Form, Zod, Tailwind 3 (cùng bộ với mobile); React Router, Radix, Vitest | Cả nhóm dùng một cách viết |
-| Màu | Token trong `shared/src/theme/tokens.css`, khớp `apps/mobile/global.css` | Một nguồn: `Tài liệu dự án/GymBase_Color_Palette.html` |
+| Màu | Token trong `shared/src/theme/tokens.css`, khớp `apps/mobile/src/shared/theme/palette.json` | Một nguồn: `Tài liệu dự án/GymBase_Color_Palette.html` |
 
 Cần Node 24.13 (`.node-version`); React Router 8 và Vitest 5 không chạy trên Node 20.
 
