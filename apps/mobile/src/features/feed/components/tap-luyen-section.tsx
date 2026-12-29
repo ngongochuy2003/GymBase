@@ -136,17 +136,12 @@ export function TapLuyenSection() {
   const router = useRouter();
   const { colors } = useTheme();
   const [mucTieuChon, setMucTieuChon] = useState<string | null>(null);
-  const [daLuuIds, setDaLuuIds] = useState<Record<string, boolean>>({});
   const [chiTiet, setChiTiet] = useState<ChuongTrinhMau | null>(null);
 
   const danhSach = useMemo(() => {
     if (!mucTieuChon) return CHUONG_TRINH_SEED;
     return CHUONG_TRINH_SEED.filter((x) => x.mucTieuId === mucTieuChon);
   }, [mucTieuChon]);
-
-  const toggleLuu = (id: string) => {
-    setDaLuuIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
 
   return (
     <View className="gap-5 px-4 pb-8 pt-2">
@@ -225,7 +220,6 @@ export function TapLuyenSection() {
 
         <View className="gap-3">
           {danhSach.map((ct) => {
-            const saved = Boolean(daLuuIds[ct.id]);
             return (
               <Pressable
                 key={ct.id}
@@ -261,19 +255,6 @@ export function TapLuyenSection() {
                     </Text>
                   </View>
                 </View>
-
-                <Pressable
-                  hitSlop={8}
-                  accessibilityLabel="Lưu chương trình"
-                  onPress={() => toggleLuu(ct.id)}
-                  className="p-1"
-                >
-                  <Ionicons
-                    name={saved ? 'bookmark' : 'bookmark-outline'}
-                    size={18}
-                    color={saved ? colors.primary : colors.muted}
-                  />
-                </Pressable>
               </Pressable>
             );
           })}

@@ -4,6 +4,7 @@ import * as RootLayout from '@/app/_layout';
 import EntryRoute from '@/app/index';
 import ProtectedLayout from '@/app/(protected)/_layout';
 import ProfileRoute from '@/app/(protected)/profile';
+import XoaTaiKhoanRoute from '@/app/(protected)/xoa-tai-khoan';
 import { authApi } from '@/core/api/auth-api';
 import type { AuthUser } from '@/core/auth/types';
 
@@ -41,4 +42,21 @@ test('bấm tiêu đề cụm thì thu gọn, bấm lần nữa thì mở lại'
   await fireEvent.press(screen.getByRole('button', { name: 'Cài đặt và quyền riêng tư' }));
 
   expect(screen.getByRole('button', { name: 'Đổi mật khẩu' })).toBeTruthy();
+});
+
+test('Menu có liên hệ hỗ trợ và mở màn xóa tài khoản ngay trong app', async () => {
+  jest
+    .mocked(SecureStore.getItemAsync)
+    .mockResolvedValue(JSON.stringify({ accessToken: 'a', refreshToken: 'r' }));
+  jest.spyOn(authApi, 'me').mockResolvedValue(user);
+  jest.spyOn(authApi, 'cachXacNhanXoa').mockResolvedValue({ can_mat_khau: true });
+  await renderRouter(
+    { ...routes, '(protected)/xoa-tai-khoan': XoaTaiKhoanRoute },
+    { initialUrl: '/profile' },
+  );
+  expect(await screen.findByRole('link', { name: 'Liên hệ hỗ trợ' })).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Xóa tài khoản' }));
+
+  expect(await screen.findByLabelText('Mật khẩu hiện tại')).toBeTruthy();
 });

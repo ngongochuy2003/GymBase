@@ -26,10 +26,10 @@ export type RegisterInput = {
   so_dien_thoai?: string;
   mat_khau: string;
   dong_y_dieu_khoan: boolean;
-  // TODO(REFERRAL): backend nhận nhưng chưa xử lý mã giới thiệu.
-  ma_gioi_thieu?: string;
   ten_thiet_bi?: string;
 };
+
+export type XoaTaiKhoanInput = { mat_khau?: string; xac_nhan?: string };
 
 /** Các endpoint xác thực của `/api/v1/mob/auth` (docs/api/xac-thuc.md). */
 export const authApi = {
@@ -72,6 +72,15 @@ export const authApi = {
   /** Đổi mật khẩu của chính mình; server thu hồi các phiên khác. */
   async doiMatKhau(input: { mat_khau_cu: string; mat_khau_moi: string }): Promise<void> {
     await client.post('/auth/change-password', input);
+  },
+  /** Tài khoản chỉ dùng Google không có mật khẩu nên phải gõ xác nhận thay cho mật khẩu. */
+  async cachXacNhanXoa(): Promise<{ can_mat_khau: boolean }> {
+    const { data } = await client.get<{ can_mat_khau: boolean }>('/auth/xoa-tai-khoan');
+    return data;
+  },
+  /** Xóa vĩnh viễn tài khoản của chính mình; server hủy mọi phiên. */
+  async xoaTaiKhoan(input: XoaTaiKhoanInput): Promise<void> {
+    await client.post('/auth/xoa-tai-khoan', input);
   },
   async me(): Promise<AuthUser> {
     const { data } = await client.get<AuthUser>('/auth/me');

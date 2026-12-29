@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useQuery } from '@tanstack/react-query';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
@@ -97,6 +97,8 @@ test('guest deep link goes to the welcome screen, not the protected page or not-
 });
 
 test('welcome offers register, sign in and Google, and Sign in opens the login form', async () => {
+  // Nút Google chỉ có trên Android; jest mặc định là iOS.
+  jest.replaceProperty(Platform, 'OS', 'android');
   await renderRouter(routes, { initialUrl: '/' });
   expect(await screen.findByRole('button', { name: 'Đăng ký tài khoản' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Đăng nhập với Google' })).toBeTruthy();

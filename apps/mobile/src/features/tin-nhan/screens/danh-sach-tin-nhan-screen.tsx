@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useRouter } from 'expo-router';
 import { useColorScheme } from 'nativewind';
-import { ActivityIndicator, Modal, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { FlatList, ScrollView } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,22 +18,6 @@ import { laNhomChat } from '../logic/dong-bo-tin';
 import type { CuocTroChuyen } from '../types';
 
 type FilterTinNhan = 'tat_ca' | 'pt' | 'hoc_vien' | 'nhom' | 'cho';
-
-type NoteMau = {
-  id: string;
-  ten: string;
-  note: string;
-  fileId?: string | null;
-  taiKhoanId?: string;
-};
-
-// TODO(TIN_NHAN_NOTE): thay thế seed note bằng API trạng thái note & online thời gian thực.
-const NOTES_MAC_DINH: NoteMau[] = [
-  { id: 'n-1', ten: 'Lan Anh', note: 'Bữa trưa ok 🥗' },
-  { id: 'n-2', ten: 'Tuấn Anh', note: 'Mai tập nhé 💪' },
-  { id: 'n-3', ten: 'Mai Chi', note: 'Đang online' },
-  { id: 'n-4', ten: 'Minh Khôi', note: 'Giữ nhịp! 🔥' },
-];
 
 function formatThoiGianNgan(iso: string): string {
   const d = new Date(iso);
@@ -79,14 +63,11 @@ function DongHoiThoai({
           <Ionicons name="people" size={22} color={colors.primary} />
         </View>
       ) : (
-        <View className="relative">
-          <UserAvatar
-            fileId={item.doi_phuong_anh_id}
-            ten={item.doi_phuong_ten}
-            sizeClassName="h-12 w-12"
-          />
-          <View className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-card bg-primary" />
-        </View>
+        <UserAvatar
+          fileId={item.doi_phuong_anh_id}
+          ten={item.doi_phuong_ten}
+          sizeClassName="h-12 w-12"
+        />
       )}
 
       <View className="flex-1 gap-1">
@@ -127,30 +108,12 @@ export function DanhSachTinNhanScreen() {
   const headerActions = useHeaderActions();
   const [filter, setFilter] = useState<FilterTinNhan>('tat_ca');
   const [search, setSearch] = useState('');
-  const [myNote, setMyNote] = useState('');
-  const [noteInput, setNoteInput] = useState('');
-  const [moNoteModal, setMoNoteModal] = useState(false);
-
   const chinh = useDanhSachHoiThoai('chinh');
   const cho = useDanhSachHoiThoai('cho');
   const hoiThoaiChinh = chinh.data;
   const hoiThoaiCho = cho.data;
 
   const soTinChoNhan = (hoiThoaiCho ?? []).filter((x) => !x.la_nguoi_khoi_tao).length;
-
-  const notesHienThi = useMemo<NoteMau[]>(() => {
-    const chinh = (hoiThoaiChinh ?? []).filter((h) => !laNhomChat(h));
-    if (chinh.length > 0) {
-      return chinh.slice(0, 6).map((h, idx) => ({
-        id: h.id,
-        ten: (h.doi_phuong_ten ?? '').split(' ').slice(-2).join(' '),
-        note: NOTES_MAC_DINH[idx % NOTES_MAC_DINH.length]?.note ?? 'Đang online',
-        fileId: h.doi_phuong_anh_id,
-        taiKhoanId: h.doi_phuong_id ?? undefined,
-      }));
-    }
-    return NOTES_MAC_DINH;
-  }, [hoiThoaiChinh]);
 
   const danhSach = useMemo(() => {
     const nguon = filter === 'cho' ? (hoiThoaiCho ?? []) : (hoiThoaiChinh ?? []);
@@ -237,67 +200,6 @@ export function DanhSachTinNhanScreen() {
               </Pressable>
             ) : null}
           </View>
-
-          {/* Hàng Đăng note & trạng thái */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerClassName="flex-row items-end gap-3.5 pt-2"
-          >
-            <Pressable
-              onPress={() => {
-                setNoteInput(myNote);
-                setMoNoteModal(true);
-              }}
-              className="w-16 items-center gap-1"
-            >
-              {myNote ? (
-                <View className="rounded-xl border border-border bg-card px-2 py-0.5">
-                  <Text className="text-[10px] font-medium text-card-foreground" numberOfLines={1}>
-                    {myNote}
-                  </Text>
-                </View>
-              ) : null}
-              <View className="h-14 w-14 items-center justify-center rounded-full border border-border bg-secondary">
-                <Ionicons name="add" size={24} color={colors.muted} />
-              </View>
-              <Text className="text-[11px] font-medium text-foreground" numberOfLines={1}>
-                Đăng note
-              </Text>
-            </Pressable>
-
-            {notesHienThi.map((item) => (
-              <Pressable
-                key={item.id}
-                onPress={() => {
-                  if (item.taiKhoanId) {
-                    router.push({
-                      pathname: '/chat',
-                      params: { id: item.id },
-                    } as unknown as Href);
-                  }
-                }}
-                className="w-16 items-center gap-1"
-              >
-                <View className="rounded-xl border border-border bg-card px-2 py-0.5">
-                  <Text className="text-[10px] font-medium text-card-foreground" numberOfLines={1}>
-                    {item.note}
-                  </Text>
-                </View>
-                <View className="relative">
-                  <UserAvatar
-                    fileId={item.fileId}
-                    ten={item.ten}
-                    sizeClassName="h-14 w-14"
-                  />
-                  <View className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-background bg-primary" />
-                </View>
-                <Text className="text-[11px] font-medium text-foreground" numberOfLines={1}>
-                  {item.ten}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
 
           {/* Thanh filter: Tất cả | PT của tôi | Học viên | Nhóm | Tin nhắn chờ */}
           <ScrollView
@@ -400,47 +302,6 @@ export function DanhSachTinNhanScreen() {
       {/* Giữ nguyên Footer */}
       <MainTabBar activeId="messages" />
 
-      {/* Modal Đăng note */}
-      <Modal
-        visible={moNoteModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setMoNoteModal(false)}
-      >
-        <Pressable
-          onPress={() => setMoNoteModal(false)}
-          className="flex-1 items-center justify-center bg-black/45 px-6"
-        >
-          <Pressable className="w-full max-w-sm gap-3 rounded-2xl border border-border bg-card p-5">
-            <Text className="text-base font-bold text-card-foreground">Đăng note ngắn</Text>
-            <TextInput
-              value={noteInput}
-              onChangeText={(v) => setNoteInput(v.slice(0, 40))}
-              placeholder="VD: Mai tập nhé 💪"
-              placeholderTextColor={colors.muted}
-              maxLength={40}
-              className="rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground"
-            />
-            <View className="flex-row gap-2.5">
-              <Pressable
-                onPress={() => setMoNoteModal(false)}
-                className="flex-1 items-center rounded-xl border border-border bg-background py-2.5"
-              >
-                <Text className="text-sm font-semibold text-foreground">Hủy</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  setMyNote(noteInput.trim());
-                  setMoNoteModal(false);
-                }}
-                className="flex-1 items-center rounded-xl bg-primary py-2.5"
-              >
-                <Text className="text-sm font-semibold text-primary-foreground">Lưu note</Text>
-              </Pressable>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
     </SafeAreaView>
   );
 }

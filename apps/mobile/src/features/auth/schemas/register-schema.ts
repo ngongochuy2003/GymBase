@@ -37,7 +37,6 @@ export const registerSchema = z
       .min(8, 'Mật khẩu cần ít nhất 8 ký tự.')
       .max(128, 'Mật khẩu tối đa 128 ký tự.'),
     confirm: z.string().min(1, 'Vui lòng nhập lại mật khẩu.'),
-    referral: z.string().trim().max(50, 'Mã giới thiệu tối đa 50 ký tự.'),
     agreed: z.boolean(),
   })
   .refine((form) => form.password === form.confirm, {

@@ -9,9 +9,7 @@ describe('PostImageViewer Fullscreen Lightbox & Gestures', () => {
   ];
 
   it('không render khi visible = false', async () => {
-    await render(
-      <PostImageViewer visible={false} images={sampleImages} onClose={jest.fn()} />,
-    );
+    await render(<PostImageViewer visible={false} images={sampleImages} onClose={jest.fn()} />);
 
     expect(screen.queryByTestId('post-image-viewer-container')).toBeNull();
   });
@@ -61,7 +59,12 @@ describe('PostImageViewer Fullscreen Lightbox & Gestures', () => {
   it('vuốt/chuyển sang phải (Next): chuyển sang ảnh kế tiếp; nếu hết ảnh -> thoát về bài viết', async () => {
     const onCloseMock = jest.fn();
     await render(
-      <PostImageViewer visible={true} images={sampleImages} initialIndex={1} onClose={onCloseMock} />,
+      <PostImageViewer
+        visible={true}
+        images={sampleImages}
+        initialIndex={1}
+        onClose={onCloseMock}
+      />,
     );
 
     const counter = screen.getByTestId('post-image-viewer-counter');
@@ -80,7 +83,12 @@ describe('PostImageViewer Fullscreen Lightbox & Gestures', () => {
   it('ở ảnh đầu tiên (1 / 3), vuốt lùi về trước (Prev) -> thoát về xem bài viết', async () => {
     const onCloseMock = jest.fn();
     await render(
-      <PostImageViewer visible={true} images={sampleImages} initialIndex={0} onClose={onCloseMock} />,
+      <PostImageViewer
+        visible={true}
+        images={sampleImages}
+        initialIndex={0}
+        onClose={onCloseMock}
+      />,
     );
 
     const prevBtn = screen.getByTestId('post-image-viewer-prev');
@@ -92,7 +100,12 @@ describe('PostImageViewer Fullscreen Lightbox & Gestures', () => {
   it('nhấn nút đóng (X): gọi onClose ngay lập tức', async () => {
     const onCloseMock = jest.fn();
     await render(
-      <PostImageViewer visible={true} images={sampleImages} initialIndex={0} onClose={onCloseMock} />,
+      <PostImageViewer
+        visible={true}
+        images={sampleImages}
+        initialIndex={0}
+        onClose={onCloseMock}
+      />,
     );
 
     const closeBtn = screen.getByTestId('post-image-viewer-close');
@@ -146,15 +159,22 @@ describe('PostImageViewer Fullscreen Lightbox & Gestures', () => {
 
   it('bấm dấu 3 chấm khi xem ảnh mở popup lựa chọn như thiết kế', async () => {
     await render(
-      <PostImageViewer visible={true} images={sampleImages} initialIndex={0} onClose={jest.fn()} />,
+      <PostImageViewer
+        visible={true}
+        images={sampleImages}
+        initialIndex={0}
+        onClose={jest.fn()}
+        onToggleSave={jest.fn()}
+        onReport={jest.fn()}
+      />,
     );
 
     await fireEvent.press(screen.getByTestId('post-image-viewer-more'));
     expect(screen.getByText('Lưu ảnh')).toBeTruthy();
-    expect(screen.getByText('Sao chép ảnh')).toBeTruthy();
+    expect(screen.queryByText('Sao chép ảnh')).toBeNull();
     expect(screen.getByText('Chia sẻ')).toBeTruthy();
     expect(screen.getByText('Báo cáo ảnh')).toBeTruthy();
-    expect(screen.getByText('Bật thông báo')).toBeTruthy();
+    expect(screen.queryByText('Bật thông báo')).toBeNull();
     expect(screen.getByText('Hủy')).toBeTruthy();
   });
 
@@ -165,6 +185,8 @@ describe('PostImageViewer Fullscreen Lightbox & Gestures', () => {
         images={['https://cdn.gymbase.vn/clip.mp4']}
         initialIndex={0}
         onClose={jest.fn()}
+        onToggleSave={jest.fn()}
+        onReport={jest.fn()}
         post={{
           id: 'v1',
           author: { name: 'Aganov' },
@@ -214,10 +236,10 @@ describe('PostImageViewer Fullscreen Lightbox & Gestures', () => {
 
     // Bấm dấu 3 chấm -> hiện menu lựa chọn
     await fireEvent.press(screen.getByTestId('post-video-viewer-more'));
-    expect(screen.getByText('Quan tâm')).toBeTruthy();
-    expect(screen.getByText('Không quan tâm')).toBeTruthy();
+    // Không truyền việc cho "Không quan tâm" thì không hiện mục đó.
+    expect(screen.queryByText('Không quan tâm')).toBeNull();
     expect(screen.getByText('Lưu thước phim')).toBeTruthy();
-    expect(screen.getByText('Kiểm soát hoạt động phát lại')).toBeTruthy();
+    expect(screen.queryByText('Kiểm soát hoạt động phát lại')).toBeNull();
     expect(screen.getByText('Báo cáo thước phim')).toBeTruthy();
     expect(screen.getByText('Lựa chọn khác')).toBeTruthy();
   });

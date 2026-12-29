@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import * as RootLayout from '@/app/_layout';
@@ -34,6 +34,11 @@ const result = (firstLogin: boolean): AuthResult => ({
   expires_in: 900,
   refresh_token: 'refresh-google',
   user: { ...user, is_dang_nhap_lan_dau: firstLogin },
+});
+
+// Nút Google chỉ có trên Android.
+beforeAll(() => {
+  Platform.OS = 'android';
 });
 
 const routes = {

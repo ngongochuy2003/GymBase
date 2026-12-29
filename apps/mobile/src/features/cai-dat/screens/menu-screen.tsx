@@ -135,11 +135,12 @@ export function MenuScreen() {
             onPress={() => moLienKet(env.communityUrl)}
           />
           <DongMuc
-            icon="user-remove"
-            nhan="Xóa tài khoản"
+            icon="mail"
+            nhan="Liên hệ hỗ trợ"
             linkNgoai
-            onPress={() => moLienKet(env.deleteAccountUrl)}
+            onPress={() => moLienKet(`mailto:${env.supportEmail}`)}
           />
+          <DongMuc icon="user-remove" nhan="Xóa tài khoản" onPress={() => mo('/xoa-tai-khoan')} />
         </NhomMuc>
 
         <Pressable

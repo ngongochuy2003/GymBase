@@ -284,7 +284,6 @@ export function PostDetailScreen({
             setIsViewerVisible(false);
             handleOpenAuthorProfile();
           }}
-          onNotify={showToast}
           onReport={() => {
             setIsViewerVisible(false);
             setDangBaoCao(true);

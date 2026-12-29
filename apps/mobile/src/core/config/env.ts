@@ -12,6 +12,8 @@ const schema = z.object({
   privacyUrl: z.url().default(`${TRANG_PHAP_LY}#privacy-policy`),
   communityUrl: z.url().default(`${TRANG_PHAP_LY}#community-guidelines`),
   deleteAccountUrl: z.url().default(`${TRANG_PHAP_LY}#delete-account`),
+  // Trùng email công bố ở apps/web/legal/site.config.mjs.
+  supportEmail: z.email().default('studiogymbase@gmail.com'),
 });
 
 export function parseEnv(input: {
@@ -21,6 +23,7 @@ export function parseEnv(input: {
   privacyUrl?: string;
   communityUrl?: string;
   deleteAccountUrl?: string;
+  supportEmail?: string;
 }) {
   return schema.parse(input);
 }
@@ -35,4 +38,5 @@ export const env = parseEnv({
   privacyUrl: read(process.env.EXPO_PUBLIC_PRIVACY_URL),
   communityUrl: read(process.env.EXPO_PUBLIC_COMMUNITY_URL),
   deleteAccountUrl: read(process.env.EXPO_PUBLIC_DELETE_ACCOUNT_URL),
+  supportEmail: read(process.env.EXPO_PUBLIC_SUPPORT_EMAIL),
 });

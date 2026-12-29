@@ -9,9 +9,8 @@ import { ApiError } from '@/core/api/api-error';
 import { useSession } from '@/core/auth/session';
 import { Screen, TextField } from '@/shared/components/ui';
 import { AuthHeader } from '../components/auth-header';
-import { GoogleSignInButton } from '../components/google-sign-in-button';
+import { KhoiDangNhapGoogle } from '../components/google-sign-in-button';
 import { LegalNotice } from '../components/legal-notice';
-import { OrDivider } from '../components/or-divider';
 import { loginSchema, type LoginForm } from '../schemas/login-schema';
 
 const CONNECTION_CODES = ['NETWORK', 'TIMEOUT'];
@@ -142,8 +141,7 @@ export function LoginScreen() {
           <Text>Đăng nhập</Text>
         </Button>
       </View>
-      <OrDivider />
-      <GoogleSignInButton />
+      <KhoiDangNhapGoogle />
       <LegalNotice />
     </Screen>
   );

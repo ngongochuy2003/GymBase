@@ -111,15 +111,17 @@ export function MediaGrid({ items, onRemove, onEdit, renderItem }: MediaGridProp
             </Pressable>
 
             {/* Nút Chỉnh sửa góc dưới trái */}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Chỉnh sửa media"
-              onPress={() => onEdit?.(item)}
-              className="absolute bottom-2 left-2 z-10 flex-row items-center gap-1 rounded-full bg-black/60 px-2.5 py-1"
-            >
-              <Ionicons name="pencil-outline" size={12} color={colors.onPrimary} />
-              <Text className="text-[11px] font-medium text-primary-foreground">Chỉnh sửa</Text>
-            </Pressable>
+            {onEdit ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Chỉnh sửa media"
+                onPress={() => onEdit(item)}
+                className="absolute bottom-2 left-2 z-10 flex-row items-center gap-1 rounded-full bg-black/60 px-2.5 py-1"
+              >
+                <Ionicons name="pencil-outline" size={12} color={colors.onPrimary} />
+                <Text className="text-[11px] font-medium text-primary-foreground">Chỉnh sửa</Text>
+              </Pressable>
+            ) : null}
           </View>
         );
       })}

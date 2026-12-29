@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { ActivityIndicator, Alert, Image, Modal, Pressable, Switch, View } from 'react-native';
 import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { Text, TextInput } from '@/components/ui/font-text';
@@ -1128,19 +1128,14 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
             </View>
           </View>
 
-          {/* Xóa trang cá nhân */}
-          {/* TODO(XOA_TAI_KHOAN): nối API xóa tài khoản/trang cá nhân khi backend hoàn thiện. */}
+          {/* Xóa tài khoản */}
           <Pressable
-            onPress={() =>
-              Alert.alert(
-                'Xóa trang cá nhân',
-                'Vui lòng liên hệ quản trị viên hoặc sử dụng cài đặt tài khoản để yêu cầu xóa hồ sơ vĩnh viễn.',
-              )
-            }
+            accessibilityRole="button"
+            onPress={() => router.push('/xoa-tai-khoan' as Href)}
             className="flex-row items-center justify-center gap-2 rounded-2xl border border-destructive/40 bg-card py-3"
           >
             <Ionicons name="trash-outline" size={18} color={colors.error} />
-            <Text className="text-sm font-semibold text-destructive">Xóa trang cá nhân</Text>
+            <Text className="text-sm font-semibold text-destructive">Xóa tài khoản</Text>
           </Pressable>
 
           <Button

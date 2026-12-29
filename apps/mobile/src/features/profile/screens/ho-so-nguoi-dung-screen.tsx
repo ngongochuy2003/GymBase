@@ -29,7 +29,6 @@ type Props = {
 
 type TabHoSo =
   | 'ho_so'
-  | 'dich_vu'
   | 'danh_gia'
   | 'bai_viet'
   | 'hoc_vien'
@@ -431,13 +430,11 @@ export function HoSoNguoiDungScreen({ taiKhoanId }: Props) {
     ? hoSo.la_chinh_chu
       ? [
           { key: 'ho_so', label: 'Hồ sơ', icon: 'person-circle-outline' },
-          { key: 'dich_vu', label: 'Dịch vụ', icon: 'calendar-outline' },
           { key: 'hoc_vien', label: 'Học viên', icon: 'people-outline' },
           { key: 'lo_trinh', label: 'Lộ trình', icon: 'map-outline' },
         ]
       : [
           { key: 'ho_so', label: 'Hồ sơ', icon: 'person-circle-outline' },
-          { key: 'dich_vu', label: 'Dịch vụ', icon: 'calendar-outline' },
           { key: 'danh_gia', label: 'Đánh giá', icon: 'star-outline' },
           { key: 'bai_viet', label: 'Bài viết', icon: 'document-text-outline' },
         ]
@@ -541,13 +538,6 @@ export function HoSoNguoiDungScreen({ taiKhoanId }: Props) {
             {/* Dòng thông tin sao đánh giá / xác minh / khu vực chỉ hiển thị cho PT */}
             {laViewPt ? (
               <View className="mt-1.5 flex-row flex-wrap items-center gap-3">
-                <View className="flex-row items-center gap-1">
-                  {/* TODO(DANH_GIA): nối API điểm đánh giá trung bình và số lượng đánh giá PT. */}
-                  <Ionicons name="star" size={14} color={colors.warning} />
-                  <Text className="text-xs font-bold text-foreground">0.0</Text>
-                  <Text className="text-xs text-muted-foreground">(0)</Text>
-                </View>
-
                 <View
                   className={`flex-row items-center gap-1 rounded-full px-2.5 py-1 ${
                     xacMinh.verified ? 'bg-primary/15' : 'bg-secondary'
@@ -948,11 +938,6 @@ export function HoSoNguoiDungScreen({ taiKhoanId }: Props) {
                 </View>
               </Pressable>
             </>
-          ) : null}
-
-          {tab === 'dich_vu' ? (
-            /* TODO(DICH_VU): nối API gói coaching PT khi bảng DB được bổ sung. */
-            <EmptyState message="PT chưa cập nhật gói dịch vụ nào." />
           ) : null}
 
           {tab === 'hoc_vien' ? (

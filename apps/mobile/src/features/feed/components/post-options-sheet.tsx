@@ -13,7 +13,6 @@ export interface PostOptionsSheetProps {
   /** false với bài của chính mình. */
   coTheBaoCao?: boolean;
   onClose(): void;
-  onInterested(post: FeedPostData): void;
   onNotInterested(post: FeedPostData): void;
   onToggleSave(post: FeedPostData): void;
   onReport(post: FeedPostData): void;
@@ -25,7 +24,6 @@ export function PostOptionsSheet({
   isSaved,
   coTheBaoCao = true,
   onClose,
-  onInterested,
   onNotInterested,
   onToggleSave,
   onReport,
@@ -53,19 +51,6 @@ export function PostOptionsSheet({
           {step === 'main' ? (
             <View className="gap-[12px]">
               <View className="overflow-hidden rounded-[16px] border border-border bg-card">
-                <Pressable
-                  testID="option-interested"
-                  accessibilityRole="button"
-                  className="flex-row items-center gap-[12px] px-[16px] py-[14px]"
-                  onPress={() => {
-                    onInterested(post);
-                    handleClose();
-                  }}
-                >
-                  <Icon name="plus-circle" size={22} color={colors.text} />
-                  <Text className="text-[16px] font-medium text-foreground">Quan tâm</Text>
-                </Pressable>
-                <View className="h-hairline ml-[16px] bg-border" />
                 <Pressable
                   testID="option-not-interested"
                   accessibilityRole="button"

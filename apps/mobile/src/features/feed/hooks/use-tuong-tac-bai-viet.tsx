@@ -85,14 +85,6 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
     [handleCopyLink, handleToggleSave, posts, postsWithSaved, toggleLike],
   );
 
-  const handleInterested = useCallback(
-    (_post: FeedPostData) => {
-      // TODO(QUAN_TAM_BAI_VIET): Gửi tín hiệu quan tâm lên backend khi có API gợi ý bảng tin.
-      showToast('Chúng tôi sẽ hiển thị nhiều bài viết tương tự hơn');
-    },
-    [showToast],
-  );
-
   const handleNotInterested = useCallback(
     (post: FeedPostData) => {
       setHiddenPostIds((prev) => {
@@ -223,7 +215,6 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
         isSaved={optionsPost ? isSaved(optionsPost) : false}
         coTheBaoCao={!optionsPost?.authorId || optionsPost.authorId !== user?.id}
         onClose={() => setOptionsPost(null)}
-        onInterested={handleInterested}
         onNotInterested={handleNotInterested}
         onToggleSave={handleToggleSave}
         onReport={setBaiBaoCao}

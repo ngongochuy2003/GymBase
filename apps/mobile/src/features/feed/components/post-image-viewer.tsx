@@ -36,10 +36,8 @@ export interface PostImageViewerProps {
   onShare?(): void;
   onToggleSave?(): void;
   onAuthorPress?(): void;
-  onInterested?(): void;
   onNotInterested?(): void;
   onReport?(): void;
-  onNotify?(message: string): void;
   /** Cho phép bổ sung thêm action vào popup 3 chấm của ảnh sau này. */
   extraImageMenuOptions?: ImageMenuOption[];
   /** Cho phép bổ sung thêm action vào menu 3 chấm của video sau này. */
@@ -67,10 +65,8 @@ export const PostImageViewer = memo(function PostImageViewer({
   onShare,
   onToggleSave,
   onAuthorPress,
-  onInterested,
   onNotInterested,
   onReport,
-  onNotify,
   extraImageMenuOptions = [],
   extraVideoMenuOptions = [],
 }: PostImageViewerProps) {
@@ -141,56 +137,18 @@ export const PostImageViewer = memo(function PostImageViewer({
     });
   }, [onShare, post]);
 
-  const imageMenuOptions = useMemo<ImageMenuOption[]>(
-    () => [
-      {
-        id: 'save-image',
-        label: 'Lưu ảnh',
-        onPress: () => {
-          setShowImageMenu(false);
-          if (onToggleSave) onToggleSave();
-          else onNotify?.('Đã lưu ảnh');
-        },
-      },
-      {
-        id: 'copy-image',
-        label: 'Sao chép ảnh',
-        onPress: () => {
-          setShowImageMenu(false);
-          // TODO(IMAGE_COPY): bổ sung sao chép ảnh vào clipboard native.
-          onNotify?.('Đã sao chép ảnh');
-        },
-      },
-      {
-        id: 'share-image',
-        label: 'Chia sẻ',
-        onPress: () => {
-          setShowImageMenu(false);
-          handleShareImage();
-        },
-      },
-      {
-        id: 'report-image',
-        label: 'Báo cáo ảnh',
-        onPress: () => {
-          setShowImageMenu(false);
-          if (onReport) onReport();
-          else onNotify?.('Đã gửi báo cáo ảnh');
-        },
-      },
-      {
-        id: 'toggle-notifications',
-        label: 'Bật thông báo',
-        onPress: () => {
-          setShowImageMenu(false);
-          // TODO(IMAGE_NOTIF): nối API bật thông báo bài viết.
-          onNotify?.('Đã bật thông báo cho bài viết này');
-        },
-      },
+  const imageMenuOptions = useMemo<ImageMenuOption[]>(() => {
+    const chon = (viec: () => void) => () => {
+      setShowImageMenu(false);
+      viec();
+    };
+    return [
+      ...(onToggleSave ? [{ id: 'save-image', label: 'Lưu ảnh', onPress: chon(onToggleSave) }] : []),
+      { id: 'share-image', label: 'Chia sẻ', onPress: chon(handleShareImage) },
+      ...(onReport ? [{ id: 'report-image', label: 'Báo cáo ảnh', onPress: chon(onReport) }] : []),
       ...extraImageMenuOptions,
-    ],
-    [extraImageMenuOptions, handleShareImage, onNotify, onReport, onToggleSave],
-  );
+    ];
+  }, [extraImageMenuOptions, handleShareImage, onReport, onToggleSave]);
 
   const panResponder = useMemo(
     () =>
@@ -247,10 +205,8 @@ export const PostImageViewer = memo(function PostImageViewer({
             onShare={onShare}
             onToggleSave={onToggleSave}
             onAuthorPress={onAuthorPress}
-            onInterested={onInterested}
             onNotInterested={onNotInterested}
             onReport={onReport}
-            onNotify={onNotify}
             extraMenuOptions={extraVideoMenuOptions}
           />
         ) : (
