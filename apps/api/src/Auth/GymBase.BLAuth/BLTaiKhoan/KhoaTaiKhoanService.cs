@@ -78,7 +78,9 @@ public sealed class KhoaTaiKhoanService(
     }
 
     private async Task<tai_khoan> LayAsync(Guid id, CancellationToken cancellationToken) =>
-        await users.DLGetByIdAsync(id, cancellationToken) ?? throw new NotFoundException("Không tìm thấy người dùng.");
+        await users.DLGetByIdAsync(id, cancellationToken) is { ngay_xoa: null } user
+            ? user
+            : throw new NotFoundException("Không tìm thấy người dùng hoặc tài khoản đã bị xóa.");
 
     private async Task LuuAsync(tai_khoan user, DateTime now, CancellationToken cancellationToken)
     {

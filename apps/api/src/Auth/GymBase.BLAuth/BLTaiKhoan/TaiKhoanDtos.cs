@@ -16,7 +16,21 @@ public sealed record TaiKhoanDto(
     bool is_dang_nhap_lan_dau,
     string? ly_do_khoa = null,
     DateTime? ngay_khoa = null,
-    bool hai_lop_bat = false) : IHasId;
+    bool hai_lop_bat = false,
+    DateTime? ngay_xoa = null) : IHasId;
+
+/// <summary>Cách xác nhận trước khi tự xóa tài khoản: nhập mật khẩu, hoặc gõ <c>XOA</c> khi tài khoản chỉ dùng Google.</summary>
+public sealed record XacNhanXoaDto(bool can_mat_khau);
+
+/// <summary>Body người dùng tự xóa tài khoản trên app.</summary>
+public sealed class XoaTaiKhoanDto
+{
+    /// <summary>Mật khẩu hiện tại; bắt buộc với tài khoản có mật khẩu.</summary>
+    public string? mat_khau { get; init; }
+
+    /// <summary>Tài khoản chỉ dùng Google không có mật khẩu: phải gửi đúng <c>XOA</c> để xác nhận.</summary>
+    public string? xac_nhan { get; init; }
+}
 
 /// <summary>Body khóa tài khoản. Quy tắc: <see cref="KhoaTaiKhoanValidator"/>.</summary>
 public sealed class KhoaTaiKhoanDto

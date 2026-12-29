@@ -9,8 +9,8 @@ namespace GymBase.API.Controllers;
 
 /// <summary>
 /// API quản lý người dùng cho web (trang quản trị): /api/v1/web/users, chỉ Admin. Danh sách, xem, thêm, sửa lấy từ
-/// <see cref="BaseCrudController{TDto,TCreateDto,TUpdateDto}"/>. Không có xóa: bài viết, lộ trình, tin nhắn của người khác còn
-/// trỏ tới tài khoản, nên thay bằng khóa.
+/// <see cref="BaseCrudController{TDto,TCreateDto,TUpdateDto}"/>. Không có <c>DELETE</c>: muốn ngừng tài khoản thì khóa; chỉ xóa
+/// (<c>POST {id}/xoa</c>) khi chính người dùng yêu cầu, dòng tài khoản được ẩn danh chứ không mất.
 /// </summary>
 [Authorize(Roles = AppRoles.Admin)]
 public sealed class UsersController(
@@ -18,7 +18,8 @@ public sealed class UsersController(
     MatKhauService passwordService,
     KhoaTaiKhoanService khoaService,
     PhienQuanTriService phienService,
-    HaiLopService haiLopService)
+    HaiLopService haiLopService,
+    XoaTaiKhoanService xoaService)
     : BaseCrudController<TaiKhoanDto, TaiKhoanCreateDto, TaiKhoanUpdateDto>(userService)
 {
     [NonAction]
@@ -44,6 +45,14 @@ public sealed class UsersController(
     public async Task<IActionResult> MoKhoa(Guid id, CancellationToken cancellationToken)
     {
         await khoaService.BLMoKhoaAsync(id, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Xóa vĩnh viễn theo yêu cầu người dùng gửi qua email. Không hoàn tác được.</summary>
+    [HttpPost("{id:guid}/xoa")]
+    public async Task<IActionResult> Xoa(Guid id, CancellationToken cancellationToken)
+    {
+        await xoaService.BLAdminXoaAsync(id, cancellationToken);
         return NoContent();
     }
 

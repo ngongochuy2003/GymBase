@@ -30,6 +30,7 @@ public static class AuthBusinessExtensions
         services.AddScoped<TaiKhoanHienTaiService>();
         services.AddScoped<HaiLopService>();
         services.AddScoped<KhoaTaiKhoanService>();
+        services.AddScoped<XoaTaiKhoanService>();
         services.AddScoped<PhienQuanTriService>();
         services.AddScoped<ITaiKhoanTraCuu, TaiKhoanTraCuuService>();
         services.AddScoped<ITaiKhoanTrangThaiProvider, TaiKhoanTrangThaiService>();

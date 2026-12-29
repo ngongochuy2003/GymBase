@@ -5,6 +5,8 @@ using GymBase.BLBiz.BLCheckIn;
 using GymBase.BLBiz.BLChiSo;
 using GymBase.BLBiz.BLCuocGoi;
 using GymBase.BLBiz.BLGoiDichVu;
+using GymBase.BLBiz.BLXoaTaiKhoan;
+using GymBase.ModuleContracts.TaiKhoan;
 using GymBase.BLBiz.BLKiemDuyet;
 using GymBase.BLBiz.BLLichTap;
 using GymBase.BLBiz.BLLoTrinh;
@@ -90,6 +92,7 @@ public static class BizBusinessExtensions
         services.AddScoped<BaoCaoService>();
         services.AddScoped<TimKiemService>();
         services.AddScoped<IKiemDuyetHoanTatHandler, KiemDuyetHoanTatHandler>();
+        services.AddScoped<IDuLieuTaiKhoan, XoaDuLieuTaiKhoanService>();
         AddQuanTri(services);
         return services;
     }

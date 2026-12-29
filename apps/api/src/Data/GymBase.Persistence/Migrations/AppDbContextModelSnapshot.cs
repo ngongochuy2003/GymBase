@@ -173,6 +173,9 @@ namespace GymBase.Persistence.Migrations
                     b.Property<DateTime>("ngay_tao")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("ngay_xoa")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("nguoi_chinh_sua")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
@@ -984,6 +987,9 @@ namespace GymBase.Persistence.Migrations
                     b.Property<DateTime>("ngay_tao")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("ngay_xoa")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("nguoi_chinh_sua")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
@@ -1485,7 +1491,7 @@ namespace GymBase.Persistence.Migrations
 
                     b.ToTable("lich_su_chinh_sua", null, t =>
                         {
-                            t.HasCheckConstraint("CK_lich_su_chinh_sua_hanh_dong", "`hanh_dong` IN ('tao', 'cap_nhat', 'danh_gia', 'xac_nhan', 'xu_ly_khieu_nai', 'xu_ly_bao_cao', 'kiem_duyet', 'xem_tep_rieng_tu', 'huy', 'ket_thuc', 'duyet', 'tu_choi', 'thu_hoi_xac_minh', 'khoa', 'mo_khoa', 'dat_lai_mat_khau', 'thu_hoi_phien', 'an', 'hien', 'gan_goi', 'gui_thong_bao', 'bat_hai_lop', 'tat_hai_lop')");
+                            t.HasCheckConstraint("CK_lich_su_chinh_sua_hanh_dong", "`hanh_dong` IN ('tao', 'cap_nhat', 'danh_gia', 'xac_nhan', 'xu_ly_khieu_nai', 'xu_ly_bao_cao', 'kiem_duyet', 'xem_tep_rieng_tu', 'huy', 'ket_thuc', 'duyet', 'tu_choi', 'thu_hoi_xac_minh', 'khoa', 'mo_khoa', 'dat_lai_mat_khau', 'thu_hoi_phien', 'an', 'hien', 'gan_goi', 'gui_thong_bao', 'bat_hai_lop', 'tat_hai_lop', 'xoa')");
 
                             t.HasCheckConstraint("CK_lich_su_chinh_sua_loai_doi_tuong", "`loai_doi_tuong` IN ('nhat_ky_hoat_dong', 'lo_trinh', 'lich_nhiem_vu', 'bao_cao_vi_pham', 'tep_tin', 'khieu_nai_kiem_duyet', 'tai_khoan', 'ho_so_pt', 'bai_viet', 'tuong_tac_bai_viet', 'danh_muc', 'goi_dich_vu', 'tai_khoan_goi', 'dot_thong_bao')");
                         });

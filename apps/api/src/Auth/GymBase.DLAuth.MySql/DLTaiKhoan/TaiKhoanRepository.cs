@@ -47,7 +47,7 @@ public sealed class TaiKhoanRepository(AppDbContext db) : BaseRepository<tai_kho
             .ToListAsync(cancellationToken);
 
     public async Task<SoLieuTaiKhoan> DLCountTongHopAsync(CancellationToken cancellationToken) =>
-        await Set.GroupBy(_ => 1)
+        await Set.Where(u => u.ngay_xoa == null).GroupBy(_ => 1)
             .Select(g => new SoLieuTaiKhoan(
                 g.Count(), g.Count(u => !u.dang_hoat_dong), g.Count(u => u.vai_tro == AppRoles.Admin)))
             .FirstOrDefaultAsync(cancellationToken)

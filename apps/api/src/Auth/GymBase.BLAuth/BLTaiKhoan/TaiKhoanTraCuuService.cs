@@ -11,7 +11,7 @@ public sealed class TaiKhoanTraCuuService(ITaiKhoanRepository taiKhoans, IPhienD
     public async Task<IReadOnlyDictionary<Guid, TaiKhoanTomTat>> BLLayTomTatAsync(
         IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         (await taiKhoans.DLFindByIdsAsync(ids.Distinct().ToList(), cancellationToken))
-            .ToDictionary(u => u.Id, u => new TaiKhoanTomTat(u.Id, u.ho_ten, u.email, u.vai_tro, u.dang_hoat_dong, u.ngay_tao));
+            .ToDictionary(u => u.Id, u => new TaiKhoanTomTat(u.Id, u.ho_ten, u.email, u.vai_tro, u.dang_hoat_dong, u.ngay_tao, u.ngay_xoa != null));
 
     public Task<IReadOnlyList<Guid>> BLLayIdDangHoatDongAsync(Guid? sauId, int soLuong, CancellationToken cancellationToken) =>
         taiKhoans.DLGetIdDangHoatDongAsync(AppRoles.User, sauId, soLuong, cancellationToken);

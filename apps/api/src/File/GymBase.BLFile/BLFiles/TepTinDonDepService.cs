@@ -1,5 +1,6 @@
 using GymBase.BLFile.BLStorage;
 using GymBase.DLFile.Contract;
+using GymBase.ModuleContracts.TepTin;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -15,7 +16,7 @@ public sealed class TepTinDonDepService(
     IStorageResolver storageResolver,
     IOptions<StorageOptions> options,
     TimeProvider timeProvider,
-    ILogger<TepTinDonDepService> logger)
+    ILogger<TepTinDonDepService> logger) : ITepTaiKhoanDaXoa
 {
     private readonly StorageOptions _options = options.Value;
 
@@ -51,5 +52,38 @@ public sealed class TepTinDonDepService(
         }
 
         return daXoa;
+    }
+
+    public async Task<int> BLDonTepTaiKhoanDaXoaAsync(CancellationToken cancellationToken = default)
+    {
+        var daXoa = 0;
+        while (true)
+        {
+            var cacTep = await tepTins.DLFindCuaTaiKhoanDaXoaAsync(_options.CleanupBatchSize, cancellationToken);
+            var trongLuot = 0;
+            foreach (var tep in cacTep)
+            {
+                try
+                {
+                    var storage = storageResolver.Resolve(tep.s3_bucket);
+                    await storage.DeleteAsync(FilePolicy.KeyTam(tep.Id), cancellationToken);
+                    await storage.DeleteAsync(tep.s3_key, cancellationToken);
+                    await storage.DeleteAsync(FilePolicy.KeyAnhXemTruoc(tep.s3_key), cancellationToken);
+                    await tepTins.DLDeleteNoiDungAsync(tep.Id, cancellationToken);
+                    trongLuot++;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogWarning(ex, "Không xóa được tệp {FileId} của tài khoản đã xóa; thử lại ở lượt sau.", tep.Id);
+                }
+            }
+
+            daXoa += trongLuot;
+            // Lượt không xóa thêm được gì thì dừng, kẻo lặp mãi trên tệp lỗi.
+            if (trongLuot == 0)
+            {
+                return daXoa;
+            }
+        }
     }
 }

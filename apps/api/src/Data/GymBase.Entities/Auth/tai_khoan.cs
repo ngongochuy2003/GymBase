@@ -43,6 +43,12 @@ public sealed class tai_khoan : BaseAuditableEntity
     public DateTime? ngay_khoa { get; set; }
 
     /// <summary>
+    /// Lúc tài khoản bị xóa (UTC). Dòng được giữ để khóa ngoại của tin nhắn, nhật ký không gãy, nhưng mọi thông tin nhận dạng đã
+    /// bị xóa và không mở lại được.
+    /// </summary>
+    public DateTime? ngay_xoa { get; set; }
+
+    /// <summary>
     /// Khóa bí mật TOTP đã mã hóa (đăng nhập hai lớp). Có giá trị nhưng <see cref="hai_lop_bat"/> còn false nghĩa là đang thiết
     /// lập, chưa xác nhận mã đầu tiên. Không bao giờ trả ra API.
     /// </summary>

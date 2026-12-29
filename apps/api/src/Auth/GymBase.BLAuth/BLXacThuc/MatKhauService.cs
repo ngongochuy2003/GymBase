@@ -54,8 +54,10 @@ public sealed class MatKhauService(
     {
         await resetPasswordValidator.ValidateOrThrowAsync(dto, cancellationToken);
 
-        var user = await users.DLGetByIdAsync(userId, cancellationToken)
-            ?? throw new NotFoundException("Không tìm thấy người dùng hoặc người dùng đã bị xóa.");
+        if (await users.DLGetByIdAsync(userId, cancellationToken) is not { ngay_xoa: null } user)
+        {
+            throw new NotFoundException("Không tìm thấy người dùng hoặc người dùng đã bị xóa.");
+        }
 
         await giaoDich.ExecuteAsync(
             async ct =>

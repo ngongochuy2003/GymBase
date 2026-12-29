@@ -1,3 +1,5 @@
+using GymBase.DLBiz.Contract.DLXoaDuLieu;
+using GymBase.DLBiz.MySql.DLXoaDuLieu;
 using GymBase.DLBiz.Contract;
 using GymBase.DLBiz.Contract.DLBaoCao;
 using GymBase.DLBiz.Contract.DLTimKiem;
@@ -61,6 +63,7 @@ public static class BizDataExtensions
         services.AddScoped<ICuocGoiRepository, CuocGoiRepository>();
         services.AddScoped<IBaoCaoViPhamRepository, BaoCaoViPhamRepository>();
         services.AddScoped<ITimKiemRepository, TimKiemRepository>();
+        services.AddScoped<IXoaDuLieuRepository, XoaDuLieuRepository>();
         AddQuanTri(services);
         return services;
     }

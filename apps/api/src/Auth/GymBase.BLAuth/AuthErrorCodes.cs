@@ -16,6 +16,8 @@ public static class AuthErrorCodes
     /// <summary>422: Admin tự khóa hoặc tự đổi vai trò của chính mình (tránh mất quyền quản trị).</summary>
     public const string UserSelfLockout = "USER_SELF_LOCKOUT";
 
+    public const string UserAdminDelete = "USER_ADMIN_DELETE";
+
     /// <summary>409: đăng nhập Google mà email đã thuộc một tài khoản có mật khẩu (không tự liên kết theo email, ADR-0001).</summary>
     public const string EmailUsedPassword = "AUTH_EMAIL_USED_PASSWORD";
 

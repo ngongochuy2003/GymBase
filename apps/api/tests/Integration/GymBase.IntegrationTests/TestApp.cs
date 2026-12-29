@@ -98,6 +98,8 @@ namespace GymBase.IntegrationTests
             builder.Services.AddSingleton<FakeFileStorage>();
             builder.Services.AddSingleton<IStorageResolver>(services => new FakeStorageResolver(services.GetRequiredService<FakeFileStorage>()));
             builder.Services.AddScoped<IChungChiPtLienKet, ChungChiPtService>();
+            builder.Services.AddScoped<TepTinDonDepService>();
+            builder.Services.AddScoped<ITepTaiKhoanDaXoa>(sp => sp.GetRequiredService<TepTinDonDepService>());
             builder.Services.AddScoped<IAnhDaiDienLienKet, AnhDaiDienService>();
             // Upload hai bước (docs/architecture/upload-file.md) và controller file của mobile, trên kho giả.
             builder.Services.Configure<StorageOptions>(_ => { });
@@ -166,6 +168,7 @@ namespace GymBase.IntegrationTests
             builder.Services.AddScoped<GymBase.DLThongBao.Contract.ICaiDatThongBaoRepository, InMemoryCaiDatThongBaoRepository>();
             builder.Services.AddScoped<GymBase.ModuleContracts.ThongBao.IThongBaoTao, GymBase.BLThongBao.BLThongBao.ThongBaoService>();
             builder.Services.AddScoped<IDanhMucRepository, InMemoryDanhMucRepository>();
+            builder.Services.AddScoped<DLBiz.Contract.DLXoaDuLieu.IXoaDuLieuRepository, InMemoryXoaDuLieuRepository>();
 
             if (mySqlConnectionString is not null)
             {
@@ -191,6 +194,7 @@ namespace GymBase.IntegrationTests
             GymBase.DLBiz.MySql.BizDataExtensions.AddBizData(services);
             GymBase.DLThongBao.MySql.ThongBaoDataExtensions.AddThongBaoData(services);
             GymBase.DLDI.MySql.DiDataExtensions.AddDIData(services);
+            services.AddScoped<ITepTinRepository, GymBase.DLFile.MySql.TepTinRepository>();
         }
 
         /// <summary>Client như trình duyệt mở trang web được phép: mọi request có header <c>Origin</c> (kênh web bắt buộc khi ghi).</summary>
