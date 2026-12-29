@@ -1,7 +1,7 @@
 # Thiết kế xác thực và phân quyền
 
 > **Trạng thái:** đã triển khai ở backend (mục 12 trong [viec-con-lai-base.md](viec-con-lai-base.md)). App mobile và web quản trị
-> đã nối vào các endpoint này. Cách cấu hình và tạo tài khoản Admin đầu tiên: [cach-chay-api.md](cach-chay-api.md).
+> đã nối vào các endpoint này. **Cập nhật:** 28/12/2026 (xóa tài khoản). Cách cấu hình và tạo tài khoản Admin đầu tiên: [cach-chay-api.md](cach-chay-api.md).
 
 ## 1. Quyết định
 
@@ -34,6 +34,8 @@ Có ở cả `/api/v1/web/auth` và `/api/v1/mob/auth`, dùng chung các service
 | `GET /me` | Có | 200: thông tin người dùng lấy từ DB |
 | `POST /hoan-tat-dang-nhap-lan-dau` | Có | 200: thông tin người dùng với `is_dang_nhap_lan_dau: false`. Gọi lại vẫn an toàn |
 | `POST /change-password` | Có | 204: thu hồi các phiên khác |
+| `GET /xoa-tai-khoan` (chỉ mobile) | Có | `{ can_mat_khau }`: app hỏi mật khẩu hay bắt gõ `XOA` |
+| `POST /xoa-tai-khoan` (chỉ mobile) | Có | Body `{ mat_khau? , xac_nhan? }`. 204: xóa vĩnh viễn tài khoản và dữ liệu cá nhân, email đăng ký lại được. Dòng `tai_khoan` được ẩn danh (`ngay_xoa`), tin nhắn đã gửi vẫn còn ở phía người nhận |
 
 ### 2.1. Đăng ký bằng mật khẩu
 
