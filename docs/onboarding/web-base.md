@@ -99,7 +99,9 @@ add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
 ```
 
-và trả `index.html` cho mọi đường dẫn không phải file (`try_files $uri /index.html`). Cấu hình deploy production chưa làm.
+và trả `index.html` cho mọi đường dẫn không phải file (`try_files $uri /index.html`). Bản production đã làm sẵn các việc
+này: `infrastructure/docker/Dockerfile.web` build trang quản trị thành image nginx, chạy ở tên miền `ADMIN_DOMAIN` trong
+[deploy/production](../../deploy/production/README.md) (HSTS do nginx biên đặt).
 
 ## 5. Chạy
 
@@ -135,7 +137,6 @@ Kênh `/api/v1/web` hiện có auth, feed và API quản trị: các màn ngư�
 
 ## 8. Chưa làm
 
-- Deploy production (nginx, tên miền riêng cho trang quản trị).
 - Chế độ tối: token màu tối đã có trong `tokens.css`, chưa có nút bật.
 - Vai trò quản trị chi tiết (ví dụ chỉ được duyệt PT): hiện mọi Admin có quyền như nhau.
 

@@ -1,7 +1,10 @@
-# MÔI TRƯỜNG PRODUCTION (một VPS): nginx (HTTPS) -> API -> MySQL. Tách hẳn khỏi ../development (project, `.env`, volume riêng).
-# API và migrate build từ mã nguồn ngay trên máy chủ (git pull rồi build). Chạy trong thư mục này (xem README.md):
+# MÔI TRƯỜNG PRODUCTION (một VPS): nginx (HTTPS) -> API -> MySQL, kèm MinIO (kho tệp), LiveKit (gọi thoại, video),
+# trang quản trị và trang pháp lý. Tách hẳn khỏi ../development (project, `.env`, volume riêng).
+# Mọi image build từ mã nguồn ngay trên máy chủ (git pull rồi build). Lần đầu chạy ./scripts/cai-dat.sh (xem README.md);
+# các lần sau ./scripts/deploy.sh, hoặc trong thư mục này:
 #   docker compose --env-file .env up -d --build
-# Chỉ nginx mở cổng ra ngoài; API và MySQL chỉ thấy nhau trong mạng nội bộ Docker.
+# Ra internet chỉ có nginx (80, 443) và hai cổng media của LiveKit (7881/tcp, 7882/udp). API, MySQL và MinIO chỉ thấy
+# nhau trong mạng nội bộ Docker.
 name: gymbase-prod
 
 x-logging: &logging
@@ -20,8 +23,18 @@ services:
       - "443:443"
     environment:
       API_DOMAIN: ${API_DOMAIN:?đặt API_DOMAIN trong .env}
+      FILES_DOMAIN: ${FILES_DOMAIN:?đặt FILES_DOMAIN trong .env}
+      LIVEKIT_DOMAIN: ${LIVEKIT_DOMAIN:?đặt LIVEKIT_DOMAIN trong .env}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?đặt ADMIN_DOMAIN trong .env}
+      LEGAL_DOMAIN: ${LEGAL_DOMAIN:?đặt LEGAL_DOMAIN trong .env}
+    networks:
+      default:
+        aliases:
+          # API gọi LiveKit bằng chính địa chỉ công khai (LiveKit__Url). Bí danh này để lời gọi đó đi thẳng tới nginx
+          # trong mạng nội bộ, không phụ thuộc việc máy chủ tự gọi được IP công khai của mình.
+          - ${LIVEKIT_DOMAIN}
     volumes:
-      # Image nginx tự thay ${API_DOMAIN} trong các file *.template rồi ghi ra /etc/nginx/conf.d.
+      # Image nginx tự thay các biến môi trường ở trên trong các file *.template rồi ghi ra /etc/nginx/conf.d.
       - ./nginx/templates:/etc/nginx/templates:ro
       # Nạp lại cấu hình mỗi 6 giờ để nhận chứng chỉ vừa được certbot gia hạn.
       - ./nginx/entrypoint.d/40-reload-loop.sh:/docker-entrypoint.d/40-reload-loop.sh:ro
@@ -48,8 +61,6 @@ services:
     command:
       - --log-bin-trust-function-creators=1
       - --binlog-expire-logs-seconds=604800
-      # Chỉ mục tìm kiếm ngram: còn stopword thì "Mai", "lai" không ra kết quả khi dựng lại chỉ mục.
-      - --innodb-ft-enable-stopword=0
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE:?đặt MYSQL_DATABASE trong .env}
       MYSQL_USER: ${MYSQL_USER:?đặt MYSQL_USER trong .env}
@@ -64,12 +75,106 @@ services:
       retries: 10
       start_period: 30s
 
+  # Kho tệp tương thích S3 chạy ngay trên máy chủ (V1 chưa dùng S3 bên ngoài). Thiết bị tải lên và tải về qua nginx
+  # (https://FILES_DOMAIN); API gọi thẳng trong mạng nội bộ. Image không có shell hay curl nên không khai healthcheck.
+  # Trang quản trị chỉ mở cho chính máy chủ, xem từ máy mình qua:  ssh -L 9001:127.0.0.1:9001 <máy-chủ>
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    restart: unless-stopped
+    logging: *logging
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?đặt S3_ACCESS_KEY trong .env}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?đặt S3_SECRET_KEY trong .env}
+    ports:
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio_data:/data
+
+  # Tạo bucket rồi thoát. Thiết bị tải thẳng lên MinIO nên bucket phải có sẵn (API chỉ tự tạo bucket khi chính nó ghi tệp).
+  # MinIO chưa kịp lên thì lệnh lỗi và được chạy lại; bucket đã có thì bỏ qua.
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest
+    restart: on-failure
+    logging: *logging
+    entrypoint: ["mc"]
+    command: ["mb", "--ignore-existing", "gymbase/${S3_BUCKET:?đặt S3_BUCKET trong .env}"]
+    environment:
+      MC_HOST_gymbase: http://${S3_ACCESS_KEY}:${S3_SECRET_KEY}@minio:9000
+      MC_CONFIG_DIR: /tmp/mc
+    depends_on:
+      - minio
+
+  # LiveKit (SFU cho gọi thoại, video). Kênh điều khiển (7880) đi qua nginx để có HTTPS; media đi thẳng qua 7881/tcp và
+  # 7882/udp (gộp mọi kết nối UDP vào một cổng), hai cổng này phải mở ở tường lửa. LIVEKIT_NODE_IP là IP công khai của
+  # máy chủ, LiveKit gửi cho app để kết nối media. Chưa có TURN: mạng chỉ cho ra cổng 443 sẽ không gọi được.
+  livekit:
+    image: livekit/livekit-server:v1.14
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        log_level: info
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: false
+          node_ip: ${LIVEKIT_NODE_IP:?đặt LIVEKIT_NODE_IP trong .env}
+        keys:
+          ${LIVEKIT_API_KEY:?đặt LIVEKIT_API_KEY trong .env}: ${LIVEKIT_API_SECRET:?đặt LIVEKIT_API_SECRET trong .env}
+        webhook:
+          api_key: ${LIVEKIT_API_KEY}
+          urls:
+            - http://api:8080/webhooks/livekit
+    ports:
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+
+  # Trang quản trị (cổng 8080) và trang pháp lý (cổng 8081): file tĩnh build từ apps/web, nginx biên proxy vào.
+  # Địa chỉ API được nhúng vào bản build của trang quản trị, nên đổi API_DOMAIN là phải build lại image này.
+  web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.web
+      args:
+        VITE_API_URL: https://${API_DOMAIN}
+    restart: unless-stopped
+    logging: *logging
+
+  # Tải model kiểm duyệt vào volume rồi thoát. Lần đầu cần internet (Hugging Face, khoảng 350 MB); các lần sau thấy
+  # model đã có thì bỏ qua. Dịch vụ kiểm duyệt chạy offline nên việc tải phải làm riêng ở đây. Đường truyền tới Hugging
+  # Face hay chập chờn nên nới thời gian chờ và thử lại vài lần; phần đã tải được giữ lại giữa các lần thử.
+  moderation-model:
+    build: &moderation-build
+      context: ../../services/moderation-ai
+      dockerfile: Dockerfile
+    restart: "no"
+    logging: *logging
+    environment:
+      HF_HUB_OFFLINE: "0"
+      TRANSFORMERS_OFFLINE: "0"
+      HF_HUB_ETAG_TIMEOUT: "60"
+      HF_HUB_DOWNLOAD_TIMEOUT: "120"
+    command:
+      - sh
+      - -c
+      - |
+        [ -f /app/model_cache/model_manifest.json ] && exit 0
+        for lan in 1 2 3 4 5; do
+          python scripts/download_model.py --output-dir /app/model_cache && exit 0
+          echo "Tải model lỗi (lần $$lan/5), thử lại sau 15 giây."
+          sleep 15
+        done
+        echo "Không tải được model kiểm duyệt. Kiểm tra máy chủ ra được https://huggingface.co rồi chạy lại 'up -d'." >&2
+        exit 1
+    volumes:
+      - moderation_model:/app/model_cache
+
   # Dịch vụ AI kiểm duyệt ảnh & video nội bộ (Falconsai CPU + FFmpeg, chạy offline).
   # Phân bổ cho server V1 (4-8 vCPU, 16 GB RAM): tối đa 2.5 vCPU, 3 GB RAM để không ảnh hưởng API/MySQL.
   moderation-ai:
-    build:
-      context: ../../services/moderation-ai
-      dockerfile: Dockerfile
+    build: *moderation-build
     restart: unless-stopped
     logging: *logging
     cpus: "${MODERATION_CPU_LIMIT:-2.0}"
@@ -78,7 +183,10 @@ services:
       MODERATION_INTERNAL_API_KEY: ${MODERATION_INTERNAL_API_KEY:?đặt MODERATION_INTERNAL_API_KEY trong .env}
       MODERATION_TORCH_NUM_THREADS: ${MODERATION_TORCH_NUM_THREADS:-2}
     volumes:
-      - ../../services/moderation-ai/model_cache:/app/model_cache:ro
+      - moderation_model:/app/model_cache:ro
+    depends_on:
+      moderation-model:
+        condition: service_completed_successfully
 
   api:
     build:
@@ -92,35 +200,40 @@ services:
       ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=${MYSQL_DATABASE};User=${MYSQL_USER};Password=${MYSQL_PASSWORD}
       Jwt__SigningKey: ${Jwt__SigningKey:?đặt Jwt__SigningKey trong .env (Base64 của ít nhất 32 byte ngẫu nhiên)}
       BaoMat__KhoaMaHoa: ${BaoMat__KhoaMaHoa:-}
-      Cors__AllowedOrigins__0: ${CORS_ORIGIN_0:-}
+      # Trình duyệt chỉ được gọi API từ trang quản trị. Cùng tên miền gốc với API thì cookie đăng nhập (SameSite=Strict)
+      # mới được gửi.
+      Cors__AllowedOrigins__0: https://${ADMIN_DOMAIN}
       Google__ClientIds__0: ${GOOGLE_WEB_CLIENT_ID:-}
-      # File tải lên nằm ở S3 hoặc dịch vụ tương đương (không lưu trên máy chủ).
-      Storage__DefaultProvider: S3
-      Storage__BucketName: ${S3_BUCKET:?đặt S3_BUCKET trong .env}
-      Storage__Region: ${S3_REGION:?đặt S3_REGION trong .env}
-      Storage__ServiceUrl: ${S3_SERVICE_URL:-}
-      Storage__AccessKey: ${S3_ACCESS_KEY:?đặt S3_ACCESS_KEY trong .env}
-      Storage__SecretKey: ${S3_SECRET_KEY:?đặt S3_SECRET_KEY trong .env}
-      Storage__ForcePathStyle: ${S3_FORCE_PATH_STYLE:-false}
+      # File tải lên nằm ở MinIO (service minio). API gọi MinIO trong mạng nội bộ, còn URL đã ký trả cho thiết bị thì
+      # dùng địa chỉ công khai. Region là giá trị mặc định của MinIO, chữ ký phải dùng đúng giá trị này.
+      Storage__DefaultProvider: MINIO
+      Storage__BucketName: ${S3_BUCKET}
+      Storage__Region: us-east-1
+      Storage__ServiceUrl: http://minio:9000
+      Storage__PublicServiceUrl: https://${FILES_DOMAIN}
+      Storage__AccessKey: ${S3_ACCESS_KEY}
+      Storage__SecretKey: ${S3_SECRET_KEY}
+      Storage__ForcePathStyle: "true"
       # appsettings.json mặc định true để dev; production luôn tắt.
       Storage__AllowAnonymousForDev: "false"
       Storage__RequireModerationBeforePublish: ${MODERATION_ENABLED:-true}
       Moderation__ServiceUrl: http://moderation-ai:8090
       Moderation__InternalApiKey: ${MODERATION_INTERNAL_API_KEY:?đặt MODERATION_INTERNAL_API_KEY trong .env}
       Moderation__WorkerEnabled: ${MODERATION_ENABLED:-true}
-      # Gọi thoại, gọi video: máy chủ LiveKit nằm ngoài compose này (LiveKit Cloud hoặc tự dựng). Để trống thì không gọi được.
-      LiveKit__Url: ${LIVEKIT_URL:-}
-      LiveKit__ApiKey: ${LIVEKIT_API_KEY:-}
-      LiveKit__ApiSecret: ${LIVEKIT_API_SECRET:-}
       # Thông báo đẩy: LOG chỉ ghi log; FCM gửi thật bằng file service account đặt ở ./secrets.
       ThongBao__PushProvider: ${PUSH_PROVIDER:-LOG}
       ThongBao__Fcm__CredentialsPath: /app/secrets/fcm.json
-      Storage__PublicServiceUrl: ${S3_PUBLIC_SERVICE_URL:-}
+      # App kết nối LiveKit bằng địa chỉ này và API cũng gọi quản lý phòng qua nó (wss:// được đổi thành https://).
+      LiveKit__Url: wss://${LIVEKIT_DOMAIN}
+      LiveKit__ApiKey: ${LIVEKIT_API_KEY}
+      LiveKit__ApiSecret: ${LIVEKIT_API_SECRET}
     volumes: &api-volumes
       - ./secrets:/app/secrets:ro
     depends_on:
       mysql:
         condition: service_healthy
+      minio:
+        condition: service_started
     healthcheck:
       # Image không có curl nên gọi /health (có kiểm tra DB) bằng bash.
       test:
@@ -154,5 +267,7 @@ services:
 
 volumes:
   mysql_data:
+  minio_data:
+  moderation_model:
   letsencrypt:
   certbot_www:
