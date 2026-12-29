@@ -40,6 +40,8 @@ public sealed class BaoCaoService(
             throw new ValidationFailedException("ly_do", "Lý do báo cáo không hợp lệ.");
         }
 
+        var banChup = await doiTuongs.BLKiemTraVaChupAsync(nguoiBaoCaoId, loai, request.DoiTuongId, ct);
+
         var daCo = await baoCaos.DLExistsOpenReportAsync(nguoiBaoCaoId, loai, request.DoiTuongId, ct);
         if (daCo)
         {
@@ -56,8 +58,10 @@ public sealed class BaoCaoService(
             ly_do = lyDo,
             mo_ta = string.IsNullOrWhiteSpace(request.MoTa) ? null : request.MoTa.Trim()[..Math.Min(request.MoTa.Trim().Length, 1000)],
             trang_thai = TrangThaiBaoCao.moi,
-            muc_do_nghiem_trong = request.MucDoNghiemTrong || lyDo == LyDoBaoCao.noi_dung_xau,
+            muc_do_nghiem_trong = request.MucDoNghiemTrong || lyDo is LyDoBaoCao.an_toan_tre_em or LyDoBaoCao.tinh_duc
+                or LyDoBaoCao.nguy_hiem or LyDoBaoCao.suc_khoe_sai_lech or LyDoBaoCao.noi_dung_xau,
             ngay_tao = now,
+            ban_chup = banChup,
         };
         await baoCaos.DLInsertAsync(entity, ct);
 
@@ -100,15 +104,37 @@ public sealed class BaoCaoService(
         entity.nguoi_xu_ly_id = adminId;
         entity.ghi_chu_xu_ly = request.GhiChuXuLy?.Trim();
         entity.ngay_xu_ly = now;
+        entity.bien_phap = await XacDinhBienPhapAsync(entity, request.AnKhanCap, ct);
         await baoCaos.DLUpdateAsync(entity, ct);
         await nhatKy.BLGhiAsync(
             new MucNhatKy(
                 "bao_cao_vi_pham", baoCaoId, "xu_ly_bao_cao",
                 new { trang_thai = trangThaiTruoc.ToString() },
-                new { trang_thai = trangThaiMoi.ToString(), ghi_chu = entity.ghi_chu_xu_ly, an_noi_dung = request.AnKhanCap }),
+                new { trang_thai = trangThaiMoi.ToString(), ghi_chu = entity.ghi_chu_xu_ly, an_noi_dung = request.AnKhanCap, bien_phap = entity.bien_phap?.ToString() }),
             ct);
 
         return ToDto(entity);
+    }
+
+    /// <summary>
+    /// Ghi theo việc đã thực sự làm: ẩn từ báo cáo này (kể cả lần xử lý trước) và tài khoản vi phạm đang bị khóa lúc đóng.
+    /// </summary>
+    private async Task<BienPhapXuLy?> XacDinhBienPhapAsync(bao_cao_vi_pham baoCao, bool anLanNay, CancellationToken ct)
+    {
+        var daAn = anLanNay || baoCao.bien_phap is BienPhapXuLy.an_noi_dung or BienPhapXuLy.an_va_khoa;
+        if (baoCao.trang_thai != TrangThaiBaoCao.da_giai_quyet)
+        {
+            return daAn ? BienPhapXuLy.an_noi_dung : null;
+        }
+
+        var daKhoa = await doiTuongs.BLDangBiKhoaAsync(baoCao, ct);
+        return (daAn, daKhoa) switch
+        {
+            (true, true) => BienPhapXuLy.an_va_khoa,
+            (true, false) => BienPhapXuLy.an_noi_dung,
+            (false, true) => BienPhapXuLy.khoa_tai_khoan,
+            _ => BienPhapXuLy.khac,
+        };
     }
 
     /// <summary>Chỉ bài viết và bình luận ẩn được từ đây; tệp xử lý ở kiểm duyệt, tài khoản thì khóa ở màn tài khoản.</summary>

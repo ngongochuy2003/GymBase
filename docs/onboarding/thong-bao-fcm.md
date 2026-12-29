@@ -135,7 +135,7 @@ Không cần thẻ thanh toán: FCM miễn phí trên gói Spark. Bỏ qua mọi
 
 | Triệu chứng | Nguyên nhân thường gặp |
 | --- | --- |
-| `push_token` NULL | Đang chạy Expo Go; thiếu `google-services.json` hoặc chưa prebuild lại; chưa cấp quyền thông báo (Android 13+); máy ảo không có Google Play; package name trong Firebase khác `vn.gymbase.app` |
+| `push_token` NULL | Đang chạy Expo Go; thiếu `google-services.json` hoặc chưa prebuild lại; chưa cấp quyền thông báo (Android 13+); máy ảo không có Google Play; package name trong Firebase khác `com.gymbasestudio.gymbase` |
 | Có token nhưng không nhận push | `PushProvider` vẫn là `LOG`; thiết bị đã bị tắt `dang_hoat_dong` sau khi token chết; dòng `thong_bao` ở trạng thái `loi` (xem log: `LoiCauHinh` thường là sai service account hoặc project) |
 | API không khởi động, báo `ThongBao:Fcm:CredentialsPath` | `PushProvider = FCM` nhưng đường dẫn rỗng hoặc file không tồn tại |
 | Thông báo vào hộp thư nhưng không có chuông | Dòng có `kenh` là `local` hoặc `chi_hop_thu` (nhắc ăn, nhắc tập, hoặc loại đã tắt) |

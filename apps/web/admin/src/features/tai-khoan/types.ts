@@ -14,6 +14,8 @@ export type TaiKhoan = {
   ly_do_khoa: string | null;
   ngay_khoa: string | null;
   hai_lop_bat: boolean;
+  /** Có giá trị khi tài khoản đã bị xóa: thông tin cá nhân đã gỡ, không thao tác tiếp được. */
+  ngay_xoa: string | null;
 };
 
 type TaiKhoanInput = {

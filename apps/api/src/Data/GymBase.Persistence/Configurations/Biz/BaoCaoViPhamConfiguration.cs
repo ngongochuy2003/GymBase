@@ -15,11 +15,14 @@ public sealed class BaoCaoViPhamConfiguration : IEntityTypeConfiguration<bao_cao
             table.HasEnumCheck(e => e.loai_doi_tuong);
             table.HasEnumCheck(e => e.ly_do);
             table.HasEnumCheck(e => e.trang_thai);
+            table.HasEnumCheck(e => e.bien_phap);
         });
 
         builder.Property(e => e.loai_doi_tuong).AsEnumString(32);
         builder.Property(e => e.ly_do).AsEnumString(64);
         builder.Property(e => e.mo_ta).AsText();
+        builder.Property(e => e.ban_chup).HasColumnType("longtext");
+        builder.Property(e => e.bien_phap).HasConversion<string>().HasMaxLength(32);
         builder.Property(e => e.ghi_chu_xu_ly).AsText();
         builder.Property(e => e.muc_do_nghiem_trong).HasDefaultValue(false);
         builder.Property(e => e.trang_thai).AsEnumString(20);

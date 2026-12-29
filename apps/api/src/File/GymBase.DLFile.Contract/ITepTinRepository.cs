@@ -49,4 +49,10 @@ public interface ITepTinRepository : IBaseRepository<tep_tin>
 
     /// <summary>Đếm số lượng tệp theo từng trạng thái kiểm duyệt (dùng cho thống kê Admin).</summary>
     Task<IReadOnlyDictionary<TrangThaiKiemDuyet, int>> DLCountByModerationStatusAsync(CancellationToken ct = default);
+
+    /// <summary>Tệp chưa đánh dấu <c>da_xoa</c> của các tài khoản đã xóa.</summary>
+    Task<IReadOnlyList<tep_tin>> DLFindCuaTaiKhoanDaXoaAsync(int soLuong, CancellationToken ct = default);
+
+    /// <summary>Đánh dấu <c>da_xoa</c> và bỏ tên tệp gốc (có thể chứa thông tin cá nhân). Giữ dòng vì bảng khác trỏ tới.</summary>
+    Task DLDeleteNoiDungAsync(Guid id, CancellationToken ct = default);
 }

@@ -1,1 +1,1 @@
-export { ProfileScreen as default } from '@/features/profile';
+export { MenuScreen as default } from '@/features/cai-dat';

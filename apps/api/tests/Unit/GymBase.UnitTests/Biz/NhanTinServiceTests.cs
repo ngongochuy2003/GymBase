@@ -218,6 +218,32 @@ public sealed class NhanTinServiceTests
     }
 
     [Fact]
+    public async Task NhomChatCuaLoTrinh_ThanhVienLayDuocNhom()
+    {
+        var f = new Fixture();
+        var (nhom, loTrinh, nguoi) = f.SeedNhom(3);
+        f.CurrentUser.UserId = nguoi[1];
+
+        var hoiThoai = await f.Service.BLXemNhomChatCuaLoTrinhAsync(loTrinh.Id, CancellationToken.None);
+
+        Assert.Equal(nhom.Id, hoiThoai.id);
+        Assert.Equal(loTrinh.Id, hoiThoai.lo_trinh_id);
+    }
+
+    [Fact]
+    public async Task NhomChatCuaLoTrinh_NguoiNgoaiBiTuChoi_LoTrinhKhongCoNhomThiKhongTimThay()
+    {
+        var f = new Fixture();
+        var (_, loTrinh, _) = f.SeedNhom(2);
+        f.CurrentUser.UserId = f.SeedHoSo("Người ngoài");
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            f.Service.BLXemNhomChatCuaLoTrinhAsync(loTrinh.Id, CancellationToken.None));
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            f.Service.BLXemNhomChatCuaLoTrinhAsync(Guid.CreateVersion7(), CancellationToken.None));
+    }
+
+    [Fact]
     public async Task NguoiChuaKetBan_ChiDuocGuiMotTinVanBanVaoTinNhanCho()
     {
         var f = new Fixture();
@@ -512,12 +538,12 @@ public sealed class NhanTinServiceTests
         var toi = f.SeedHoSo("Toi");
         await TaoHoiThoaiAsync(f, toi, 3);
         var truoc = f.TinNhanRepo.SoLanTruyVan + f.HoiThoaiRepo.SoLanTruyVan;
-        await f.Service.BLLayDanhSachHoiThoaiAsync(null, 50, null, CancellationToken.None);
+        await f.Service.BLLayDanhSachHoiThoaiAsync(null, 50, null, null, CancellationToken.None);
         var soTruyVan3 = f.TinNhanRepo.SoLanTruyVan + f.HoiThoaiRepo.SoLanTruyVan - truoc;
 
         await TaoHoiThoaiAsync(f, toi, 20);
         truoc = f.TinNhanRepo.SoLanTruyVan + f.HoiThoaiRepo.SoLanTruyVan;
-        var ds = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 50, null, CancellationToken.None);
+        var ds = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 50, null, null, CancellationToken.None);
         var soTruyVan23 = f.TinNhanRepo.SoLanTruyVan + f.HoiThoaiRepo.SoLanTruyVan - truoc;
 
         Assert.Equal(23, ds.Count);
@@ -533,12 +559,39 @@ public sealed class NhanTinServiceTests
         var toi = f.SeedHoSo("Toi");
         await TaoHoiThoaiAsync(f, toi, 5);
 
-        var trang1 = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 2, null, CancellationToken.None);
-        var trang2 = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 2, trang1[^1].ngay_cap_nhat, CancellationToken.None);
-        var trang3 = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 2, trang2[^1].ngay_cap_nhat, CancellationToken.None);
+        var trang1 = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 2, null, null, CancellationToken.None);
+        var trang2 = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 2, trang1[^1].ngay_cap_nhat, trang1[^1].id, CancellationToken.None);
+        var trang3 = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 2, trang2[^1].ngay_cap_nhat, trang2[^1].id, CancellationToken.None);
 
         Assert.Equal([2, 2, 1], [trang1.Count, trang2.Count, trang3.Count]);
         Assert.Equal(5, trang1.Concat(trang2).Concat(trang3).Select(d => d.id).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task DanhSachHoiThoai_TrungNgayCapNhatOBienTrang_KhongSotKhongLap()
+    {
+        var f = new Fixture();
+        var toi = f.SeedHoSo("Toi");
+        var ids = await TaoHoiThoaiAsync(f, toi, 5);
+        foreach (var id in ids)
+        {
+            var hoiThoai = (await f.HoiThoaiRepo.DLGetByIdAsync(id, CancellationToken.None))!;
+            hoiThoai.ngay_cap_nhat = f.Time.Now.UtcDateTime;
+            await f.HoiThoaiRepo.DLUpdateAsync(hoiThoai, CancellationToken.None);
+        }
+
+        var daNhan = new List<Guid>();
+        CuocTroChuyenDto? cuoi = null;
+        for (var i = 0; i < 3; i++)
+        {
+            var trang = await f.Service.BLLayDanhSachHoiThoaiAsync(
+                null, 2, cuoi?.ngay_cap_nhat, cuoi?.id, CancellationToken.None);
+            daNhan.AddRange(trang.Select(d => d.id));
+            cuoi = trang[^1];
+        }
+
+        Assert.Equal(5, daNhan.Count);
+        Assert.Equal(5, daNhan.Distinct().Count());
     }
 
     private static async Task<(Fixture F, Guid A, Guid B, Guid HoiThoaiId)> TaoHoiThoaiBanBeAsync(bool giaLapGiaoDichThat = false)
@@ -1005,7 +1058,7 @@ public sealed class NhanTinServiceTests
         await GuiAsync(f, hoiThoaiId, "Tin 3");
         f.CurrentUser.UserId = b;
         Assert.Equal(3, (await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None)).so_chua_doc);
-        var danhSach = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 10, null, CancellationToken.None);
+        var danhSach = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 10, null, null, CancellationToken.None);
         Assert.Equal(3, danhSach.Single().so_chua_doc);
 
         f.CurrentUser.UserId = a;
@@ -1013,7 +1066,7 @@ public sealed class NhanTinServiceTests
 
         f.CurrentUser.UserId = b;
         Assert.Equal(2, (await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None)).so_chua_doc);
-        Assert.Equal(2, (await f.Service.BLLayDanhSachHoiThoaiAsync(null, 10, null, CancellationToken.None)).Single().so_chua_doc);
+        Assert.Equal(2, (await f.Service.BLLayDanhSachHoiThoaiAsync(null, 10, null, null, CancellationToken.None)).Single().so_chua_doc);
     }
 
     [Fact]
@@ -1026,7 +1079,7 @@ public sealed class NhanTinServiceTests
         foreach (var nguoi in new[] { a, b })
         {
             f.CurrentUser.UserId = nguoi;
-            var danhSach = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 10, null, CancellationToken.None);
+            var danhSach = await f.Service.BLLayDanhSachHoiThoaiAsync(null, 10, null, null, CancellationToken.None);
             Assert.Equal("Tin nhắn đã được thu hồi", danhSach.Single().tin_nhan_cuoi);
             Assert.Equal("Tin nhắn đã được thu hồi", (await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None)).tin_nhan_cuoi);
         }
@@ -1057,7 +1110,7 @@ public sealed class NhanTinServiceTests
         var hoiThoai = await f.Service.BLXemHoiThoaiAsync(hoiThoaiId, CancellationToken.None);
         Assert.Equal(f.Time.Now.UtcDateTime, hoiThoai.doi_phuong_doc_den);
         Assert.Equal(0, hoiThoai.so_chua_doc);
-        Assert.Equal(f.Time.Now.UtcDateTime, (await f.Service.BLLayDanhSachHoiThoaiAsync(null, 10, null, CancellationToken.None)).Single().doi_phuong_doc_den);
+        Assert.Equal(f.Time.Now.UtcDateTime, (await f.Service.BLLayDanhSachHoiThoaiAsync(null, 10, null, null, CancellationToken.None)).Single().doi_phuong_doc_den);
     }
 
     [Fact]

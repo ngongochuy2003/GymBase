@@ -86,7 +86,8 @@ public sealed class BaiVietServiceTests
         new BaiVietUpdateValidator(),
         new BinhLuanCreateValidator(),
         _fileLienKet,
-        _fileUrls);
+        _fileUrls,
+        new InMemoryBaoCaoViPhamRepository(new InMemoryStore<bao_cao_vi_pham>()));
 
     [Fact]
     public async Task Create_with_file_ids_links_files_to_the_new_post_and_returns_signed_urls()
@@ -393,6 +394,61 @@ public sealed class BaiVietServiceTests
         Assert.Contains("Buổi Push", workoutFeed.data[0].noi_dung);
         Assert.Single(knowledgeFeed.data);
         Assert.Contains("Meal prep", knowledgeFeed.data[0].noi_dung);
+    }
+
+    [Fact]
+    public async Task Blocked_users_cannot_see_each_others_posts_or_comments()
+    {
+        var tacGia = Guid.NewGuid();
+        var biChan = Guid.NewGuid();
+        var baiToi = await CreateService().BLCreateAsync(new BaiVietCreateDto { noi_dung = "Bài của tôi" }, CancellationToken.None);
+        var baiHo = await CreateService(tacGia).BLCreateAsync(new BaiVietCreateDto { noi_dung = "Bài của họ" }, CancellationToken.None);
+        await CreateService(biChan).BLAddCommentAsync(baiToi.Id, new BinhLuanCreateDto { noi_dung = "Chào" }, CancellationToken.None);
+        _postRepository.SeedBlock(TestUserId, biChan);
+        _postRepository.SeedBlock(tacGia, TestUserId);
+
+        var toi = CreateService();
+
+        await Assert.ThrowsAsync<NotFoundException>(() => toi.BLGetByIdAsync(baiHo.Id, CancellationToken.None));
+        await Assert.ThrowsAsync<NotFoundException>(() => toi.BLGetCommentsAsync(baiHo.Id, CancellationToken.None));
+        Assert.Empty(await toi.BLGetByTacGiaAsync(tacGia, 10, CancellationToken.None));
+        Assert.Empty(await toi.BLGetCommentsAsync(baiToi.Id, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Saved_posts_are_listed_per_account_until_unsaved()
+    {
+        var toi = CreateService();
+        var bai = await toi.BLCreateAsync(new BaiVietCreateDto { noi_dung = "Bài hay" }, CancellationToken.None);
+
+        await toi.BLSetSavedAsync(bai.Id, true, CancellationToken.None);
+        await toi.BLSetSavedAsync(bai.Id, true, CancellationToken.None);
+
+        var daLuu = await toi.BLGetSavedAsync(null, 10, CancellationToken.None);
+        Assert.True(Assert.Single(daLuu.data).da_luu);
+        Assert.Empty((await CreateService(Guid.NewGuid()).BLGetSavedAsync(null, 10, CancellationToken.None)).data);
+
+        await toi.BLSetSavedAsync(bai.Id, false, CancellationToken.None);
+        Assert.Empty((await toi.BLGetSavedAsync(null, 10, CancellationToken.None)).data);
+    }
+
+    [Fact]
+    public async Task Feed_cursor_returns_each_post_once_and_rejects_a_broken_cursor()
+    {
+        var service = CreateService();
+        for (var i = 0; i < 3; i++)
+        {
+            await service.BLCreateAsync(new BaiVietCreateDto { noi_dung = $"Bài {i}" }, CancellationToken.None);
+        }
+
+        var dau = await service.BLGetFeedCursorAsync("for-you", null, 2, CancellationToken.None);
+        var sau = await service.BLGetFeedCursorAsync("for-you", dau.meta.cursor, 2, CancellationToken.None);
+
+        Assert.True(dau.meta.has_more);
+        Assert.False(sau.meta.has_more);
+        Assert.Equal(3, dau.data.Concat(sau.data).Select(b => b.Id).Distinct().Count());
+        await Assert.ThrowsAsync<ValidationFailedException>(
+            () => service.BLGetFeedCursorAsync("for-you", "hong", 2, CancellationToken.None));
     }
 
     [Fact]

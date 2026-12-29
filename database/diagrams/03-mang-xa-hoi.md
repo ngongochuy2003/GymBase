@@ -8,9 +8,16 @@ erDiagram
     bai_viet ||--o{ tuong_tac_bai_viet : "có"
     tai_khoan ||--o{ tuong_tac_bai_viet : "thực hiện"
     tuong_tac_bai_viet |o--o{ tuong_tac_bai_viet : "trả lời"
+    bai_viet ||--o{ bai_viet_luu : "được lưu"
+    tai_khoan ||--o{ bai_viet_luu : "lưu"
     tai_khoan ||--o{ theo_doi : "người theo dõi"
     tai_khoan ||--o{ theo_doi : "được theo dõi"
 
+    bai_viet_luu {
+        guid tai_khoan_id PK, FK
+        guid bai_viet_id PK, FK
+        datetime ngay_luu
+    }
     bai_viet {
         guid Id PK
         guid tac_gia_id FK

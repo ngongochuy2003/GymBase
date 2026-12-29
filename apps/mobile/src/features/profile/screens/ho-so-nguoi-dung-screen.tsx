@@ -6,10 +6,10 @@ import { Alert, Image, Modal, Pressable, Share, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { ScrollView } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useSession } from '@/core/auth/session';
+import { DongChon, TheDong, ToPhuDuoi } from '@/shared/components/to-phu-duoi';
 import { useKetNoiActions, useTrangThaiKetNoi } from '@/features/ket-noi';
+import { BaoCaoSheet } from '@/features/kiem-duyet';
 import { useLoTrinhDeMoi, useMoiVaoLoTrinh } from '@/features/lo-trinh';
-import { MainTabBar } from '@/shared/components/main-tab-bar';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/ui';
 import { isVideoUrl, resolveMediaUrl } from '@/shared/file';
 import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
@@ -17,6 +17,7 @@ import { useTheme } from '@/shared/theme/theme';
 import { PostVideoPlayer, RemoteImage } from '@/shared/ui-kit';
 import { type ChungChiThanhTichItem, profileApi } from '../api/profile-api';
 import {
+  buildProfileLink,
   parseLienKet,
   TEN_CHUYEN_MON_MAC_DINH,
   useFileUrl,
@@ -24,12 +25,10 @@ import {
 
 type Props = {
   taiKhoanId: string;
-  isRootTab?: boolean;
 };
 
 type TabHoSo =
   | 'ho_so'
-  | 'dich_vu'
   | 'danh_gia'
   | 'bai_viet'
   | 'hoc_vien'
@@ -144,16 +143,22 @@ function nhanHinhThuc(hinhThuc: string | null): string {
   return 'Online & Offline';
 }
 
-export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
+export function HoSoNguoiDungScreen({ taiKhoanId }: Props) {
   const router = useRouter();
-  const { user, signOut } = useSession();
-  const { colors, isDark, toggle } = useTheme();
+  const { colors } = useTheme();
   const [tab, setTab] = useState<TabHoSo>('ho_so');
   const [moChonLoTrinh, setMoChonLoTrinh] = useState(false);
+  const [moMenu, setMoMenu] = useState(false);
+  const [moBaoCao, setMoBaoCao] = useState(false);
 
   const danhMuc = useDanhMuc(['chuyen_mon_pt', 'khu_vuc', 'muc_tieu_tap_luyen', 'trinh_do_tap']);
 
-  const { data: hoSo, isLoading, isError, refetch } = useQuery({
+  const {
+    data: hoSo,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ['ho-so-cong-khai', taiKhoanId],
     queryFn: () => profileApi.getCongKhai(taiKhoanId),
     enabled: Boolean(taiKhoanId),
@@ -168,17 +173,14 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
   const avatarUrl = useFileUrl(hoSo?.anh_dai_dien_tep_tin_id);
   const coverUrl = useFileUrl(hoSo?.anh_bia_tep_tin_id);
 
-  const { data: trangThai } = useTrangThaiKetNoi(
-    taiKhoanId,
-    Boolean(hoSo && !hoSo.la_chinh_chu),
-  );
+  const { data: trangThai } = useTrangThaiKetNoi(taiKhoanId, Boolean(hoSo && !hoSo.la_chinh_chu));
   const ketNoiActions = useKetNoiActions();
 
   const coTheThemVaoLoTrinh = Boolean(
     hoSo &&
-      !hoSo.la_chinh_chu &&
-      trangThai?.trang_thai_ket_ban === 'ban_be' &&
-      (hoSo.loai_nguoi_dung === 'hoc_vien' || hoSo.loai_nguoi_dung === 'ca_hai'),
+    !hoSo.la_chinh_chu &&
+    trangThai?.trang_thai_ket_ban === 'ban_be' &&
+    (hoSo.loai_nguoi_dung === 'hoc_vien' || hoSo.loai_nguoi_dung === 'ca_hai'),
   );
   const { data: loTrinhQuanLys } = useLoTrinhDeMoi(coTheThemVaoLoTrinh);
   const moiVaoLoTrinh = useMoiVaoLoTrinh();
@@ -222,94 +224,82 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
     } as unknown as Href);
   };
 
-  const handleCaiDat = () => {
-    Alert.alert('Cài đặt tài khoản', undefined, [
-      {
-        text: isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối',
-        onPress: toggle,
-      },
-      {
-        text: 'Đăng xuất',
-        style: 'destructive',
-        onPress: () => {
-          void signOut().catch(() => {
-            /* Session already revoked */
-          });
-        },
-      },
-      { text: 'Đóng', style: 'cancel' },
-    ]);
-  };
-
   const handleChiaSe = () => {
     if (hoSo) {
-      void Share.share({
-        message: `Xem hồ sơ ${hoSo.ten_hien_thi} trên GymBase`,
-      });
+      const url = buildProfileLink(hoSo.tai_khoan_id);
+      // Android bỏ qua `url` nên link phải nằm trong `message`.
+      void Share.share({ message: `Xem hồ sơ ${hoSo.ten_hien_thi} trên GymBase\n${url}` });
     }
   };
 
   const handleTuyChon = () => {
-    if (!hoSo) return;
-    if (hoSo.la_chinh_chu) {
-      handleCaiDat();
-      return;
-    }
-    Alert.alert(hoSo.ten_hien_thi, 'Tùy chọn hồ sơ', [
-      ...(coTheThemVaoLoTrinh
-        ? [
-            {
-              text: 'Thêm vào lộ trình',
-              onPress: () => setMoChonLoTrinh(true),
-            },
-          ]
-        : []),
-      ...(trangThai?.trang_thai_ket_ban === 'ban_be'
-        ? [
-            {
-              text: 'Hủy kết bạn',
-              onPress: () => ketNoiActions.huyKetBan.mutate(hoSo.tai_khoan_id),
-            },
-          ]
-        : []),
-      {
-        text: 'Chặn tài khoản',
-        style: 'destructive' as const,
-        onPress: () => {
-          Alert.alert(
-            'Xác nhận chặn',
-            `Chặn ${hoSo.ten_hien_thi} sẽ hủy kết bạn, xóa theo dõi hai chiều và chấm dứt các lộ trình đang chạy giữa hai bên.`,
-            [
-              { text: 'Hủy', style: 'cancel' },
-              {
-                text: 'Chặn',
-                style: 'destructive',
-                onPress: () =>
-                  ketNoiActions.chanTaiKhoan.mutate(hoSo.tai_khoan_id, {
-                    onSuccess: () => router.back(),
-                  }),
-              },
-            ],
-          );
-        },
-      },
-      { text: 'Đóng', style: 'cancel' },
-    ]);
+    if (!hoSo || hoSo.la_chinh_chu) return;
+    setMoMenu(true);
   };
+
+  const handleChan = () => {
+    if (!hoSo) return;
+    Alert.alert(
+      'Xác nhận chặn',
+      `Chặn ${hoSo.ten_hien_thi} sẽ hủy kết bạn, xóa theo dõi hai chiều và chấm dứt các lộ trình đang chạy giữa hai bên.`,
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Chặn',
+          style: 'destructive',
+          onPress: () =>
+            ketNoiActions.chanTaiKhoan.mutate(hoSo.tai_khoan_id, {
+              onSuccess: () => router.back(),
+            }),
+        },
+      ],
+    );
+  };
+
+  // Android chỉ hiện tối đa 3 nút trong Alert nên menu hồ sơ dùng tờ phủ dưới.
+  const mucTuyChon = [
+    ...(coTheThemVaoLoTrinh
+      ? [
+          {
+            nhan: 'Thêm vào lộ trình',
+            icon: 'map-outline' as const,
+            nguyHiem: false,
+            onPress: () => setMoChonLoTrinh(true),
+          },
+        ]
+      : []),
+    ...(trangThai?.trang_thai_ket_ban === 'ban_be'
+      ? [
+          {
+            nhan: 'Hủy kết bạn',
+            icon: 'person-remove-outline' as const,
+            nguyHiem: false,
+            onPress: () => {
+              if (hoSo) ketNoiActions.huyKetBan.mutate(hoSo.tai_khoan_id);
+            },
+          },
+        ]
+      : []),
+    {
+      nhan: 'Báo cáo người dùng',
+      icon: 'flag-outline' as const,
+      nguyHiem: false,
+      onPress: () => setMoBaoCao(true),
+    },
+    { nhan: 'Chặn tài khoản', icon: 'ban-outline' as const, nguyHiem: true, onPress: handleChan },
+  ];
 
   const headerView = (
     <View className="flex-row items-center justify-between bg-card px-4 py-2.5">
       <View className="w-20 flex-row items-center">
-        {!isRootTab ? (
-          <Pressable
-            hitSlop={8}
-            accessibilityLabel="Quay lại"
-            onPress={() => router.back()}
-            className="h-9 w-9 items-center justify-center rounded-full"
-          >
-            <Ionicons name="chevron-back" size={24} color={colors.text} />
-          </Pressable>
-        ) : null}
+        <Pressable
+          hitSlop={8}
+          accessibilityLabel="Quay lại"
+          onPress={() => router.back()}
+          className="h-9 w-9 items-center justify-center rounded-full"
+        >
+          <Ionicons name="chevron-back" size={24} color={colors.text} />
+        </Pressable>
       </View>
 
       <Text className="text-[17px] font-bold text-foreground">Hồ sơ cá nhân</Text>
@@ -323,52 +313,19 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
         >
           <Ionicons name="arrow-redo-outline" size={21} color={colors.text} />
         </Pressable>
-        <Pressable
-          hitSlop={8}
-          accessibilityLabel={isRootTab ? 'Cài đặt' : 'Tùy chọn'}
-          onPress={isRootTab ? handleCaiDat : handleTuyChon}
-          className="h-9 w-9 items-center justify-center rounded-full"
-        >
-          <Ionicons name="ellipsis-horizontal" size={21} color={colors.text} />
-        </Pressable>
+        {hoSo && !hoSo.la_chinh_chu ? (
+          <Pressable
+            hitSlop={8}
+            accessibilityLabel="Tùy chọn"
+            onPress={handleTuyChon}
+            className="h-9 w-9 items-center justify-center rounded-full"
+          >
+            <Ionicons name="ellipsis-horizontal" size={21} color={colors.text} />
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
-
-  const taiKhoanFooter = isRootTab ? (
-    <View className="gap-2.5 px-4 pt-2">
-      <View className="gap-1.5 rounded-2xl border border-border bg-card p-3.5">
-        {user?.email || user?.so_dien_thoai ? (
-          <Text className="text-xs text-muted-foreground">
-            {user.email ?? user.so_dien_thoai}
-          </Text>
-        ) : null}
-        <Text className="text-xs text-muted-foreground">
-          Hiện tại: {isDark ? 'Tối' : 'Sáng'}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={toggle}
-          className="mt-1 items-center rounded-xl border border-border bg-background py-2.5"
-        >
-          <Text className="text-sm font-semibold text-foreground">
-            {isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-          </Text>
-        </Pressable>
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => {
-          void signOut().catch(() => {
-            /* Session already revoked */
-          });
-        }}
-        className="items-center rounded-xl bg-primary py-2.5"
-      >
-        <Text className="text-sm font-semibold text-primary-foreground">Đăng xuất</Text>
-      </Pressable>
-    </View>
-  ) : null;
 
   if (isLoading) {
     return (
@@ -377,7 +334,6 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
         <View className="flex-1 p-6">
           <LoadingState />
         </View>
-        {isRootTab ? <MainTabBar activeId="profile" /> : null}
       </SafeAreaView>
     );
   }
@@ -393,9 +349,7 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
               void refetch();
             }}
           />
-          {taiKhoanFooter}
         </ScrollView>
-        {isRootTab ? <MainTabBar activeId="profile" /> : null}
       </SafeAreaView>
     );
   }
@@ -476,13 +430,11 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
     ? hoSo.la_chinh_chu
       ? [
           { key: 'ho_so', label: 'Hồ sơ', icon: 'person-circle-outline' },
-          { key: 'dich_vu', label: 'Dịch vụ', icon: 'calendar-outline' },
           { key: 'hoc_vien', label: 'Học viên', icon: 'people-outline' },
           { key: 'lo_trinh', label: 'Lộ trình', icon: 'map-outline' },
         ]
       : [
           { key: 'ho_so', label: 'Hồ sơ', icon: 'person-circle-outline' },
-          { key: 'dich_vu', label: 'Dịch vụ', icon: 'calendar-outline' },
           { key: 'danh_gia', label: 'Đánh giá', icon: 'star-outline' },
           { key: 'bai_viet', label: 'Bài viết', icon: 'document-text-outline' },
         ]
@@ -524,7 +476,11 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
               <View className="relative h-24 w-24">
                 <View className="h-full w-full items-center justify-center overflow-hidden rounded-full border-4 border-card bg-secondary">
                   {avatarUrl ? (
-                    <Image source={{ uri: avatarUrl }} resizeMode="cover" className="h-full w-full" />
+                    <Image
+                      source={{ uri: avatarUrl }}
+                      resizeMode="cover"
+                      className="h-full w-full"
+                    />
                   ) : (
                     <Text className="text-2xl font-bold text-card-foreground">{chuCaiDau}</Text>
                   )}
@@ -582,13 +538,6 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
             {/* Dòng thông tin sao đánh giá / xác minh / khu vực chỉ hiển thị cho PT */}
             {laViewPt ? (
               <View className="mt-1.5 flex-row flex-wrap items-center gap-3">
-                <View className="flex-row items-center gap-1">
-                  {/* TODO(DANH_GIA): nối API điểm đánh giá trung bình và số lượng đánh giá PT. */}
-                  <Ionicons name="star" size={14} color={colors.warning} />
-                  <Text className="text-xs font-bold text-foreground">0.0</Text>
-                  <Text className="text-xs text-muted-foreground">(0)</Text>
-                </View>
-
                 <View
                   className={`flex-row items-center gap-1 rounded-full px-2.5 py-1 ${
                     xacMinh.verified ? 'bg-primary/15' : 'bg-secondary'
@@ -991,11 +940,6 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
             </>
           ) : null}
 
-          {tab === 'dich_vu' ? (
-            /* TODO(DICH_VU): nối API gói coaching PT khi bảng DB được bổ sung. */
-            <EmptyState message="PT chưa cập nhật gói dịch vụ nào." />
-          ) : null}
-
           {tab === 'hoc_vien' ? (
             <Pressable
               onPress={() => moKetNoi('ban-be')}
@@ -1054,9 +998,7 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
             <EmptyState message="Chưa có thành tích nào được ghi nhận." />
           ) : null}
 
-          {tab === 'danh_gia' ? (
-            <EmptyState message="Chưa có đánh giá nào cho PT này." />
-          ) : null}
+          {tab === 'danh_gia' ? <EmptyState message="Chưa có đánh giá nào cho PT này." /> : null}
 
           {tab === 'bai_viet' ? (
             loadingBaiViet ? (
@@ -1085,9 +1027,7 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
                     >
                       <View className="flex-row items-center justify-between gap-2">
                         <Text className="text-xs text-muted-foreground">
-                          {ngayHienThi
-                            ? new Date(ngayHienThi).toLocaleDateString('vi-VN')
-                            : ''}
+                          {ngayHienThi ? new Date(ngayHienThi).toLocaleDateString('vi-VN') : ''}
                         </Text>
                         <View className="flex-row items-center gap-1">
                           <Text className="text-xs font-medium text-primary">Xem chi tiết</Text>
@@ -1096,10 +1036,7 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
                       </View>
 
                       {bv.noi_dung ? (
-                        <Text
-                          className="text-sm leading-5 text-card-foreground"
-                          numberOfLines={4}
-                        >
+                        <Text className="text-sm leading-5 text-card-foreground" numberOfLines={4}>
                           {bv.noi_dung}
                         </Text>
                       ) : null}
@@ -1164,10 +1101,7 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
             )
           ) : null}
         </View>
-        {taiKhoanFooter}
       </ScrollView>
-
-      {isRootTab ? <MainTabBar activeId="profile" /> : null}
 
       <Modal
         visible={moChonLoTrinh}
@@ -1216,9 +1150,7 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
                     <Text className="text-sm font-semibold text-card-foreground">
                       {lt.ten_lo_trinh}
                     </Text>
-                    <Text className="mt-0.5 text-xs text-muted-foreground">
-                      {lt.ngay_bat_dau}
-                    </Text>
+                    <Text className="mt-0.5 text-xs text-muted-foreground">{lt.ngay_bat_dau}</Text>
                   </Pressable>
                 ))}
               {(loTrinhQuanLys ?? []).filter((lt) => lt.trang_thai === 'dang_hoat_dong').length ===
@@ -1231,6 +1163,38 @@ export function HoSoNguoiDungScreen({ taiKhoanId, isRootTab = false }: Props) {
           </Pressable>
         </Pressable>
       </Modal>
+      {moMenu ? (
+        <ToPhuDuoi tieuDe={hoSo.ten_hien_thi} onClose={() => setMoMenu(false)}>
+          <TheDong>
+            {mucTuyChon.map((muc) => (
+              <DongChon
+                key={muc.nhan}
+                nhan={muc.nhan}
+                icon={muc.icon}
+                nguyHiem={muc.nguyHiem}
+                onPress={() => {
+                  setMoMenu(false);
+                  muc.onPress();
+                }}
+              />
+            ))}
+          </TheDong>
+        </ToPhuDuoi>
+      ) : null}
+      {/* TODO(BAO_CAO): đang coi là bạn bè thì có quan hệ PT – học viên; cần API cho biết quan hệ thật. */}
+      <BaoCaoSheet
+        doiTuong={moBaoCao ? { loai: 'tai_khoan', id: hoSo.tai_khoan_id } : null}
+        coQuanHePt={trangThai?.trang_thai_ket_ban === 'ban_be'}
+        onClose={() => setMoBaoCao(false)}
+        onQuayLai={() => {
+          setMoBaoCao(false);
+          setMoMenu(true);
+        }}
+        onChan={() => {
+          setMoBaoCao(false);
+          handleChan();
+        }}
+      />
     </SafeAreaView>
   );
 }

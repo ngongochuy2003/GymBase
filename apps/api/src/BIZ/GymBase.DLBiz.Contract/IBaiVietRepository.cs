@@ -4,6 +4,15 @@ using GymBase.Entities.Biz;
 
 namespace GymBase.DLBiz.Contract;
 
+/// <summary>Vị trí của một bài trong thứ tự mới nhất trước: ngày đăng giảm dần, trùng ngày thì Id tăng dần.</summary>
+public sealed record ConTroBaiViet(DateTime ngay_dang, Guid id);
+
+/// <summary>Một bài trong danh sách đã lưu, kèm lúc lưu để làm con trỏ.</summary>
+public sealed record BaiDaLuu(bai_viet bai, DateTime ngay_luu);
+
+/// <summary>Vị trí trong danh sách đã lưu: lúc lưu giảm dần, trùng thì Id bài tăng dần.</summary>
+public sealed record ConTroDaLuu(DateTime ngay_luu, Guid id);
+
 /// <summary>Truy cập dữ liệu bảng <c>bai_viet</c> và các thực thể liên quan trực tiếp trên bảng tin (hồ sơ tác giả, tệp đính kèm).</summary>
 public interface IBaiVietRepository : IBaseRepository<bai_viet>
 {
@@ -16,6 +25,36 @@ public interface IBaiVietRepository : IBaseRepository<bai_viet>
         Guid? currentUserId,
         PagingRequest request,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Bảng tin tải theo con trỏ: như <see cref="DLGetFeedPagingAsync"/> nhưng không đếm tổng. Trả tối đa
+    /// <paramref name="soLuong"/> bài đứng sau <paramref name="sau"/>; tab <c>trending</c> xếp theo tương tác nên bỏ qua
+    /// <paramref name="boQua"/> bài thay cho con trỏ.
+    /// </summary>
+    Task<IReadOnlyList<bai_viet>> DLGetFeedAsync(
+        string? tab,
+        Guid? currentUserId,
+        ConTroBaiViet? sau,
+        int boQua,
+        int soLuong,
+        CancellationToken cancellationToken);
+
+    /// <summary>Những tài khoản đã chặn nhau với <paramref name="taiKhoanId"/>, cả hai chiều.</summary>
+    Task<IReadOnlyCollection<Guid>> DLGetBlockedIdsAsync(Guid taiKhoanId, CancellationToken cancellationToken);
+
+    /// <summary>Lưu bài; đã lưu rồi thì giữ nguyên.</summary>
+    Task DLSavePostAsync(Guid taiKhoanId, Guid baiVietId, DateTime ngayLuu, CancellationToken cancellationToken);
+
+    /// <summary>Bỏ lưu; chưa lưu thì không làm gì.</summary>
+    Task DLUnsavePostAsync(Guid taiKhoanId, Guid baiVietId, CancellationToken cancellationToken);
+
+    /// <summary>Trong <paramref name="postIds"/>, những bài tài khoản này đã lưu.</summary>
+    Task<IReadOnlyCollection<Guid>> DLGetSavedIdsAsync(
+        Guid taiKhoanId, IReadOnlyCollection<Guid> postIds, CancellationToken cancellationToken);
+
+    /// <summary>Tối đa <paramref name="soLuong"/> bài đã lưu đứng sau <paramref name="sau"/>, chỉ gồm bài còn được xem.</summary>
+    Task<IReadOnlyList<BaiDaLuu>> DLGetSavedAsync(
+        Guid taiKhoanId, ConTroDaLuu? sau, int soLuong, CancellationToken cancellationToken);
 
     /// <summary>Lấy danh sách tệp đính kèm (<c>loai_doi_tuong = bai_viet</c>) theo danh sách Id bài viết, sắp theo <c>thu_tu_hien_thi</c>.</summary>
     Task<IReadOnlyDictionary<Guid, IReadOnlyList<tep_tin>>> DLGetMediaByPostIdsAsync(

@@ -1,4 +1,4 @@
-import { Share } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
 
 export function buildPostLink(postId: string): string {
@@ -9,14 +9,6 @@ export function buildPostLink(postId: string): string {
   }
 }
 
-export async function copyPostLink(postId: string): Promise<'copied' | 'shared'> {
-  const url = buildPostLink(postId);
-  const clipboard = globalThis.navigator?.clipboard;
-  if (clipboard && typeof clipboard.writeText === 'function') {
-    await clipboard.writeText(url);
-    return 'copied';
-  }
-
-  await Share.share({ message: url, url });
-  return 'shared';
+export async function copyPostLink(postId: string): Promise<void> {
+  await Clipboard.setStringAsync(buildPostLink(postId));
 }

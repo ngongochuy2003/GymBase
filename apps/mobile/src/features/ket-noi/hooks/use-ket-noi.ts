@@ -36,12 +36,21 @@ export function useDanhSachKetNoi(tab: TabKetNoi, params?: DanhSachKetNoiParams)
   });
 }
 
+export function useDanhSachDaChan() {
+  return useQuery({
+    queryKey: [...ketNoiKeys.all, 'da-chan'],
+    queryFn: () => ketNoiApi.layDaChan(),
+  });
+}
+
 export function useKetNoiActions() {
   const queryClient = useQueryClient();
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ketNoiKeys.all });
     await queryClient.invalidateQueries({ queryKey: ['ho-so-cong-khai'] });
+    // Chặn, bỏ chặn hoặc đổi quan hệ làm kết quả tìm kiếm đã cache sai.
+    await queryClient.invalidateQueries({ queryKey: ['tim-kiem'] });
   };
 
   return {
@@ -71,6 +80,10 @@ export function useKetNoiActions() {
     }),
     boTheoDoi: useMutation({
       mutationFn: (mucTieuId: string) => ketNoiApi.boTheoDoi(mucTieuId),
+      onSuccess: invalidate,
+    }),
+    boChan: useMutation({
+      mutationFn: (mucTieuId: string) => ketNoiApi.boChanTaiKhoan(mucTieuId),
       onSuccess: invalidate,
     }),
     chanTaiKhoan: useMutation({

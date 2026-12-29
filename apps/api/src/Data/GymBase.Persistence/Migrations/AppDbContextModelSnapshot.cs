@@ -61,6 +61,60 @@ namespace GymBase.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymBase.Entities.Auth.khang_cao", b =>
+                {
+                    b.Property<string>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<DateTime?>("ngay_chinh_sua")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ngay_tao")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("ngay_xu_ly")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("nguoi_chinh_sua")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("nguoi_tao")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("nguoi_xu_ly_id")
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<string>("noi_dung")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("phan_hoi")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("tai_khoan_id")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<string>("trang_thai")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("tai_khoan_id", "ngay_tao");
+
+                    b.HasIndex("trang_thai", "ngay_tao");
+
+                    b.ToTable("khang_cao", (string)null);
+                });
+
             modelBuilder.Entity("GymBase.Entities.Auth.phien_dang_nhap", b =>
                 {
                     b.Property<string>("Id")
@@ -173,6 +227,9 @@ namespace GymBase.Persistence.Migrations
                     b.Property<DateTime>("ngay_tao")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("ngay_xoa")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("nguoi_chinh_sua")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
@@ -256,6 +313,10 @@ namespace GymBase.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("noi_dung")
+                        .HasAnnotation("MySql:FullTextIndex", true)
+                        .HasAnnotation("MySql:FullTextParser", "ngram");
+
                     b.HasIndex("tac_gia_id", "ngay_dang")
                         .IsDescending(false, true);
 
@@ -272,12 +333,42 @@ namespace GymBase.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymBase.Entities.Biz.bai_viet_luu", b =>
+                {
+                    b.Property<string>("tai_khoan_id")
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<string>("bai_viet_id")
+                        .HasMaxLength(36)
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<DateTime>("ngay_luu")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("tai_khoan_id", "bai_viet_id");
+
+                    b.HasIndex("bai_viet_id");
+
+                    b.HasIndex("tai_khoan_id", "ngay_luu")
+                        .IsDescending(false, true);
+
+                    b.ToTable("bai_viet_luu", (string)null);
+                });
+
             modelBuilder.Entity("GymBase.Entities.Biz.bao_cao_vi_pham", b =>
                 {
                     b.Property<string>("Id")
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(36)
                         .HasColumnType("varchar(36)");
+
+                    b.Property<string>("ban_chup")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("bien_phap")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
 
                     b.Property<string>("doi_tuong_id")
                         .IsRequired()
@@ -337,9 +428,11 @@ namespace GymBase.Persistence.Migrations
 
                     b.ToTable("bao_cao_vi_pham", null, t =>
                         {
+                            t.HasCheckConstraint("CK_bao_cao_vi_pham_bien_phap", "`bien_phap` IN ('an_noi_dung', 'khoa_tai_khoan', 'an_va_khoa', 'khac')");
+
                             t.HasCheckConstraint("CK_bao_cao_vi_pham_loai_doi_tuong", "`loai_doi_tuong` IN ('bai_viet', 'tuong_tac_bai_viet', 'tai_khoan', 'tin_nhan', 'tep_tin')");
 
-                            t.HasCheckConstraint("CK_bao_cao_vi_pham_ly_do", "`ly_do` IN ('spam', 'gia_mao', 'quay_roi', 'noi_dung_xau', 'khac')");
+                            t.HasCheckConstraint("CK_bao_cao_vi_pham_ly_do", "`ly_do` IN ('spam', 'gia_mao', 'quay_roi', 'noi_dung_xau', 'khac', 'an_toan_tre_em', 'tinh_duc', 'nguy_hiem', 'suc_khoe_sai_lech', 'lua_dao', 'rieng_tu', 'ban_quyen', 'quan_he_pt')");
 
                             t.HasCheckConstraint("CK_bao_cao_vi_pham_trang_thai", "`trang_thai` IN ('moi', 'dang_xu_ly', 'da_giai_quyet', 'bo_qua')");
                         });
@@ -948,6 +1041,9 @@ namespace GymBase.Persistence.Migrations
                     b.Property<DateTime>("ngay_tao")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("ngay_xoa")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("nguoi_chinh_sua")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
@@ -1449,7 +1545,7 @@ namespace GymBase.Persistence.Migrations
 
                     b.ToTable("lich_su_chinh_sua", null, t =>
                         {
-                            t.HasCheckConstraint("CK_lich_su_chinh_sua_hanh_dong", "`hanh_dong` IN ('tao', 'cap_nhat', 'danh_gia', 'xac_nhan', 'xu_ly_khieu_nai', 'xu_ly_bao_cao', 'kiem_duyet', 'xem_tep_rieng_tu', 'huy', 'ket_thuc', 'duyet', 'tu_choi', 'thu_hoi_xac_minh', 'khoa', 'mo_khoa', 'dat_lai_mat_khau', 'thu_hoi_phien', 'an', 'hien', 'gan_goi', 'gui_thong_bao', 'bat_hai_lop', 'tat_hai_lop')");
+                            t.HasCheckConstraint("CK_lich_su_chinh_sua_hanh_dong", "`hanh_dong` IN ('tao', 'cap_nhat', 'danh_gia', 'xac_nhan', 'xu_ly_khieu_nai', 'xu_ly_bao_cao', 'kiem_duyet', 'xem_tep_rieng_tu', 'huy', 'ket_thuc', 'duyet', 'tu_choi', 'thu_hoi_xac_minh', 'khoa', 'mo_khoa', 'dat_lai_mat_khau', 'thu_hoi_phien', 'an', 'hien', 'gan_goi', 'gui_thong_bao', 'bat_hai_lop', 'tat_hai_lop', 'xoa')");
 
                             t.HasCheckConstraint("CK_lich_su_chinh_sua_loai_doi_tuong", "`loai_doi_tuong` IN ('nhat_ky_hoat_dong', 'lo_trinh', 'lich_nhiem_vu', 'bao_cao_vi_pham', 'tep_tin', 'khieu_nai_kiem_duyet', 'tai_khoan', 'ho_so_pt', 'bai_viet', 'tuong_tac_bai_viet', 'danh_muc', 'goi_dich_vu', 'tai_khoan_goi', 'dot_thong_bao')");
                         });
@@ -2471,6 +2567,15 @@ namespace GymBase.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GymBase.Entities.Auth.khang_cao", b =>
+                {
+                    b.HasOne("GymBase.Entities.Auth.tai_khoan", null)
+                        .WithMany()
+                        .HasForeignKey("tai_khoan_id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GymBase.Entities.Auth.phien_dang_nhap", b =>
                 {
                     b.HasOne("GymBase.Entities.Auth.tai_khoan", null)
@@ -2490,6 +2595,21 @@ namespace GymBase.Persistence.Migrations
                     b.HasOne("GymBase.Entities.Auth.tai_khoan", null)
                         .WithMany()
                         .HasForeignKey("tac_gia_id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymBase.Entities.Biz.bai_viet_luu", b =>
+                {
+                    b.HasOne("GymBase.Entities.Biz.bai_viet", null)
+                        .WithMany()
+                        .HasForeignKey("bai_viet_id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GymBase.Entities.Auth.tai_khoan", null)
+                        .WithMany()
+                        .HasForeignKey("tai_khoan_id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -2,6 +2,8 @@
 
 > **Ngày viết:** 19/11/2026 · **Trạng thái:** đã triển khai (giao diện mobile Expo: auth, thiết lập hồ sơ, bảng tin, đăng bài, cá nhân); chưa có design token mới · **Đối chiếu code:** 169fd49
 
+**Cập nhật:** 28/12/2026. `tokens.ts` và `StyleSheet.create` đã bỏ, mọi màu mobile nằm ở `src/shared/theme/palette.json`. Các mục bên dưới mô tả hiện trạng tại commit đối chiếu, không còn đúng ở phần nguồn màu.
+
 Phạm vi: `apps/mobile` (Expo / React Native, NativeWind 4, Expo Router). Chưa có frontend web nên không audit.
 Đường dẫn trong tài liệu tính từ `apps/mobile/` nếu không ghi khác. Tỉ lệ tương phản tính theo công thức WCAG 2.x
 từ mã hex; chỗ có độ trong suốt hoặc nền là ảnh thì chỉ ước lượng.

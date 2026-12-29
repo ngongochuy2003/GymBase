@@ -13,6 +13,7 @@ import { KetQuaCheckIn } from '../components/ket-qua-check-in';
 import { KhungThe } from '../components/khung-the';
 import { TrangThaiTai } from '../components/trang-thai-tai';
 import { useCheckIn } from '../hooks/use-check-in';
+import { useNhanTin } from '../hooks/use-nhan-tin';
 import { useToastCheckIn } from '../hooks/use-toast-check-in';
 import { gioVietNam } from '../utils/ngay';
 
@@ -34,6 +35,7 @@ export function ChiTietCheckInBuaAnScreen({ checkInId }: { checkInId?: string })
     checkIn && thanhKeHoachBuaAn({ ...checkIn.ke_hoach, ten: checkIn.ke_hoach.tieu_de });
   const trangThaiDuyet = checkIn && thanhTrangThaiDuyet(checkIn.trang_thai);
   const toast = useToastCheckIn();
+  const nhanTin = useNhanTin();
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -137,8 +139,7 @@ export function ChiTietCheckInBuaAnScreen({ checkInId }: { checkInId?: string })
                 variant="outline"
                 shape="pill"
                 accessibilityLabel="Nhắn PT"
-                // TODO(ROUTE): mở cuộc trò chuyện với PT khi có màn tin nhắn (luong-man-hinh.md, HV-05).
-                onPress={() => undefined}
+                onPress={() => void nhanTin.voiPt(checkIn.lo_trinh_id)}
                 className="min-h-0 px-0 py-3.5"
               >
                 <Icon name="message" size={18} color={colors.text} />

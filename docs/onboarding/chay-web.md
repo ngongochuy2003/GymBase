@@ -32,7 +32,8 @@ cp apps/web/admin/.env.example apps/web/admin/.env
 pnpm web:admin                                             # http://localhost:5173
 ```
 
-Trong VS Code: **Tasks: Run Task**, chọn `Dev: API + Web admin` (API chạy tay và web), hoặc `Web: chạy admin` (chỉ web).
+Trong VS Code: **Tasks: Run Task**, chọn `Dev: API + Mobile + Admin (LAN)` (API chạy tay, Expo và web).
+Chỉ cần web thì chạy `pnpm web:admin`.
 
 ## 4. Tạo tài khoản Admin (một lần)
 
@@ -68,7 +69,7 @@ cuối menu; môi trường thật nên có ít nhất hai Admin để gỡ giú
 | Cổng 5173 | `apps/web/admin/vite.config.ts` | Cố định. Đổi thì sửa cả `Cors:AllowedOrigins` |
 | Origin được gọi API | `Cors:AllowedOrigins` trong `appsettings.Development.json` | Đã có `http://localhost:5173`. Môi trường thật: `Cors__AllowedOrigins__0` |
 | CSP | `apps/web/shared/vite-csp-plugin.js`, khai báo nguồn ở `vite.config.ts` | Chỉ có ở bản build. Gọi thêm máy chủ khác thì thêm vào `connectSrc` |
-| Màu | `apps/web/shared/src/theme/tokens.css` | Khớp `apps/mobile/global.css` |
+| Màu | `apps/web/shared/src/theme/tokens.css` | Khớp `apps/mobile/src/shared/theme/palette.json` |
 
 ## 6. Lệnh
 

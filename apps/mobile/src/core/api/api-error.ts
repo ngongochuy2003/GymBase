@@ -7,6 +7,8 @@ export type FieldErrors = Record<string, string[]>;
  * Lỗi đã chuẩn hóa từ response của API (ProblemDetails, xem docs/api/quy-uoc-response.md).
  * `message` luôn hiển thị được cho người dùng; rẽ nhánh theo `code`, không so chuỗi `message`.
  */
+export const MA_TAI_KHOAN_BI_KHOA = 'AUTH_ACCOUNT_LOCKED';
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -62,6 +64,12 @@ function readProblem(data: unknown): ProblemDetails {
     errors: readFieldErrors(body.errors),
   };
 }
+
+/** Mã gửi kháng cáo đi kèm lỗi "tài khoản bị khóa"; undefined với mọi lỗi khác. */
+export const maKhangCaoCua = (error: unknown) =>
+  error instanceof ApiError && error.code === MA_TAI_KHOAN_BI_KHOA
+    ? error.fieldErrors.ma_khang_cao?.[0]
+    : undefined;
 
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;

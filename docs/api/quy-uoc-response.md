@@ -114,6 +114,16 @@ Trang vượt quá số trang **không phải lỗi**: trả 200, `data` rỗng.
 
 ---
 
+### 2.x. Danh sách tải theo con trỏ (tìm kiếm)
+
+Danh sách cuộn vô hạn không đếm tổng (`CursorResult<T>`), đang dùng cho tìm kiếm và bảng tin của app (`/api/v1/mob/baiviet/feed`):
+
+```json
+{ "data": [], "meta": { "page_size": 20, "has_more": true, "cursor": "eyJ..." } }
+```
+
+Lấy đoạn sau bằng cách gửi lại nguyên văn `cursor`; `has_more = false` thì `cursor` là `null`. Client không tự đọc hay dựng con trỏ.
+
 ## 3. Khi lỗi
 
 Mọi lỗi trả header `Content-Type: application/problem+json` và body (response thật của

@@ -27,4 +27,5 @@ public enum HanhDongLichSu
     gui_thong_bao,
     bat_hai_lop,
     tat_hai_lop,
+    xoa,
 }

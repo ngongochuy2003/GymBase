@@ -24,6 +24,9 @@ export type BaoCao = {
   nguoi_bao_cao: NguoiDungNgan | null;
   nguoi_xu_ly: NguoiDungNgan | null;
   doi_tuong: DoiTuongBiBaoCao;
+  /** Nội dung tại lúc gửi báo cáo; null với báo cáo cũ hoặc đối tượng không đọc được. */
+  ban_chup: { noi_dung: string | null; tep_tin_ids: string[] } | null;
+  bien_phap: string | null;
 };
 
 export type XuLyBaoCaoInput = {

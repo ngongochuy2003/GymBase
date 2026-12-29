@@ -20,7 +20,7 @@ describe('PostCard Content Truncation & Navigation Triggers', () => {
     expect(screen.queryByTestId('post-read-more')).toBeNull();
   });
 
-  it('bài viết > 100 ký tự: cắt nội dung ở 100 ký tự và hiện "...đọc thêm" được làm mờ', async () => {
+  it('bài viết > 100 ký tự: cắt nội dung ở 100 ký tự và hiện "...đọc thêm"', async () => {
     await render(
       <PostCard
         author={{ name: 'Minh Lê' }}
@@ -40,10 +40,6 @@ describe('PostCard Content Truncation & Navigation Triggers', () => {
     const readMore = screen.getByTestId('post-read-more');
     expect(readMore).toBeTruthy();
     expect(readMore.props.children).toBe('...đọc thêm');
-
-    // Thuộc tính làm mờ đúng yêu cầu (opacity < 1 và màu muted)
-    const flatStyle = Object.assign({}, ...[readMore.props.style].flat().filter(Boolean));
-    expect(flatStyle.opacity).toBeLessThan(1);
   });
 
   it('khi người dùng bấm vào phần nội dung hoặc "...đọc thêm", kích hoạt sự kiện onPressContent', async () => {

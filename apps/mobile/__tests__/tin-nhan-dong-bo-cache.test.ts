@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { type InfiniteData, QueryClient } from '@tanstack/react-query';
 import { tinNhanApi } from '../src/features/tin-nhan/api/tin-nhan-api';
 import {
   apDaDoc,
@@ -55,12 +55,12 @@ const hoiThoai = (khac: Partial<CuocTroChuyen> = {}): CuocTroChuyen => ({
 function taoClient() {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   client.setQueryData(tinNhanKeys.tinNhans('c1'), [tin(1), tin(2)]);
-  client.setQueryData(tinNhanKeys.hoiThoais('chinh'), [hoiThoai()]);
+  client.setQueryData(tinNhanKeys.hoiThoais('chinh'), { pages: [[hoiThoai()]], pageParams: [undefined] });
   return client;
 }
 const tinTrongCache = (c: QueryClient) => c.getQueryData<TinNhan[]>(tinNhanKeys.tinNhans('c1'))!;
 const hoiThoaiTrongCache = (c: QueryClient) =>
-  c.getQueryData<CuocTroChuyen[]>(tinNhanKeys.hoiThoais('chinh'))![0]!;
+  c.getQueryData<InfiniteData<CuocTroChuyen[]>>(tinNhanKeys.hoiThoais('chinh'))!.pages[0]![0]!;
 
 beforeEach(() => {
   jest.resetAllMocks();
@@ -178,7 +178,7 @@ describe('Nhóm chat', () => {
     });
   const taoNhom = () => {
     const c = taoClient();
-    c.setQueryData(tinNhanKeys.hoiThoais('chinh'), [nhom()]);
+    c.setQueryData(tinNhanKeys.hoiThoais('chinh'), { pages: [[nhom()]], pageParams: [undefined] });
     c.setQueryData(tinNhanKeys.hoiThoai('c1'), nhom());
     c.setQueryData(tinNhanKeys.thanhViens('c1'), [
       thanhVien('pt', null),
@@ -205,6 +205,18 @@ describe('Nhóm chat', () => {
     expect(c.getQueryState(tinNhanKeys.thanhViens('c1'))!.isInvalidated).toBe(true);
     expect(c.getQueryState(tinNhanKeys.hoiThoai('c1'))!.isInvalidated).toBe(true);
     expect(c.getQueryState(tinNhanKeys.hoiThoais('chinh'))!.isInvalidated).toBe(true);
+  });
+
+  it('hội thoại ở trang sau có tin mới thì nhảy lên đầu, giữ nguyên cỡ các trang', () => {
+    const c = taoClient();
+    const h = (id: string, gio: number) => ({ ...hoiThoai(), id, ngay_cap_nhat: `2026-12-09T0${gio}:00:00Z` });
+    c.setQueryData(tinNhanKeys.hoiThoais('chinh'), {
+      pages: [[h('a', 5), h('b', 4)], [h('c1', 3)]],
+      pageParams: [undefined, h('b', 4)],
+    });
+    apTinNhanMoi(c, { ...tin(3), ngay_gui: '2026-12-09T09:00:00Z' });
+    const trang = c.getQueryData<InfiniteData<CuocTroChuyen[]>>(tinNhanKeys.hoiThoais('chinh'))!.pages;
+    expect(trang.map((ds) => ds.map((x) => x.id))).toEqual([['c1', 'a'], ['b']]);
   });
 
   it('tắt chuông áp ngay vào danh sách và chi tiết', () => {

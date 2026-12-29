@@ -1,21 +1,24 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, PanResponder, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, PanResponder, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll';
 import { Text } from '@/components/ui/font-text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { cssInterop } from 'nativewind';
 import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BaoCaoSheet } from '@/features/kiem-duyet';
 import { useThemeColors } from '@/shared/theme/theme';
-import { theme } from '@/shared/theme/tokens';
 import { SubHeader, useToast } from '@/shared/ui-kit';
 import { feedRepository, type FeedPageResult } from '../api/feed-api';
 import { postActionTemplates } from '../config/feed-config';
 import { FEED_QUERY_KEY, useToggleLikeMutation } from '../hooks/use-feed-posts';
-import { useSavedPosts } from '../hooks/use-saved-posts';
+import { thongBaoLuu, useSavedPosts } from '../hooks/use-saved-posts';
 import type { FeedPostData } from '../types';
 import { CommentBottomSheet } from '../components/comment-bottom-sheet';
 import { PostCard, type PostCardAction } from '../components/post-card';
 import { PostImageViewer } from '../components/post-image-viewer';
+
+cssInterop(SafeAreaView, { className: 'style' });
 
 export interface PostDetailScreenProps {
   initialPost?: FeedPostData;
@@ -94,6 +97,7 @@ export function PostDetailScreen({
 
   // State quản lý bình luận
   const [isCommentVisible, setIsCommentVisible] = useState(false);
+  const [dangBaoCao, setDangBaoCao] = useState(false);
 
   // State quản lý trình xem chi tiết ảnh
   const [isViewerVisible, setIsViewerVisible] = useState(false);
@@ -174,7 +178,7 @@ export function PostDetailScreen({
           ? isLikedOverride
           : initial
         : isSaveAction
-          ? isSaved(post.id)
+          ? isSaved(post)
           : initial;
 
       const base = post.counts?.[template.id];
@@ -194,40 +198,29 @@ export function PostDetailScreen({
           if (isLikeAction) {
             handleToggleLike();
           } else if (isSaveAction) {
-            void toggleSave(post.id);
+            void toggleSave(post).then((ketQua) => showToast(thongBaoLuu(ketQua)));
           } else if (template.id === 'comment') {
             setIsCommentVisible(true);
           }
         },
       };
     });
-  }, [handleToggleLike, isLikedOverride, isSaved, post, toggleSave]);
+  }, [handleToggleLike, isLikedOverride, isSaved, post, showToast, toggleSave]);
 
   return (
-    <SafeAreaView
-      style={[styles.root, { backgroundColor: colors.background }]}
-      edges={['top', 'left', 'right', 'bottom']}
-    >
-      <View
-        testID="post-detail-screen-container"
-        style={styles.container}
-        {...panResponder.panHandlers}
-      >
+    <SafeAreaView className="flex-1 bg-background" edges={['top', 'left', 'right', 'bottom']}>
+      <View testID="post-detail-screen-container" className="flex-1" {...panResponder.panHandlers}>
         {/* Header với nút quay lại và tiêu đề giữ nguyên chuẩn giao diện */}
         <SubHeader
           title="Bài viết"
           onBack={handleBack}
-          style={[
-            styles.subHeader,
-            { borderBottomColor: colors.border, backgroundColor: colors.surface },
-          ]}
+          className="border-b border-border bg-card"
         />
 
         {post ? (
           <ScrollView
             testID="post-detail-scrollview"
-            style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
+            className="flex-1"
             showsVerticalScrollIndicator={false}
           >
             <PostCard
@@ -243,15 +236,19 @@ export function PostDetailScreen({
             />
           </ScrollView>
         ) : isLoading ? (
-          <View testID="post-detail-loading" style={styles.centered}>
+          <View
+            testID="post-detail-loading"
+            className="flex-1 items-center justify-center gap-[8px]"
+          >
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={[styles.loadingText, { color: colors.muted }]}>Đang tải bài viết...</Text>
+            <Text className="text-[14px] text-muted-foreground">Đang tải bài viết...</Text>
           </View>
         ) : (
-          <View testID="post-detail-not-found" style={styles.centered}>
-            <Text style={[styles.notFoundText, { color: colors.muted }]}>
-              Không tìm thấy bài viết này.
-            </Text>
+          <View
+            testID="post-detail-not-found"
+            className="flex-1 items-center justify-center gap-[8px]"
+          >
+            <Text className="text-[16px] text-muted-foreground">Không tìm thấy bài viết này.</Text>
           </View>
         )}
 
@@ -263,21 +260,17 @@ export function PostDetailScreen({
           onClose={() => setIsViewerVisible(false)}
           post={post}
           isLiked={
-            isLikedOverride !== undefined
-              ? isLikedOverride
-              : (post?.initialActive?.like ?? false)
+            isLikedOverride !== undefined ? isLikedOverride : (post?.initialActive?.like ?? false)
           }
-          likeCount={
-            (() => {
-              const initialLike = post?.initialActive?.like ?? false;
-              const currentLike = isLikedOverride !== undefined ? isLikedOverride : initialLike;
-              const base = post?.counts?.like ?? 0;
-              return base + (currentLike === initialLike ? 0 : currentLike ? 1 : -1);
-            })()
-          }
+          likeCount={(() => {
+            const initialLike = post?.initialActive?.like ?? false;
+            const currentLike = isLikedOverride !== undefined ? isLikedOverride : initialLike;
+            const base = post?.counts?.like ?? 0;
+            return base + (currentLike === initialLike ? 0 : currentLike ? 1 : -1);
+          })()}
           commentCount={post?.counts?.comment ?? 0}
           shareCount={post?.counts?.share ?? 0}
-          isSaved={post ? isSaved(post.id) : false}
+          isSaved={post ? isSaved(post) : false}
           onLike={handleToggleLike}
           onComment={() => {
             setIsViewerVisible(false);
@@ -285,15 +278,24 @@ export function PostDetailScreen({
           }}
           onToggleSave={() => {
             if (!post) return;
-            const nextSaved = !isSaved(post.id);
-            void toggleSave(post.id);
-            showToast(nextSaved ? 'Đã lưu bài viết' : 'Đã bỏ lưu bài viết');
+            void toggleSave(post).then((ketQua) => showToast(thongBaoLuu(ketQua)));
           }}
           onAuthorPress={() => {
             setIsViewerVisible(false);
             handleOpenAuthorProfile();
           }}
-          onNotify={showToast}
+          onReport={() => {
+            setIsViewerVisible(false);
+            setDangBaoCao(true);
+          }}
+        />
+        <BaoCaoSheet
+          doiTuong={dangBaoCao && post ? { loai: 'bai_viet', id: post.id } : null}
+          onClose={() => setDangBaoCao(false)}
+          onQuayLai={() => {
+            setDangBaoCao(false);
+            setIsViewerVisible(true);
+          }}
         />
 
         {/* Modal bình luận dạng BottomSheet */}
@@ -307,38 +309,3 @@ export function PostDetailScreen({
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  container: {
-    flex: 1,
-  },
-  subHeader: {
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
-  },
-  scrollArea: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingBottom: 0,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-  },
-  loadingText: {
-    color: theme.colors.muted,
-    fontSize: theme.font.size.sm,
-  },
-  notFoundText: {
-    color: theme.colors.muted,
-    fontSize: theme.font.size.md,
-  },
-});

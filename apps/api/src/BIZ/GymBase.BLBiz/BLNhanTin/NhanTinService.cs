@@ -68,6 +68,7 @@ public sealed class NhanTinService(
         string? nhom,
         int limit,
         DateTime? truocNgay,
+        Guid? truocId,
         CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
@@ -84,6 +85,7 @@ public sealed class NhanTinService(
             trangThai,
             limit <= 0 ? SoHoiThoaiMacDinh : limit,
             truocNgay,
+            truocId,
             cancellationToken);
         if (trang.Count == 0)
         {
@@ -166,6 +168,14 @@ public sealed class NhanTinService(
         var banBeIds = (await ketBanRepository.DLGetBanBeIdsAsync(userId, cancellationToken)).ToHashSet();
         return await DungCuocTroChuyenDtoAsync(userId, hoiThoai, banBeIds, cancellationToken)
             ?? throw new NotFoundException("Không tìm thấy thông tin đối phương.");
+    }
+
+    /// <summary>Nhóm chat của một lộ trình, cho nút "Nhắn tin" ở màn lộ trình nhóm; chỉ thành viên nhóm xem được.</summary>
+    public async Task<CuocTroChuyenDto> BLXemNhomChatCuaLoTrinhAsync(Guid loTrinhId, CancellationToken cancellationToken)
+    {
+        var nhom = await cuocTroChuyenRepository.DLFindByLoTrinhIdAsync(loTrinhId, cancellationToken)
+            ?? throw new NotFoundException("Lộ trình chưa có nhóm chat.");
+        return await BLXemHoiThoaiAsync(nhom.Id, cancellationToken);
     }
 
     public async Task<CuocTroChuyenDto> BLMoHoiThoaiVoiNguoiAsync(

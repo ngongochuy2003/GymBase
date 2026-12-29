@@ -1,7 +1,7 @@
 namespace GymBase.ModuleContracts.TaiKhoan;
 
 /// <summary>Thông tin tài khoản mà màn quản trị của nhóm khác cần hiển thị.</summary>
-public sealed record TaiKhoanTomTat(Guid Id, string HoTen, string? Email, string VaiTro, bool DangHoatDong, DateTime NgayTao);
+public sealed record TaiKhoanTomTat(Guid Id, string HoTen, string? Email, string VaiTro, bool DangHoatDong, DateTime NgayTao, bool DaXoa = false);
 
 /// <summary>Số liệu tài khoản cho trang tổng quan. <paramref name="MoiTheoNgay"/> chỉ có những ngày phát sinh, tính theo giờ Việt Nam.</summary>
 public sealed record ThongKeTaiKhoan(

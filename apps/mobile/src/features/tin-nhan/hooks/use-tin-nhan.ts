@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { uploadMultipartFile } from '@/shared/file/file-uploader';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { tinNhanApi } from '../api/tin-nhan-api';
-import { gopTin } from '../logic/dong-bo-tin';
+import { gopTin, SO_HOI_THOAI_MOT_TRANG } from '../logic/dong-bo-tin';
 import {
   apCamXucThayDoi,
   apDaXem,
@@ -15,7 +15,7 @@ import {
   tinNhanKeys,
 } from '../logic/dong-bo-cache';
 import { taoKhoDangGui } from '../logic/kho-dang-gui';
-import type { NhomHoiThoai, TepGui, TinDangGui, TinNhan } from '../types';
+import type { CuocTroChuyen, NhomHoiThoai, TepGui, TinDangGui, TinNhan } from '../types';
 
 export { tinNhanKeys };
 
@@ -60,10 +60,18 @@ export function xoaTinDangGui() {
 }
 
 export function useDanhSachHoiThoai(nhom: NhomHoiThoai) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: tinNhanKeys.hoiThoais(nhom),
-    queryFn: () => tinNhanApi.layDanhSachHoiThoai(nhom),
+    queryFn: ({ pageParam }) => tinNhanApi.layDanhSachHoiThoai(nhom, pageParam),
+    initialPageParam: undefined as CuocTroChuyen | undefined,
+    getNextPageParam: (trang) => (trang.length < SO_HOI_THOAI_MOT_TRANG ? undefined : trang[trang.length - 1]),
+    select: gopTrang,
   });
+}
+
+/** Gộp các trang; bỏ bản trùng khi một hội thoại đổi chỗ giữa hai lần tải. */
+function gopTrang(data: { pages: CuocTroChuyen[][] }): CuocTroChuyen[] {
+  return [...new Map(data.pages.flat().map((h) => [h.id, h])).values()];
 }
 
 export function useHoiThoai(id?: string) {

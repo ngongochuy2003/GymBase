@@ -61,6 +61,12 @@ public sealed class ho_so_nguoi_dung
 
     public bool cho_phep_theo_doi { get; set; } = true;
 
+    /// <summary>
+    /// Có giá trị khi tài khoản đã bị xóa (UTC): dòng còn lại chỉ để hiện tên ẩn danh. Bản sao của
+    /// <c>tai_khoan.ngay_xoa</c> ở phía nghiệp vụ, vì nhóm Biz không đọc bảng tài khoản.
+    /// </summary>
+    public DateTime? ngay_xoa { get; set; }
+
     /// <summary>Thời điểm tạo (UTC).</summary>
     public DateTime ngay_tao { get; set; }
 

@@ -5,12 +5,12 @@ import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { ApiError } from '@/core/api/api-error';
+import { ApiError, maKhangCaoCua } from '@/core/api/api-error';
 import { useSession } from '@/core/auth/session';
 import { Screen, TextField } from '@/shared/components/ui';
 import { AuthHeader } from '../components/auth-header';
-import { GoogleSignInButton } from '../components/google-sign-in-button';
-import { OrDivider } from '../components/or-divider';
+import { KhoiDangNhapGoogle } from '../components/google-sign-in-button';
+import { LegalNotice } from '../components/legal-notice';
 import { loginSchema, type LoginForm } from '../schemas/login-schema';
 
 const CONNECTION_CODES = ['NETWORK', 'TIMEOUT'];
@@ -47,6 +47,10 @@ export function LoginScreen() {
       const result = await signIn(email, password);
       router.replace(result.user.is_dang_nhap_lan_dau ? '/onboarding' : '/home');
     } catch (error) {
+      if (maKhangCaoCua(error)) {
+        router.push('/tai-khoan-bi-khoa');
+        return;
+      }
       const apiError = error instanceof ApiError ? error : null;
       const wrongPassword = apiError?.code === INVALID_CREDENTIALS;
       const attempts = wrongPassword ? wrongPasswords + 1 : wrongPasswords;
@@ -141,8 +145,8 @@ export function LoginScreen() {
           <Text>Đăng nhập</Text>
         </Button>
       </View>
-      <OrDivider />
-      <GoogleSignInButton />
+      <KhoiDangNhapGoogle />
+      <LegalNotice />
     </Screen>
   );
 }

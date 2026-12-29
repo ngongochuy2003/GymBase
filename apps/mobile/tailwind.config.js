@@ -1,6 +1,23 @@
 const { hairlineWidth } = require('nativewind/theme');
+const plugin = require('tailwindcss/plugin');
+const mau = require('./src/shared/theme/palette.json');
 
 const token = (name) => `hsl(var(--${name}))`;
+
+// HEX sang "H S% L%" để class Tailwind dùng được độ mờ (`bg-primary/10`).
+const hsl = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  const l = max - d / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  const h =
+    d === 0 ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const tron = (so) => Math.round(so * 10) / 10;
+  return `${tron(h * 60)} ${tron(s * 100)}% ${tron(l * 100)}%`;
+};
+const bien = (bang) =>
+  Object.fromEntries(Object.entries(bang).map(([ten, hex]) => [`--${ten}`, hsl(hex)]));
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
@@ -31,6 +48,7 @@ module.exports = {
         popover: { DEFAULT: token('popover'), foreground: token('popover-foreground') },
         card: { DEFAULT: token('card'), foreground: token('card-foreground') },
         active: token('active'),
+        like: token('like'),
         success: { DEFAULT: token('success'), strong: token('success-strong') },
         warning: { DEFAULT: token('warning'), strong: token('warning-strong') },
         info: { DEFAULT: token('info'), strong: token('info-strong') },
@@ -59,5 +77,10 @@ module.exports = {
       borderWidth: { hairline: hairlineWidth() },
     },
   },
-  plugins: [require('tailwindcss-animate')],
+  plugins: [
+    require('tailwindcss-animate'),
+    plugin(({ addBase }) =>
+      addBase({ ':root': bien(mau.light), '.dark:root': bien(mau.dark) }),
+    ),
+  ],
 };

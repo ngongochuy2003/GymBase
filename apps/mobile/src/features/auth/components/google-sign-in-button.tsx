@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Image, View } from 'react-native';
+import { Image, Platform, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { router } from 'expo-router';
-import { ApiError } from '@/core/api/api-error';
+import { ApiError, maKhangCaoCua } from '@/core/api/api-error';
 import { GoogleSignInUnavailableError, googleSignIn } from '@/core/auth/google-sign-in';
 import { useSession } from '@/core/auth/session';
 import { Button } from '@/shared/components/ui';
+import { OrDivider } from './or-divider';
 
 /** Logo "G" nhiều màu chính thức của Google (nền trong suốt), cố định ở cả chế độ sáng và tối. Nguồn: assets/images/NGUON-ANH.md. */
 const GOOGLE_LOGO = require('../../../../assets/images/google-g.png');
@@ -30,11 +31,23 @@ function errorMessage(error: unknown) {
   return 'Không đăng nhập được bằng Google. Vui lòng thử lại.';
 }
 
+/** Dải "hoặc" và nút Google của màn chào mừng, màn đăng nhập; iOS không có. */
+export function KhoiDangNhapGoogle() {
+  // TODO(IOS): đăng nhập Google chưa cấu hình cho iOS. Khi bật lại phải thêm cả Sign in with Apple (App Store 4.8).
+  if (Platform.OS === 'ios') return null;
+  return (
+    <>
+      <OrDivider />
+      <GoogleSignInButton />
+    </>
+  );
+}
+
 /**
  * Nút "Đăng nhập với Google" dùng ở màn chào mừng và màn đăng nhập. Hủy hộp chọn tài khoản thì không báo lỗi; lỗi mạng
  * thì bấm lại nút để thử lại. Đăng nhập xong màn này bị thay thế nên không cần tự tắt trạng thái chờ.
  */
-export function GoogleSignInButton() {
+function GoogleSignInButton() {
   const { signInWithGoogle } = useSession();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -51,7 +64,8 @@ export function GoogleSignInButton() {
       const result = await signInWithGoogle(idToken);
       router.replace(result.user.is_dang_nhap_lan_dau ? '/onboarding' : '/home');
     } catch (error) {
-      setMessage(errorMessage(error));
+      if (maKhangCaoCua(error)) router.push('/tai-khoan-bi-khoa');
+      else setMessage(errorMessage(error));
       setBusy(false);
     }
   };

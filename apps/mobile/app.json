@@ -37,7 +37,7 @@
       [
         "@config-plugins/react-native-webrtc",
         {
-          "cameraPermission": "Cho phép GymBase dùng máy ảnh để gọi video.",
+          "cameraPermission": "Cho phép GymBase dùng máy ảnh để chụp ảnh, quay video khi đăng bài, check-in và gọi video.",
           "microphonePermission": "Cho phép GymBase dùng micro để gọi thoại và gọi video."
         }
       ],

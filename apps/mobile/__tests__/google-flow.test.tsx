@@ -1,3 +1,4 @@
+import { Alert, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import * as RootLayout from '@/app/_layout';
@@ -33,6 +34,11 @@ const result = (firstLogin: boolean): AuthResult => ({
   expires_in: 900,
   refresh_token: 'refresh-google',
   user: { ...user, is_dang_nhap_lan_dau: firstLogin },
+});
+
+// Nút Google chỉ có trên Android.
+beforeAll(() => {
+  Platform.OS = 'android';
 });
 
 const routes = {
@@ -207,6 +213,9 @@ test('signing out also signs out of the Google account', async () => {
   jest.spyOn(authApi, 'logout').mockResolvedValue(undefined);
   await renderRouter(routes, { initialUrl: '/profile' });
 
+  jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, nut) => {
+    nut?.find((n) => n.style === 'destructive')?.onPress?.();
+  });
   await fireEvent.press(await screen.findByRole('button', { name: 'Đăng xuất' }));
 
   await waitFor(() => expect(screen).toHavePathname('/welcome'));
@@ -224,6 +233,9 @@ test('signing out clears the image cache so private photos do not stay on a shar
   const clear = jest.spyOn(imageCache, 'xoaCacheAnh').mockResolvedValue(undefined);
   await renderRouter(routes, { initialUrl: '/profile' });
 
+  jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, nut) => {
+    nut?.find((n) => n.style === 'destructive')?.onPress?.();
+  });
   await fireEvent.press(await screen.findByRole('button', { name: 'Đăng xuất' }));
 
   await waitFor(() => expect(screen).toHavePathname('/welcome'));

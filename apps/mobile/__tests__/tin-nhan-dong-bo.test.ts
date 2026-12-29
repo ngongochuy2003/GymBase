@@ -1,3 +1,4 @@
+import { waitFor } from '@testing-library/react-native';
 import {
   apThayDoi,
   biNhaySo,
@@ -70,7 +71,11 @@ describe('apThayDoi', () => {
   });
 
   it('đánh dấu thu hồi và bỏ nội dung', () => {
-    const kq = apThayDoi([tin(1), tin(2)], { id: 't2', cuoc_tro_chuyen_id: 'c1', thu_tu_thay_doi: 3 });
+    const kq = apThayDoi([tin(1), tin(2)], {
+      id: 't2',
+      cuoc_tro_chuyen_id: 'c1',
+      thu_tu_thay_doi: 3,
+    });
     expect(kq[1]).toMatchObject({ da_xoa: true, noi_dung: null, thu_tu_thay_doi: 3 });
     expect(kq[0]?.da_xoa).toBe(false);
   });
@@ -92,7 +97,8 @@ describe('tinDaXemCuoi', () => {
 });
 
 describe('kho đang gửi', () => {
-  const daGui = (ma: string, id = 'c1'): TinNhan => tin(1, { id: ma, cuoc_tro_chuyen_id: id, la_cua_toi: true });
+  const daGui = (ma: string, id = 'c1'): TinNhan =>
+    tin(1, { id: ma, cuoc_tro_chuyen_id: id, la_cua_toi: true });
   const doi = () => new Promise<void>((r) => setTimeout(r, 0));
 
   it('gửi lần lượt từng tin trong một hội thoại', async () => {
@@ -109,9 +115,8 @@ describe('kho đang gửi', () => {
     });
     kho.dua('c1', { ma_tin_nhan_client: 'a', noi_dung: '1', cuoc_tro_chuyen_id: 'c1' });
     kho.dua('c1', { ma_tin_nhan_client: 'b', noi_dung: '2', cuoc_tro_chuyen_id: 'c1' });
-    await new Promise((r) => setTimeout(r, 20));
+    await waitFor(() => expect(kho.lay('c1')).toHaveLength(0));
     expect(thuTu).toEqual(['bat-dau 1', 'xong 1', 'bat-dau 2', 'xong 2']);
-    expect(kho.lay('c1')).toHaveLength(0);
   });
 
   it('tin lỗi dừng hàng đợi, tin sau cũng chờ gửi lại, gửi lại bằng cùng mã client', async () => {
@@ -127,15 +132,14 @@ describe('kho đang gửi', () => {
       khiDaGui: jest.fn(),
     });
     kho.dua('c1', { ma_tin_nhan_client: 'a', noi_dung: '1', cuoc_tro_chuyen_id: 'c1' });
-    await new Promise((r) => setTimeout(r, 5));
+    await waitFor(() => expect(kho.lay('c1')[0]?.trang_thai).toBe('loi'));
     kho.dua('c1', { ma_tin_nhan_client: 'b', noi_dung: '2', cuoc_tro_chuyen_id: 'c1' });
     expect(kho.lay('c1').map((t) => t.trang_thai)).toEqual(['loi', 'loi']);
 
     hong = false;
     kho.guiLai('c1');
-    await new Promise((r) => setTimeout(r, 20));
+    await waitFor(() => expect(kho.lay('c1')).toHaveLength(0));
     expect(mas).toEqual(['a', 'a', 'b']);
-    expect(kho.lay('c1')).toHaveLength(0);
   });
 
   it('tin đầu của hội thoại mới tạo ra id cho các tin sau', async () => {
@@ -150,13 +154,16 @@ describe('kho đang gửi', () => {
     });
     kho.dua('moi:u9', { ma_tin_nhan_client: 'a', noi_dung: '1', nguoi_nhan_id: 'u9' });
     kho.dua('moi:u9', { ma_tin_nhan_client: 'b', noi_dung: '2', nguoi_nhan_id: 'u9' });
-    await new Promise((r) => setTimeout(r, 20));
-    expect(guiVao).toEqual(['nguoi:u9', 'moi-tao']);
+    await waitFor(() => expect(guiVao).toEqual(['nguoi:u9', 'moi-tao']));
   });
 });
 
 describe('Nhóm chat', () => {
-  const tv = (id: string, docDen: string | null, khac: Partial<ThanhVienNhom> = {}): ThanhVienNhom => ({
+  const tv = (
+    id: string,
+    docDen: string | null,
+    khac: Partial<ThanhVienNhom> = {},
+  ): ThanhVienNhom => ({
     tai_khoan_id: id,
     ten_hien_thi: `Tên ${id}`,
     anh_dai_dien_tep_tin_id: null,
@@ -205,7 +212,6 @@ describe('kho đang gửi: báo lỗi gửi', () => {
       khiLoi,
     });
     kho.dua('c1', { ma_tin_nhan_client: 'a', noi_dung: '1', cuoc_tro_chuyen_id: 'c1' });
-    await new Promise((r) => setTimeout(r, 5));
-    expect(khiLoi).toHaveBeenCalledWith('c1');
+    await waitFor(() => expect(khiLoi).toHaveBeenCalledWith('c1'));
   });
 });

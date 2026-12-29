@@ -10,4 +10,12 @@ public sealed class InMemoryDangNhapNgoaiRepository(InMemoryStore<dang_nhap_ngoa
 {
     public Task<dang_nhap_ngoai?> DLFindByMaNgoaiAsync(NhaCungCap nhaCungCap, string maNgoai, CancellationToken cancellationToken) =>
         Task.FromResult(Store.All().FirstOrDefault(e => e.nha_cung_cap == nhaCungCap && e.ma_ngoai == maNgoai));
+
+    public async Task DLDeleteOfUserAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        foreach (var link in Store.All().Where(e => e.tai_khoan_id == userId).ToList())
+        {
+            await DLDeleteAsync(link.Id, cancellationToken);
+        }
+    }
 }

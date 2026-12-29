@@ -86,17 +86,4 @@ describe('social-feed-api & composer-api', () => {
     expect(created).toEqual(createdDto);
   });
 
-  test('báo cáo bài viết gửi tới API báo cáo chung, lỗi thì báo cho người dùng', async () => {
-    const post = jest.fn().mockResolvedValueOnce({ data: {} }).mockRejectedValueOnce(new Error('404'));
-    const feedRepo = createFeedRepository({ post } as unknown as AxiosInstance);
-
-    await feedRepo.reportPost('bai-1', 'spam', '  quảng cáo  ');
-    expect(post).toHaveBeenCalledWith('/bao-cao', {
-      loai_doi_tuong: 'bai_viet',
-      doi_tuong_id: 'bai-1',
-      ly_do: 'spam',
-      mo_ta: 'quảng cáo',
-    });
-    await expect(feedRepo.reportPost('bai-1', 'spam')).rejects.toThrow('404');
-  });
 });

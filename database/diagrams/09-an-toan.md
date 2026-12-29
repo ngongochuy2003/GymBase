@@ -14,12 +14,14 @@ erDiagram
         guid nguoi_bao_cao_id FK
         string loai_doi_tuong "bai_viet, tuong_tac_bai_viet, tai_khoan, tin_nhan"
         guid doi_tuong_id "đa hình, không có FK"
-        string ly_do "spam, gia_mao, quay_roi, noi_dung_xau, khac"
+        string ly_do "xem enum LyDoBaoCao"
         text mo_ta
         string trang_thai "moi, dang_xu_ly, da_giai_quyet, bo_qua"
         guid nguoi_xu_ly_id FK
         datetime ngay_tao
         datetime ngay_xu_ly
+        longtext ban_chup "JSON nội dung lúc gửi báo cáo"
+        string bien_phap "an_noi_dung, khoa_tai_khoan, an_va_khoa, khac"
     }
     chan_tai_khoan {
         guid nguoi_chan_id PK, FK

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Image as ExpoImage } from 'expo-image';
+import { cssInterop } from 'nativewind';
 import {
   Image,
-  StyleSheet,
   View,
   type ImageLoadEvent,
   type ImageResizeMode,
@@ -10,14 +10,14 @@ import {
   type StyleProp,
 } from 'react-native';
 import { resolveMediaUrl } from '@/core/config/api-origin';
+import { cn } from '@/lib/utils';
 import { layThongTinAnh, type ImageMeta } from '../file/image-cache';
-import { useThemeColors } from '../theme/theme';
-import { theme } from '../theme/tokens';
 
 export interface RemoteImageProps {
   uri?: string;
   accessibilityLabel?: string;
   style?: StyleProp<ImageStyle>;
+  className?: string;
   /** Mặc định bo góc ảnh theo token; avatar truyền `circle`. */
   circle?: boolean;
   resizeMode?: ImageResizeMode;
@@ -25,6 +25,8 @@ export interface RemoteImageProps {
   /** Thông tin đi kèm ảnh (file_id, blurhash). Bỏ trống thì tra theo URL trong `ghiNhoThongTinAnh`. */
   media?: ImageMeta;
 }
+
+cssInterop(ExpoImage, { className: 'style' });
 
 /** `resizeMode` của React Native tương ứng `contentFit` của expo-image. */
 const CONTENT_FIT = {
@@ -45,16 +47,20 @@ export function RemoteImage({
   uri,
   accessibilityLabel,
   style,
+  className,
   circle,
   resizeMode = 'cover',
   onLoad,
   media,
 }: RemoteImageProps) {
-  const { colors, isDark } = useThemeColors();
-  const placeholderBg = isDark ? colors.surface : colors.background;
   const [failedUri, setFailedUri] = useState<string | undefined>(undefined);
   const resolvedUri = resolveMediaUrl(uri);
-  const radius = circle ? theme.radius.chip : theme.radius.image;
+  // `rounded-full` đứng sau `className` để ảnh tròn không bị lớp bo góc khác đè.
+  const lop = cn(
+    'overflow-hidden rounded-[16px] bg-background dark:bg-card',
+    className,
+    circle && 'rounded-full',
+  );
   const failed = Boolean(resolvedUri && failedUri === resolvedUri);
 
   const handleError = (error?: unknown) => {
@@ -69,12 +75,8 @@ export function RemoteImage({
       <View
         testID="image-fallback"
         accessibilityLabel={accessibilityLabel}
-        style={[
-          styles.fallback,
-          { borderRadius: radius, backgroundColor: placeholderBg },
-          style as object,
-          circle && styles.circle,
-        ]}
+        className={lop}
+        style={style as object}
       />
     );
   }
@@ -94,15 +96,13 @@ export function RemoteImage({
         // Người gọi đang nhận sự kiện kiểu React Native (`nativeEvent.source`), nên đổi lại cho khớp.
         onLoad={(event) =>
           onLoad?.({
-            nativeEvent: { source: { width: event.source.width, height: event.source.height, uri: resolvedUri } },
+            nativeEvent: {
+              source: { width: event.source.width, height: event.source.height, uri: resolvedUri },
+            },
           } as ImageLoadEvent)
         }
-        style={[
-          styles.image,
-          { borderRadius: radius, backgroundColor: placeholderBg },
-          style as object,
-          circle && styles.circle,
-        ]}
+        className={lop}
+        style={style as object}
       />
     );
   }
@@ -115,18 +115,8 @@ export function RemoteImage({
       fadeDuration={0}
       onError={(event) => handleError(event.nativeEvent?.error)}
       onLoad={onLoad}
-      style={[
-        styles.image,
-        { borderRadius: radius, backgroundColor: placeholderBg },
-        style as object,
-        circle && styles.circle,
-      ]}
+      className={lop}
+      style={style as object}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  image: { backgroundColor: theme.colors.placeholder, overflow: 'hidden' },
-  fallback: { backgroundColor: theme.colors.placeholder, overflow: 'hidden' },
-  circle: { borderRadius: theme.radius.chip },
-});

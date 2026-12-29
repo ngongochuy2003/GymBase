@@ -41,10 +41,8 @@ export interface PostVideoViewerProps {
   onShare?(): void;
   onToggleSave?(): void;
   onAuthorPress?(): void;
-  onInterested?(): void;
   onNotInterested?(): void;
   onReport?(): void;
-  onNotify?(message: string): void;
   /** Cho phép bổ sung thêm lựa chọn vào menu 3 chấm sau này. */
   extraMenuOptions?: VideoMenuOption[];
 }
@@ -86,10 +84,8 @@ export const PostVideoViewer = memo(function PostVideoViewer({
   onShare,
   onToggleSave,
   onAuthorPress,
-  onInterested,
   onNotInterested,
   onReport,
-  onNotify,
   extraMenuOptions = [],
 }: PostVideoViewerProps) {
   const [isPlaying, setIsPlaying] = useState(true);
@@ -241,88 +237,64 @@ export const PostVideoViewer = memo(function PostVideoViewer({
     });
   }, [onShare, post]);
 
-  const menuGroups: VideoMenuOption[][] = useMemo(
-    () => [
-      [
-        {
-          id: 'interested',
-          label: 'Quan tâm',
-          icon: 'add-circle-outline',
-          onPress: () => {
-            setShowMenu(false);
-            if (onInterested) onInterested();
-            else onNotify?.('Chúng tôi sẽ hiển thị nhiều video tương tự hơn');
-          },
-        },
-        {
-          id: 'not-interested',
-          label: 'Không quan tâm',
-          icon: 'remove-circle-outline',
-          onPress: () => {
-            setShowMenu(false);
-            if (onNotInterested) onNotInterested();
-            else onNotify?.('Đã ghi nhận không quan tâm video này');
-          },
-        },
-      ],
-      [
-        {
-          id: 'save',
-          label: isSaved ? 'Bỏ lưu thước phim' : 'Lưu thước phim',
-          icon: isSaved ? 'bookmark' : 'bookmark-outline',
-          onPress: () => {
-            setShowMenu(false);
-            if (onToggleSave) onToggleSave();
-            else onNotify?.(isSaved ? 'Đã bỏ lưu thước phim' : 'Đã lưu thước phim');
-          },
-        },
-        {
-          id: 'playback',
-          label: 'Kiểm soát hoạt động phát lại',
-          icon: 'play-circle-outline',
-          hasArrow: true,
-          onPress: () => {
-            setShowMenu(false);
-            // TODO(VIDEO_PLAYBACK): bổ sung tùy chọn tốc độ phát / chất lượng video.
-            onNotify?.('Tùy chọn tốc độ phát sẽ có ở phiên bản sau');
-          },
-        },
-        {
-          id: 'report',
-          label: 'Báo cáo thước phim',
-          icon: 'alert-circle-outline',
-          onPress: () => {
-            setShowMenu(false);
-            if (onReport) onReport();
-            else onNotify?.('Đã gửi báo cáo thước phim');
-          },
-        },
-        ...extraMenuOptions,
-      ],
-      [
-        {
-          id: 'more-options',
-          label: 'Lựa chọn khác',
-          icon: 'ellipsis-horizontal',
-          hasArrow: true,
-          onPress: () => {
-            setShowMenu(false);
-            handleShare();
-          },
-        },
-      ],
-    ],
-    [
-      extraMenuOptions,
-      handleShare,
-      isSaved,
-      onInterested,
-      onNotInterested,
-      onNotify,
-      onReport,
-      onToggleSave,
-    ],
-  );
+  const menuGroups: VideoMenuOption[][] = useMemo(() => {
+    const chon = (viec: () => void) => () => {
+      setShowMenu(false);
+      viec();
+    };
+    const phanHoi: VideoMenuOption[] = [
+      ...(onNotInterested
+        ? [
+            {
+              id: 'not-interested',
+              label: 'Không quan tâm',
+              icon: 'remove-circle-outline' as const,
+              onPress: chon(onNotInterested),
+            },
+          ]
+        : []),
+    ];
+    const thaoTac: VideoMenuOption[] = [
+      ...(onToggleSave
+        ? [
+            {
+              id: 'save',
+              label: isSaved ? 'Bỏ lưu thước phim' : 'Lưu thước phim',
+              icon: isSaved ? ('bookmark' as const) : ('bookmark-outline' as const),
+              onPress: chon(onToggleSave),
+            },
+          ]
+        : []),
+      ...(onReport
+        ? [
+            {
+              id: 'report',
+              label: 'Báo cáo thước phim',
+              icon: 'alert-circle-outline' as const,
+              onPress: chon(onReport),
+            },
+          ]
+        : []),
+      ...extraMenuOptions,
+    ];
+    const khac: VideoMenuOption[] = [
+      {
+        id: 'more-options',
+        label: 'Lựa chọn khác',
+        icon: 'ellipsis-horizontal',
+        hasArrow: true,
+        onPress: chon(handleShare),
+      },
+    ];
+    return [phanHoi, thaoTac, khac].filter((nhom) => nhom.length > 0);
+  }, [
+    extraMenuOptions,
+    handleShare,
+    isSaved,
+    onNotInterested,
+    onReport,
+    onToggleSave,
+  ]);
 
   const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
   const authorName = post?.author.name ?? 'GymBase';

@@ -32,7 +32,8 @@ public sealed record BaiVietDto(
     DateTime? ngay_dang,
     DateTime ngay_tao,
     DateTime? ngay_chinh_sua,
-    IReadOnlyList<BaiVietAnhMetaDto>? hinh_anh_meta = null) : IHasId;
+    IReadOnlyList<BaiVietAnhMetaDto>? hinh_anh_meta = null,
+    bool da_luu = false) : IHasId;
 
 /// <summary>Body khi tạo bài viết mới từ web hoặc mobile.</summary>
 public sealed class BaiVietCreateDto
@@ -70,7 +71,10 @@ public sealed class BaiVietUpdateDto
     public string trang_thai { get; init; } = "da_dang";
 }
 
-/// <summary>Kết quả sau khi bật/tắt lượt thích trên bài viết.</summary>
+/// <summary>Trạng thái lưu của bài sau thao tác.</summary>
+public sealed record KetQuaLuuBaiVietDto(Guid bai_viet_id, bool da_luu);
+
+/// <summary>Kết quả bật hoặc tắt lượt thích.</summary>
 public sealed record KetQuaThichBaiVietDto(
     Guid bai_viet_id,
     bool da_thich,

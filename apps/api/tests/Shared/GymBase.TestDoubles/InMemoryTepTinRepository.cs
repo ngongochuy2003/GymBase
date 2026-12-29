@@ -138,4 +138,26 @@ public sealed class InMemoryTepTinRepository : InMemoryBaseRepository<tep_tin>, 
             .ToDictionary(g => g.Key, g => g.Count());
         return Task.FromResult<IReadOnlyDictionary<TrangThaiKiemDuyet, int>>(dict);
     }
+
+    // Bản giả không có bảng tài khoản: test xóa tài khoản đặt danh sách này.
+    public HashSet<Guid> TaiKhoanDaXoa { get; } = [];
+
+    public Task<IReadOnlyList<tep_tin>> DLFindCuaTaiKhoanDaXoaAsync(int soLuong, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<tep_tin>>(Store.All()
+            .Where(t => t.trang_thai != TrangThaiTepTin.da_xoa && TaiKhoanDaXoa.Contains(t.nguoi_tai_len_id))
+            .Take(soLuong)
+            .ToList());
+
+    public Task DLDeleteNoiDungAsync(Guid id, CancellationToken ct = default)
+    {
+        if (Store.Find(id) is { } tep)
+        {
+            tep.trang_thai = TrangThaiTepTin.da_xoa;
+            tep.ten_tep_goc = string.Empty;
+            tep.blurhash = null;
+            Store.TryReplace(tep);
+        }
+
+        return Task.CompletedTask;
+    }
 }

@@ -97,6 +97,25 @@ public sealed class KetNoiServiceTests
     }
 
     [Fact]
+    public async Task DanhSachDaChan_ChiGomNguoiMinhChan()
+    {
+        var f = new Fixture();
+        var a = f.SeedHoSo("Nguyen A");
+        var b = f.SeedHoSo("Tran B");
+        var c = f.SeedHoSo("Le C");
+        f.CurrentUser.UserId = c;
+        await f.Service.BLChanTaiKhoanAsync(a, CancellationToken.None);
+        f.CurrentUser.UserId = a;
+        await f.Service.BLChanTaiKhoanAsync(b, CancellationToken.None);
+
+        var ds = await f.Service.BLLayDanhSachDaChanAsync(CancellationToken.None);
+
+        var nguoi = Assert.Single(ds);
+        Assert.Equal(b, nguoi.tai_khoan_id);
+        Assert.Equal("Tran B", nguoi.ten_hien_thi);
+    }
+
+    [Fact]
     public async Task GuiLoiMoi_KhongThayDoiTheoDoi_VaBanThongBao()
     {
         var f = new Fixture();

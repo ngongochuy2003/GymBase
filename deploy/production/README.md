@@ -101,6 +101,13 @@ EXPO_PUBLIC_PRIVACY_URL=https://<LEGAL_DOMAIN>/privacy-policy/
 App nhận địa chỉ kho tệp và LiveKit từ API, không cần khai thêm. Thử sau khi cài bản build mới: đăng bài có ảnh (ảnh hiện
 lại được là kho tệp thông), gọi thoại giữa hai máy dùng 4G và Wi-Fi khác nhau (nghe được nhau là cổng 7881, 7882 thông).
 
+## Thông báo đẩy (Firebase)
+
+Mặc định `PUSH_PROVIDER=LOG`: điện thoại không nhận gì. Muốn gửi thật: tải khóa service account của project Firebase
+([thong-bao-fcm.md](../../docs/onboarding/thong-bao-fcm.md)), đặt vào `secrets/fcm.json` (git đã bỏ qua thư mục này;
+user trong container, uid 1654, phải đọc được), đặt `PUSH_PROVIDER=FCM` trong `.env` rồi
+`docker compose --env-file .env up -d api`.
+
 ## Cập nhật phiên bản
 
 ```bash
@@ -169,7 +176,7 @@ V1 lưu tệp ở MinIO trên cùng máy chủ. Khi chuyển sang S3 (hoặc d�
   tên miền thật. Cuộc gọi giữa hai mạng khác nhau chỉ thử được trên máy chủ thật: làm hai phép thử trên app ở mục
   "Cài đặt lần đầu".
 - **Giám sát và cảnh báo** (uptime, dung lượng đĩa, lỗi 5xx): cần dịch vụ riêng.
-- **Thông báo đẩy thật:** `NOTIFICATION_SIMULATE_MODE=true` mặc định, chỉ giả lập; gửi thật cần cấu hình Firebase.
+- **iOS push và cuộc gọi đến khi khóa máy:** cần Apple Developer và khóa APNs, chưa cấu hình.
 - **Đăng nhập Google:** để trống `GOOGLE_WEB_CLIENT_ID` thì `/auth/google` luôn trả 401.
 - **Nhiều instance API:** bộ đếm đăng nhập và rate limit nằm trong bộ nhớ (xem `docs/api/xac-thuc.md`), nên chỉ chạy một instance.
 - **Quản lý bí mật tập trung** (Vault, Docker secrets): hiện bí mật nằm ở `.env` (`chmod 600`).

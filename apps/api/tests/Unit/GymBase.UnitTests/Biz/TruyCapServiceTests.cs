@@ -18,6 +18,9 @@ public class TruyCapServiceTests
 
     private sealed class FakeTrangThai(HashSet<Guid> biKhoa) : ITaiKhoanTrangThaiProvider
     {
+        public Task<IReadOnlyList<Guid>> BLLayIdCanAnAsync(bool gomAdmin, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Guid>>([]);
+
         public Task<bool> BLKiemTraHoatDongAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
             Task.FromResult(!biKhoa.Contains(taiKhoanId));
     }

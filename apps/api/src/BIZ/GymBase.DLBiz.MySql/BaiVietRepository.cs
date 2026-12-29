@@ -26,21 +26,7 @@ public sealed class BaiVietRepository(AppDbContext db) : BaseRepository<bai_viet
     {
         var normalized = request.Normalize();
 
-        IQueryable<bai_viet> query = Set.AsNoTracking()
-            .Where(p => p.trang_thai == TrangThaiBaiViet.da_dang);
-
-        if (currentUserId is { } uid)
-        {
-            query = query.Where(p =>
-                p.che_do_hien_thi == CheDoHienThi.cong_khai
-                || p.tac_gia_id == uid
-                || (p.che_do_hien_thi == CheDoHienThi.nguoi_theo_doi
-                    && Db.Set<theo_doi>().Any(f => f.nguoi_theo_doi_id == uid && f.nguoi_duoc_theo_doi_id == p.tac_gia_id)));
-        }
-        else
-        {
-            query = query.Where(p => p.che_do_hien_thi != CheDoHienThi.rieng_tu);
-        }
+        var query = await XemDuocAsync(currentUserId, cancellationToken);
 
         if (normalized.search is { Length: > 0 } search)
         {
@@ -52,6 +38,126 @@ public sealed class BaiVietRepository(AppDbContext db) : BaseRepository<bai_viet
             query = PagingQuery.ApplyFilter(query, filter, AllowedColumns);
         }
 
+        query = LocTheoTab(query, tab);
+        var normalizedTab = tab?.Trim().ToLowerInvariant();
+
+        IQueryable<bai_viet> sorted;
+        if (normalizedTab == "trending")
+        {
+            sorted = XepTheoTuongTac(query);
+        }
+        else if (normalized.sort is { Length: > 0 } sort)
+        {
+            sorted = PagingQuery.ApplySort(query, sort, AllowedColumns);
+        }
+        else
+        {
+            sorted = query
+                .OrderByDescending(p => p.ngay_dang ?? p.ngay_tao)
+                .ThenByDescending(p => p.Id);
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+        var rows = await sorted.Skip(normalized.Skip).Take(normalized.page_size).ToListAsync(cancellationToken);
+
+        return new PagingResult<bai_viet>(rows, normalized.page, normalized.page_size, total);
+    }
+
+    public async Task<IReadOnlyList<bai_viet>> DLGetFeedAsync(
+        string? tab,
+        Guid? currentUserId,
+        ConTroBaiViet? sau,
+        int boQua,
+        int soLuong,
+        CancellationToken cancellationToken)
+    {
+        var query = LocTheoTab(await XemDuocAsync(currentUserId, cancellationToken), tab);
+        if (tab?.Trim().ToLowerInvariant() == "trending")
+        {
+            return await XepTheoTuongTac(query).Skip(boQua).Take(soLuong).ToListAsync(cancellationToken);
+        }
+
+        if (sau is not null)
+        {
+            query = query.CuHon(sau);
+        }
+
+        return await query.MoiNhatTruoc().Take(soLuong).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> DLGetBlockedIdsAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
+        await NguoiDaChan.LayAsync(Db, taiKhoanId, cancellationToken);
+
+    public async Task DLSavePostAsync(Guid taiKhoanId, Guid baiVietId, DateTime ngayLuu, CancellationToken cancellationToken)
+    {
+        // INSERT IGNORE để hai lần bấm cùng lúc không thành lỗi trùng khóa.
+        await Db.Database.ExecuteSqlAsync(
+            $"INSERT IGNORE INTO bai_viet_luu (tai_khoan_id, bai_viet_id, ngay_luu) VALUES ({taiKhoanId}, {baiVietId}, {ngayLuu})",
+            cancellationToken);
+    }
+
+    public async Task DLUnsavePostAsync(Guid taiKhoanId, Guid baiVietId, CancellationToken cancellationToken) =>
+        await Db.Set<bai_viet_luu>()
+            .Where(l => l.tai_khoan_id == taiKhoanId && l.bai_viet_id == baiVietId)
+            .ExecuteDeleteAsync(cancellationToken);
+
+    public async Task<IReadOnlyCollection<Guid>> DLGetSavedIdsAsync(
+        Guid taiKhoanId, IReadOnlyCollection<Guid> postIds, CancellationToken cancellationToken) =>
+        (await Db.Set<bai_viet_luu>().AsNoTracking()
+            .Where(l => l.tai_khoan_id == taiKhoanId && postIds.Contains(l.bai_viet_id))
+            .Select(l => l.bai_viet_id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+    public async Task<IReadOnlyList<BaiDaLuu>> DLGetSavedAsync(
+        Guid taiKhoanId, ConTroDaLuu? sau, int soLuong, CancellationToken cancellationToken)
+    {
+        var daLuu = Db.Set<bai_viet_luu>().AsNoTracking().Where(l => l.tai_khoan_id == taiKhoanId);
+        if (sau is not null)
+        {
+            daLuu = daLuu.Where(l => l.ngay_luu <= sau.ngay_luu
+                && (l.ngay_luu < sau.ngay_luu || l.bai_viet_id.CompareTo(sau.id) > 0));
+        }
+
+        var xemDuoc = await XemDuocAsync(taiKhoanId, cancellationToken);
+        var rows = await daLuu
+            .Join(xemDuoc, l => l.bai_viet_id, p => p.Id, (l, p) => new { bai = p, l.ngay_luu })
+            .OrderByDescending(x => x.ngay_luu)
+            .ThenBy(x => x.bai.Id)
+            .Take(soLuong)
+            .ToListAsync(cancellationToken);
+        return rows.Select(x => new BaiDaLuu(x.bai, x.ngay_luu)).ToList();
+    }
+
+    /// <summary>Bài đã đăng mà người dùng được xem: đúng quyền, không phải của người đã chặn nhau, chưa bị họ báo cáo.</summary>
+    private async Task<IQueryable<bai_viet>> XemDuocAsync(Guid? currentUserId, CancellationToken cancellationToken)
+    {
+        IQueryable<bai_viet> query = Set.AsNoTracking()
+            .Where(p => p.trang_thai == TrangThaiBaiViet.da_dang);
+
+        if (currentUserId is not { } uid)
+        {
+            return query.Where(p => p.che_do_hien_thi != CheDoHienThi.rieng_tu);
+        }
+
+        var chan = await NguoiDaChan.LayAsync(Db, uid, cancellationToken);
+        if (chan.Count > 0)
+        {
+            query = query.Where(p => !chan.Contains(p.tac_gia_id));
+        }
+
+        return query
+            .Where(p =>
+                p.che_do_hien_thi == CheDoHienThi.cong_khai
+                || p.tac_gia_id == uid
+                || (p.che_do_hien_thi == CheDoHienThi.nguoi_theo_doi
+                    && Db.Set<theo_doi>().Any(f => f.nguoi_theo_doi_id == uid && f.nguoi_duoc_theo_doi_id == p.tac_gia_id)))
+            // Bài người này đã báo cáo thì ẩn với chính họ, kể cả khi Admin đã xử lý.
+            .Where(p => !Db.Set<bao_cao_vi_pham>().Any(b =>
+                b.nguoi_bao_cao_id == uid && b.loai_doi_tuong == LoaiDoiTuongBaoCao.bai_viet && b.doi_tuong_id == p.Id));
+    }
+
+    private IQueryable<bai_viet> LocTheoTab(IQueryable<bai_viet> query, string? tab)
+    {
         var normalizedTab = tab?.Trim().ToLowerInvariant();
         if (normalizedTab == "workout")
         {
@@ -90,31 +196,14 @@ public sealed class BaiVietRepository(AppDbContext db) : BaseRepository<bai_viet
                     || p.noi_dung.Contains("Mẹo"))));
         }
 
-        IQueryable<bai_viet> sorted;
-        if (normalizedTab == "trending")
-        {
-            sorted = query
-                .OrderByDescending(p => Db.Set<tuong_tac_bai_viet>()
-                    .Count(t => t.bai_viet_id == p.Id && t.ngay_xoa == null))
-                .ThenByDescending(p => p.ngay_dang ?? p.ngay_tao)
-                .ThenByDescending(p => p.Id);
-        }
-        else if (normalized.sort is { Length: > 0 } sort)
-        {
-            sorted = PagingQuery.ApplySort(query, sort, AllowedColumns);
-        }
-        else
-        {
-            sorted = query
-                .OrderByDescending(p => p.ngay_dang ?? p.ngay_tao)
-                .ThenByDescending(p => p.Id);
-        }
-
-        var total = await query.CountAsync(cancellationToken);
-        var rows = await sorted.Skip(normalized.Skip).Take(normalized.page_size).ToListAsync(cancellationToken);
-
-        return new PagingResult<bai_viet>(rows, normalized.page, normalized.page_size, total);
+        return query;
     }
+
+    private IOrderedQueryable<bai_viet> XepTheoTuongTac(IQueryable<bai_viet> query) =>
+        query
+            .OrderByDescending(p => Db.Set<tuong_tac_bai_viet>().Count(t => t.bai_viet_id == p.Id && t.ngay_xoa == null))
+            .ThenByDescending(p => p.ngay_dang ?? p.ngay_tao)
+            .ThenByDescending(p => p.Id);
 
     public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<tep_tin>>> DLGetMediaByPostIdsAsync(
         IReadOnlyCollection<Guid> postIds,

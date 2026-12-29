@@ -6,7 +6,7 @@ using GymBase.Entities.Biz.Enums;
 namespace GymBase.TestDoubles;
 
 /// <summary><see cref="IBaiVietRepository"/> trong bộ nhớ dùng cho unit/integration test.</summary>
-public sealed class InMemoryBaiVietRepository(InMemoryStore<bai_viet> store)
+public sealed class InMemoryBaiVietRepository(InMemoryStore<bai_viet> store, InMemoryStore<bao_cao_vi_pham>? baoCaos = null)
     : InMemoryBaseRepository<bai_viet>(store), IBaiVietRepository
 {
     private readonly List<tep_tin> _files = [];
@@ -36,6 +36,63 @@ public sealed class InMemoryBaiVietRepository(InMemoryStore<bai_viet> store)
         ngay_tao = DateTime.UtcNow,
     });
 
+    private readonly List<(Guid TaiKhoan, Guid Bai, DateTime Ngay)> _luu = [];
+
+    public Task DLSavePostAsync(Guid taiKhoanId, Guid baiVietId, DateTime ngayLuu, CancellationToken cancellationToken)
+    {
+        if (!_luu.Any(l => l.TaiKhoan == taiKhoanId && l.Bai == baiVietId))
+        {
+            _luu.Add((taiKhoanId, baiVietId, ngayLuu));
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task DLUnsavePostAsync(Guid taiKhoanId, Guid baiVietId, CancellationToken cancellationToken)
+    {
+        _luu.RemoveAll(l => l.TaiKhoan == taiKhoanId && l.Bai == baiVietId);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyCollection<Guid>> DLGetSavedIdsAsync(
+        Guid taiKhoanId, IReadOnlyCollection<Guid> postIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyCollection<Guid>>(
+            _luu.Where(l => l.TaiKhoan == taiKhoanId && postIds.Contains(l.Bai)).Select(l => l.Bai).ToHashSet());
+
+    public Task<IReadOnlyList<BaiDaLuu>> DLGetSavedAsync(
+        Guid taiKhoanId, ConTroDaLuu? sau, int soLuong, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<BaiDaLuu>>(_luu
+            .Where(l => l.TaiKhoan == taiKhoanId)
+            .OrderByDescending(l => l.Ngay)
+            .ThenBy(l => l.Bai)
+            .Where(l => sau is null || l.Ngay < sau.ngay_luu || (l.Ngay == sau.ngay_luu && l.Bai.CompareTo(sau.id) > 0))
+            .Join(Store.All(), l => l.Bai, p => p.Id, (l, p) => new BaiDaLuu(p, l.Ngay))
+            .Take(soLuong)
+            .ToList());
+
+    private readonly List<(Guid, Guid)> _chan = [];
+
+    public void SeedBlock(Guid nguoiChan, Guid nguoiBiChan) => _chan.Add((nguoiChan, nguoiBiChan));
+
+    public Task<IReadOnlyCollection<Guid>> DLGetBlockedIdsAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyCollection<Guid>>(_chan
+            .Where(c => c.Item1 == taiKhoanId || c.Item2 == taiKhoanId)
+            .Select(c => c.Item1 == taiKhoanId ? c.Item2 : c.Item1)
+            .ToList());
+
+    public async Task<IReadOnlyList<bai_viet>> DLGetFeedAsync(
+        string? tab, Guid? currentUserId, ConTroBaiViet? sau, int boQua, int soLuong, CancellationToken cancellationToken)
+    {
+        var tatCa = await DLGetFeedPagingAsync(tab, currentUserId, new PagingRequest { page_size = 100 }, cancellationToken);
+        return tatCa.data
+            .OrderByDescending(p => p.ngay_dang)
+            .ThenBy(p => p.Id)
+            .Where(p => sau is null || p.ngay_dang < sau.ngay_dang || (p.ngay_dang == sau.ngay_dang && p.Id.CompareTo(sau.id) > 0))
+            .Skip(boQua)
+            .Take(soLuong)
+            .ToList();
+    }
+
     public Task<PagingResult<bai_viet>> DLGetFeedPagingAsync(
         string? tab,
         Guid? currentUserId,
@@ -48,6 +105,9 @@ public sealed class InMemoryBaiVietRepository(InMemoryStore<bai_viet> store)
             .Where(p => currentUserId.HasValue
                 ? p.che_do_hien_thi != CheDoHienThi.rieng_tu || p.tac_gia_id == currentUserId.Value
                 : p.che_do_hien_thi != CheDoHienThi.rieng_tu);
+
+        items = items.Where(p => baoCaos?.All().Any(b =>
+            b.nguoi_bao_cao_id == currentUserId && b.loai_doi_tuong == LoaiDoiTuongBaoCao.bai_viet && b.doi_tuong_id == p.Id) != true);
 
         if (normalized.search is { Length: > 0 } search)
         {

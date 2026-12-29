@@ -1,4 +1,4 @@
-import { ApiError } from '../api/api-error';
+import { ApiError, maKhangCaoCua } from '../api/api-error';
 import type { AuthTransport } from '../api/client';
 import type { Tokens } from '../storage/token-storage';
 import type { AuthResult } from './types';
@@ -22,6 +22,7 @@ type Deps = {
 export function createAuthTransport({ storage, refresh }: Deps) {
   let cache: Tokens | null | undefined;
   let onSignedOut: () => void = () => {};
+  let onLocked: (ma: string) => void = () => {};
 
   const load = async () => {
     if (cache === undefined) cache = await storage.read();
@@ -46,6 +47,8 @@ export function createAuthTransport({ storage, refresh }: Deps) {
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         await clear();
+        const ma = maKhangCaoCua(error);
+        if (ma) onLocked(ma);
         return null;
       }
       throw error;
@@ -82,6 +85,10 @@ export function createAuthTransport({ storage, refresh }: Deps) {
     /** Phiên gọi khi token bị xóa ngoài ý muốn, để chuyển về trạng thái khách. */
     setOnSignedOut(callback: () => void) {
       onSignedOut = callback;
+    },
+    /** Refresh bị từ chối vì tài khoản bị khóa: kèm mã để gửi kháng cáo. */
+    setOnLocked(callback: (ma: string) => void) {
+      onLocked = callback;
     },
   };
 }

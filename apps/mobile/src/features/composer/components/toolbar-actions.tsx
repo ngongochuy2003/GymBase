@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { Icon } from '@/shared/icons';
 import { useThemeColors } from '@/shared/theme/theme';
-import { theme } from '@/shared/theme/tokens';
 
 export interface ToolbarAction {
   id: string;
@@ -21,10 +20,10 @@ export interface ToolbarActionsProps {
 export function ToolbarActions({ actions, renderItem }: ToolbarActionsProps) {
   const { colors } = useThemeColors();
   return (
-    <View style={[styles.row, { borderTopColor: colors.border }]}>
+    <View className="flex-row border-t border-border pt-[12px]">
       {actions.map((action, index) => (
-        <View key={action.id} style={styles.cell}>
-          {index > 0 ? <View style={[styles.divider, { backgroundColor: colors.border }]} /> : null}
+        <View key={action.id} className="flex-1 flex-row items-center">
+          {index > 0 ? <View className="h-[28px] w-[1px] bg-border" /> : null}
           {renderItem ? (
             renderItem(action)
           ) : (
@@ -32,10 +31,10 @@ export function ToolbarActions({ actions, renderItem }: ToolbarActionsProps) {
               accessibilityRole="button"
               accessibilityLabel={action.label}
               onPress={action.onPress}
-              style={styles.item}
+              className="flex-1 flex-row items-center justify-center gap-[8px] py-[4px]"
             >
-              <Icon name={action.icon} size={theme.iconSize.md} color={colors.text} />
-              <Text style={[styles.label, { color: colors.text }]}>{action.label}</Text>
+              <Icon name={action.icon} size={22} color={colors.text} />
+              <Text className="text-[14px] text-foreground">{action.label}</Text>
             </Pressable>
           )}
         </View>
@@ -43,23 +42,3 @@ export function ToolbarActions({ actions, renderItem }: ToolbarActionsProps) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    paddingTop: theme.spacing.md,
-  },
-  cell: { flex: 1, flexDirection: 'row', alignItems: 'center' },
-  divider: { width: 1, height: 28, backgroundColor: theme.colors.border },
-  item: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing.sm,
-    paddingVertical: theme.spacing.xs,
-  },
-  label: { fontSize: theme.font.size.sm, color: theme.colors.text },
-});

@@ -58,6 +58,11 @@ public sealed class TaiKhoanService(
     {
         await EnsureEmailFreeAsync(EmailRules.Normalize(dto.email), id, nameof(TaiKhoanUpdateDto.email), cancellationToken);
 
+        if (await userRepository.DLGetByIdAsync(id, cancellationToken) is { ngay_xoa: not null })
+        {
+            throw new NotFoundException("Không tìm thấy người dùng hoặc tài khoản đã bị xóa.");
+        }
+
         // Không có bản ghi thì để bước cập nhật báo 404.
         if (CurrentUser.UserId == id
             && await userRepository.DLGetByIdAsync(id, cancellationToken) is { } current

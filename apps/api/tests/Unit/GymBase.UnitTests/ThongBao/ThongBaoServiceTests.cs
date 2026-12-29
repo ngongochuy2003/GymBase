@@ -20,6 +20,39 @@ public sealed class ThongBaoServiceTests
 
     private async Task<thong_bao> LayAsync(Guid id) => (await _kit.ThongBaos.DLGetByIdAsync(id, default))!;
 
+    [Fact]
+    public async Task CaiDat_ChuaCoDongThiMoiLoaiDeuBat()
+    {
+        var caiDat = await Service().BLLayCaiDatAsync(_tk);
+
+        Assert.Equal(Enum.GetNames<LoaiThongBao>(), caiDat.Select(c => c.loai_thong_bao));
+        Assert.All(caiDat, c => Assert.True(c.bat));
+    }
+
+    [Fact]
+    public async Task CaiDat_TatRoiBatLai_GiuMotDongVaKhongDoiCuaNguoiKhac()
+    {
+        await Service().BLDoiCaiDatAsync(_tk, "danh_gia", false);
+
+        Assert.False((await Service().BLLayCaiDatAsync(_tk)).Single(c => c.loai_thong_bao == "danh_gia").bat);
+        Assert.All(await Service().BLLayCaiDatAsync(Guid.NewGuid()), c => Assert.True(c.bat));
+
+        await Service().BLDoiCaiDatAsync(_tk, "danh_gia", true);
+
+        var dong = Assert.Single(await _kit.CaiDats.DLFindByTaiKhoanAsync(_tk));
+        Assert.True(dong.bat);
+    }
+
+    [Theory]
+    [InlineData("khong_co")]
+    [InlineData("3")]
+    [InlineData("Danh_Gia")]
+    public async Task CaiDat_LoaiKhongHopLeThiTuChoi(string loai)
+    {
+        await Assert.ThrowsAsync<ValidationFailedException>(() => Service().BLDoiCaiDatAsync(_tk, loai, false));
+        Assert.Empty(await _kit.CaiDats.DLFindByTaiKhoanAsync(_tk));
+    }
+
     [Theory]
     [InlineData("tin_nhan", KenhThongBao.push)]
     [InlineData("danh_gia", KenhThongBao.push)]

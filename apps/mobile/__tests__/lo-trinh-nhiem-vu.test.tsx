@@ -30,6 +30,8 @@ jest.mock('@/shared/notifications', () => ({
   moKhoaNhacGio: jest.fn(),
   huyNhacCuaNguoiKhacAsync: jest.fn(async () => undefined),
   useThongBaoHeader: () => ({ coChuaDoc: false, moThongBao: jest.fn() }),
+  useCaiDatThongBao: jest.requireActual('@/shared/notifications/use-cai-dat-thong-bao')
+    .useCaiDatThongBao,
 }));
 jest.mock('@/shared/components/main-tab-bar', () => ({ MainTabBar: () => null }));
 
@@ -79,8 +81,13 @@ const thanhVien = (id: string, ten: string) => ({
   trang_thai: 'tham_gia',
 });
 
-function gaLapGet(cacNgay: { ngay: string; nhiem_vu: NhiemVuDto[] }[] | Error) {
+function gaLapGet(
+  cacNgay: { ngay: string; nhiem_vu: NhiemVuDto[] }[] | Error,
+  loaiDaTat: string[] = [],
+) {
   return jest.spyOn(getMobClient(), 'get').mockImplementation(async (url) => {
+    if (url === '/thong-bao/cai-dat')
+      return { data: loaiDaTat.map((loai) => ({ loai_thong_bao: loai, bat: false })) };
     if (url === '/lo-trinh/cua-toi')
       return { data: { loi_moi: [], dang_thuc_hien: [the('lt')], da_ket_thuc: [] } };
     if (url === '/lo-trinh/lt/nhiem-vu') {
@@ -333,6 +340,15 @@ describe('đồng bộ nhắc giờ', () => {
       gioMay('nhac_tap', 'lt:tap', '2026-11-24', '17:30'),
       gioMay('nhac_can_nang', 'lt:can', '2026-11-24', '07:00'),
       gioMay('nhac_an', 'lt:sang', '2026-11-25', '07:00'),
+    ]);
+  });
+
+  test('loại đã tắt trong cài đặt thì không đặt nhắc', async () => {
+    gaLapGet(NGAY, ['nhac_tap', 'nhac_an']);
+    await ve(<NhacGioSync />);
+
+    expect(mockDongBo.mock.calls.at(-1)?.[0]).toEqual([
+      gioMay('nhac_can_nang', 'lt:can', '2026-11-24', '07:00'),
     ]);
   });
 

@@ -7,12 +7,18 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
-import { ApiError } from '../api/api-error';
-import { authApi, authRuntime, type RegisterInput } from '../api/auth-api';
+import { ApiError, maKhangCaoCua } from '../api/api-error';
+import {
+  authApi,
+  authRuntime,
+  type RegisterInput,
+  type XoaTaiKhoanInput,
+} from '../api/auth-api';
 import { xoaCacheAnh } from '@/shared/file/image-cache';
 import { huyTatCaNhacGioAsync } from '@/shared/notifications/nhac-gio';
 import { goThietBiAsync } from '@/shared/notifications/thiet-bi';
 import { userStorage } from '../storage/user-storage';
+import { lichSuTimKiem } from '../storage/lich-su-tim-kiem';
 import { googleSignIn } from './google-sign-in';
 import type { AuthResult, AuthUser } from './types';
 
@@ -28,12 +34,18 @@ type Session = {
   /** Người dùng bấm một trong hai nút của màn onboarding: ghi lên server rồi tắt cờ lần đầu của phiên. */
   completeOnboarding(): Promise<void>;
   signOut(): Promise<void>;
+  /** Xóa vĩnh viễn tài khoản rồi dọn phiên trên máy; ném `ApiError` và giữ phiên khi không thành công. */
+  xoaTaiKhoan(input: XoaTaiKhoanInput): Promise<void>;
+  /** Có giá trị khi vừa biết tài khoản bị khóa; dùng để xem tình trạng và gửi kháng cáo. */
+  maKhangCao: string | null;
+  dongKhangCao(): void;
 };
 const SessionContext = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [ready, setReady] = useState(false);
+  const [maKhangCao, setMaKhangCao] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -44,6 +56,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
         void userStorage.clear();
         setUser(null);
       }
+    });
+    authRuntime.setOnLocked((ma) => {
+      if (active) setMaKhangCao(ma);
     });
     void (async () => {
       try {
@@ -79,6 +94,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     return () => {
       active = false;
       authRuntime.setOnSignedOut(() => {});
+      authRuntime.setOnLocked(() => {});
     };
   }, []);
 
@@ -93,10 +109,21 @@ export function SessionProvider({ children }: PropsWithChildren) {
     return result;
   }, []);
 
+  /** Đăng nhập bị từ chối vì khóa thì nhớ mã kháng cáo rồi ném tiếp cho màn hình. */
+  const nhoMaKhoa = useCallback((error: unknown): never => {
+    const ma = maKhangCaoCua(error);
+    if (ma) setMaKhangCao(ma);
+    throw error;
+  }, []);
+
   const signIn = useCallback(
     async (email: string, password: string) =>
-      startSession(await authApi.login({ email: email.trim().toLowerCase(), mat_khau: password })),
-    [startSession],
+      startSession(
+        await authApi
+          .login({ email: email.trim().toLowerCase(), mat_khau: password })
+          .catch(nhoMaKhoa),
+      ),
+    [startSession, nhoMaKhoa],
   );
 
   const register = useCallback(
@@ -111,9 +138,12 @@ export function SessionProvider({ children }: PropsWithChildren) {
   );
 
   const signInWithGoogle = useCallback(
-    async (idToken: string) => startSession(await authApi.google({ id_token: idToken })),
-    [startSession],
+    async (idToken: string) =>
+      startSession(await authApi.google({ id_token: idToken }).catch(nhoMaKhoa)),
+    [startSession, nhoMaKhoa],
   );
+
+  const dongKhangCao = useCallback(() => setMaKhangCao(null), []);
 
   const completeOnboarding = useCallback(async () => {
     try {
@@ -126,6 +156,19 @@ export function SessionProvider({ children }: PropsWithChildren) {
     }
   }, []);
 
+  /** Đưa máy về trạng thái chưa đăng nhập: không để lại token, lịch nhắc, lịch sử tìm kiếm, ảnh riêng tư. */
+  const donPhienTrenMay = useCallback(async () => {
+    setUser(null);
+    // Hủy sau khi đã gỡ nhóm đã đăng nhập: nhắc lọt vào trong lúc chờ mạng trước đó cũng bị dọn.
+    await huyTatCaNhacGioAsync().catch(() => undefined);
+    await authRuntime.clear();
+    await userStorage.clear();
+    await lichSuTimKiem.xoaHet();
+    // Máy dùng chung: không để ảnh riêng tư của người vừa đăng xuất nằm lại trong cache.
+    await xoaCacheAnh();
+    await googleSignIn.signOut();
+  }, []);
+
   const signOut = useCallback(async () => {
     try {
       // Máy dùng chung: hủy các nhắc ăn, nhắc tập đã đặt trên máy để người kế tiếp không nhận nhắc theo lịch của người trước.
@@ -135,16 +178,18 @@ export function SessionProvider({ children }: PropsWithChildren) {
       // Thu hồi phiên trên server khi còn token; mất mạng thì vẫn đăng xuất cục bộ.
       await authApi.logout().catch(() => undefined);
     } finally {
-      setUser(null);
-      // Hủy lần nữa sau khi đã gỡ nhóm đã đăng nhập: nhắc lọt vào trong lúc chờ mạng ở trên cũng bị dọn.
-      await huyTatCaNhacGioAsync().catch(() => undefined);
-      await authRuntime.clear();
-      await userStorage.clear();
-      // Máy dùng chung: không để ảnh riêng tư của người vừa đăng xuất nằm lại trong cache.
-      await xoaCacheAnh();
-      await googleSignIn.signOut();
+      await donPhienTrenMay();
     }
-  }, []);
+  }, [donPhienTrenMay]);
+
+  const xoaTaiKhoan = useCallback(
+    async (input: XoaTaiKhoanInput) => {
+      // Server tự gỡ token push và thu hồi phiên, nên xóa xong chỉ còn dọn trên máy.
+      await authApi.xoaTaiKhoan(input);
+      await donPhienTrenMay();
+    },
+    [donPhienTrenMay],
+  );
 
   const value = useMemo<Session>(
     () => ({
@@ -155,8 +200,22 @@ export function SessionProvider({ children }: PropsWithChildren) {
       register,
       completeOnboarding,
       signOut,
+      xoaTaiKhoan,
+      maKhangCao,
+      dongKhangCao,
     }),
-    [ready, user, signIn, signInWithGoogle, register, completeOnboarding, signOut],
+    [
+      ready,
+      user,
+      signIn,
+      signInWithGoogle,
+      register,
+      completeOnboarding,
+      signOut,
+      xoaTaiKhoan,
+      maKhangCao,
+      dongKhangCao,
+    ],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

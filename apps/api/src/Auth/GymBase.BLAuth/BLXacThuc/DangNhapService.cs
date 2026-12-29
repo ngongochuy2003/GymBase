@@ -14,7 +14,8 @@ namespace GymBase.BLAuth.BLXacThuc;
 
 /// <summary>
 /// Đăng nhập bằng mật khẩu, đăng nhập Google và tự đăng ký.
-/// Mọi trường hợp đăng nhập không thành công đều trả cùng một lỗi để không lộ trạng thái tài khoản.
+/// Mọi trường hợp đăng nhập không thành công đều trả cùng một lỗi để không lộ trạng thái tài khoản; riêng người nhập đúng
+/// mật khẩu của tài khoản bị khóa được báo <see cref="AuthErrorCodes.AccountLocked"/> để gửi kháng cáo.
 /// </summary>
 public sealed class DangNhapService(
     ITaiKhoanRepository users,
@@ -28,7 +29,8 @@ public sealed class DangNhapService(
     IValidator<DangKyDto> registerValidator,
     IValidator<DangNhapGoogleDto> googleValidator,
     IGoogleIdTokenVerifier googleVerifier,
-    IDangNhapNgoaiRepository externalLogins)
+    IDangNhapNgoaiRepository externalLogins,
+    MaKhangCao maKhangCao)
 {
     private const int MaxDisplayNameLength = 100;
 
@@ -48,6 +50,13 @@ public sealed class DangNhapService(
 
         // Luôn băm, kể cả khi không có tài khoản hoặc đang khóa, để thời gian phản hồi tương đương.
         var verification = passwordVerifier.Verify(user, dto.mat_khau);
+
+        // Chỉ người biết đúng mật khẩu mới được biết tài khoản đang bị khóa.
+        if (!isLocked && user is { dang_hoat_dong: false, ngay_xoa: null } && verification != PasswordVerificationResult.Failed)
+        {
+            throttle.Reset(email);
+            throw maKhangCao.LoiBiKhoa(user.Id);
+        }
 
         if (isLocked || user is null || !user.dang_hoat_dong || verification == PasswordVerificationResult.Failed)
         {
@@ -94,6 +103,7 @@ public sealed class DangNhapService(
             ho_ten = dto.ho_ten.Trim(),
             so_dien_thoai = PhoneRules.NormalizeMobile(dto.so_dien_thoai),
             vai_tro = AppRoles.User,
+            ngay_dong_y_dieu_khoan = now,
         };
         user.mat_khau_hash = passwordHasher.HashPassword(user, dto.mat_khau);
         user.MarkCreated(email, now);
@@ -123,6 +133,11 @@ public sealed class DangNhapService(
         if (link is not null)
         {
             var linked = await users.DLGetByIdAsync(link.tai_khoan_id, cancellationToken);
+            if (linked is { dang_hoat_dong: false, ngay_xoa: null })
+            {
+                throw maKhangCao.LoiBiKhoa(linked.Id);
+            }
+
             if (linked is not { dang_hoat_dong: true })
             {
                 throw new UnauthorizedException("Không thể đăng nhập bằng Google với tài khoản này.");
@@ -161,6 +176,8 @@ public sealed class DangNhapService(
             email = email,
             ho_ten = DisplayName(identity.Name, email),
             vai_tro = AppRoles.User,
+            // Màn chào mừng và đăng nhập ghi rõ "tiếp tục là đồng ý Điều khoản" ngay cạnh nút Google.
+            ngay_dong_y_dieu_khoan = now,
         };
         user.MarkCreated(email, now);
         await users.DLInsertAsync(user, cancellationToken);

@@ -53,6 +53,23 @@ public sealed class TepTinRepository(AppDbContext db) : BaseRepository<tep_tin>(
             .Take(soLuong)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<tep_tin>> DLFindCuaTaiKhoanDaXoaAsync(int soLuong, CancellationToken ct = default) =>
+        await Set
+            .AsNoTracking()
+            .Where(t => t.trang_thai != TrangThaiTepTin.da_xoa
+                && Db.Set<ho_so_nguoi_dung>().Any(h => h.tai_khoan_id == t.nguoi_tai_len_id && h.ngay_xoa != null))
+            .OrderBy(t => t.ngay_tao)
+            .Take(soLuong)
+            .ToListAsync(ct);
+
+    public Task DLDeleteNoiDungAsync(Guid id, CancellationToken ct = default) =>
+        Set.Where(t => t.Id == id)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(t => t.trang_thai, TrangThaiTepTin.da_xoa)
+                    .SetProperty(t => t.ten_tep_goc, string.Empty)
+                    .SetProperty(t => t.blurhash, (string?)null),
+                ct);
+
     public async Task<IReadOnlyList<tep_tin>> DLFindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default) =>
         ids.Count == 0 ? [] : await Set.AsNoTracking().Where(t => ids.Contains(t.Id)).ToListAsync(ct);
 

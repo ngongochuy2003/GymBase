@@ -25,20 +25,6 @@ import { useCreatePostMutation } from '../hooks/use-create-post';
 
 const INITIAL_TOPICS = ['workout'];
 
-type QuickChipItem = {
-  id: 'music' | 'tag' | 'location' | 'feeling' | 'hashtag';
-  label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-};
-
-const QUICK_CHIPS: QuickChipItem[] = [
-  { id: 'music', label: 'Nhạc', icon: 'musical-notes-outline' },
-  { id: 'tag', label: 'Gắn thẻ', icon: 'person-add-outline' },
-  { id: 'location', label: 'Vị trí', icon: 'location-outline' },
-  { id: 'feeling', label: 'Cảm xúc', icon: 'happy-outline' },
-  { id: 'hashtag', label: 'Hashtag', icon: 'pricetag-outline' },
-];
-
 export function ComposerScreen() {
   const { user } = useSession();
   const { colors } = useTheme();
@@ -135,20 +121,8 @@ export function ComposerScreen() {
     );
   };
 
-  const handleQuickChip = (id: QuickChipItem['id']) => {
-    if (id === 'hashtag') {
-      state.appendText(state.text === '' || state.text.endsWith(' ') ? '#' : ' #');
-      return;
-    }
-    // TODO(COMPOSER_EXT): nối API chọn nhạc, gắn thẻ người dùng, vị trí và cảm xúc.
-    const labels: Record<Exclude<QuickChipItem['id'], 'hashtag'>, string> = {
-      music: 'Thêm nhạc sẽ có ở phiên bản sau',
-      tag: 'Gắn thẻ sẽ có ở phiên bản sau',
-      location: 'Thêm vị trí sẽ có ở phiên bản sau',
-      feeling: 'Thêm cảm xúc sẽ có ở phiên bản sau',
-    };
-    show(labels[id]);
-  };
+  const themHashtag = () =>
+    state.appendText(state.text === '' || state.text.endsWith(' ') ? '#' : ' #');
 
   const visibilityIcon: keyof typeof Ionicons.glyphMap =
     visibility?.id === 'followers' ? 'people-outline' : 'globe-outline';
@@ -226,30 +200,18 @@ export function ComposerScreen() {
             </View>
           </View>
 
-          {/* Hàng chip tiện ích cuộn ngang */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            className="-mx-4"
-            contentContainerClassName="flex-row gap-2 px-4"
-          >
-            {QUICK_CHIPS.map((chip) => (
-              <Pressable
-                key={chip.id}
-                accessibilityRole="button"
-                accessibilityLabel={chip.label}
-                onPress={() => handleQuickChip(chip.id)}
-                className="flex-row items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2"
-              >
-                {chip.id === 'hashtag' ? (
-                  <Text className="text-sm font-bold text-foreground">#</Text>
-                ) : (
-                  <Ionicons name={chip.icon} size={16} color={colors.text} />
-                )}
-                <Text className="text-xs font-semibold text-foreground">{chip.label}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+          {/* Chip tiện ích */}
+          <View className="flex-row">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Hashtag"
+              onPress={themHashtag}
+              className="flex-row items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2"
+            >
+              <Text className="text-sm font-bold text-foreground">#</Text>
+              <Text className="text-xs font-semibold text-foreground">Hashtag</Text>
+            </Pressable>
+          </View>
 
           {/* Ô nhập nội dung bài viết */}
           <TextInput
@@ -269,11 +231,10 @@ export function ComposerScreen() {
             max={state.maxMedia}
             onAdd={state.addMedia}
             onRemove={state.removeMedia}
-            onEdit={() => show('Chỉnh sửa ảnh/video sẽ có ở phiên bản sau')}
           />
         </ScrollView>
 
-        {/* Thanh công cụ cố định dưới đáy: Thư viện | Ảnh GIF | Trực tiếp | Khác */}
+        {/* Thanh công cụ cố định dưới đáy: Thư viện | Khác */}
         <View className="flex-row gap-2.5 border-t border-border/60 bg-card px-4 py-3">
           <Pressable
             accessibilityRole="button"
@@ -283,28 +244,6 @@ export function ComposerScreen() {
           >
             <Ionicons name="image-outline" size={22} color={colors.text} />
             <Text className="text-xs font-semibold text-foreground">Thư viện</Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Ảnh GIF"
-            onPress={() => show('Ảnh GIF sẽ có ở phiên bản sau')}
-            className="flex-1 items-center justify-center gap-1.5 rounded-2xl border border-border bg-card py-3"
-          >
-            <View className="h-[22px] items-center justify-center rounded border border-foreground px-1">
-              <Text className="text-[9px] font-bold text-foreground">GIF</Text>
-            </View>
-            <Text className="text-xs font-semibold text-foreground">Ảnh GIF</Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Trực tiếp"
-            onPress={() => show('Phát trực tiếp sẽ có ở phiên bản sau')}
-            className="flex-1 items-center justify-center gap-1.5 rounded-2xl border border-border bg-card py-3"
-          >
-            <Ionicons name="videocam-outline" size={22} color={colors.text} />
-            <Text className="text-xs font-semibold text-foreground">Trực tiếp</Text>
           </Pressable>
 
           <Pressable

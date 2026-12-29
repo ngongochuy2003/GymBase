@@ -55,7 +55,6 @@ describe('Feed interactions and header divider', () => {
   });
 
   test('PostOptionsSheet hiển thị đủ action và chuyển sang Lựa chọn khác -> Sao chép liên kết', async () => {
-    const onInterested = jest.fn();
     const onNotInterested = jest.fn();
     const onToggleSave = jest.fn();
     const onReport = jest.fn();
@@ -67,7 +66,6 @@ describe('Feed interactions and header divider', () => {
         post={samplePost}
         isSaved={false}
         onClose={onClose}
-        onInterested={onInterested}
         onNotInterested={onNotInterested}
         onToggleSave={onToggleSave}
         onReport={onReport}
@@ -75,7 +73,6 @@ describe('Feed interactions and header divider', () => {
       />,
     );
 
-    expect(screen.getByText('Quan tâm')).toBeTruthy();
     expect(screen.getByText('Không quan tâm')).toBeTruthy();
     expect(screen.getByText('Lưu bài viết')).toBeTruthy();
     expect(screen.getByText('Báo cáo bài viết')).toBeTruthy();

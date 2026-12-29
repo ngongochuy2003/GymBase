@@ -12,13 +12,16 @@ public sealed class ChanTaiKhoanRepository(AppDbContext db) : IChanTaiKhoanRepos
             .AsNoTracking()
             .AnyAsync(c => c.nguoi_chan_id == nguoiChanId && c.nguoi_bi_chan_id == nguoiBiChanId, cancellationToken);
 
-    public Task<bool> DLExistsHaiChieuAsync(Guid taiKhoanA, Guid taiKhoanB, CancellationToken cancellationToken) =>
-        db.Set<chan_tai_khoan>()
+    public async Task<bool> DLExistsHaiChieuAsync(Guid taiKhoanA, Guid taiKhoanB, CancellationToken cancellationToken) =>
+        await db.Set<chan_tai_khoan>()
             .AsNoTracking()
             .AnyAsync(
                 c => (c.nguoi_chan_id == taiKhoanA && c.nguoi_bi_chan_id == taiKhoanB)
                     || (c.nguoi_chan_id == taiKhoanB && c.nguoi_bi_chan_id == taiKhoanA),
-                cancellationToken);
+                cancellationToken)
+        // Tài khoản đã xóa coi như không liên hệ được, giống bị chặn: không nhắn, không gọi, không kết bạn.
+        || await db.Set<ho_so_nguoi_dung>()
+            .AnyAsync(h => (h.tai_khoan_id == taiKhoanA || h.tai_khoan_id == taiKhoanB) && h.ngay_xoa != null, cancellationToken);
 
     public async Task<IReadOnlySet<Guid>> DLGetBiChanTrongAsync(
         Guid taiKhoanId,
@@ -37,7 +40,14 @@ public sealed class ChanTaiKhoanRepository(AppDbContext db) : IChanTaiKhoanRepos
             .Select(c => new { c.nguoi_chan_id, c.nguoi_bi_chan_id })
             .ToListAsync(cancellationToken);
 
-        return cap.Select(c => c.nguoi_chan_id == taiKhoanId ? c.nguoi_bi_chan_id : c.nguoi_chan_id).ToHashSet();
+        var daXoa = await db.Set<ho_so_nguoi_dung>()
+            .Where(h => doiPhuongIds.Contains(h.tai_khoan_id) && h.ngay_xoa != null)
+            .Select(h => h.tai_khoan_id)
+            .ToListAsync(cancellationToken);
+
+        return cap.Select(c => c.nguoi_chan_id == taiKhoanId ? c.nguoi_bi_chan_id : c.nguoi_chan_id)
+            .Concat(daXoa)
+            .ToHashSet();
     }
 
     public async Task DLInsertIfNotExistsAsync(

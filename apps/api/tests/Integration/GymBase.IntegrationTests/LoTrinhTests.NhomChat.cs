@@ -70,6 +70,35 @@ public sealed partial class LoTrinhTests
     }
 
     [Fact]
+    public async Task Lay_nhom_chat_theo_lo_trinh()
+    {
+        var id = await TaoId(_pt, _hocVien, _hocVien2);
+        var duongDan = $"{TinNhan}/hoi-thoai/lo-trinh/{id}";
+
+        var cuaPt = await Client(_pt).GetFromJsonAsync<JsonElement>(duongDan);
+
+        Assert.Equal(NhomCua(id).Id, cuaPt.GetProperty("id").GetGuid());
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(_hocVien).GetAsync(duongDan)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Cai_dat_thong_bao_doi_va_doc_lai()
+    {
+        const string duongDan = "/api/v1/mob/thong-bao/cai-dat";
+
+        var doi = await Client(_hocVien).PutAsJsonAsync($"{duongDan}/danh_gia", new { bat = false });
+        var sai = await Client(_hocVien).PutAsJsonAsync($"{duongDan}/khong_co", new { bat = false });
+        var thieu = await Client(_hocVien).PutAsJsonAsync($"{duongDan}/danh_gia", new { });
+
+        Assert.Equal(HttpStatusCode.NoContent, doi.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, sai.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, thieu.StatusCode);
+        var caiDat = await Client(_hocVien).GetFromJsonAsync<JsonElement>(duongDan);
+        var danhGia = caiDat.EnumerateArray().Single(c => c.GetProperty("loai_thong_bao").GetString() == "danh_gia");
+        Assert.False(danhGia.GetProperty("bat").GetBoolean());
+    }
+
+    [Fact]
     public async Task Nhan_loi_thi_vao_nhom_va_chi_thay_tin_tu_luc_vao()
     {
         var id = await TaoId(_pt, _hocVien, _hocVien2);

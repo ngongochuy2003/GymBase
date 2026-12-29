@@ -1,6 +1,5 @@
 import { ThemeProvider } from '@/shared/theme/theme';
 import { render, screen } from '@testing-library/react-native';
-import { theme } from '@/shared/theme/tokens';
 import { AppHeader, SubHeader } from '@/shared/ui-kit';
 import { ScreenRenderer, type ScreenConfig } from '@/shared/screen-config';
 
@@ -12,9 +11,9 @@ describe('Header and SubHeader CSS & Padding Separation', () => {
     const headerContainer = brandText.parent?.parent;
     expect(headerContainer).toBeTruthy();
 
-    const flatStyle = Object.assign({}, ...[headerContainer?.props.style].flat().filter(Boolean));
-    expect(flatStyle.paddingTop).toBe(4); // 4px theo chuẩn ultra-compact
-    expect(flatStyle.paddingHorizontal).toBe(16); // 16px theo chuẩn ultra-compact
+    // Trong Jest, NativeWind giữ nguyên `className` nên kiểm theo lớp.
+    expect(headerContainer?.props.className).toContain('py-[4px]');
+    expect(headerContainer?.props.className).toContain('px-[16px]');
   });
 
   it('SubHeader có style riêng và có paddingTop (16px) lớn hơn paddingTop của AppHeader', async () => {
@@ -24,13 +23,7 @@ describe('Header and SubHeader CSS & Padding Separation', () => {
     const subHeaderContainer = titleElement.parent;
     expect(subHeaderContainer).toBeTruthy();
 
-    const flatStyle = Object.assign(
-      {},
-      ...[subHeaderContainer?.props.style].flat().filter(Boolean),
-    );
-    // paddingTop của SubHeader đã được tăng riêng lên 16px (theme.spacing.md + 4)
-    expect(flatStyle.paddingTop).toBe(theme.spacing.md + 4);
-    expect(flatStyle.paddingTop).toBeGreaterThan(4);
+    expect(subHeaderContainer?.props.className).toContain('pt-[16px]');
   });
 
   it('cho phép tùy biến style riêng (ví dụ tăng paddingTop) qua prop style', async () => {

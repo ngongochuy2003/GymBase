@@ -111,6 +111,49 @@ public sealed class ThongBaoService(
     public Task<int> BLDanhDauTatCaDaDocAsync(Guid taiKhoanId, CancellationToken ct = default) =>
         thongBaos.DLMarkAllReadAsync(taiKhoanId, timeProvider.GetUtcNow().UtcDateTime, ct);
 
+    /// <summary>Đủ mọi loại theo thứ tự enum; loại chưa có dòng nghĩa là đang bật.</summary>
+    public async Task<IReadOnlyList<CaiDatThongBaoDto>> BLLayCaiDatAsync(Guid taiKhoanId, CancellationToken ct = default)
+    {
+        var daTat = (await caiDats.DLFindByTaiKhoanAsync(taiKhoanId, ct))
+            .Where(c => !c.bat)
+            .Select(c => c.loai_thong_bao)
+            .ToHashSet();
+        return Enum.GetValues<LoaiThongBao>()
+            .Select(loai => new CaiDatThongBaoDto(loai.ToString(), !daTat.Contains(loai)))
+            .ToList();
+    }
+
+    public async Task BLDoiCaiDatAsync(Guid taiKhoanId, string loaiThongBao, bool bat, CancellationToken ct = default)
+    {
+        // So đúng tên: Enum.TryParse còn nhận cả số, nên không dùng ở đây.
+        if (!Enum.GetNames<LoaiThongBao>().Contains(loaiThongBao, StringComparer.Ordinal))
+        {
+            throw new ValidationFailedException("loai_thong_bao", "Loại thông báo không hợp lệ.");
+        }
+
+        var loai = Enum.Parse<LoaiThongBao>(loaiThongBao);
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var dong = (await caiDats.DLFindByTaiKhoanAsync(taiKhoanId, ct)).FirstOrDefault(c => c.loai_thong_bao == loai);
+        if (dong == null)
+        {
+            try
+            {
+                await caiDats.DLInsertAsync(
+                    new cai_dat_thong_bao { tai_khoan_id = taiKhoanId, loai_thong_bao = loai, bat = bat, ngay_tao = now }, ct);
+                return;
+            }
+            catch (ConflictException)
+            {
+                // Lần gọi khác vừa tạo dòng của loại này (unique tài khoản + loại): sửa dòng đó.
+                dong = (await caiDats.DLFindByTaiKhoanAsync(taiKhoanId, ct)).First(c => c.loai_thong_bao == loai);
+            }
+        }
+
+        dong.bat = bat;
+        dong.ngay_chinh_sua = now;
+        await caiDats.DLUpdateAsync(dong, ct);
+    }
+
     /// <summary>Loại đã tắt thì ghi dòng nhưng không chuông (quyết định 19); còn lại theo kênh mặc định của loại.</summary>
     private async Task<KenhThongBao> ChonKenhAsync(Guid taiKhoanId, LoaiThongBao loai, CancellationToken ct)
     {

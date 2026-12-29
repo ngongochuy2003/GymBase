@@ -7,7 +7,7 @@ import { useTheme } from '@/shared/theme/theme';
 import type { LoaiNhiemVu, LoTrinhQuanLy } from '../types';
 import { docNgayIso, homNayVietNam, soNgayConLai } from '../utils/ngay';
 import { AnhDaiDien } from './anh-nguoi';
-import { NhanTrangThai, NhanTuTao, NutMenu, ThanhTienDo } from './thanh-phan-nho';
+import { NhanTrangThai, NhanTuTao, ThanhTienDo } from './thanh-phan-nho';
 
 /** Số ngày còn lại tối đa để gắn nhãn "Còn n ngày". */
 // TODO(ROUTE): ngưỡng "sắp hết" chưa được sếp chốt (adr.md, M20); tạm 7 ngày.
@@ -75,9 +75,6 @@ export function TheLoTrinhQuanLy({ loTrinh, homNay }: { loTrinh: LoTrinhQuanLy; 
               </Text>
             </View>
           ) : null}
-        </View>
-        <View className="self-start">
-          <NutMenu nhan={`Tùy chọn ${loTrinh.ten}`} />
         </View>
       </View>
 

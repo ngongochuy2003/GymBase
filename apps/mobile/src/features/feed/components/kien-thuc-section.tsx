@@ -19,7 +19,6 @@ type BaiVietKienThuc = {
   danhMucLabel: string;
   mucTieuId: string;
   tieuDe: string;
-  luotXem: string;
   anhUrl: string;
   noiDung: string;
 };
@@ -70,7 +69,6 @@ const BAI_VIET_SEED: BaiVietKienThuc[] = [
     danhMucLabel: 'Dinh dưỡng',
     mucTieuId: 'giam_mo',
     tieuDe: 'Cách tính calo và xây dựng chế độ ăn phù hợp',
-    luotXem: '12.4K',
     anhUrl:
       'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
     noiDung:
@@ -82,7 +80,6 @@ const BAI_VIET_SEED: BaiVietKienThuc[] = [
     danhMucLabel: 'Tập luyện',
     mucTieuId: 'tang_co',
     tieuDe: 'Các nhóm cơ cơ bản và lịch tập hiệu quả cho người mới',
-    luotXem: '9.8K',
     anhUrl:
       'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?auto=format&fit=crop&w=800&q=80',
     noiDung:
@@ -94,7 +91,6 @@ const BAI_VIET_SEED: BaiVietKienThuc[] = [
     danhMucLabel: 'Phục hồi',
     mucTieuId: 'giu_dang',
     tieuDe: 'Giấc ngủ và phục hồi – Yếu tố quyết định kết quả tập luyện',
-    luotXem: '6.1K',
     anhUrl:
       'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?auto=format&fit=crop&w=800&q=80',
     noiDung:
@@ -106,7 +102,6 @@ const BAI_VIET_SEED: BaiVietKienThuc[] = [
     danhMucLabel: 'Sức khỏe',
     mucTieuId: 'tang_can',
     tieuDe: 'Bù nước và điện giải đúng cách khi tập cường độ cao',
-    luotXem: '4.3K',
     anhUrl:
       'https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=800&q=80',
     noiDung:
@@ -118,7 +113,6 @@ const BAI_VIET_SEED: BaiVietKienThuc[] = [
     danhMucLabel: 'Kiến thức PT',
     mucTieuId: 'tang_co',
     tieuDe: 'Nguyên tắc đánh giá thể trạng và thiết kế giáo án cá nhân',
-    luotXem: '3.7K',
     anhUrl:
       'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?auto=format&fit=crop&w=800&q=80',
     noiDung:
@@ -130,7 +124,6 @@ export function KienThucSection() {
   const { colors } = useTheme();
   const [danhMucChon, setDanhMucChon] = useState<string | null>(null);
   const [mucTieuChon, setMucTieuChon] = useState<string | null>(null);
-  const [daLuuIds, setDaLuuIds] = useState<Record<string, boolean>>({});
   const [baiDangDoc, setBaiDangDoc] = useState<BaiVietKienThuc | null>(null);
 
   const danhSach = useMemo(() => {
@@ -140,10 +133,6 @@ export function KienThucSection() {
       return true;
     });
   }, [danhMucChon, mucTieuChon]);
-
-  const toggleLuu = (id: string) => {
-    setDaLuuIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
 
   return (
     <View className="gap-5 px-4 pb-8 pt-2">
@@ -219,7 +208,6 @@ export function KienThucSection() {
 
         <View className="gap-3">
           {danhSach.map((bv) => {
-            const saved = Boolean(daLuuIds[bv.id]);
             return (
               <Pressable
                 key={bv.id}
@@ -243,25 +231,8 @@ export function KienThucSection() {
                         {bv.danhMucLabel}
                       </Text>
                     </View>
-                    <View className="flex-row items-center gap-1">
-                      <Ionicons name="eye-outline" size={13} color={colors.muted} />
-                      <Text className="text-xs text-muted-foreground">{bv.luotXem}</Text>
-                    </View>
                   </View>
                 </View>
-
-                <Pressable
-                  hitSlop={8}
-                  accessibilityLabel="Lưu bài viết"
-                  onPress={() => toggleLuu(bv.id)}
-                  className="p-1"
-                >
-                  <Ionicons
-                    name={saved ? 'bookmark' : 'bookmark-outline'}
-                    size={18}
-                    color={saved ? colors.primary : colors.muted}
-                  />
-                </Pressable>
               </Pressable>
             );
           })}
@@ -345,12 +316,6 @@ export function KienThucSection() {
                 />
 
                 <Text className="text-lg font-bold text-foreground">{baiDangDoc.tieuDe}</Text>
-                <View className="flex-row items-center gap-1">
-                  <Ionicons name="eye-outline" size={14} color={colors.muted} />
-                  <Text className="text-xs text-muted-foreground">
-                    {baiDangDoc.luotXem} lượt xem
-                  </Text>
-                </View>
                 <Text className="text-sm leading-6 text-foreground">{baiDangDoc.noiDung}</Text>
               </ScrollView>
             ) : null}

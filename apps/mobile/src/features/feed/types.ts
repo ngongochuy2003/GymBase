@@ -13,8 +13,6 @@ export interface FeedPostData {
   initialActive?: Record<string, boolean>;
 }
 
-export type ReportReasonId = 'spam' | 'gia_mao' | 'quay_roi' | 'noi_dung_xau' | 'khac';
-
 /** Mẫu cấu hình một action trên PostCard; thêm action mới = thêm một object. */
 export interface PostActionTemplate {
   id: string;
@@ -22,6 +20,8 @@ export interface PostActionTemplate {
   activeIcon?: string;
   /** Có thể bật/tắt (tim, bookmark). */
   toggle?: boolean;
+  /** Trạng thái bật tắt do màn cha giữ (`post.initialActive`), thẻ bài không tự nhớ. */
+  tuCha?: boolean;
   /** Hiện số lấy từ `post.counts[id]`. */
   showCount?: boolean;
   /** Căn phải hàng action. */

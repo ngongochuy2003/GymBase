@@ -1,25 +1,25 @@
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  Image,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type ImageLoadEvent,
-} from 'react-native';
+import { Image, Pressable, useWindowDimensions, View, type ImageLoadEvent } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll';
 import { Text } from '@/components/ui/font-text';
 import { Icon } from '@/shared/icons';
 import { isVideoUrl } from '@/shared/file';
 import { useThemeColors } from '@/shared/theme/theme';
-import { theme } from '@/shared/theme/tokens';
 import { resolveMediaUrl } from '@/core/config/api-origin';
+import { cn } from '@/lib/utils';
 import { RemoteImage, Surface } from '@/shared/ui-kit';
 import { PostVideoPlayer } from './post-video-player';
 
 export const MIN_POST_ASPECT_RATIO = 4 / 5; // Tối đa độ dọc (0.8) để ảnh không choán hết màn hình
 export const MAX_POST_ASPECT_RATIO = 16 / 9; // Tối đa độ ngang (1.777) để ảnh không quá dẹt
 export const DEFAULT_POST_ASPECT_RATIO = 4 / 3; // Tỷ lệ mặc định khi chưa load
+
+// Viền mảnh quanh ảnh chỉ có ở giao diện sáng.
+const VIEN_ANH_SANG = 'border-hairline border-border dark:border-0';
+const KHUNG_CUON = `aspect-[4/5] overflow-hidden rounded-[16px] bg-card ${VIEN_ANH_SANG}`;
+const LUOI_ANH = `aspect-square w-full gap-[2px] overflow-hidden rounded-[16px] ${VIEN_ANH_SANG}`;
+const ANH_DAY_KHUNG = 'h-full w-full rounded-none';
+const NUT_NHO = 'p-[2px]';
 
 export interface PostImageProps {
   uri: string;
@@ -28,7 +28,6 @@ export interface PostImageProps {
 /** Khung hiển thị ảnh bài viết tự thích ứng tỷ lệ, thu nhỏ vừa vặn không phóng to cắt xén. */
 export function PostImage({ uri }: PostImageProps) {
   const [aspectRatio, setAspectRatio] = useState<number | undefined>(undefined);
-  const { colors, isDark } = useThemeColors();
 
   const applyDimensions = useCallback((width: number, height: number) => {
     if (width > 0 && height > 0) {
@@ -85,19 +84,13 @@ export function PostImage({ uri }: PostImageProps) {
   return (
     <View
       testID="post-image-container"
-      style={[
-        styles.imageContainer,
-        {
-          aspectRatio: aspectRatio ?? DEFAULT_POST_ASPECT_RATIO,
-          backgroundColor: colors.surface,
-        },
-        !isDark && { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-      ]}
+      className="w-full items-center justify-center overflow-hidden rounded-[16px] border-hairline border-border bg-card dark:border-0"
+      style={{ aspectRatio: aspectRatio ?? DEFAULT_POST_ASPECT_RATIO }}
     >
       <RemoteImage
         uri={uri}
         accessibilityLabel="Ảnh bài viết"
-        style={styles.image}
+        className="h-full w-full"
         resizeMode="contain"
         onLoad={handleLoad}
       />
@@ -118,10 +111,6 @@ export interface PostMediaCarouselProps {
  */
 export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselProps) {
   const { width: windowWidth } = useWindowDimensions();
-  const { colors, isDark } = useThemeColors();
-  const lightMediaBorder = !isDark
-    ? { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border }
-    : undefined;
   if (!images || images.length === 0) return null;
 
   // 1 media: Chiếm 100% chiều ngang cột nội dung
@@ -129,7 +118,7 @@ export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselPro
     const singleUri = images[0]!;
     if (isVideoUrl(singleUri)) {
       return (
-        <View testID="post-video-container-0" style={styles.singleCarouselWrapper}>
+        <View testID="post-video-container-0" className="w-full">
           <PostVideoPlayer
             uri={singleUri}
             onPress={() => onImagePress?.(0)}
@@ -145,7 +134,7 @@ export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselPro
         accessibilityLabel="Xem ảnh bài viết"
         onPress={() => onImagePress?.(0)}
         disabled={!onImagePress}
-        style={styles.singleCarouselWrapper}
+        className="w-full"
       >
         <PostImage uri={singleUri} />
       </Pressable>
@@ -163,7 +152,7 @@ export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselPro
       horizontal
       showsHorizontalScrollIndicator={false}
       nestedScrollEnabled
-      contentContainerStyle={styles.carouselScrollContent}
+      contentContainerClassName="gap-[10px] pr-[16px]"
     >
       {images.map((uri, index) => {
         const isVideo = isVideoUrl(uri);
@@ -172,11 +161,8 @@ export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselPro
             <View
               key={`${uri}-${index}`}
               testID={`post-video-container-${index}`}
-              style={[
-              styles.carouselItemWrapper,
-              { width: itemWidth, backgroundColor: colors.surface },
-              lightMediaBorder,
-            ]}
+              className={KHUNG_CUON}
+              style={{ width: itemWidth }}
             >
               <PostVideoPlayer
                 uri={uri}
@@ -194,16 +180,13 @@ export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselPro
             accessibilityLabel={`Xem ảnh bài viết ${index + 1}`}
             onPress={() => onImagePress?.(index)}
             disabled={!onImagePress}
-            style={[
-              styles.carouselItemWrapper,
-              { width: itemWidth, backgroundColor: colors.surface },
-              lightMediaBorder,
-            ]}
+            className={KHUNG_CUON}
+            style={{ width: itemWidth }}
           >
             <RemoteImage
               uri={uri}
               accessibilityLabel={`Ảnh bài viết ${index + 1}`}
-              style={styles.carouselImage}
+              className="h-full w-full"
               resizeMode="cover"
             />
           </Pressable>
@@ -220,10 +203,6 @@ export interface PostMediaGridProps {
 
 /** Hiển thị lưới ảnh/video bài viết (chế độ grid). */
 export function PostMediaGrid({ images, onImagePress }: PostMediaGridProps) {
-  const { colors, isDark } = useThemeColors();
-  const lightMediaBorder = !isDark
-    ? { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border }
-    : undefined;
   if (!images || images.length === 0) return null;
 
   // 1 ảnh: dùng PostImage tự điều chỉnh tỷ lệ
@@ -233,7 +212,7 @@ export function PostMediaGrid({ images, onImagePress }: PostMediaGridProps) {
         testID="post-image-pressable-0"
         onPress={() => onImagePress?.(0)}
         disabled={!onImagePress}
-        style={styles.singleImagePressable}
+        className="w-full"
       >
         <PostImage uri={images[0]!} />
       </Pressable>
@@ -243,22 +222,22 @@ export function PostMediaGrid({ images, onImagePress }: PostMediaGridProps) {
   // 2 ảnh: chia dọc khung làm 2, mỗi ảnh chiếm 50% chiều ngang
   if (images.length === 2) {
     return (
-      <View testID="post-media-grid-2" style={[styles.grid2Container, lightMediaBorder]}>
+      <View testID="post-media-grid-2" className={`flex-row ${LUOI_ANH}`}>
         <Pressable
           testID="post-image-pressable-0"
           onPress={() => onImagePress?.(0)}
           disabled={!onImagePress}
-          style={styles.grid2Col}
+          className="h-full flex-1 overflow-hidden"
         >
-          <RemoteImage uri={images[0]} style={styles.gridImage} resizeMode="cover" />
+          <RemoteImage uri={images[0]} className={ANH_DAY_KHUNG} resizeMode="cover" />
         </Pressable>
         <Pressable
           testID="post-image-pressable-1"
           onPress={() => onImagePress?.(1)}
           disabled={!onImagePress}
-          style={styles.grid2Col}
+          className="h-full flex-1 overflow-hidden"
         >
-          <RemoteImage uri={images[1]} style={styles.gridImage} resizeMode="cover" />
+          <RemoteImage uri={images[1]} className={ANH_DAY_KHUNG} resizeMode="cover" />
         </Pressable>
       </View>
     );
@@ -267,31 +246,31 @@ export function PostMediaGrid({ images, onImagePress }: PostMediaGridProps) {
   // 3 ảnh: ảnh đầu to hơn 2 ảnh sau
   if (images.length === 3) {
     return (
-      <View testID="post-media-grid-3" style={[styles.grid3Container, lightMediaBorder]}>
+      <View testID="post-media-grid-3" className={`flex-row ${LUOI_ANH}`}>
         <Pressable
           testID="post-image-pressable-0"
           onPress={() => onImagePress?.(0)}
           disabled={!onImagePress}
-          style={styles.grid3LeftCol}
+          className="h-full flex-1 overflow-hidden"
         >
-          <RemoteImage uri={images[0]} style={styles.gridImage} resizeMode="cover" />
+          <RemoteImage uri={images[0]} className={ANH_DAY_KHUNG} resizeMode="cover" />
         </Pressable>
-        <View style={styles.grid3RightCol}>
+        <View className="h-full flex-1 gap-[2px] overflow-hidden">
           <Pressable
             testID="post-image-pressable-1"
             onPress={() => onImagePress?.(1)}
             disabled={!onImagePress}
-            style={styles.grid3RightCell}
+            className="w-full flex-1 overflow-hidden"
           >
-            <RemoteImage uri={images[1]} style={styles.gridImage} resizeMode="cover" />
+            <RemoteImage uri={images[1]} className={ANH_DAY_KHUNG} resizeMode="cover" />
           </Pressable>
           <Pressable
             testID="post-image-pressable-2"
             onPress={() => onImagePress?.(2)}
             disabled={!onImagePress}
-            style={styles.grid3RightCell}
+            className="w-full flex-1 overflow-hidden"
           >
-            <RemoteImage uri={images[2]} style={styles.gridImage} resizeMode="cover" />
+            <RemoteImage uri={images[2]} className={ANH_DAY_KHUNG} resizeMode="cover" />
           </Pressable>
         </View>
       </View>
@@ -301,44 +280,47 @@ export function PostMediaGrid({ images, onImagePress }: PostMediaGridProps) {
   // Từ 4 ảnh trở lên: chia khung làm 4 phần (lưới 2x2)
   const remainingCount = images.length - 4;
   return (
-    <View testID="post-media-grid-4" style={[styles.grid4Container, lightMediaBorder]}>
-      <View style={styles.grid4Row}>
+    <View testID="post-media-grid-4" className={LUOI_ANH}>
+      <View className="flex-1 flex-row gap-[2px] overflow-hidden">
         <Pressable
           testID="post-image-pressable-0"
           onPress={() => onImagePress?.(0)}
           disabled={!onImagePress}
-          style={styles.grid4Cell}
+          className="relative h-full flex-1 overflow-hidden"
         >
-          <RemoteImage uri={images[0]} style={styles.gridImage} resizeMode="cover" />
+          <RemoteImage uri={images[0]} className={ANH_DAY_KHUNG} resizeMode="cover" />
         </Pressable>
         <Pressable
           testID="post-image-pressable-1"
           onPress={() => onImagePress?.(1)}
           disabled={!onImagePress}
-          style={styles.grid4Cell}
+          className="relative h-full flex-1 overflow-hidden"
         >
-          <RemoteImage uri={images[1]} style={styles.gridImage} resizeMode="cover" />
+          <RemoteImage uri={images[1]} className={ANH_DAY_KHUNG} resizeMode="cover" />
         </Pressable>
       </View>
-      <View style={styles.grid4Row}>
+      <View className="flex-1 flex-row gap-[2px] overflow-hidden">
         <Pressable
           testID="post-image-pressable-2"
           onPress={() => onImagePress?.(2)}
           disabled={!onImagePress}
-          style={styles.grid4Cell}
+          className="relative h-full flex-1 overflow-hidden"
         >
-          <RemoteImage uri={images[2]} style={styles.gridImage} resizeMode="cover" />
+          <RemoteImage uri={images[2]} className={ANH_DAY_KHUNG} resizeMode="cover" />
         </Pressable>
         <Pressable
           testID="post-image-pressable-3"
           onPress={() => onImagePress?.(3)}
           disabled={!onImagePress}
-          style={styles.grid4Cell}
+          className="relative h-full flex-1 overflow-hidden"
         >
-          <RemoteImage uri={images[3]} style={styles.gridImage} resizeMode="cover" />
+          <RemoteImage uri={images[3]} className={ANH_DAY_KHUNG} resizeMode="cover" />
           {remainingCount > 0 ? (
-            <View testID="post-media-remaining-overlay" style={styles.remainingOverlay}>
-              <Text style={styles.remainingText}>{`+${remainingCount}`}</Text>
+            <View
+              testID="post-media-remaining-overlay"
+              className="absolute inset-0 items-center justify-center bg-black/55"
+            >
+              <Text className="text-center text-[28px] font-bold text-white">{`+${remainingCount}`}</Text>
             </View>
           ) : null}
         </Pressable>
@@ -397,7 +379,7 @@ function DefaultAction({ action }: { action: PostCardAction }) {
   const name = action.active && action.activeIcon ? action.activeIcon : action.icon;
   const color = action.active
     ? isLike
-      ? theme.colors.like
+      ? colors.like
       : isSave
         ? colors.primary
         : colors.text
@@ -410,16 +392,12 @@ function DefaultAction({ action }: { action: PostCardAction }) {
       accessibilityState={{ selected: action.active }}
       onPress={action.onPress}
       hitSlop={8}
-      style={styles.action}
+      className="flex-row items-center gap-[6px]"
     >
-      <Icon name={name} size={theme.iconSize.sm + 2} color={color} />
+      <Icon name={name} size={20} color={color} />
       {action.count !== undefined ? (
         <Text
-          style={[
-            styles.count,
-            { color: colors.text },
-            action.active && isLike ? { color: theme.colors.like } : undefined,
-          ]}
+          className={cn('text-[13px]', action.active && isLike ? 'text-like' : 'text-foreground')}
         >
           {formatCount(action.count)}
         </Text>
@@ -479,13 +457,11 @@ export const PostCard = memo(function PostCard({
   );
 
   return (
-    <Surface
-      style={[styles.card, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}
-    >
-      <View style={styles.cardRow}>
+    <Surface className="gap-0 rounded-none border-0 border-b px-[16px] pb-[12px] pt-[14px] shadow-none">
+      <View className="w-full flex-row items-start">
         {/* Cột trái: Avatar tròn + Badge dấu cộng + */}
-        <View style={styles.avatarColumn}>
-          <View style={styles.avatarWrapper}>
+        <View className="w-[40px] items-center pt-[2px]">
+          <View className="relative h-[40px] w-[40px]">
             <Pressable
               testID="post-author-avatar-pressable"
               accessibilityRole="button"
@@ -493,7 +469,11 @@ export const PostCard = memo(function PostCard({
               onPress={onPressAuthor}
               disabled={!onPressAuthor}
             >
-              <RemoteImage uri={author.avatarUri} circle style={styles.avatar} />
+              <RemoteImage
+                uri={author.avatarUri}
+                circle
+                className="h-[40px] w-[40px] overflow-hidden rounded-full"
+              />
             </Pressable>
             {showAvatarBadge ? (
               <Pressable
@@ -502,10 +482,7 @@ export const PostCard = memo(function PostCard({
                 accessibilityLabel="Theo dõi tác giả"
                 onPress={onAvatarBadgePress}
                 hitSlop={4}
-                style={[
-                  styles.avatarBadge,
-                  { backgroundColor: colors.text, borderColor: colors.surface },
-                ]}
+                className="absolute bottom-[-1px] right-[-1px] h-[16px] w-[16px] items-center justify-center rounded-full border-[1.5px] border-card bg-foreground"
               >
                 <Icon name="plus" size={9} color={colors.surface} />
               </Pressable>
@@ -514,10 +491,10 @@ export const PostCard = memo(function PostCard({
         </View>
 
         {/* Cột phải: Toàn bộ nội dung bài viết theo thiết kế */}
-        <View style={styles.contentColumn}>
+        <View className="ml-[12px] flex-1">
           {/* 1. Header: Tên tác giả + Thời gian đăng (bên phải tên) + Nút tùy chọn (...) */}
-          <View style={styles.authorRow}>
-            <View style={styles.authorMeta}>
+          <View className="min-h-[24px] flex-row items-center justify-between">
+            <View className="flex-1 flex-row items-center gap-[8px]">
               <Pressable
                 testID="post-author-name-pressable"
                 accessibilityRole="button"
@@ -526,20 +503,20 @@ export const PostCard = memo(function PostCard({
                 disabled={!onPressAuthor}
                 hitSlop={4}
               >
-                <Text style={[styles.name, { color: colors.text }]}>{author.name}</Text>
+                <Text className="text-[15px] font-bold text-foreground">{author.name}</Text>
               </Pressable>
-              <Text style={[styles.time, { color: colors.muted }]}>{timeLabel}</Text>
+              <Text className="text-[12px] text-muted-foreground">{timeLabel}</Text>
             </View>
-            <View style={styles.headActions}>
+            <View className="ml-auto flex-row items-center gap-[12px]">
               <Pressable
                 testID="post-more-button"
                 accessibilityRole="button"
                 accessibilityLabel="Tùy chọn"
                 onPress={onMorePress}
                 hitSlop={8}
-                style={styles.moreButton}
+                className={NUT_NHO}
               >
-                <Icon name="more" size={theme.iconSize.sm + 2} color={colors.muted} />
+                <Icon name="more" size={20} color={colors.muted} />
               </Pressable>
               {onDeletePress ? (
                 <Pressable
@@ -548,9 +525,9 @@ export const PostCard = memo(function PostCard({
                   accessibilityLabel="Xóa bài viết"
                   onPress={onDeletePress}
                   hitSlop={8}
-                  style={styles.moreButton}
+                  className={NUT_NHO}
                 >
-                  <Icon name="close" size={theme.iconSize.sm + 2} color={colors.muted} />
+                  <Icon name="close" size={20} color={colors.muted} />
                 </Pressable>
               ) : null}
             </View>
@@ -564,14 +541,14 @@ export const PostCard = memo(function PostCard({
               accessibilityLabel="Nội dung bài viết"
               onPress={onPressContent}
               disabled={!onPressContent}
-              style={styles.contentWrapper}
+              className="mb-[6px] mt-[4px] w-full"
             >
-              <Text style={[styles.content, { color: colors.text }]}>
+              <Text className="text-[15px] leading-[21px] text-foreground">
                 {displayContent}
                 {shouldTruncate ? (
                   <Text
                     testID="post-read-more"
-                    style={[styles.readMoreText, { color: colors.muted }]}
+                    className="text-[14px] font-normal text-muted-foreground opacity-70"
                   >
                     ...đọc thêm
                   </Text>
@@ -582,9 +559,9 @@ export const PostCard = memo(function PostCard({
 
           {/* 3. Ảnh bài viết: Carousel vuốt ngang / Grid / Stack */}
           {images.length > 0 ? (
-            <View style={styles.mediaContainer}>
+            <View className="mb-[8px] mt-[4px] w-full">
               {imageLayout === 'stack' ? (
-                <View testID="post-media-stack" style={styles.mediaStack}>
+                <View testID="post-media-stack" className="w-full gap-[4px]">
                   {images.map((uri, index) => {
                     const isVideo = isVideoUrl(uri);
                     if (isVideo) {
@@ -592,7 +569,7 @@ export const PostCard = memo(function PostCard({
                         <View
                           key={`${uri}-${index}`}
                           testID={`post-stack-video-${index}`}
-                          style={styles.stackImageWrapper}
+                          className="w-full"
                         >
                           <PostVideoPlayer
                             uri={uri}
@@ -609,7 +586,7 @@ export const PostCard = memo(function PostCard({
                         accessibilityRole="button"
                         accessibilityLabel={`Xem ảnh ${index + 1}`}
                         onPress={() => handleMediaPress(index)}
-                        style={styles.stackImageWrapper}
+                        className="w-full"
                       >
                         <PostImage uri={uri} />
                       </Pressable>
@@ -625,269 +602,16 @@ export const PostCard = memo(function PostCard({
           ) : null}
 
           {/* 4. Hàng nút Action: Like, Comment, Share, Repost, Save */}
-          <View style={styles.actions}>
-            <View style={styles.group}>{actions.filter((a) => a.align !== 'end').map(draw)}</View>
-            <View style={styles.group}>{actions.filter((a) => a.align === 'end').map(draw)}</View>
+          <View className="flex-row items-center justify-between pb-[2px] pt-[4px]">
+            <View className="flex-row items-center gap-[20px]">
+              {actions.filter((a) => a.align !== 'end').map(draw)}
+            </View>
+            <View className="flex-row items-center gap-[20px]">
+              {actions.filter((a) => a.align === 'end').map(draw)}
+            </View>
           </View>
         </View>
       </View>
     </Surface>
   );
-});
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: theme.colors.card,
-    borderTopWidth: 0,
-    borderLeftWidth: 0,
-    borderRightWidth: 0,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 12,
-    borderRadius: 0,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  cardRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    width: '100%',
-  },
-  avatarColumn: {
-    width: 40,
-    alignItems: 'center',
-    paddingTop: 2,
-  },
-  avatarWrapper: {
-    position: 'relative',
-    width: 40,
-    height: 40,
-  },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    overflow: 'hidden',
-  },
-  avatarBadge: {
-    position: 'absolute',
-    bottom: -1,
-    right: -1,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#1E1E1E',
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  contentColumn: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  authorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 24,
-  },
-  authorMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-  },
-  name: {
-    fontSize: 15,
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.text,
-  },
-  time: {
-    fontSize: 12,
-    color: theme.colors.muted,
-  },
-  moreButton: {
-    padding: 2,
-  },
-  headActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.md,
-    marginLeft: 'auto',
-  },
-  contentWrapper: {
-    width: '100%',
-    marginTop: 4,
-    marginBottom: 6,
-  },
-  content: {
-    fontSize: 15,
-    lineHeight: 21,
-    color: theme.colors.text,
-  },
-  readMoreText: {
-    fontSize: 14,
-    color: theme.colors.muted,
-    opacity: 0.7,
-    fontWeight: '400',
-  },
-  mediaContainer: {
-    width: '100%',
-    marginTop: 4,
-    marginBottom: 8,
-  },
-  // Carousel cuộn ngang tỷ lệ 4:5 bo góc tròn 16px
-  carouselScrollContent: {
-    gap: 10,
-    paddingRight: 16,
-  },
-  singleCarouselWrapper: {
-    width: '100%',
-  },
-  singleCarouselImageContainer: {
-    width: '100%',
-    aspectRatio: 4 / 5,
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: theme.colors.surfaceMuted,
-  },
-  carouselItemWrapper: {
-    aspectRatio: 4 / 5,
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: theme.colors.surfaceMuted,
-  },
-  carouselImage: {
-    width: '100%',
-    height: '100%',
-  },
-  // Grid truyền thống
-  singleImagePressable: {
-    width: '100%',
-  },
-  mediaStack: {
-    width: '100%',
-    gap: theme.spacing.xs,
-  },
-  stackImageWrapper: {
-    width: '100%',
-  },
-  imageContainer: {
-    width: '100%',
-    backgroundColor: 'transparent',
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
-    borderRadius: 16,
-  },
-  image: {
-    width: '100%',
-    height: '100%',
-  },
-  grid2Container: {
-    width: '100%',
-    aspectRatio: 1,
-    flexDirection: 'row',
-    gap: 2,
-    backgroundColor: 'transparent',
-    overflow: 'hidden',
-    borderRadius: 16,
-  },
-  grid2Col: {
-    flex: 1,
-    height: '100%',
-    overflow: 'hidden',
-  },
-  grid3Container: {
-    width: '100%',
-    aspectRatio: 1,
-    flexDirection: 'row',
-    gap: 2,
-    backgroundColor: 'transparent',
-    overflow: 'hidden',
-    borderRadius: 16,
-  },
-  grid3LeftCol: {
-    flex: 1,
-    height: '100%',
-    overflow: 'hidden',
-  },
-  grid3RightCol: {
-    flex: 1,
-    height: '100%',
-    flexDirection: 'column',
-    gap: 2,
-    overflow: 'hidden',
-  },
-  grid3RightCell: {
-    flex: 1,
-    width: '100%',
-    overflow: 'hidden',
-  },
-  grid4Container: {
-    width: '100%',
-    aspectRatio: 1,
-    flexDirection: 'column',
-    gap: 2,
-    backgroundColor: 'transparent',
-    overflow: 'hidden',
-    borderRadius: 16,
-  },
-  grid4Row: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: 2,
-    overflow: 'hidden',
-  },
-  grid4Cell: {
-    flex: 1,
-    height: '100%',
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  gridImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 0,
-  },
-  remainingOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  remainingText: {
-    color: '#FFFFFF',
-    fontSize: 28,
-    fontWeight: 'bold',
-    textAlign: 'center',
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 4,
-    paddingBottom: 2,
-  },
-  group: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 20,
-  },
-  action: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  count: {
-    fontSize: 13,
-    color: theme.colors.text,
-  },
 });

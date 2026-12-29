@@ -17,13 +17,15 @@ public interface ICuocTroChuyenRepository : IBaseRepository<cuoc_tro_chuyen>
     /// <summary>
     /// Một trang hội thoại của tài khoản (chat 1-1 và Nhóm chat còn là thành viên), mới cập nhật trước. Tin nhắn chờ bị từ
     /// chối chỉ hiện với người khởi tạo. <paramref name="trangThai"/> null là lấy mọi trạng thái (Nhóm chat luôn là
-    /// <c>da_chap_nhan</c>); <paramref name="truocNgayCapNhat"/> là mốc phân trang.
+    /// <c>da_chap_nhan</c>). Mốc phân trang là <c>ngay_cap_nhat</c> và <c>Id</c> của hội thoại cuối trang trước;
+    /// thiếu <paramref name="truocId"/> (app cũ) thì chỉ lọc theo ngày.
     /// </summary>
     Task<IReadOnlyList<cuoc_tro_chuyen>> DLGetHoiThoaiAsync(
         Guid taiKhoanId,
         TrangThaiHoiThoai? trangThai,
         int limit,
         DateTime? truocNgayCapNhat,
+        Guid? truocId,
         CancellationToken cancellationToken);
 
     /// <summary>Thành viên còn trong nhóm của nhiều hội thoại, một truy vấn.</summary>

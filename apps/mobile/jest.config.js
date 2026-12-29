@@ -15,5 +15,7 @@ module.exports = {
   ],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
   clearMocks: true,
+  // Phải lớn hơn `asyncUtilTimeout` (jest.setup.ts) để lỗi hiện đúng ở dòng đang chờ.
+  testTimeout: 20000,
   collectCoverageFrom: ['src/**/*.{ts,tsx}', '!src/app/**', '!src/**/index.ts'],
 };

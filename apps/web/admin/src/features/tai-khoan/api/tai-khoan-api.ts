@@ -11,7 +11,7 @@ import type {
 const PATH = '/users';
 const one = (id: string) => `${PATH}/${encodeURIComponent(id)}`;
 
-/** `/api/v1/web/users`, chỉ Admin (docs/api/xac-thuc.md). Không có xóa: ngừng dùng thì khóa. */
+/** `/api/v1/web/users`, chỉ Admin (docs/api/xac-thuc.md). Ngừng dùng thì khóa; xóa chỉ dành cho yêu cầu xóa tài khoản. */
 export const taiKhoanApi = {
   ...createCrudApi<TaiKhoan, TaiKhoanCreateInput, TaiKhoanUpdateInput>(apiClient, PATH),
   async layHoSo(id: string, signal?: AbortSignal): Promise<HoSoTaiKhoan> {
@@ -21,6 +21,10 @@ export const taiKhoanApi = {
   async layPhien(id: string, signal?: AbortSignal): Promise<Phien[]> {
     const { data } = await apiClient.get<Phien[]>(`${one(id)}/phien`, { signal });
     return data;
+  },
+  /** Xóa vĩnh viễn tài khoản và dữ liệu cá nhân, không khôi phục được. */
+  async xoa(id: string): Promise<void> {
+    await apiClient.post(`${one(id)}/xoa`);
   },
   /** Đặt mật khẩu mới cho người khác; mọi phiên của người đó bị thu hồi. */
   async datLaiMatKhau(id: string, matKhauMoi: string): Promise<void> {

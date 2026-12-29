@@ -5,6 +5,7 @@ using GymBase.Base.Entities;
 using GymBase.Base.Exceptions;
 using GymBase.Base.Validation;
 using GymBase.BLAuth.BLXacThuc;
+using GymBase.DLAuth.Contract.DLKhangCao;
 using GymBase.DLAuth.Contract.DLPhienDangNhap;
 using GymBase.DLAuth.Contract.DLTaiKhoan;
 using GymBase.Entities.Auth;
@@ -21,7 +22,8 @@ public sealed class KhoaTaiKhoanService(
     TimeProvider timeProvider,
     INhatKyQuanTri nhatKy,
     IGiaoDich giaoDich,
-    IValidator<KhoaTaiKhoanDto> validator)
+    IValidator<KhoaTaiKhoanDto> validator,
+    IKhangCaoRepository khangCaos)
 {
     private const string LoaiNhatKy = "tai_khoan";
 
@@ -70,7 +72,9 @@ public sealed class KhoaTaiKhoanService(
         await giaoDich.ExecuteAsync(
             async ct =>
             {
-                await LuuAsync(user, timeProvider.GetUtcNow().UtcDateTime, ct);
+                var luc = timeProvider.GetUtcNow().UtcDateTime;
+                await LuuAsync(user, luc, ct);
+                await khangCaos.DLCloseChoDuyetAsync(id, currentUser.UserId, luc, ct);
                 await nhatKy.BLGhiAsync(new MucNhatKy(LoaiNhatKy, id, "mo_khoa", Truoc: new { ly_do = lyDoCu }), ct);
             },
             cancellationToken);
@@ -78,7 +82,9 @@ public sealed class KhoaTaiKhoanService(
     }
 
     private async Task<tai_khoan> LayAsync(Guid id, CancellationToken cancellationToken) =>
-        await users.DLGetByIdAsync(id, cancellationToken) ?? throw new NotFoundException("Không tìm thấy người dùng.");
+        await users.DLGetByIdAsync(id, cancellationToken) is { ngay_xoa: null } user
+            ? user
+            : throw new NotFoundException("Không tìm thấy người dùng hoặc tài khoản đã bị xóa.");
 
     private async Task LuuAsync(tai_khoan user, DateTime now, CancellationToken cancellationToken)
     {

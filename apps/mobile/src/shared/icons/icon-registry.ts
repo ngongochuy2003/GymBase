@@ -121,3 +121,12 @@ registerIcon('radio-on', Ionicons, 'radio-button-on');
 registerIcon('check-circle-outline', Ionicons, 'checkmark-circle-outline');
 registerIcon('note', MaterialCommunityIcons, 'note-text-outline');
 registerIcon('chevron-up', Feather, 'chevron-up');
+
+// --- Menu và cài đặt ---
+registerIcon('ban', Ionicons, 'ban-outline');
+registerIcon('moon', Ionicons, 'moon-outline');
+registerIcon('document', Ionicons, 'document-text-outline');
+registerIcon('shield', Ionicons, 'shield-checkmark-outline');
+registerIcon('user-remove', Ionicons, 'person-remove-outline');
+registerIcon('mail', Ionicons, 'mail-outline');
+registerIcon('external', Feather, 'arrow-up-right');
