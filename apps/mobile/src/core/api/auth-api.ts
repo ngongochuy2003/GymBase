@@ -29,6 +29,20 @@ export type RegisterInput = {
   ten_thiet_bi?: string;
 };
 
+export type KhangCao = {
+  noi_dung: string;
+  trang_thai: 'cho_duyet' | 'chap_nhan' | 'tu_choi';
+  phan_hoi: string | null;
+  ngay_tao: string;
+};
+
+export type TinhTrangKhoa = {
+  bi_khoa: boolean;
+  ly_do_khoa: string | null;
+  ngay_khoa: string | null;
+  khang_cao: KhangCao | null;
+};
+
 export type XoaTaiKhoanInput = { mat_khau?: string; xac_nhan?: string };
 
 /** Các endpoint xác thực của `/api/v1/mob/auth` (docs/api/xac-thuc.md). */
@@ -60,6 +74,16 @@ export const authApi = {
       refresh_token: refreshToken,
     });
     return data;
+  },
+  /** Người bị khóa không có phiên nên hai lời gọi này dùng mã nhận được lúc bị từ chối đăng nhập. */
+  async tinhTrangKhoa(ma: string): Promise<TinhTrangKhoa> {
+    const { data } = await anonymousClient.post<TinhTrangKhoa>('/khang-cao/tinh-trang', {
+      ma_khang_cao: ma,
+    });
+    return data;
+  },
+  async guiKhangCao(ma: string, noiDung: string): Promise<void> {
+    await anonymousClient.post('/khang-cao', { ma_khang_cao: ma, noi_dung: noiDung });
   },
   async logout(): Promise<void> {
     await client.post('/auth/logout');

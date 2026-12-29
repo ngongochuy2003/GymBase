@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Image, Platform, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { router } from 'expo-router';
-import { ApiError } from '@/core/api/api-error';
+import { ApiError, maKhangCaoCua } from '@/core/api/api-error';
 import { GoogleSignInUnavailableError, googleSignIn } from '@/core/auth/google-sign-in';
 import { useSession } from '@/core/auth/session';
 import { Button } from '@/shared/components/ui';
@@ -64,7 +64,8 @@ function GoogleSignInButton() {
       const result = await signInWithGoogle(idToken);
       router.replace(result.user.is_dang_nhap_lan_dau ? '/onboarding' : '/home');
     } catch (error) {
-      setMessage(errorMessage(error));
+      if (maKhangCaoCua(error)) router.push('/tai-khoan-bi-khoa');
+      else setMessage(errorMessage(error));
       setBusy(false);
     }
   };

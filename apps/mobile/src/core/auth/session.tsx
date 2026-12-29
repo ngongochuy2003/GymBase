@@ -7,7 +7,7 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
-import { ApiError } from '../api/api-error';
+import { ApiError, maKhangCaoCua } from '../api/api-error';
 import {
   authApi,
   authRuntime,
@@ -36,12 +36,16 @@ type Session = {
   signOut(): Promise<void>;
   /** Xóa vĩnh viễn tài khoản rồi dọn phiên trên máy; ném `ApiError` và giữ phiên khi không thành công. */
   xoaTaiKhoan(input: XoaTaiKhoanInput): Promise<void>;
+  /** Có giá trị khi vừa biết tài khoản bị khóa; dùng để xem tình trạng và gửi kháng cáo. */
+  maKhangCao: string | null;
+  dongKhangCao(): void;
 };
 const SessionContext = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [ready, setReady] = useState(false);
+  const [maKhangCao, setMaKhangCao] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -52,6 +56,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
         void userStorage.clear();
         setUser(null);
       }
+    });
+    authRuntime.setOnLocked((ma) => {
+      if (active) setMaKhangCao(ma);
     });
     void (async () => {
       try {
@@ -87,6 +94,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     return () => {
       active = false;
       authRuntime.setOnSignedOut(() => {});
+      authRuntime.setOnLocked(() => {});
     };
   }, []);
 
@@ -101,10 +109,21 @@ export function SessionProvider({ children }: PropsWithChildren) {
     return result;
   }, []);
 
+  /** Đăng nhập bị từ chối vì khóa thì nhớ mã kháng cáo rồi ném tiếp cho màn hình. */
+  const nhoMaKhoa = useCallback((error: unknown): never => {
+    const ma = maKhangCaoCua(error);
+    if (ma) setMaKhangCao(ma);
+    throw error;
+  }, []);
+
   const signIn = useCallback(
     async (email: string, password: string) =>
-      startSession(await authApi.login({ email: email.trim().toLowerCase(), mat_khau: password })),
-    [startSession],
+      startSession(
+        await authApi
+          .login({ email: email.trim().toLowerCase(), mat_khau: password })
+          .catch(nhoMaKhoa),
+      ),
+    [startSession, nhoMaKhoa],
   );
 
   const register = useCallback(
@@ -119,9 +138,12 @@ export function SessionProvider({ children }: PropsWithChildren) {
   );
 
   const signInWithGoogle = useCallback(
-    async (idToken: string) => startSession(await authApi.google({ id_token: idToken })),
-    [startSession],
+    async (idToken: string) =>
+      startSession(await authApi.google({ id_token: idToken }).catch(nhoMaKhoa)),
+    [startSession, nhoMaKhoa],
   );
+
+  const dongKhangCao = useCallback(() => setMaKhangCao(null), []);
 
   const completeOnboarding = useCallback(async () => {
     try {
@@ -179,8 +201,21 @@ export function SessionProvider({ children }: PropsWithChildren) {
       completeOnboarding,
       signOut,
       xoaTaiKhoan,
+      maKhangCao,
+      dongKhangCao,
     }),
-    [ready, user, signIn, signInWithGoogle, register, completeOnboarding, signOut, xoaTaiKhoan],
+    [
+      ready,
+      user,
+      signIn,
+      signInWithGoogle,
+      register,
+      completeOnboarding,
+      signOut,
+      xoaTaiKhoan,
+      maKhangCao,
+      dongKhangCao,
+    ],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
