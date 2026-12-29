@@ -38,6 +38,9 @@ còn `{{biến}}` chưa khai trong `site.config.mjs`.
 Đưa toàn bộ nội dung `apps/web/legal/dist/` lên một nơi host tĩnh có HTTPS (GitHub Pages, nginx…). Mọi liên kết là tương
 đối nên đặt ở gốc tên miền hay trong thư mục con đều chạy.
 
+Bộ production đã làm sẵn việc này: trang pháp lý được build vào image `web` và chạy ở tên miền `LEGAL_DOMAIN`
+([deploy/production](../../deploy/production/README.md)); sửa nội dung xong chỉ cần `./scripts/deploy.sh` trên máy chủ.
+
 | Trang | Đường dẫn (tiếng Việt) | Tiếng Anh |
 | --- | --- | --- |
 | Chính sách quyền riêng tư | `/privacy-policy/` (trang gốc `/` cũng hiện tài liệu này) | `/en/privacy-policy/` |

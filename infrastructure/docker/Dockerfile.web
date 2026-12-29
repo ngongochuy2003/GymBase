@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1
+#
+# Build context là GỐC REPO (cần pnpm-lock.yaml và apps/web); Dockerfile.web.dockerignore bên cạnh giữ cho context chỉ
+# gồm phần web. Ra một image nginx phục vụ hai site tĩnh, đứng sau nginx biên lo HTTPS:
+#   cổng 8080  trang quản trị (apps/web/admin)
+#   cổng 8081  trang pháp lý (apps/web/legal)
+# VITE_API_URL được nhúng vào bản build của trang quản trị, đổi địa chỉ API là phải build lại.
+
+# Khớp với .node-version ở gốc repo.
+ARG NODE_VERSION=24.13.0
+
+# --- deps: chỉ chép file khai báo package nên sửa code không làm cài lại ---------------------------------------------
+FROM node:${NODE_VERSION}-bookworm-slim AS deps
+WORKDIR /repo
+# pnpm đúng phiên bản ghi ở packageManager của package.json.
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY apps/mobile/package.json apps/mobile/
+COPY apps/web/shared/package.json apps/web/shared/
+COPY apps/web/admin/package.json apps/web/admin/
+COPY apps/web/legal/package.json apps/web/legal/
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --filter "@gymbase/web-*"
+
+# --- build ------------------------------------------------------------------------------------------------------------
+FROM deps AS build
+COPY apps/web ./apps/web
+ARG VITE_API_URL
+RUN test -n "${VITE_API_URL}" || { echo "Thiếu build-arg VITE_API_URL (gốc của API, ví dụ https://api.example.com)." >&2; exit 1; }
+ENV VITE_API_URL=${VITE_API_URL}
+RUN pnpm web:admin:build && pnpm web:legal:build
+
+# --- runtime ----------------------------------------------------------------------------------------------------------
+FROM nginx:1.28-alpine AS runtime
+COPY infrastructure/docker/web/default.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /repo/apps/web/admin/dist /srv/admin
+COPY --from=build /repo/apps/web/legal/dist /srv/legal
+EXPOSE 8080 8081

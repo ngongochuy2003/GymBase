@@ -17,7 +17,7 @@ VPS: git pull ──▶ deploy.sh
 
 | Thư mục | Vai trò |
 | --- | --- |
-| `infrastructure/docker/` | Cách **đóng gói** API (`Dockerfile.api`). Không biết gì về môi trường, dev và production dùng chung. |
+| `infrastructure/docker/` | Cách **đóng gói** API (`Dockerfile.api`) và web (`Dockerfile.web`: trang quản trị, trang pháp lý). Không biết gì về môi trường, dev và production dùng chung. |
 | `deploy/development/` | Cách **chạy** ở máy dev: build từ mã nguồn, mở cổng HTTP, tự migrate. |
 | `deploy/production/` | Cách **chạy** ở máy chủ thật: nginx, HTTPS, MySQL, build từ mã nguồn, migrate chạy tay. |
 
@@ -77,15 +77,20 @@ Trong `deploy/production/compose.yml` (project `gymbase-prod`):
 
 ```text
 Internet ──443──▶ nginx ──▶ api ──▶ mysql          certbot gia hạn chứng chỉ
-                  (HTTPS)  (nội bộ)  (nội bộ)      file tải lên: S3 bên ngoài
+                  (HTTPS)  (nội bộ)  (nội bộ)      file tải lên: MinIO cùng máy chủ; gọi thoại, video: LiveKit
 ```
 
 | Service | Vai trò |
 | --- | --- |
-| `nginx` | Service duy nhất mở cổng (80, 443). Chuyển HTTP sang HTTPS, proxy vào `api:8080`, đặt `X-Forwarded-For` bằng IP thật của client để rate limit và audit log thấy đúng IP. |
+| `nginx` | Mở cổng 80, 443 cho năm tên miền (API, kho tệp, LiveKit, trang quản trị, trang pháp lý). Chuyển HTTP sang HTTPS, proxy vào `api:8080`, `minio:9000`, `livekit:7880`, `web:8080`, `web:8081`, đặt `X-Forwarded-For` bằng IP thật của client để rate limit và audit log thấy đúng IP. |
 | `certbot` | Vòng lặp gia hạn chứng chỉ Let's Encrypt. nginx tự nạp lại cấu hình mỗi 6 giờ để nhận chứng chỉ mới. |
 | `mysql` | MySQL 8.4.6, không mở cổng ra ngoài. Bật binary log (giữ 7 ngày) để khôi phục theo thời điểm. Healthcheck để `api` chờ MySQL sẵn sàng. |
-| `api` | `ASPNETCORE_ENVIRONMENT=Production`: không có OpenAPI, file tải lên đi vào S3, `Storage__AllowAnonymousForDev=false`. Healthcheck gọi `/health` (có kiểm tra DB). Bí mật lấy từ `.env`. |
+| `api` | `ASPNETCORE_ENVIRONMENT=Production`: không có OpenAPI, file tải lên đi vào MinIO, `Storage__AllowAnonymousForDev=false`. Healthcheck gọi `/health` (có kiểm tra DB). Bí mật lấy từ `.env`. |
+| `minio` | Kho tệp tương thích S3. Thiết bị tải lên, tải về bằng URL đã ký qua nginx; API gọi trong mạng nội bộ. Trang quản trị chỉ nghe ở `127.0.0.1:9001`. |
+| `minio-init` | Tạo bucket rồi thoát (thiết bị tải thẳng lên MinIO nên bucket phải có sẵn). |
+| `livekit` | SFU cho gọi thoại, video. Kênh điều khiển đi qua nginx; media mở thẳng 7881/tcp và 7882/udp. Gọi webhook về `api:8080` trong mạng nội bộ. |
+| `web` | Trang quản trị (cổng 8080) và trang pháp lý (cổng 8081), file tĩnh build bằng `Dockerfile.web`. Địa chỉ API nhúng lúc build. |
+| `moderation-model` | Tải model kiểm duyệt vào volume ở lần chạy đầu rồi thoát; `moderation-ai` đọc volume đó và chạy offline. |
 | `migrate` | Thuộc profile `tools`: không tự chạy khi `up`, chỉ chạy khi gọi. |
 
 Vì API tin header `X-Forwarded-For` do nginx đặt, **không được mở cổng API hay MySQL ra ngoài**: mở trực tiếp thì client tự giả IP được.
