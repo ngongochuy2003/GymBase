@@ -1,0 +1,15 @@
+# Context của Dockerfile.web là gốc repo: bỏ hết, chỉ giữ phần build web cần.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!.npmrc
+!apps/mobile/package.json
+!apps/web
+!infrastructure/docker/web
+
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.tsbuildinfo
