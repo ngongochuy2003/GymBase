@@ -1,7 +1,7 @@
 # Thiết kế xác thực và phân quyền
 
 > **Trạng thái:** đã triển khai ở backend (mục 12 trong [viec-con-lai-base.md](viec-con-lai-base.md)). App mobile và web quản trị
-> đã nối vào các endpoint này. **Cập nhật:** 28/12/2026 (xóa tài khoản). Cách cấu hình và tạo tài khoản Admin đầu tiên: [cach-chay-api.md](cach-chay-api.md).
+> đã nối vào các endpoint này. **Cập nhật:** 29/12/2026 (xóa tài khoản, kháng cáo khóa). Cách cấu hình và tạo tài khoản Admin đầu tiên: [cach-chay-api.md](cach-chay-api.md).
 
 ## 1. Quyết định
 
@@ -74,6 +74,15 @@ Response của `login` và `refresh` ở kênh mobile (kênh web **không có** 
 ```
 
 Mobile lưu token bằng SecureStore (Keychain/Keystore), đã có `AuthTransport` và `token-storage`.
+
+**Tài khoản bị khóa.** Đăng nhập đúng mật khẩu (hoặc Google, refresh token) của tài khoản bị khóa trả 401
+`AUTH_ACCOUNT_LOCKED`, `errors.ma_khang_cao[0]` là mã hạn một ngày. Sai mật khẩu vẫn trả `AUTH_INVALID_CREDENTIALS`.
+App mobile dùng mã này, không cần phiên đăng nhập:
+
+| Endpoint (`/api/v1/mob`) | Việc |
+| --- | --- |
+| `POST /khang-cao/tinh-trang` `{ ma_khang_cao }` | Lý do khóa, ngày khóa và yêu cầu gần nhất (kèm phản hồi của Admin) |
+| `POST /khang-cao` `{ ma_khang_cao, noi_dung }` | Gửi yêu cầu mở khóa; mỗi tài khoản chỉ một yêu cầu chờ duyệt (422 `AUTH_APPEAL_NOT_ALLOWED`) |
 
 ## 3. JWT chứa gì
 
