@@ -1,0 +1,40 @@
+# Kho tệp MinIO. Thiết bị tải lên (form POST đã ký) và tải về (URL đã ký) thẳng ở đây, không qua API.
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${FILES_DOMAIN};
+
+    # URL đã ký mang chữ ký trong query. Dòng error_log khi MinIO lỗi ghi nguyên request và nginx không che được, nên chỉ
+    # nhận từ mức crit; lỗi vẫn thấy qua access log (502/504) và log của MinIO.
+    access_log /var/log/nginx/access.log gymbase_tep;
+    error_log /var/log/nginx/error.log crit;
+
+    # Video lớn nhất 100 MB (Storage:MaxVideoBytes); chừa thêm cho phần bao multipart. Giới hạn thật theo từng loại tệp
+    # nằm trong chính sách đã ký, MinIO tự kiểm.
+    client_max_body_size 110m;
+
+    # Chuyển thẳng dữ liệu tới MinIO, không ghi tạm ra đĩa của nginx.
+    proxy_request_buffering off;
+    proxy_buffering off;
+
+    # API quản trị, số liệu và kiểm tra sức khỏe của MinIO không mở ra internet.
+    location /minio/ {
+        return 404;
+    }
+
+    location / {
+        set $minio_upstream http://minio:9000;
+        proxy_pass $minio_upstream;
+        proxy_http_version 1.1;
+
+        # Chữ ký của URL tính theo đúng tên miền này, nên giữ nguyên Host client gửi.
+        proxy_set_header Host $http_host;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Đủ cho video 100 MB trên mạng yếu.
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+}

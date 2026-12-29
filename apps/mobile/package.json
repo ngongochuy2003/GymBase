@@ -15,6 +15,7 @@
     "test:watch": "jest --watch",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "export": "expo export --platform all",
+    "build:android": "node scripts/build-android.mjs",
     "format": "prettier --write src __tests__ *.json *.js *.ts",
     "format:check": "prettier --check src __tests__ *.json *.js *.ts"
   },

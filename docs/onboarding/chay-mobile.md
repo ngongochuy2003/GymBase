@@ -169,7 +169,7 @@ Go nút chỉ báo "cần bản dev build". iOS chưa làm (`TODO(IOS)`).
 
 1. Tạo project, cấu hình màn hình đồng ý OAuth (OAuth consent screen).
 2. Tạo OAuth client ID loại **Web application**. Giá trị này là `aud` của ID token và là client ID dùng cho cả app lẫn backend.
-3. Tạo OAuth client ID loại **Android** với package name `vn.gymbase.app` (đặt ở `apps/mobile/app.json`, phải trùng) và SHA-1 của
+3. Tạo OAuth client ID loại **Android** với package name `com.gymbasestudio.gymbase` (đặt ở `apps/mobile/app.json`, phải trùng) và SHA-1 của
    keystore dev (bước dưới). Client ID Android không đưa vào code, nhưng phải tồn tại để Google chấp nhận app.
 
 **Tạo dev build và lấy SHA-1.** Cần JDK 17 và Android SDK (đã có nếu chạy được emulator):

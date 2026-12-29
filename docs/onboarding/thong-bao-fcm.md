@@ -102,7 +102,7 @@ Khóa service account là bí mật: để file ngoài repo, nạp đường d�
 Không cần thẻ thanh toán: FCM miễn phí trên gói Spark. Bỏ qua mọi lời mời nâng cấp lên Blaze hoặc gắn billing account.
 
 1. Vào console.firebase.google.com, tạo project `gymbase-dev` (project riêng cho prod làm sau).
-2. Thêm app Android với package name đúng `vn.gymbase.app` (xem `apps/mobile/app.json`). Không cần SHA-1 cho FCM.
+2. Thêm app Android với package name đúng `com.gymbasestudio.gymbase` (xem `apps/mobile/app.json`). Không cần SHA-1 cho FCM.
 3. Tải `google-services.json` và đặt vào `apps/mobile/google-services.json`. `app.json` đã có `android.googleServicesFile`.
 4. Dựng lại bản dev build, vì đây là thay đổi native:
    ```bash

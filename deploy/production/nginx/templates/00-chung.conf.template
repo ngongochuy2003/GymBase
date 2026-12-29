@@ -1,0 +1,54 @@
+# Phần dùng chung cho mọi tên miền, nạp trước các file khác (tên file xếp theo bảng chữ cái).
+# Image nginx thay các biến tên miền (${API_DOMAIN}, ${FILES_DOMAIN}, ${LIVEKIT_DOMAIN}, ${ADMIN_DOMAIN},
+# ${LEGAL_DOMAIN}) từ biến môi trường lúc khởi động; các biến nginx ($host...) giữ nguyên.
+server_tokens off;
+
+# Docker DNS. Khai báo upstream bằng biến để nginx dò lại địa chỉ khi container phía sau được tạo lại (đổi IP) mà không
+# cần khởi động lại nginx, và vẫn lên được khi container đó chưa sẵn sàng.
+resolver 127.0.0.11 valid=10s;
+
+# WebSocket (SignalR, LiveKit): chỉ gửi "Connection: upgrade" khi client xin nâng cấp giao thức.
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+# Hub của API và LiveKit nhận JWT qua query access_token (WebSocket không gửi được header), nên dòng log không được
+# chứa giá trị đó.
+map $request $request_an_toan {
+    ~^(?<truoc>.*[?&]access_token=)[^&\s]*(?<sau>.*)$ "${truoc}[da-an]${sau}";
+    default $request;
+}
+
+log_format gymbase '$remote_addr - $remote_user [$time_local] "$request_an_toan" $status $body_bytes_sent '
+                   '"$http_referer" "$http_user_agent"';
+
+# URL tải tệp đã ký mang chữ ký trong query, nên log của kho tệp chỉ ghi đường dẫn.
+log_format gymbase_tep '$remote_addr - $remote_user [$time_local] "$request_method $uri" $status $body_bytes_sent '
+                       '"$http_user_agent"';
+
+# Mọi tên miền dùng chung một chứng chỉ (init-letsencrypt.sh xin một chứng chỉ nhiều tên, lưu theo API_DOMAIN).
+ssl_certificate     /etc/letsencrypt/live/${API_DOMAIN}/fullchain.pem;
+ssl_certificate_key /etc/letsencrypt/live/${API_DOMAIN}/privkey.pem;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_session_cache shared:SSL:10m;
+ssl_session_timeout 1d;
+ssl_session_tickets off;
+
+add_header Strict-Transport-Security "max-age=31536000" always;
+
+# Mọi tên miền: trả lời thử thách HTTP-01 của Let's Encrypt, còn lại chuyển sang HTTPS.
+server {
+    listen 80;
+    server_name ${API_DOMAIN} ${FILES_DOMAIN} ${LIVEKIT_DOMAIN} ${ADMIN_DOMAIN} ${LEGAL_DOMAIN};
+
+    access_log /var/log/nginx/access.log gymbase;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}

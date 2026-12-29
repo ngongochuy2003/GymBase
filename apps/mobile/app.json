@@ -33,9 +33,7 @@
           "cameraPermission": "Cho phép GymBase truy cập máy ảnh để chụp ảnh và quay video đăng bài."
         }
       ],
-      [
-        "@livekit/react-native-expo-plugin"
-      ],
+      ["@livekit/react-native-expo-plugin"],
       [
         "@config-plugins/react-native-webrtc",
         {
@@ -55,13 +53,15 @@
       ]
     ],
     "android": {
-      "package": "vn.gymbase.app",
+      "package": "com.gymbasestudio.gymbase",
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
         "backgroundColor": "#F7F5F3"
       },
       "googleServicesFile": "./google-services.json",
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "permissions": [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.WAKE_LOCK",
@@ -80,12 +80,13 @@
       ]
     },
     "ios": {
+      "bundleIdentifier": "com.gymbasestudio.gymbase",
+      "buildNumber": "1",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
-        "UIBackgroundModes": [
-          "remote-notification",
-          "voip",
-          "audio"
-        ],
+        "UIBackgroundModes": ["remote-notification", "voip", "audio"],
         "NSCameraUsageDescription": "Cho phép GymBase dùng máy ảnh để gọi video.",
         "NSMicrophoneUsageDescription": "Cho phép GymBase dùng micro để gọi thoại và gọi video."
       }
