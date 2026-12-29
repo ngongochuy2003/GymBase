@@ -1,6 +1,7 @@
-# MÔI TRƯỜNG PRODUCTION (một VPS): nginx (HTTPS) -> API -> MySQL, kèm MinIO (kho tệp) và LiveKit (gọi thoại, video).
-# Tách hẳn khỏi ../development (project, `.env`, volume riêng).
-# API và migrate build từ mã nguồn ngay trên máy chủ (git pull rồi build). Chạy trong thư mục này (xem README.md):
+# MÔI TRƯỜNG PRODUCTION (một VPS): nginx (HTTPS) -> API -> MySQL, kèm MinIO (kho tệp), LiveKit (gọi thoại, video),
+# trang quản trị và trang pháp lý. Tách hẳn khỏi ../development (project, `.env`, volume riêng).
+# Mọi image build từ mã nguồn ngay trên máy chủ (git pull rồi build). Lần đầu chạy ./scripts/cai-dat.sh (xem README.md);
+# các lần sau ./scripts/deploy.sh, hoặc trong thư mục này:
 #   docker compose --env-file .env up -d --build
 # Ra internet chỉ có nginx (80, 443) và hai cổng media của LiveKit (7881/tcp, 7882/udp). API, MySQL và MinIO chỉ thấy
 # nhau trong mạng nội bộ Docker.
@@ -24,6 +25,8 @@ services:
       API_DOMAIN: ${API_DOMAIN:?đặt API_DOMAIN trong .env}
       FILES_DOMAIN: ${FILES_DOMAIN:?đặt FILES_DOMAIN trong .env}
       LIVEKIT_DOMAIN: ${LIVEKIT_DOMAIN:?đặt LIVEKIT_DOMAIN trong .env}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?đặt ADMIN_DOMAIN trong .env}
+      LEGAL_DOMAIN: ${LEGAL_DOMAIN:?đặt LEGAL_DOMAIN trong .env}
     networks:
       default:
         aliases:
@@ -128,12 +131,50 @@ services:
       - "7881:7881/tcp"
       - "7882:7882/udp"
 
+  # Trang quản trị (cổng 8080) và trang pháp lý (cổng 8081): file tĩnh build từ apps/web, nginx biên proxy vào.
+  # Địa chỉ API được nhúng vào bản build của trang quản trị, nên đổi API_DOMAIN là phải build lại image này.
+  web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.web
+      args:
+        VITE_API_URL: https://${API_DOMAIN}
+    restart: unless-stopped
+    logging: *logging
+
+  # Tải model kiểm duyệt vào volume rồi thoát. Lần đầu cần internet (Hugging Face, khoảng 350 MB); các lần sau thấy
+  # model đã có thì bỏ qua. Dịch vụ kiểm duyệt chạy offline nên việc tải phải làm riêng ở đây. Đường truyền tới Hugging
+  # Face hay chập chờn nên nới thời gian chờ và thử lại vài lần; phần đã tải được giữ lại giữa các lần thử.
+  moderation-model:
+    build: &moderation-build
+      context: ../../services/moderation-ai
+      dockerfile: Dockerfile
+    restart: "no"
+    logging: *logging
+    environment:
+      HF_HUB_OFFLINE: "0"
+      TRANSFORMERS_OFFLINE: "0"
+      HF_HUB_ETAG_TIMEOUT: "60"
+      HF_HUB_DOWNLOAD_TIMEOUT: "120"
+    command:
+      - sh
+      - -c
+      - |
+        [ -f /app/model_cache/model_manifest.json ] && exit 0
+        for lan in 1 2 3 4 5; do
+          python scripts/download_model.py --output-dir /app/model_cache && exit 0
+          echo "Tải model lỗi (lần $$lan/5), thử lại sau 15 giây."
+          sleep 15
+        done
+        echo "Không tải được model kiểm duyệt. Kiểm tra máy chủ ra được https://huggingface.co rồi chạy lại 'up -d'." >&2
+        exit 1
+    volumes:
+      - moderation_model:/app/model_cache
+
   # Dịch vụ AI kiểm duyệt ảnh & video nội bộ (Falconsai CPU + FFmpeg, chạy offline).
   # Phân bổ cho server V1 (4-8 vCPU, 16 GB RAM): tối đa 2.5 vCPU, 3 GB RAM để không ảnh hưởng API/MySQL.
   moderation-ai:
-    build:
-      context: ../../services/moderation-ai
-      dockerfile: Dockerfile
+    build: *moderation-build
     restart: unless-stopped
     logging: *logging
     cpus: "${MODERATION_CPU_LIMIT:-2.0}"
@@ -142,7 +183,10 @@ services:
       MODERATION_INTERNAL_API_KEY: ${MODERATION_INTERNAL_API_KEY:?đặt MODERATION_INTERNAL_API_KEY trong .env}
       MODERATION_TORCH_NUM_THREADS: ${MODERATION_TORCH_NUM_THREADS:-2}
     volumes:
-      - ../../services/moderation-ai/model_cache:/app/model_cache:ro
+      - moderation_model:/app/model_cache:ro
+    depends_on:
+      moderation-model:
+        condition: service_completed_successfully
 
   api:
     build:
@@ -156,7 +200,9 @@ services:
       ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=${MYSQL_DATABASE};User=${MYSQL_USER};Password=${MYSQL_PASSWORD}
       Jwt__SigningKey: ${Jwt__SigningKey:?đặt Jwt__SigningKey trong .env (Base64 của ít nhất 32 byte ngẫu nhiên)}
       BaoMat__KhoaMaHoa: ${BaoMat__KhoaMaHoa:-}
-      Cors__AllowedOrigins__0: ${CORS_ORIGIN_0:-}
+      # Trình duyệt chỉ được gọi API từ trang quản trị. Cùng tên miền gốc với API thì cookie đăng nhập (SameSite=Strict)
+      # mới được gửi.
+      Cors__AllowedOrigins__0: https://${ADMIN_DOMAIN}
       Google__ClientIds__0: ${GOOGLE_WEB_CLIENT_ID:-}
       # File tải lên nằm ở MinIO (service minio). API gọi MinIO trong mạng nội bộ, còn URL đã ký trả cho thiết bị thì
       # dùng địa chỉ công khai. Region là giá trị mặc định của MinIO, chữ ký phải dùng đúng giá trị này.
@@ -217,5 +263,6 @@ services:
 volumes:
   mysql_data:
   minio_data:
+  moderation_model:
   letsencrypt:
   certbot_www:

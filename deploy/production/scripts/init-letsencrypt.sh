@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Xin chứng chỉ Let's Encrypt lần đầu (một chứng chỉ cho cả API_DOMAIN, FILES_DOMAIN, LIVEKIT_DOMAIN, lưu theo tên
-# API_DOMAIN) và khởi động nginx. Chạy một lần sau khi điền .env, và chạy lại khi đổi hoặc thêm tên miền:
+# Xin chứng chỉ Let's Encrypt lần đầu (một chứng chỉ cho mọi tên miền trong .env, lưu theo tên API_DOMAIN) và khởi
+# động nginx. Chạy một lần sau khi điền .env, và chạy lại khi đổi hoặc thêm tên miền:
 #   ./scripts/init-letsencrypt.sh
 #
 # nginx cần chứng chỉ mới khởi động được, còn Let's Encrypt cần nginx đang chạy để xác thực qua cổng 80. Vì vậy: tạo
@@ -15,10 +15,12 @@ set -a; . ./.env; set +a
 : "${API_DOMAIN:?đặt API_DOMAIN trong .env}"
 : "${FILES_DOMAIN:?đặt FILES_DOMAIN trong .env}"
 : "${LIVEKIT_DOMAIN:?đặt LIVEKIT_DOMAIN trong .env}"
+: "${ADMIN_DOMAIN:?đặt ADMIN_DOMAIN trong .env}"
+: "${LEGAL_DOMAIN:?đặt LEGAL_DOMAIN trong .env}"
 : "${LETSENCRYPT_EMAIL:?đặt LETSENCRYPT_EMAIL trong .env}"
 
 # Mọi tên miền nginx phục vụ; thêm tên miền mới thì thêm vào đây và vào nginx/templates.
-ten_mien=("${API_DOMAIN}" "${FILES_DOMAIN}" "${LIVEKIT_DOMAIN}")
+ten_mien=("${API_DOMAIN}" "${FILES_DOMAIN}" "${LIVEKIT_DOMAIN}" "${ADMIN_DOMAIN}" "${LEGAL_DOMAIN}")
 tham_so_ten_mien=()
 for ten in "${ten_mien[@]}"; do tham_so_ten_mien+=(-d "${ten}"); done
 
@@ -66,4 +68,4 @@ compose run --rm --no-deps --entrypoint certbot certbot certonly --webroot -w /v
 echo "==> Nạp lại nginx với chứng chỉ thật"
 compose exec nginx nginx -s reload
 echo "Xong. Kiểm tra: curl -I https://${API_DOMAIN}/health"
-echo "Kho tệp và LiveKit chỉ trả lời sau khi chạy 'docker compose --env-file .env up -d' (xem README.md)."
+echo "Các tên miền còn lại chỉ trả lời sau khi chạy 'docker compose --env-file .env up -d' (xem README.md)."
