@@ -32,6 +32,7 @@ export const HANH_DONG = taoBoNhan({
   danh_gia: { label: 'Đánh giá', badge: 'neutral' },
   xac_nhan: { label: 'Xác nhận', badge: 'neutral' },
   huy: { label: 'Hủy', badge: 'neutral' },
+  xoa: { label: 'Xóa tài khoản', badge: 'destructive' },
   ket_thuc: { label: 'Kết thúc', badge: 'neutral' },
 });
 

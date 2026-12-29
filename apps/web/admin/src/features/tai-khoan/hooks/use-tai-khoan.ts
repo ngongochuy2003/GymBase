@@ -39,6 +39,8 @@ export const useKhoaTaiKhoan = () =>
 
 export const useMoKhoaTaiKhoan = () => useActionMutation(taiKhoanApi.moKhoa, [RESOURCE]);
 
+export const useXoaTaiKhoan = () => useActionMutation(taiKhoanApi.xoa, [RESOURCE]);
+
 export const useThuHoiPhien = () =>
   useActionMutation(
     ({ id, phienId }: { id: string; phienId: string }) => taiKhoanApi.thuHoiPhien(id, phienId),

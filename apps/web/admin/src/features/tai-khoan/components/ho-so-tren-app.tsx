@@ -80,9 +80,11 @@ function GoiDaDung({ taiKhoan, gois }: { taiKhoan: TaiKhoan; gois: readonly GoiC
     <KhoiChiTiet
       tieuDe="Gói dịch vụ"
       hanhDong={
-        <Button variant="outline" size="sm" onClick={() => setDangGan(true)}>
-          Đổi gói
-        </Button>
+        !taiKhoan.ngay_xoa && (
+          <Button variant="outline" size="sm" onClick={() => setDangGan(true)}>
+            Đổi gói
+          </Button>
+        )
       }
     >
       <ul className="-my-3 divide-y divide-border text-sm">
