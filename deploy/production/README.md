@@ -35,6 +35,20 @@ cp .env.example .env && chmod 600 .env
 # điền .env: API_DOMAIN, LETSENCRYPT_EMAIL, MYSQL_*, Jwt__SigningKey (openssl rand -base64 48), BaoMat__KhoaMaHoa (openssl rand -base64 32), S3_*...
 ```
 
+## Gọi điện, thông báo đẩy, model kiểm duyệt
+
+- **Gọi thoại, gọi video:** tạo project LiveKit (LiveKit Cloud hoặc máy chủ riêng có TURN), điền `LIVEKIT_URL`, `LIVEKIT_API_KEY`,
+  `LIVEKIT_API_SECRET`, và đặt webhook của project về `https://<API_DOMAIN>/webhooks/livekit`.
+- **Thông báo đẩy:** tải khóa service account của project Firebase ([thong-bao-fcm.md](../../docs/onboarding/thong-bao-fcm.md)),
+  đặt vào `secrets/fcm.json` (thư mục đã bị git bỏ qua; user trong container, uid 1654, phải đọc được), rồi đặt `PUSH_PROVIDER=FCM`.
+- **Model kiểm duyệt ảnh, video:** tải một lần trước khi bật, nếu không thì ảnh và video không được duyệt để hiển thị:
+
+```bash
+mkdir -p secrets ../../services/moderation-ai/model_cache
+docker compose --env-file .env build moderation-ai
+docker compose --env-file .env run --rm --no-deps -u "$(id -u):$(id -g)" -e HOME=/tmp -e HF_HUB_OFFLINE=0 -e TRANSFORMERS_OFFLINE=0 -v "$PWD/../../services/moderation-ai/model_cache:/app/model_cache" moderation-ai python scripts/download_model.py --output-dir /app/model_cache
+```
+
 ## Lần triển khai đầu tiên
 
 ```bash
@@ -97,7 +111,7 @@ Image và cache build cũ dồn lên sau mỗi lần cập nhật; dọn định
 ## Chưa có trong cấu hình này
 
 - **Giám sát và cảnh báo** (uptime, dung lượng đĩa, lỗi 5xx): cần dịch vụ riêng.
-- **Thông báo đẩy thật:** `NOTIFICATION_SIMULATE_MODE=true` mặc định, chỉ giả lập; gửi thật cần cấu hình Firebase.
+- **iOS push và cuộc gọi đến khi khóa máy:** cần Apple Developer và khóa APNs, chưa cấu hình.
 - **Đăng nhập Google:** để trống `GOOGLE_WEB_CLIENT_ID` thì `/auth/google` luôn trả 401.
 - **Nhiều instance API:** bộ đếm đăng nhập và rate limit nằm trong bộ nhớ (xem `docs/api/xac-thuc.md`), nên chỉ chạy một instance.
 - **Quản lý bí mật tập trung** (Vault, Docker secrets): hiện bí mật nằm ở `.env` (`chmod 600`).

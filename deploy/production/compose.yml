@@ -108,7 +108,16 @@ services:
       Moderation__ServiceUrl: http://moderation-ai:8090
       Moderation__InternalApiKey: ${MODERATION_INTERNAL_API_KEY:?đặt MODERATION_INTERNAL_API_KEY trong .env}
       Moderation__WorkerEnabled: ${MODERATION_ENABLED:-true}
-      Notification__SimulateMode: ${NOTIFICATION_SIMULATE_MODE:-true}
+      # Gọi thoại, gọi video: máy chủ LiveKit nằm ngoài compose này (LiveKit Cloud hoặc tự dựng). Để trống thì không gọi được.
+      LiveKit__Url: ${LIVEKIT_URL:-}
+      LiveKit__ApiKey: ${LIVEKIT_API_KEY:-}
+      LiveKit__ApiSecret: ${LIVEKIT_API_SECRET:-}
+      # Thông báo đẩy: LOG chỉ ghi log; FCM gửi thật bằng file service account đặt ở ./secrets.
+      ThongBao__PushProvider: ${PUSH_PROVIDER:-LOG}
+      ThongBao__Fcm__CredentialsPath: /app/secrets/fcm.json
+      Storage__PublicServiceUrl: ${S3_PUBLIC_SERVICE_URL:-}
+    volumes: &api-volumes
+      - ./secrets:/app/secrets:ro
     depends_on:
       mysql:
         condition: service_healthy
@@ -137,6 +146,7 @@ services:
     profiles: ["tools"]
     logging: *logging
     environment: *api-env
+    volumes: *api-volumes
     command: ["--connection", "Server=mysql;Port=3306;Database=${MYSQL_DATABASE};User=${MYSQL_USER};Password=${MYSQL_PASSWORD}"]
     depends_on:
       mysql:
