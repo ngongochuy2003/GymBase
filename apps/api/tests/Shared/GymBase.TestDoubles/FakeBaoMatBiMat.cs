@@ -9,5 +9,6 @@ public sealed class FakeBaoMatBiMat : IBaoMatBiMat
 
     public string MaHoa(string giaTri) => TienTo + giaTri;
 
-    public string GiaiMa(string daMaHoa) => daMaHoa[TienTo.Length..];
+    public string? GiaiMa(string daMaHoa) =>
+        daMaHoa.StartsWith(TienTo, StringComparison.Ordinal) ? daMaHoa[TienTo.Length..] : null;
 }

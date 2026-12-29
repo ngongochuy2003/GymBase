@@ -90,6 +90,7 @@ namespace GymBase.IntegrationTests
             builder.Services.AddSingleton<IAuditLogWriter>(services => services.GetRequiredService<RecordingAuditLogWriter>());
             builder.Services.AddScoped<ITaiKhoanRepository, InMemoryTaiKhoanRepository>();
             builder.Services.AddScoped<IPhienDangNhapRepository, InMemoryPhienDangNhapRepository>();
+            builder.Services.AddScoped<GymBase.DLAuth.Contract.DLKhangCao.IKhangCaoRepository, InMemoryKhangCaoRepository>();
             // Chứng chỉ PT: dùng ChungChiPtService thật trên tep_tin trong bộ nhớ và kho lưu trữ giả.
             builder.Services.AddScoped<ITepTinRepository, InMemoryTepTinRepository>();
             builder.Services.AddScoped<IKiemDuyetJobRepository, InMemoryKiemDuyetJobRepository>();

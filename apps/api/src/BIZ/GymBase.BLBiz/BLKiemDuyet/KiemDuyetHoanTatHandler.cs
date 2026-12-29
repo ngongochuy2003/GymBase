@@ -2,6 +2,7 @@ using GymBase.DLBiz.Contract;
 using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
 using GymBase.Entities.Biz.Enums;
 using GymBase.ModuleContracts.KiemDuyet;
+using GymBase.ModuleContracts.ThongBao;
 using Microsoft.Extensions.Logging;
 
 namespace GymBase.BLBiz.BLKiemDuyet;
@@ -12,7 +13,8 @@ namespace GymBase.BLBiz.BLKiemDuyet;
 public sealed class KiemDuyetHoanTatHandler(
     IBaiVietRepository baiViets,
     IHoSoNguoiDungRepository hoSos,
-    ILogger<KiemDuyetHoanTatHandler> logger) : IKiemDuyetHoanTatHandler
+    ILogger<KiemDuyetHoanTatHandler> logger,
+    IThongBaoTao thongBaos) : IKiemDuyetHoanTatHandler
 {
     public async Task BLXuLyKetQuaKiemDuyetAsync(SuKienKiemDuyetTepTin suKien, CancellationToken ct = default)
     {
@@ -39,11 +41,22 @@ public sealed class KiemDuyetHoanTatHandler(
                 logger.LogInformation("Đã mở hiển thị bài viết {BaiVietId} sau khi tệp {FileId} được duyệt.", baiViet.Id, suKien.TepTinId);
             }
             else if (suKien.TrangThaiKiemDuyetMoi is nameof(TrangThaiKiemDuyet.bi_go) or nameof(TrangThaiKiemDuyet.tu_choi)
-                     && baiViet.trang_thai == TrangThaiBaiViet.da_dang)
+                     && baiViet.trang_thai is TrangThaiBaiViet.da_dang or TrangThaiBaiViet.cho_kiem_duyet)
             {
-                baiViet.trang_thai = TrangThaiBaiViet.an;
-                await baiViets.DLUpdateAsync(baiViet, ct);
-                logger.LogInformation("Đã ẩn bài viết {BaiVietId} do tệp {FileId} chuyển trạng thái {Status}.", baiViet.Id, suKien.TepTinId, suKien.TrangThaiKiemDuyetMoi);
+                if (baiViet.trang_thai == TrangThaiBaiViet.da_dang)
+                {
+                    baiViet.trang_thai = TrangThaiBaiViet.an;
+                    await baiViets.DLUpdateAsync(baiViet, ct);
+                    logger.LogInformation("Đã ẩn bài viết {BaiVietId} do tệp {FileId} chuyển trạng thái {Status}.", baiViet.Id, suKien.TepTinId, suKien.TrangThaiKiemDuyetMoi);
+                }
+
+                // Mỗi bài báo một lần, dù có nhiều tệp bị từ chối.
+                await thongBaos.BLTaoAsync(
+                    new TaoThongBaoRequest(
+                        baiViet.tac_gia_id, nameof(LoaiThongBao.he_thong), "Một bài viết của bạn không được hiển thị",
+                        "Ảnh hoặc video trong bài vi phạm tiêu chuẩn cộng đồng.", nameof(LoaiDoiTuongTepTin.bai_viet), baiViet.Id,
+                        $"kiem_duyet:{baiViet.Id}"),
+                    ct);
             }
         }
         else if (string.Equals(suKien.LoaiDoiTuong, nameof(LoaiDoiTuongTepTin.ho_so_nguoi_dung), StringComparison.OrdinalIgnoreCase)

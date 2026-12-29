@@ -267,4 +267,62 @@ public sealed class MySqlXoaTaiKhoanTests : IAsyncLifetime
         var nhatKy = await web.GetFromJsonAsync<JsonElement>($"{Web}/nhat-ky?doi_tuong_id={nguoi.Id}&hanh_dong=xoa");
         Assert.Equal(1, nhatKy.GetProperty("meta").GetProperty("total").GetInt32());
     }
+    [MySqlFact]
+    public async Task Bi_khoa_thi_gui_khang_cao_va_admin_duyet_hoac_tu_choi()
+    {
+        var nguoi = await DangKyAsync("Người bị khóa");
+        var admin = await DangKyAsync("Quản trị");
+        await using (var db = MySqlThat.TaoDb())
+        {
+            await db.Set<tai_khoan>().Where(t => t.Id == admin.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.vai_tro, AppRoles.Admin));
+        }
+
+        var dangNhapAdmin = await (await DangNhapAsync(admin.Email)).Content.ReadFromJsonAsync<JsonElement>();
+        var web = _app.GetTestClient();
+        web.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", dangNhapAdmin.GetProperty("access_token").GetString());
+        web.DefaultRequestHeaders.Add("Origin", TestApp.AllowedOrigin);
+        var khoa = await web.PostAsJsonAsync($"{Web}/users/{nguoi.Id}/khoa", new { ly_do = "Đăng tin rác" });
+        Assert.Equal(HttpStatusCode.NoContent, khoa.StatusCode);
+
+        // Sai mật khẩu không được biết là tài khoản bị khóa.
+        var khach = _app.GetTestClient();
+        var sai = await khach.PostAsJsonAsync($"{Mob}/auth/login", new { email = nguoi.Email, mat_khau = "sai-mat-khau-1" });
+        Assert.DoesNotContain("AUTH_ACCOUNT_LOCKED", await sai.Content.ReadAsStringAsync());
+
+        var tuChoiDangNhap = await DangNhapAsync(nguoi.Email);
+        Assert.Equal(HttpStatusCode.Unauthorized, tuChoiDangNhap.StatusCode);
+        var loi = await tuChoiDangNhap.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("AUTH_ACCOUNT_LOCKED", loi.GetProperty("code").GetString());
+        var ma = loi.GetProperty("errors").GetProperty("ma_khang_cao")[0].GetString();
+
+        async Task<JsonElement> TinhTrangAsync() => await (await khach.PostAsJsonAsync(
+            $"{Mob}/khang-cao/tinh-trang", new { ma_khang_cao = ma })).Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal("Đăng tin rác", (await TinhTrangAsync()).GetProperty("ly_do_khoa").GetString());
+        var gui = await khach.PostAsJsonAsync($"{Mob}/khang-cao", new { ma_khang_cao = ma, noi_dung = "Xin xem lại" });
+        Assert.True(gui.StatusCode == HttpStatusCode.NoContent, await gui.Content.ReadAsStringAsync());
+        var guiNua = await khach.PostAsJsonAsync($"{Mob}/khang-cao", new { ma_khang_cao = ma, noi_dung = "Lần hai" });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, guiNua.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await khach.PostAsJsonAsync($"{Mob}/khang-cao/tinh-trang", new { ma_khang_cao = "gia" })).StatusCode);
+
+        async Task<Guid> DonChoDuyetAsync() => (await web.GetFromJsonAsync<JsonElement>($"{Web}/khang-cao?trang_thai=cho_duyet"))
+            .GetProperty("data").EnumerateArray()
+            .Single(d => d.GetProperty("tai_khoan_id").GetGuid() == nguoi.Id).GetProperty("id").GetGuid();
+
+        var tuChoi = await web.PostAsJsonAsync($"{Web}/khang-cao/{await DonChoDuyetAsync()}/tu-choi", new { phan_hoi = "Vi phạm lặp lại" });
+        Assert.True(tuChoi.StatusCode == HttpStatusCode.NoContent, await tuChoi.Content.ReadAsStringAsync());
+        Assert.Equal("Vi phạm lặp lại", (await TinhTrangAsync()).GetProperty("khang_cao").GetProperty("phan_hoi").GetString());
+
+        await khach.PostAsJsonAsync($"{Mob}/khang-cao", new { ma_khang_cao = ma, noi_dung = "Xin một cơ hội" });
+        var id = await DonChoDuyetAsync();
+        var duyet = await web.PostAsync($"{Web}/khang-cao/{id}/duyet", null);
+        Assert.True(duyet.StatusCode == HttpStatusCode.NoContent, await duyet.Content.ReadAsStringAsync());
+        Assert.False((await TinhTrangAsync()).GetProperty("bi_khoa").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await DangNhapAsync(nguoi.Email)).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await web.PostAsync($"{Web}/khang-cao/{id}/duyet", null)).StatusCode);
+    }
+
 }

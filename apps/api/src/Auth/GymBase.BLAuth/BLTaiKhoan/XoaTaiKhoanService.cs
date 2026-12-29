@@ -4,6 +4,7 @@ using GymBase.Base.Entities;
 using GymBase.Base.Exceptions;
 using GymBase.BLAuth.BLXacThuc;
 using GymBase.DLAuth.Contract.DLDangNhapNgoai;
+using GymBase.DLAuth.Contract.DLKhangCao;
 using GymBase.DLAuth.Contract.DLPhienDangNhap;
 using GymBase.DLAuth.Contract.DLTaiKhoan;
 using GymBase.Entities.Auth;
@@ -31,7 +32,8 @@ public sealed class XoaTaiKhoanService(
     TimeProvider timeProvider,
     INhatKyQuanTri nhatKy,
     IGiaoDich giaoDich,
-    ILogger<XoaTaiKhoanService> logger)
+    ILogger<XoaTaiKhoanService> logger,
+    IKhangCaoRepository khangCaos)
 {
     public const string TenDaXoa = "Người dùng đã xóa";
 
@@ -92,6 +94,7 @@ public sealed class XoaTaiKhoanService(
                 await duLieu.BLXoaDuLieuAsync(id, ct);
                 await externalLogins.DLDeleteOfUserAsync(id, ct);
                 await sessions.DLDeleteAllOfUserAsync(id, ct);
+                await khangCaos.DLDeleteAllOfUserAsync(id, ct);
 
                 AnDanh(user, now);
                 if (!await users.DLUpdateAsync(user, ct))
