@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentValidation;
 using GymBase.Base.Auth;
+using GymBase.Base.Crud;
 using GymBase.Base.Entities;
 using GymBase.Base.Exceptions;
 using GymBase.Base.Validation;
@@ -17,6 +18,7 @@ public sealed class LoTrinhNhapService(
     IFileLienKet fileLienKet,
     IFileUrlProvider fileUrls,
     IValidator<LoTrinhNhapLuuDto> validator,
+    IGiaoDich giaoDich,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
 {
@@ -41,6 +43,12 @@ public sealed class LoTrinhNhapService(
         var taiKhoanId = TaiKhoanIdHienTai();
         await validator.ValidateOrThrowAsync(dto, cancellationToken);
 
+        // Lưu nháp lần đầu hai lần cùng lúc: lần sau phải thấy nháp vừa tạo để ghi đè.
+        await giaoDich.ExecuteKhoaTaiKhoanAsync([taiKhoanId], ct => LuuNhapAsync(taiKhoanId, dto, ct), cancellationToken);
+    }
+
+    private async Task LuuNhapAsync(Guid taiKhoanId, LoTrinhNhapLuuDto dto, CancellationToken cancellationToken)
+    {
         var cu = await nhaps.DLFindByNguoiTaoAsync(taiKhoanId, cancellationToken);
         var nhap = cu ?? new lo_trinh_nhap { nguoi_tao_id = taiKhoanId };
         var anhIds = dto.anh_tep_tin_ids!.Distinct().ToList();
@@ -61,7 +69,7 @@ public sealed class LoTrinhNhapService(
             }
             catch
             {
-                // Nháp không có thật (vd. hai máy cùng lưu lần đầu): trả ảnh về chưa gắn để không mồ côi.
+                // Nháp không có thật: trả ảnh về chưa gắn để không mồ côi.
                 await fileLienKet.BLGoAsync(doiTuong, LoTrinhService.MucDichAnh, [], CancellationToken.None);
                 throw;
             }

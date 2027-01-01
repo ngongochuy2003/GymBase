@@ -10,6 +10,12 @@ namespace GymBase.BLBiz.BLLoTrinh;
     // TODO(ROUTE): nhận lời nhắn cho học viên khi PT-02 có ô này (spec #44, story 9).
 public sealed class LoTrinhTaoDto : INoiDungLoTrinhDto
 {
+    /// <summary>
+    /// Tùy chọn: UUID (v7) do app sinh cho một lần soạn, thành <c>id</c> của lộ trình. Mạng chậm nên app tưởng tạo hỏng rồi gửi lại
+    /// cùng mã thì server trả lộ trình đã tạo, không tạo và không mời lần thứ hai.
+    /// </summary>
+    public Guid? ma_lo_trinh_client { get; init; }
+
     public string ten_lo_trinh { get; init; } = string.Empty;
 
     /// <summary>Mã trong danh mục <c>muc_tieu_tap_luyen</c>.</summary>

@@ -21,9 +21,6 @@ public sealed class LoTrinhNhacGioService(
     TimeProvider timeProvider,
     ILogger<LoTrinhNhacGioService> logger)
 {
-    /// <summary>Tạo dòng trước giờ nhắc chừng này: gần giờ thì mới biết nhiệm vụ đã xong hay chưa.</summary>
-    private static readonly TimeSpan TaoTruoc = TimeSpan.FromMinutes(30);
-
     /// <summary>Nội dung trung tính như nhắc trên máy (hộp thư cũng hiện ở màn hình khóa qua huy hiệu).</summary>
     private static readonly Dictionary<LoaiNhiemVu, (LoaiThongBao Loai, string TieuDe, string NoiDung)> NoiDungNhac = new()
     {
@@ -34,9 +31,10 @@ public sealed class LoTrinhNhacGioService(
     };
 
     /// <summary>
-    /// Với mọi thành viên đang tham gia lộ trình đang chạy: nhiệm vụ hôm nay (giờ Việt Nam) còn phải làm và sắp tới giờ, hoặc
-    /// đã quá giờ mà chưa hết khung, thì có một dòng hộp thư hiện từ đúng giờ dự kiến. Chạy lại không tạo thêm (mã chống trùng
-    /// theo nhiệm vụ và ngày). Một lộ trình lỗi thì ghi log và làm tiếp các lộ trình còn lại.
+    /// Với mọi thành viên đang tham gia lộ trình đang chạy: nhiệm vụ hôm nay (giờ Việt Nam) đã tới giờ, chưa hết khung mà còn
+    /// phải làm thì có một dòng hộp thư ghi đúng giờ dự kiến. Không tạo trước giờ: check-in sớm hay đóng lộ trình ngay trước giờ
+    /// thì dòng tạo sẵn thành nhắc sai. Chạy lại không tạo thêm (mã chống trùng theo nhiệm vụ và ngày). Một lộ trình lỗi thì ghi
+    /// log và làm tiếp các lộ trình còn lại.
     /// </summary>
     public async Task BLTaoHopThuAsync(CancellationToken cancellationToken)
     {
@@ -99,7 +97,8 @@ public sealed class LoTrinhNhacGioService(
 
                 var dong = nhiemVu.dong_lich;
                 var luc = new DateTimeOffset(homNay.ToDateTime(dong.gio_du_kien), LichNhiemVuCalculator.GioVietNam);
-                if (luc - bayGio > TaoTruoc)
+                // Mốc trước lúc tham gia (tự tạo: lúc tạo; PT giao: lúc nhận lời) đã qua khi chưa có lộ trình nên không nhắc.
+                if (luc > bayGio || luc.UtcDateTime < thanhVien.ngay_bat_dau)
                 {
                     continue;
                 }
