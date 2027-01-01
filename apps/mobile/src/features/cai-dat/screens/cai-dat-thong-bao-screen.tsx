@@ -1,11 +1,18 @@
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { toApiError } from '@/core/api/api-error';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/font-text';
-import { useCaiDatThongBao, useDoiCaiDatThongBao } from '@/shared/notifications';
+import { moMan } from '@/shared/navigation';
+import {
+  moCaiDatThongBaoHeThongAsync,
+  useCaiDatThongBao,
+  useDoiCaiDatThongBao,
+  useMayDangChanThongBao,
+} from '@/shared/notifications';
 import { useTheme } from '@/shared/theme/theme';
 import { ManCon } from '../components/man-con';
-import { DongCongTac, NhomMuc } from '../components/nhom-muc';
+import { DongCongTac, DongMuc, NhomMuc } from '../components/nhom-muc';
 
 /** `ma` trùng enum `LoaiThongBao` của backend. */
 const NHOM = [
@@ -45,9 +52,11 @@ const NHOM = [
 ];
 
 export function CaiDatThongBaoScreen() {
+  const router = useRouter();
   const { colors } = useTheme();
   const caiDat = useCaiDatThongBao();
   const doi = useDoiCaiDatThongBao();
+  const mayDangChan = useMayDangChanThongBao();
   const daTat = new Set(caiDat.data?.filter((c) => !c.bat).map((c) => c.loai_thong_bao));
 
   return (
@@ -55,6 +64,32 @@ export function CaiDatThongBaoScreen() {
       <Text className="text-sm text-muted-foreground">
         Tắt một loại thì không còn chuông, thông báo vẫn nằm trong hộp thư.
       </Text>
+      {mayDangChan ? (
+        <Text accessibilityRole="alert" className="text-sm text-destructive">
+          Máy đang tắt thông báo của GymBase nên bạn không nhận được thông báo nào, kể cả cuộc gọi đến. Bật lại trong
+          cài đặt của máy.
+        </Text>
+      ) : null}
+      {Platform.OS === 'android' ? (
+        <View className="gap-2">
+          <NhomMuc tieuDe="Trên máy này">
+            <DongMuc
+              icon="phone"
+              nhan="Quyền để nhận cuộc gọi"
+              onPress={() => moMan(router, '/quyen-cuoc-goi')}
+            />
+            <DongMuc
+              icon="bell"
+              nhan="Cài đặt thông báo của máy"
+              linkNgoai
+              onPress={() => void moCaiDatThongBaoHeThongAsync()}
+            />
+          </NhomMuc>
+          <Text className="px-1 text-sm text-muted-foreground">
+            Cuộc gọi không hiện đủ màn hình hoặc tin nhắn không nổi lên? Kiểm tra hai mục này.
+          </Text>
+        </View>
+      ) : null}
       {caiDat.data ? (
         NHOM.map((nhom) => (
           <NhomMuc key={nhom.tieuDe} tieuDe={nhom.tieuDe}>

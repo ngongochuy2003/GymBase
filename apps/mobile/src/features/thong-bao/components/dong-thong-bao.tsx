@@ -1,4 +1,4 @@
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { formatRelativeTimeVi } from '@/features/feed';
@@ -20,17 +20,20 @@ const ICON_THEO_LOAI: Record<string, string> = {
 
 export interface DongThongBaoProps {
   thongBao: ThongBaoDto;
+  /** Đang tra màn cần mở của dòng này. */
+  dangMo?: boolean;
   onPress(thongBao: ThongBaoDto): void;
 }
 
 /** Một dòng hộp thư: icon theo loại, tiêu đề, nội dung ngắn, thời gian; chấm màu nếu chưa đọc. */
-export function DongThongBao({ thongBao, onPress }: DongThongBaoProps) {
+export function DongThongBao({ thongBao, dangMo = false, onPress }: DongThongBaoProps) {
   const { colors } = useTheme();
   const chuaDoc = !thongBao.da_doc;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${thongBao.tieu_de}${chuaDoc ? ', chưa đọc' : ''}`}
+      accessibilityState={{ busy: dangMo }}
       onPress={() => onPress(thongBao)}
       className={cn(
         'flex-row items-start gap-3 border-b border-border px-4 py-3 active:bg-accent',
@@ -57,7 +60,9 @@ export function DongThongBao({ thongBao, onPress }: DongThongBaoProps) {
           {formatRelativeTimeVi(thongBao.thoi_diem)}
         </Text>
       </View>
-      {chuaDoc ? (
+      {dangMo ? (
+        <ActivityIndicator size="small" color={colors.muted} />
+      ) : chuaDoc ? (
         <View testID="cham-chua-doc" className="mt-2 h-2.5 w-2.5 rounded-full bg-primary" />
       ) : null}
     </Pressable>
