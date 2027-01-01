@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
+import { LOI_LAY_TEP, layTepTuMay } from '@/shared/file/lay-tep-tu-may';
+import { baoThieuQuyen } from '@/shared/quyen/bao-thieu-quyen';
 
 /**
- * Mở camera hoặc thư viện để lấy đúng một ảnh. Trả `uri` khi chọn được; `loi` khi bị từ chối quyền; rỗng cả hai khi người
+ * Mở camera hoặc thư viện để lấy đúng một ảnh. Trả `uri` khi chọn được; `loi` khi bị từ chối quyền hoặc máy không trả được ảnh; rỗng cả hai khi người
  * dùng hủy. `tenAnh` dùng trong thông báo xin quyền, ví dụ "ảnh buổi tập".
  */
 export async function layMotAnh(
@@ -14,17 +16,19 @@ export async function layMotAnh(
       ? await ImagePicker.requestCameraPermissionsAsync()
       : await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!quyen.granted) {
-    return {
-      loi:
-        nguon === 'camera'
-          ? `GymBase cần quyền camera để chụp ${tenAnh}.`
-          : `GymBase cần quyền truy cập thư viện ảnh để chọn ${tenAnh}.`,
-    };
+    const loi =
+      nguon === 'camera'
+        ? `GymBase cần quyền camera để chụp ${tenAnh}.`
+        : `GymBase cần quyền truy cập thư viện ảnh để chọn ${tenAnh}.`;
+    if (quyen.canAskAgain === false) baoThieuQuyen('Cần quyền truy cập', loi);
+    return { loi };
   }
-  const ketQua =
+  const ketQua = await layTepTuMay(() =>
     nguon === 'camera'
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+      ? ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 })
+      : ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 }),
+  );
+  if (!ketQua) return { loi: LOI_LAY_TEP };
   const dau = ketQua.canceled ? undefined : ketQua.assets[0];
   return { uri: dau?.uri };
 }
@@ -46,7 +50,7 @@ export function useChonMotAnh(daCo: string | undefined, tenAnh: string) {
 
   return {
     anh,
-    /** Lỗi xin quyền camera hoặc thư viện, `undefined` khi không có. */
+    /** Lỗi xin quyền hoặc lấy ảnh từ camera, thư viện, `undefined` khi không có. */
     loi,
     chup: () => void chon('camera'),
     thuVien: () => void chon('thu_vien'),

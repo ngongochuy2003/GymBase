@@ -9,6 +9,7 @@ import { Text } from '@/components/ui/text';
 import { Icon } from '@/shared/icons';
 import { palette } from '@/shared/theme/palette';
 import { ApiError } from '@/core/api/api-error';
+import { useSession } from '@/core/auth/session';
 import type { BuoiLichTapDto } from '../api/lo-trinh-api';
 import { ChonKieuXem, soNgayCuaKieu, type KieuXem } from '../components/lich-tap/chon-kieu-xem';
 import { DauMan } from '../components/form/dau-man';
@@ -98,7 +99,7 @@ function NutHomNay({ onPress }: { onPress(): void }) {
 }
 
 /**
- * PT xem lịch tập, từ mọi lộ trình PT quản lý. Tab Tháng: lưới tháng với chấm số buổi và danh sách buổi của ngày đang
+ * Lịch tập từ mọi lộ trình mình quản lý, kể cả lộ trình tự tạo. Tab Tháng: lưới tháng với chấm số buổi và danh sách buổi của ngày đang
  * chọn. Tab Tuần: lưới giờ 7 ngày. Hai tab dùng chung ngày đang chọn. Mở vào hôm nay; sang tháng khác thì giữ số ngày,
  * tháng ngắn hơn lấy ngày cuối tháng.
  */
@@ -148,7 +149,11 @@ export function LichTapScreen() {
     [theoNgay],
   );
   const buoiCuaNgay = theoNgay.get(ngayChon) ?? [];
-  const soHocVien = new Set(buoiCuaNgay.flatMap((b) => b.hoc_vien.map((h) => h.tai_khoan_id))).size;
+  // Buổi của lộ trình tự tạo có người tập là chính mình, không tính là học viên.
+  const toiId = useSession().user?.id;
+  const soHocVien = new Set(
+    buoiCuaNgay.flatMap((b) => b.hoc_vien.map((h) => h.tai_khoan_id)).filter((id) => id !== toiId),
+  ).size;
 
   // `buoc` là số tháng lệch so với tháng đang xem (-1 là tháng trước, 1 là tháng sau).
   const sangThang = (buoc: number) =>
@@ -260,7 +265,10 @@ export function LichTapScreen() {
                 huong="left"
                 onPress={() => sangKhung(-1)}
               />
-              <Text accessibilityRole="header" className="text-lg font-bold text-foreground">
+              <Text
+                accessibilityRole="header"
+                className="shrink text-center text-lg font-bold text-foreground"
+              >
                 {nhanKhung(tuan)}
               </Text>
               <NutMuiTen
@@ -286,6 +294,7 @@ export function LichTapScreen() {
                 gioCuon={Number(bayGio.gio.slice(0, 2))}
                 lenhCuon={lenhCuon}
                 huongChuyen={huongChuyen}
+                dangLuu={doiBuoi.isPending || xoa.isPending}
                 onVuot={sangKhung}
                 onMoChiTiet={setChiTiet}
                 onDoi={(b, dich) => thucHienDoi(b, dich, false)}
@@ -323,7 +332,7 @@ export function LichTapScreen() {
                 {nhanNgayChon(ngayChon, homNay)}
               </Text>
               {lich.buoi ? (
-                <Text variant="muted">{`${new Set(buoiCuaNgay.map((b) => b.dong_id)).size} buổi tập · ${soHocVien} học viên`}</Text>
+                <Text variant="muted">{`${new Set(buoiCuaNgay.map((b) => b.dong_id)).size} buổi tập${soHocVien > 0 ? ` · ${soHocVien} học viên` : ''}`}</Text>
               ) : null}
             </View>
 

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { moMan } from '@/shared/navigation';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import { thanhTrangThaiDuyet, type LichSuDto, type LocLichSu } from '../api/lo-trinh-api';
@@ -17,6 +18,7 @@ import { useLichSu } from '../hooks/use-tien-do';
 import type { LoaiCheckIn } from '../types';
 import { laKhongXemDuoc } from '../utils/loi-xem';
 import { ngayNganGon } from '../utils/ngay';
+import { nhanBuoiTap } from '../utils/nhiem-vu';
 
 type LocLoai = 'tat_ca' | LoaiCheckIn;
 type LocKetQua = 'tat_ca' | NonNullable<LocLichSu['ket_qua']>;
@@ -34,9 +36,9 @@ const KET_QUA: readonly { gia: LocKetQua; nhan: string }[] = [
 ];
 
 const tieuDe = (d: Dong) =>
-  d.loai === 'bua_an' ? `${d.tieu_de} – ${d.gio}` : `Buổi tập – ${d.tieu_de}`;
+  `${d.loai === 'bua_an' ? d.tieu_de : nhanBuoiTap(d.tieu_de)} – ${d.gio}`;
 
-function DongLichSu({ dong, onMo }: { dong: Dong; onMo?(): void }) {
+function DongLichSu({ dong, tuTao, onMo }: { dong: Dong; tuTao?: boolean; onMo?(): void }) {
   const { colors } = useTheme();
   const moTa =
     dong.loai === 'bua_an'
@@ -59,17 +61,17 @@ function DongLichSu({ dong, onMo }: { dong: Dong; onMo?(): void }) {
         </View>
       )}
       <View className="min-w-0 flex-1">
-        <Text className="text-base font-bold" numberOfLines={1}>
-          {tieuDe(dong)}
-        </Text>
-        <Text variant="muted" className="text-sm" numberOfLines={1}>
-          {moTa}
-        </Text>
+        <Text className="text-base font-bold">{tieuDe(dong)}</Text>
+        {moTa ? (
+          <Text variant="muted" className="text-sm" numberOfLines={1}>
+            {moTa}
+          </Text>
+        ) : null}
       </View>
       {dong.trang_thai === 'bo_lo' ? (
         <VienNhan nhan="Bỏ lỡ" nen="bg-destructive/15" chu="text-destructive-strong" />
       ) : (
-        <NhanDuyet trangThai={thanhTrangThaiDuyet(dong.trang_thai)} />
+        <NhanDuyet trangThai={thanhTrangThaiDuyet(dong.trang_thai)} tuTao={tuTao} />
       )}
     </Pressable>
   );
@@ -107,7 +109,7 @@ export function LichSuCheckInScreen({
   const khongXemDuoc = !id || laKhongXemDuoc(lichSu.loi);
 
   const mo = (d: Dong) =>
-    router.push({
+    moMan(router, {
       pathname: d.loai === 'bua_an' ? '/chi-tiet-check-in' : '/chi-tiet-check-in-buoi-tap',
       params: { checkInId: d.check_in_id! },
     });
@@ -162,6 +164,7 @@ export function LichSuCheckInScreen({
                     <DongLichSu
                       key={`${d.lich_nhiem_vu_id}-${d.hoc_vien.tai_khoan_id}`}
                       dong={d}
+                      tuTao={loTrinh.data?.tu_tao}
                       onMo={d.check_in_id ? () => mo(d) : undefined}
                     />
                   ))}

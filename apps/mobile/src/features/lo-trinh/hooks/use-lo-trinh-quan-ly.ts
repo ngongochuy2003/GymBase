@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { loTrinhApi, thanhTheQuanLy } from '../api/lo-trinh-api';
 import type { ThangLoc, TrangThaiLoTrinh } from '../types';
+import { khuTrung } from '../utils/khu-trung';
 import { maThang } from '../utils/ngay';
 
 /**
@@ -22,7 +23,10 @@ export function useLoTrinhQuanLy(trangThai: TrangThaiLoTrinh | null, thang: Than
   });
   const dau = query.data?.pages[0];
   return {
-    danhSach: query.data?.pages.flatMap((t) => t.data.map(thanhTheQuanLy)) ?? [],
+    danhSach: khuTrung(
+      query.data?.pages.flatMap((t) => t.data.map(thanhTheQuanLy)) ?? [],
+      (the) => the.id,
+    ),
     tong: dau?.meta.total ?? 0,
     thongKe: dau?.thong_ke ?? null,
     dangTai: query.isPending,

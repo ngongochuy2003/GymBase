@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Pressable, RefreshControl, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
@@ -8,6 +9,7 @@ import { Text } from '@/components/ui/text';
 import { ApiError } from '@/core/api/api-error';
 import { useSession } from '@/core/auth/session';
 import { cn } from '@/lib/utils';
+import { moMan } from '@/shared/navigation';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import { DauLoTrinh } from '../components/quan-ly/dau-lo-trinh';
@@ -16,8 +18,9 @@ import { HopThoaiDongLoTrinh, MenuLoTrinh } from '../components/quan-ly/hop-thoa
 import { TabHomNay } from '../components/quan-ly/tab-hom-nay';
 import { NoiDungLoTrinh } from '../components/thong-tin-lo-trinh';
 import { TabTienDo } from '../components/quan-ly/tab-tien-do';
-import { useThongBaoDanhGia, xoaThongBaoDanhGia } from '../data/danh-gia-check-in-store';
-import { useToastSuaKeHoach } from '../hooks/use-toast-sua-ke-hoach';
+import { TrangThaiTai } from '../components/trang-thai-tai';
+import { useToastQuanLy } from '../hooks/use-toast-quan-ly';
+import { useTaiLaiKhiQuayLai } from '../hooks/use-tai-lai-khi-quay-lai';
 import { useNhanTin } from '../hooks/use-nhan-tin';
 import { useChiTietQuanLyApi, useDongLoTrinh } from '../hooks/use-chi-tiet-quan-ly';
 import { useLoiMoi } from '../hooks/use-lo-trinh-cua-toi';
@@ -57,7 +60,7 @@ function NutHanhDong({
       )}
     >
       <Icon name={icon} size={18} color={colors.text} />
-      <Text className="text-sm font-medium" numberOfLines={1}>
+      <Text className="shrink text-center text-sm font-medium" numberOfLines={2}>
         {nhan}
       </Text>
     </Pressable>
@@ -81,20 +84,29 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
   const dongLoTrinh = useDongLoTrinh(id);
   const nhanTin = useNhanTin();
   // Kế hoạch giống học viên: lời nhắn, mô tả, bữa ăn và buổi tập (chọn tuần), theo dõi định kỳ.
-  const { duLieu: thongTin } = useLoiMoi(id);
+  const { duLieu: thongTin, ...taiThongTin } = useLoiMoi(id);
   const [tuan, setTuan] = useState<number | null>(null);
-  const thongBao = useThongBaoDanhGia(id);
-  const toast = useToastSuaKeHoach(id);
+  const toast = useToastQuanLy(id);
+
+  // Thành viên có thể rời, check-in mới có thể tới trong lúc PT ở màn khác.
+  const client = useQueryClient();
+  const taiLai = useCallback(() => client.invalidateQueries({ queryKey: ['lo-trinh'] }), [client]);
+  useTaiLaiKhiQuayLai(taiLai);
+  const [dangKeo, setDangKeo] = useState(false);
+  const keoTaiLai = () => {
+    setDangKeo(true);
+    void taiLai().finally(() => setDangKeo(false));
+  };
 
   const moCheckIn = (c: { id: string }) =>
-    router.push({
+    moMan(router, {
       pathname: '/danh-gia-check-in',
       params: { loTrinhId: id, checkInId: c.id },
     });
 
   const dangChay = chiTiet?.loTrinh.trangThai === 'dang_hoat_dong';
   const laNhom = chiTiet?.loTrinh.loai === 'nhom';
-  // Lộ trình đơn nhắn thẳng học viên; lộ trình tự tạo chỉ có chính mình nên không có ai để nhắn.
+  // Lộ trình đơn nhắn thẳng học viên; lộ trình tự tạo chỉ có chính mình nên không có nút nhắn.
   const nguoiNhan = chiTiet?.thanhVien.find((t) => t.id !== user?.id);
 
   return (
@@ -109,7 +121,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
           <Icon name="back" size={28} color={colors.text} />
         </Pressable>
         <Text accessibilityRole="header" className="flex-1 text-xl font-bold">
-          Chi tiết lộ trình học viên
+          {chiTiet?.loTrinh.tuTao ? 'Chi tiết lộ trình' : 'Chi tiết lộ trình học viên'}
         </Text>
         {chiTiet && dangChay ? (
           <Pressable
@@ -129,24 +141,15 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
             className="flex-1"
             contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
             contentContainerStyle={{ paddingBottom: 24 }}
+            refreshControl={
+              <RefreshControl
+                refreshing={dangKeo}
+                onRefresh={keoTaiLai}
+                tintColor={colors.primary}
+                colors={[colors.primary]}
+              />
+            }
           >
-            {thongBao ? (
-              <View
-                accessibilityRole="alert"
-                className="flex-row items-center gap-2 rounded-xl bg-success/15 px-3 py-3"
-              >
-                <Icon name="check-circle" size={20} color={colors.primary} />
-                <Text className="flex-1 text-sm font-medium">{thongBao}</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Đóng thông báo"
-                  hitSlop={8}
-                  onPress={xoaThongBaoDanhGia}
-                >
-                  <Icon name="close" size={18} color={colors.muted} />
-                </Pressable>
-              </View>
-            ) : null}
             <DauLoTrinh chiTiet={chiTiet} />
 
             <ThanhTab<Tab> cac={CAC_TAB} chon={tab} onChon={setTab} />
@@ -158,7 +161,7 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
                 onXemCheckIn={moCheckIn}
                 onDuyetNhanh={
                   dangChay
-                    ? () => router.push({ pathname: '/duyet-nhanh', params: { loTrinhId: id } })
+                    ? () => moMan(router, { pathname: '/duyet-nhanh', params: { loTrinhId: id } })
                     : undefined
                 }
               />
@@ -172,6 +175,9 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
                 onDoiTuan={setTuan}
               />
             ) : null}
+            {tab === 'ke_hoach' && !thongTin ? (
+              <TrangThaiTai {...taiThongTin} chuKhongCo="Không xem được kế hoạch của lộ trình." />
+            ) : null}
             {tab === 'tien_do' ? <TabTienDo chiTiet={chiTiet} /> : null}
           </ScrollView>
 
@@ -183,17 +189,19 @@ export function ChiTietLoTrinhHocVienScreen({ id }: { id?: string }) {
               icon="edit"
               nhan="Chỉnh sửa kế hoạch"
               tat={!dangChay}
-              onPress={() => router.push({ pathname: '/sua-lo-trinh', params: { id: id! } })}
+              onPress={() => moMan(router, { pathname: '/sua-lo-trinh', params: { id: id! } })}
             />
-            <NutHanhDong
-              icon="message"
-              nhan="Nhắn tin"
-              tat={!laNhom && !nguoiNhan}
-              onPress={() => {
-                if (laNhom) void nhanTin.voiNhom(id!);
-                else if (nguoiNhan) nhanTin.voiNguoi(nguoiNhan.id);
-              }}
-            />
+            {chiTiet.loTrinh.tuTao ? null : (
+              <NutHanhDong
+                icon="message"
+                nhan="Nhắn tin"
+                tat={!laNhom && !nguoiNhan}
+                onPress={() => {
+                  if (laNhom) void nhanTin.voiNhom(id!);
+                  else if (nguoiNhan) nhanTin.voiNguoi(nguoiNhan.id);
+                }}
+              />
+            )}
           </View>
 
           <MenuLoTrinh

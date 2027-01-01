@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Text } from '@/components/ui/text';
+import { moMan } from '@/shared/navigation';
 import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
 import { Rise } from '@/shared/motion';
 import type { TienDoLoTrinh } from '../types';
@@ -17,6 +18,7 @@ export function NoiDungTienDo({
   loTrinhId,
   hocVienId,
   anTen = true,
+  daDong = false,
 }: {
   du: TienDoLoTrinh;
   loTrinhId?: string;
@@ -24,6 +26,7 @@ export function NoiDungTienDo({
   hocVienId?: string;
   /** Màn đã có thẻ đầu ghi tên lộ trình nên khối mục tiêu không nhắc lại tên. */
   anTen?: boolean;
+  daDong?: boolean;
 }) {
   const router = useRouter();
   const danhMuc = useDanhMuc(['muc_tieu_tap_luyen']);
@@ -40,6 +43,7 @@ export function NoiDungTienDo({
         <KhoiMucTieu
           loTrinh={du}
           anTen={anTen}
+          daDong={daDong}
           tenMucTieu={danhMuc.items('muc_tieu_tap_luyen').find((m) => m.ma === du.maMucTieu)?.ten}
           canNangHienTai={du.canNang.at(-1)?.kg}
         />
@@ -55,7 +59,7 @@ export function NoiDungTienDo({
               <KhoiCanNang
                 diem={du.canNang}
                 donVi="kg"
-                onMoChiTiet={() => router.push({ pathname: '/chi-tiet-can-nang', params })}
+                onMoChiTiet={() => moMan(router, { pathname: '/chi-tiet-can-nang', params })}
               />
             </Rise>
           ) : null}
@@ -65,7 +69,7 @@ export function NoiDungTienDo({
               buaAn={du.buaAn}
               tuanThu={du.tuanThu}
               onMoLichSu={(loai) =>
-                router.push({ pathname: '/lich-su-check-in', params: { ...params, loai } })
+                moMan(router, { pathname: '/lich-su-check-in', params: { ...params, loai } })
               }
             />
           </Rise>
@@ -73,7 +77,7 @@ export function NoiDungTienDo({
             <Rise delay={270}>
               <KhoiAnhMoc
                 anh={du.anhMoc}
-                onXemTatCa={() => router.push({ pathname: '/anh-theo-moc', params })}
+                onXemTatCa={() => moMan(router, { pathname: '/anh-theo-moc', params })}
               />
             </Rise>
           ) : null}

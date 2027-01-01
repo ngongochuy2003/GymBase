@@ -2,6 +2,7 @@ import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
+import { moMan } from '@/shared/navigation';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import type { LoaiNhiemVu, LoTrinhQuanLy } from '../types';
@@ -20,20 +21,31 @@ const ICON_NHIEM_VU: Record<LoaiNhiemVu, string> = {
   anh_co_the: 'camera',
 };
 
-/** Ảnh đại diện nhóm: hình tròn ghép tối đa 4 ảnh thành viên (2x2); nhóm đông hơn thì ô cuối hiện "+n". */
+/**
+ * Ảnh đại diện nhóm: hình tròn chia hai cột, ghép tối đa 4 ảnh thành viên; nhóm đông hơn thì ô cuối hiện "+n". Mỗi cột chia đều
+ * chiều cao nên 1, 2 hay 3 người đều lấp kín khung.
+ */
 function NhomAvatar({ nguoi }: { nguoi: LoTrinhQuanLy['nguoiThamGia'] }) {
-  const choNhieu = nguoi.length > 4;
-  const hienThi = choNhieu ? nguoi.slice(0, 3) : nguoi.slice(0, 4);
+  const conLai = nguoi.length > 4 ? nguoi.length - 3 : 0;
+  const [a, b, c, d] = nguoi;
+  const cot = (nguoi.length < 4 ? [[a], [b, c]] : [[a, c], conLai ? [b] : [b, d]])
+    .map((o) => o.filter((n) => n !== undefined))
+    .filter((o) => o.length > 0);
   return (
-    <View className="h-14 w-14 flex-row flex-wrap overflow-hidden rounded-full border border-border bg-secondary">
-      {hienThi.map((n) => (
-        <AnhDaiDien key={n.id} uri={n.anh} ten={n.ten} className="h-7 w-7 rounded-none" />
-      ))}
-      {choNhieu ? (
-        <View className="h-7 w-7 items-center justify-center bg-secondary">
-          <Text className="text-xs font-bold text-foreground">+{nguoi.length - 3}</Text>
+    <View className="h-14 w-14 flex-row overflow-hidden rounded-full border border-border bg-secondary">
+      {cot.map((o, i) => (
+        <View key={i} className="flex-1">
+          {o.map((n) => (
+            <AnhDaiDien key={n.id} uri={n.anh} ten={n.ten} className="w-full flex-1 rounded-none" />
+          ))}
+          {conLai > 0 && i === cot.length - 1 ? (
+            // Lùi vào trong vì góc của ô này bị khung tròn cắt.
+            <View className="flex-1 items-center justify-center bg-secondary pb-1 pr-1">
+              <Text className="text-xs font-bold text-foreground">+{conLai}</Text>
+            </View>
+          ) : null}
         </View>
-      ) : null}
+      ))}
     </View>
   );
 }
@@ -83,7 +95,7 @@ export function TheLoTrinhQuanLy({ loTrinh, homNay }: { loTrinh: LoTrinhQuanLy; 
       <View className="gap-1.5">
         <View className="flex-row items-center justify-between">
           <View className="flex-row items-center gap-2">
-            <Text className="text-sm text-foreground">Tiến độ lộ trình</Text>
+            <Text className="text-sm text-foreground">Thời gian đã qua</Text>
             {sapHet ? (
               <View className="rounded-full bg-warning/15 px-2 py-0.5">
                 <Text className="text-xs font-medium text-warning-strong">
@@ -120,9 +132,7 @@ export function TheLoTrinhQuanLy({ loTrinh, homNay }: { loTrinh: LoTrinhQuanLy; 
               >
                 {tiepTheo.quaHan ? 'Đã quá hạn:' : 'Nhiệm vụ tiếp theo:'}
               </Text>
-              <Text className="text-xs text-muted-foreground" numberOfLines={2}>
-                {tiepTheo.chiTiet}
-              </Text>
+              <Text className="text-xs text-muted-foreground">{tiepTheo.chiTiet}</Text>
             </View>
           </View>
         ) : (
@@ -132,7 +142,7 @@ export function TheLoTrinhQuanLy({ loTrinh, homNay }: { loTrinh: LoTrinhQuanLy; 
           accessibilityRole="button"
           accessibilityLabel={`Xem chi tiết ${loTrinh.ten}`}
           onPress={() =>
-            router.push({ pathname: '/chi-tiet-hoc-vien', params: { id: loTrinh.id } })
+            moMan(router, { pathname: '/chi-tiet-hoc-vien', params: { id: loTrinh.id } })
           }
           className="flex-row items-center gap-1 rounded-xl border border-primary px-4 py-2"
         >

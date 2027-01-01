@@ -4,8 +4,7 @@ import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
 function chuCaiDau(ten: string): string {
-  const tu = ten.trim().split(/\s+/);
-  return (tu[tu.length - 1]?.[0] ?? '?').toUpperCase();
+  return ten.trim().charAt(0).toUpperCase() || '?';
 }
 
 /** Ảnh vuông bo góc (ảnh bìa); lỗi tải hoặc không có ảnh thì hiện khối màu nhạt kèm chữ cái đầu. */
@@ -13,16 +12,21 @@ export function AnhVuong({
   uri,
   ten,
   className,
+  chuClassName,
 }: {
   uri?: string;
   ten: string;
   className?: string;
+  /** Class thêm cho chữ cái đầu, ví dụ đẩy lên khi có tên nằm đè ở đáy ảnh. */
+  chuClassName?: string;
 }) {
   const [loi, setLoi] = useState(false);
   if (!uri || loi) {
     return (
       <View className={cn('items-center justify-center bg-secondary', className)}>
-        <Text className="text-2xl font-bold text-primary">{chuCaiDau(ten)}</Text>
+        <Text className={cn('text-2xl font-bold text-primary', chuClassName)}>
+          {chuCaiDau(ten)}
+        </Text>
       </View>
     );
   }

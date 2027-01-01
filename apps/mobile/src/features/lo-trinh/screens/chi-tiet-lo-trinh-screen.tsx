@@ -34,8 +34,12 @@ export function ChiTietLoTrinhScreen({ id }: { id?: string }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { du, dangTai, loi, thuLai } = useTienDo(id);
-  // Thông tin chung và kế hoạch; chưa tải được thì ẩn thẻ đầu và tab Kế hoạch, phần tiến độ vẫn dùng được.
-  const { duLieu: thongTin } = useLoiMoi(id);
+  // Thông tin chung và kế hoạch; tải lỗi thì ẩn thẻ đầu và hai tab kia, phần tiến độ vẫn dùng được.
+  const { duLieu: thongTin, ...taiThongTin } = useLoiMoi(id);
+  const taiLaiHet = () => {
+    thuLai();
+    if (!thongTin) taiThongTin.thuLai();
+  };
   const [tabChon, setTabChon] = useState<Tab | null>(null);
   const dangChay = thongTin?.loTrinh.trangThai === 'dang_hoat_dong';
   // Chưa chọn thì vào "Hôm nay" nếu lộ trình đang thực hiện, không thì "Tiến độ"; chưa có thông tin chung thì chỉ có tiến độ.
@@ -45,9 +49,10 @@ export function ChiTietLoTrinhScreen({ id }: { id?: string }) {
     { gia: 'tien_do', nhan: 'Tiến độ' },
     { gia: 'ke_hoach', nhan: 'Kế hoạch' },
   ];
-  const viec = useNhiemVuHomNayApi(dangChay ? id : undefined).homNay;
+  const { homNay: viec, ...taiViec } = useNhiemVuHomNayApi(dangChay ? id : undefined);
   const nhiemVuHomNay = viec?.nhiem_vu?.map(thanhNhiemVuHomNay) ?? [];
-  const [tuan, setTuan] = useState(1);
+  // Chưa chọn thì theo tuần hiện tại của lộ trình.
+  const [tuan, setTuan] = useState<number | null>(null);
   const tienDo = laKhongXemDuoc(loi) ? undefined : du;
 
   return (
@@ -72,7 +77,11 @@ export function ChiTietLoTrinhScreen({ id }: { id?: string }) {
           contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
           contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
         >
-          {thongTin ? <TheLoTrinhCuaToi loTrinh={thongTin.loTrinh} chiXem /> : null}
+          {thongTin ? (
+            <TheLoTrinhCuaToi loTrinh={thongTin.loTrinh} chiXem />
+          ) : (
+            <TrangThaiTai {...taiThongTin} chuKhongCo="Không xem được kế hoạch của lộ trình." />
+          )}
 
           {thongTin ? <ThanhTab<Tab> cac={cacTab} chon={tab} onChon={setTabChon} /> : null}
 
@@ -83,6 +92,8 @@ export function ChiTietLoTrinhScreen({ id }: { id?: string }) {
                 nhiemVu={nhiemVuHomNay}
                 homNay={docNgayIso(viec.ngay)}
               />
+            ) : taiViec.dangTai || taiViec.loi ? (
+              <TrangThaiTai {...taiViec} chuKhongCo="Không xem được nhiệm vụ hôm nay." />
             ) : (
               <Text variant="muted" className="text-center text-sm">
                 Hôm nay chưa có nhiệm vụ.
@@ -91,18 +102,29 @@ export function ChiTietLoTrinhScreen({ id }: { id?: string }) {
           ) : null}
 
           {thongTin && tab === 'ke_hoach' ? (
-            <NoiDungLoTrinh duLieu={thongTin} gopMucTieu thuGon tuan={tuan} onDoiTuan={setTuan} />
+            <NoiDungLoTrinh
+              duLieu={thongTin}
+              gopMucTieu
+              thuGon
+              tuan={tuan ?? thongTin.loTrinh.tuanHienTai}
+              onDoiTuan={setTuan}
+            />
           ) : null}
 
           {tab === 'tien_do' || !thongTin ? (
-            <NoiDungTienDo du={tienDo} loTrinhId={id} anTen={Boolean(thongTin)} />
+            <NoiDungTienDo
+              du={tienDo}
+              loTrinhId={id}
+              anTen={Boolean(thongTin)}
+              daDong={Boolean(thongTin) && !dangChay}
+            />
           ) : null}
         </ScrollView>
       ) : (
         <TrangThaiTai
           dangTai={dangTai}
           loi={loi}
-          thuLai={thuLai}
+          thuLai={taiLaiHet}
           chuKhongCo="Không tìm thấy lộ trình."
         />
       )}

@@ -61,6 +61,7 @@ export function KhoiMucTieu({
   tenMucTieu,
   canNangHienTai,
   anTen = false,
+  daDong = false,
 }: {
   loTrinh: Pick<TienDoLoTrinh, 'ten' | 'mucTieu' | 'ngayKetThuc'>;
   tenMucTieu?: string;
@@ -68,6 +69,8 @@ export function KhoiMucTieu({
   canNangHienTai?: number;
   /** Màn đã có thẻ đầu ghi tên lộ trình: khối này không nhắc lại tên lộ trình. */
   anTen?: boolean;
+  /** Lộ trình đã đóng (có thể trước ngày kết thúc) thì không đếm ngày còn lại. */
+  daDong?: boolean;
 }) {
   const { colors } = useTheme();
   const { tu, den, donVi } = loTrinh.mucTieu ?? { tu: 0, den: 0, donVi: '' };
@@ -77,6 +80,7 @@ export function KhoiMucTieu({
   const moTa = loTrinh.mucTieu ? `Từ ${tu} ${donVi} → ${den} ${donVi}` : tenMucTieu;
   // "Hôm nay" là của Việt Nam, như server, dù máy đặt múi giờ khác (adr.md, N66).
   const conLai = Math.max(0, soNgayConLai(loTrinh.ngayKetThuc, docNgayIso(homNayVietNam())));
+  const chuConLai = daDong ? 'Đã kết thúc' : `Còn ${conLai} ngày`;
   // Nhãn theo chiều thay đổi thật, có thể ngược chiều mục tiêu; chưa đổi thì theo chiều mục tiêu.
   const daTang = hienTai === tu ? den >= tu : hienTai > tu;
   // Thanh chạy trên luồng UI; số % và số kg đếm lên cùng nhịp (chữ chỉ vẽ lại khi số hiển thị đổi).
@@ -121,7 +125,7 @@ export function KhoiMucTieu({
         ) : null}
         {anTen && !loTrinh.mucTieu ? (
           <View className="rounded-full bg-secondary px-3 py-1.5">
-            <Text className="text-sm font-bold">Còn {conLai} ngày</Text>
+            <Text className="text-sm font-bold">{chuConLai}</Text>
           </View>
         ) : null}
       </View>
@@ -156,7 +160,8 @@ export function KhoiMucTieu({
       ) : null}
       {anTen && !loTrinh.mucTieu ? null : (
         <Text variant="muted" className="text-sm">
-          {chuDaDoi}Còn {conLai} ngày
+          {chuDaDoi}
+          {chuConLai}
         </Text>
       )}
     </View>

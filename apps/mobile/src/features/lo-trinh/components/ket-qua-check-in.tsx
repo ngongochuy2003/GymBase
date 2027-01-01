@@ -37,13 +37,14 @@ const KIEU: Record<KieuKetQua, { nen: string; nenIcon: string; chu: string; icon
 export function KetQuaCheckIn({
   kieu,
   tieuDe,
-  tieuDeDaDuyet,
+  tieuDeDaDuyet = tieuDe,
   moTa,
   trangThaiDuyet,
 }: {
   kieu: KieuKetQua;
   tieuDe: string;
-  tieuDeDaDuyet: string;
+  /** Bỏ trống khi không có PT duyệt (lộ trình tự tạo). */
+  tieuDeDaDuyet?: string;
   moTa: string;
   trangThaiDuyet: TrangThaiDuyet;
 }) {

@@ -32,7 +32,7 @@ export function useChiTietQuanLyApi(id: string | undefined) {
       tuanHienTai: chiTiet.data.tuan_hien_tai,
       thanhVien: chiTiet.data.thanh_vien.map(thanhThanhVien),
       keHoach: thanhKeHoach(keHoach.data, chiTiet.data.so_tuan),
-      nhiemVuHomNay: thanhCongViecNhom(viec.homNay?.nhiem_vu ?? []),
+      nhiemVuHomNay: thanhCongViecNhom(viec.homNay?.nhiem_vu ?? [], chiTiet.data.tu_tao),
       chuaCoCongViec: !viec.homNay,
       checkIn: hang.danhSach,
       hoatDong: hoatDong.data ?? [],

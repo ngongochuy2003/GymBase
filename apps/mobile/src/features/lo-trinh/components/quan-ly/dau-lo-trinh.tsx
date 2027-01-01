@@ -5,7 +5,7 @@ import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import { cn } from '@/lib/utils';
 import type { ChiTietQuanLy, NguoiLoTrinh, ThanhVienLoTrinh, TrangThaiThamGia } from '../../types';
-import { thanhVienDangThamGia } from '../../utils/nhiem-vu-nhom';
+import { thanhVienConTrongNhom, thanhVienDangThamGia } from '../../utils/nhiem-vu-nhom';
 import { AnhDaiDien } from '../anh-nguoi';
 import { AnhBiaCoTen } from '../the-lo-trinh-cua-toi';
 import { NhanTrangThai, NhanTuTao, ThanhTienDo } from '../thanh-phan-nho';
@@ -14,7 +14,7 @@ import { NhanThamGia } from './thanh-phan';
 /** Thông báo khi lộ trình đã đóng: chỉ xem, kèm lý do nếu PT nhập (N28). */
 function DaiLoTrinhDong({ chiTiet }: { chiTiet: ChiTietQuanLy }) {
   const { colors } = useTheme();
-  const { trangThai, lyDoDong } = chiTiet.loTrinh;
+  const { trangThai, lyDoDong, tuTao } = chiTiet.loTrinh;
   const thatBai = trangThai === 'that_bai';
   return (
     <View className="gap-1 rounded-xl bg-secondary p-3">
@@ -25,8 +25,8 @@ function DaiLoTrinhDong({ chiTiet }: { chiTiet: ChiTietQuanLy }) {
         </Text>
       </View>
       <Text variant="muted" className="text-sm leading-5">
-        {lyDoDong ? `Lý do: ${lyDoDong}. ` : ''}Lộ trình đã đóng chỉ để xem, không sửa kế hoạch hay
-        duyệt thêm check-in.
+        {lyDoDong ? `Lý do: ${lyDoDong}. ` : ''}
+        {`Lộ trình đã đóng chỉ để xem, không sửa kế hoạch hay ${tuTao ? 'check-in thêm' : 'duyệt thêm check-in'}.`}
       </Text>
     </View>
   );
@@ -111,6 +111,7 @@ export function DauLoTrinh({ chiTiet }: { chiTiet: ChiTietQuanLy }) {
   const dangChay = loTrinh.trangThai === 'dang_hoat_dong';
   const dau = thanhVien[0];
   const soDangThamGia = thanhVienDangThamGia(thanhVien).length;
+  const conTrongNhom = thanhVienConTrongNhom(thanhVien);
   // Lộ trình tự tạo: người tham gia là chính chủ, không có lượt tham gia để tô màu.
   const coVong = !loTrinh.tuTao;
 
@@ -126,19 +127,20 @@ export function DauLoTrinh({ chiTiet }: { chiTiet: ChiTietQuanLy }) {
           </View>
         ) : null}
 
-        <View className="flex-row items-center gap-3">
+        {/* Nhóm có chồng avatar rộng nên PT xuống dòng riêng, không thì cả hai bên đều cắt gần hết chữ. */}
+        <View className={laNhom ? 'gap-3' : 'flex-row items-center gap-3'}>
           {laNhom ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Thành viên, nhóm ${thanhVien.length} người`}
+              accessibilityLabel={`Thành viên, nhóm ${conTrongNhom.length} người`}
               accessibilityState={{ expanded: moThanhVien }}
               onPress={() => setMoThanhVien((m) => !m)}
-              className="min-w-0 flex-1 flex-row items-center gap-2"
+              className="flex-row items-center gap-2"
             >
-              <ChongCoVong thanhVien={thanhVien} vong={coVong} />
+              <ChongCoVong thanhVien={conTrongNhom} vong={coVong} />
               <View className="min-w-0 flex-1">
                 <Text className="font-bold" numberOfLines={1}>
-                  Nhóm {thanhVien.length} người
+                  Nhóm {conTrongNhom.length} người
                 </Text>
                 <Text variant="muted" className="text-xs" numberOfLines={1}>
                   {soDangThamGia} đang tham gia
@@ -154,22 +156,22 @@ export function DauLoTrinh({ chiTiet }: { chiTiet: ChiTietQuanLy }) {
             <View className="min-w-0 flex-1 flex-row items-center gap-2">
               {dau ? <AvatarCoVong nguoi={dau} thamGia={dau.thamGia} vong={coVong} /> : null}
               <View className="min-w-0 flex-1">
-                <Text className="font-bold" numberOfLines={1}>
+                <Text className="font-bold" numberOfLines={3}>
                   {dau?.ten}
                 </Text>
                 <Text variant="muted" className="text-xs">
-                  Học viên
+                  {loTrinh.tuTao ? 'Người tập' : 'Học viên'}
                 </Text>
               </View>
             </View>
           )}
           {pt ? (
             <>
-              <View className="h-8 w-px bg-border" />
-              <View className="min-w-0 flex-1 flex-row items-center gap-2">
+              <View className={laNhom ? 'h-px bg-border' : 'h-8 w-px bg-border'} />
+              <View className={cn('min-w-0 flex-row items-center gap-2', !laNhom && 'flex-1')}>
                 <AvatarCoVong nguoi={pt} vong={false} />
                 <View className="min-w-0 flex-1">
-                  <Text className="font-bold" numberOfLines={1}>
+                  <Text className="font-bold" numberOfLines={3}>
                     {pt.ten}
                   </Text>
                   <Text variant="muted" className="text-xs">
@@ -193,7 +195,7 @@ export function DauLoTrinh({ chiTiet }: { chiTiet: ChiTietQuanLy }) {
                 }
               >
                 <AnhDaiDien uri={t.anh} ten={t.ten} className="size-8" />
-                <Text className="min-w-0 flex-1" numberOfLines={1}>
+                <Text className="min-w-0 flex-1">
                   {t.ten}
                 </Text>
                 <NhanThamGia trangThai={t.thamGia} />
@@ -207,7 +209,7 @@ export function DauLoTrinh({ chiTiet }: { chiTiet: ChiTietQuanLy }) {
             <Text className="text-sm text-foreground">
               Tuần {chiTiet.tuanHienTai}/{loTrinh.tongTuan}
             </Text>
-            <Text className="text-sm font-bold">{loTrinh.tienDo}%</Text>
+            <Text className="text-sm font-bold">{`Thời gian đã qua: ${loTrinh.tienDo}%`}</Text>
           </View>
           <ThanhTienDo phanTram={loTrinh.tienDo} className="flex-none" />
         </View>

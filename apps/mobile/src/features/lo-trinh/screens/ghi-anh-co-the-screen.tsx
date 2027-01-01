@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { TextField } from '@/shared/components/ui';
+import { useGuiMotLan } from '@/shared/hooks/use-gui-mot-lan';
+import { useHoiBoThayDoi } from '@/shared/hooks/use-hoi-bo-thay-doi';
 import { DauManCheckIn, GiaiThichPt } from '../components/check-in-bua-an';
 import { ChonQuyenXemAnh } from '../components/chon-quyen-xem-anh';
 import { DaGhi, TheNhiemVuGhi } from '../components/ghi-chi-so';
@@ -47,7 +49,6 @@ export function GhiAnhCoTheScreen({
 }
 
 function FormAnhCoThe({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto }) {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const luuChiSo = useGhiChiSo(loTrinhId, du);
   const homNay = du.hom_nay;
@@ -58,19 +59,31 @@ function FormAnhCoThe({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDt
         quyenXem: du.lan_truoc.che_do_xem_anh,
       }
     : undefined;
-  const { anh, loi: loiAnh, chup, thuVien, xoa } = useChonMotAnh(homNay?.anh?.url, 'ảnh cơ thể');
-  const [quyenXem, setQuyenXem] = useState<QuyenXemAnh>(homNay?.che_do_xem_anh ?? 'rieng_tu');
-  const [ghiChu, setGhiChu] = useState(homNay?.ghi_chu ?? '');
+  // URL ảnh đã lưu được ký mới mỗi lần tải lại nên so với bản lúc mở form.
+  const [lucMo] = useState({
+    anh: homNay?.anh?.url,
+    quyenXem: homNay?.che_do_xem_anh ?? ('rieng_tu' as QuyenXemAnh),
+    ghiChu: homNay?.ghi_chu ?? '',
+  });
+  const { anh, loi: loiAnh, chup, thuVien, xoa } = useChonMotAnh(lucMo.anh, 'ảnh cơ thể');
+  const [quyenXem, setQuyenXem] = useState<QuyenXemAnh>(lucMo.quyenXem);
+  const [ghiChu, setGhiChu] = useState(lucMo.ghiChu);
+  const { thoat, thoatSauKhiLuu } = useHoiBoThayDoi(
+    anh !== lucMo.anh || quyenXem !== lucMo.quyenXem || ghiChu.trim() !== lucMo.ghiChu.trim(),
+  );
   const [thieuAnh, setThieuAnh] = useState(false);
 
+  const guiMotLan = useGuiMotLan();
   const luu = () => {
     if (!anh) {
       setThieuAnh(true);
       return;
     }
-    luuChiSo.mutate(
-      { anh, ghi_chu: ghiChu.trim(), che_do_xem_anh: quyenXem, thongBao: 'Đã lưu ảnh cơ thể' },
-      { onSuccess: () => router.back() },
+    guiMotLan((moLai) =>
+      luuChiSo.mutate(
+        { anh, ghi_chu: ghiChu.trim(), che_do_xem_anh: quyenXem, thongBao: 'Đã lưu ảnh cơ thể' },
+        { onSuccess: thoatSauKhiLuu, onError: moLai },
+      ),
     );
   };
 
@@ -79,12 +92,13 @@ function FormAnhCoThe({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDt
       <DauManCheckIn
         tieuDe="Ghi ảnh cơ thể"
         phuDe={`Lộ trình: ${du.ten_lo_trinh}`}
-        onQuayLai={() => router.back()}
+        onQuayLai={thoat}
       />
       <ScrollView
         className="flex-1"
         contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
         contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
+        keyboardShouldPersistTaps="handled"
       >
         <TheNhiemVuGhi
           icon="camera"
@@ -95,7 +109,11 @@ function FormAnhCoThe({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDt
         {homNay ? (
           <DaGhi
             gioGhi={gioVietNam(homNay.ghi_luc)}
-            noiDung="Bạn có thể thay ảnh hoặc đổi chế độ xem bên dưới."
+            noiDung={
+              du.tu_tao
+                ? 'Bạn có thể thay ảnh bên dưới.'
+                : 'Bạn có thể thay ảnh hoặc đổi chế độ xem bên dưới.'
+            }
           />
         ) : null}
 
@@ -144,7 +162,7 @@ function FormAnhCoThe({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDt
           </View>
         </KhungThe>
 
-        <ChonQuyenXemAnh gia={quyenXem} onDoi={setQuyenXem} />
+        {du.tu_tao ? null : <ChonQuyenXemAnh gia={quyenXem} onDoi={setQuyenXem} />}
 
         {luuChiSo.error ? (
           <Text accessibilityRole="alert" className="text-center text-sm text-destructive">
@@ -162,10 +180,12 @@ function FormAnhCoThe({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDt
           <Text>{homNay ? 'Cập nhật ảnh cơ thể' : 'Lưu ảnh cơ thể'}</Text>
         </Button>
 
-        <GiaiThichPt
-          tieuDe="PT xem trong tiến độ"
-          noiDung="Ảnh được ghi thẳng vào tiến độ của bạn, không cần PT duyệt. Chế độ xem do bạn chọn ở trên."
-        />
+        {du.tu_tao ? null : (
+          <GiaiThichPt
+            tieuDe="PT xem trong tiến độ"
+            noiDung="Ảnh được ghi thẳng vào tiến độ của bạn, không cần PT duyệt. Chế độ xem do bạn chọn ở trên."
+          />
+        )}
       </ScrollView>
     </KeyboardAvoider>
   );

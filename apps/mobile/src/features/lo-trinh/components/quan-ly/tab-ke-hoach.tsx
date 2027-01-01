@@ -34,7 +34,7 @@ function DongGon({
         onPress={() => setMo((m) => !m)}
         className="flex-row items-center gap-2 py-3"
       >
-        <Text className="flex-1 text-base font-bold" numberOfLines={1}>
+        <Text className="flex-1 text-base font-bold" numberOfLines={mo ? undefined : 2}>
           {tieuDe}
         </Text>
         <Text variant="muted" className="text-sm">
@@ -120,8 +120,8 @@ export function TabKeHoach({
                 />
               ) : (
                 <View key={b.id} className={cn('gap-0.5 py-3', i > 0 && 'border-t border-border')}>
-                  <View className="flex-row items-center justify-between">
-                    <Text className="text-base font-bold">{tenBua(b)}</Text>
+                  <View className="flex-row items-center justify-between gap-2">
+                    <Text className="min-w-0 flex-1 text-base font-bold">{tenBua(b)}</Text>
                     <Text variant="muted" className="text-sm">
                       {b.gio}
                       {b.kcal ? ` • ~${b.kcal} kcal` : ''}
@@ -163,8 +163,8 @@ export function TabKeHoach({
                 />
               ) : (
                 <View key={b.thu} className={cn('gap-1 py-3', i > 0 && 'border-t border-border')}>
-                  <View className="flex-row items-center justify-between">
-                    <Text className="text-base font-bold">
+                  <View className="flex-row items-center justify-between gap-2">
+                    <Text className="min-w-0 flex-1 text-base font-bold">
                       {tenThu(b.thu)} • {b.ten}
                     </Text>
                     <Text variant="muted" className="text-sm">

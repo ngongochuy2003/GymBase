@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { moMan } from '@/shared/navigation';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import { KhoiDanhGiaPt } from '../components/chi-tiet-tien-do';
@@ -55,7 +56,7 @@ export function ChiTietCheckInBuaAnScreen({ checkInId }: { checkInId?: string })
             <KetQuaCheckIn
               kieu={checkIn.ket_qua === 'da_an' ? 'thanh_cong' : 'loi'}
               tieuDe={checkIn.ket_qua === 'da_an' ? 'Đã ăn' : 'Bỏ bữa'}
-              tieuDeDaDuyet="Bữa ăn đã được duyệt"
+              tieuDeDaDuyet={checkIn.tu_tao ? undefined : 'Bữa ăn đã được duyệt'}
               moTa={`${
                 checkIn.ket_qua === 'da_an' ? 'Bạn đã ăn bữa này' : 'Bạn đã báo bỏ bữa này'
               } • gửi lúc ${gioVietNam(checkIn.gui_luc)}`}
@@ -118,7 +119,7 @@ export function ChiTietCheckInBuaAnScreen({ checkInId }: { checkInId?: string })
                 shape="pill"
                 accessibilityLabel="Chỉnh sửa check-in"
                 onPress={() =>
-                  router.push({
+                  moMan(router, {
                     pathname: '/check-in-bua-an',
                     params: { checkInId: checkIn.id },
                   })

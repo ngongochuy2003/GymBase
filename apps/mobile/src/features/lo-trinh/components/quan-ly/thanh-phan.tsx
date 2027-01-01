@@ -47,13 +47,25 @@ export function NhanNhiemVuNhom({
   }
 }
 
-/** Nhãn trạng thái duyệt của một check-in ở góc nhìn PT. */
-export function NhanDuyet({ trangThai }: { trangThai: TrangThaiDuyet }) {
+/** Nhãn trạng thái duyệt của một check-in ở góc nhìn PT; lộ trình tự tạo (`tuTao`) không có ai duyệt. */
+export function NhanDuyet({
+  trangThai,
+  tuTao = false,
+}: {
+  trangThai: TrangThaiDuyet;
+  tuTao?: boolean;
+}) {
   switch (trangThai) {
     case 'cho_duyet':
       return <VienNhan nhan="Chờ duyệt" nen="bg-warning/15" chu="text-warning-strong" />;
     case 'da_duyet':
-      return <VienNhan nhan="Đã duyệt" nen="bg-success/15" chu="text-success-strong" />;
+      return (
+        <VienNhan
+          nhan={tuTao ? 'Đã check-in' : 'Đã duyệt'}
+          nen="bg-success/15"
+          chu="text-success-strong"
+        />
+      );
     case 'can_bo_sung':
       return <VienNhan nhan="Cần bổ sung" nen="bg-info/15" chu="text-info-strong" />;
   }
@@ -117,11 +129,13 @@ export function AvatarChong({
 export function DongCheckIn({
   checkIn,
   hienTenHocVien,
+  tuTao,
   onXem,
   onMo,
 }: {
   checkIn: Pick<CheckInQuanLy, 'id' | 'loai' | 'tieuDe' | 'thoiDiem' | 'hocVien' | 'trangThai'>;
   hienTenHocVien: boolean;
+  tuTao?: boolean;
   onXem?(): void;
   onMo?(): void;
 }) {
@@ -140,10 +154,10 @@ export function DongCheckIn({
     >
       <Icon name={checkIn.loai === 'bua_an' ? 'meal' : 'dumbbell'} size={22} color={colors.text} />
       <View className="min-w-0 flex-1 gap-0.5">
-        <Text className="text-base font-bold" numberOfLines={1}>
+        <Text className="text-base font-bold" numberOfLines={2}>
           {checkIn.tieuDe}
         </Text>
-        <Text variant="muted" className="text-sm" numberOfLines={1}>
+        <Text variant="muted" className="text-sm" numberOfLines={2}>
           {hienTenHocVien ? `${checkIn.hocVien.ten} • ` : ''}
           {checkIn.thoiDiem}
         </Text>
@@ -158,7 +172,7 @@ export function DongCheckIn({
           <Text className="text-sm font-medium">Xem</Text>
         </Pressable>
       ) : (
-        <NhanDuyet trangThai={checkIn.trangThai} />
+        <NhanDuyet trangThai={checkIn.trangThai} tuTao={tuTao} />
       )}
     </Khung>
   );

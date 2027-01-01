@@ -67,8 +67,12 @@ export function ChonGio({ gio, onDoi, tieuDe, buocPhut = BUOC_PHUT_MAC_DINH }: C
   const [tam, setTam] = useState(tachGio(gio));
 
   const doiGio = (buoc: number) => setTam((t) => ({ ...t, h: (t.h + buoc + 24) % 24 }));
-  const doiPhut = (buoc: number) =>
-    setTam((t) => ({ ...t, m: (t.m + buoc * buocPhut + 60) % 60 }));
+  // Phút lẻ thì nhảy về mốc chia hết kế bên trước, để luôn chọn được giờ đúng bước.
+  const doiPhut = (buoc: 1 | -1) =>
+    setTam((t) => {
+      const moc = buoc > 0 ? Math.floor(t.m / buocPhut) : Math.ceil(t.m / buocPhut);
+      return { ...t, m: ((moc + buoc) * buocPhut + 60) % 60 };
+    });
 
   return (
     <>

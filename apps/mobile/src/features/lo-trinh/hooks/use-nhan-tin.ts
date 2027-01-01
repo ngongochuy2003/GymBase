@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { type Href, useRouter } from 'expo-router';
 import { ApiError, toApiError } from '@/core/api/api-error';
 import { tinNhanApi } from '@/features/tin-nhan';
+import { moMan } from '@/shared/navigation';
 import { loTrinhApi } from '../api/lo-trinh-api';
 
 /** Mở cuộc trò chuyện từ các màn lộ trình: với một người, với PT phụ trách, hoặc với Nhóm chat của lộ trình. */
@@ -11,7 +12,7 @@ export function useNhanTin() {
   const dangMo = useRef(false);
 
   const moChat = (params: { id: string } | { nguoiNhanId: string }) =>
-    router.push({ pathname: '/chat', params } as unknown as Href);
+    moMan(router, { pathname: '/chat', params } as unknown as Href);
 
   /** Phải hỏi server trước khi biết mở hội thoại nào; bấm dồn trong lúc chờ thì bỏ qua. */
   async function hoiRoiMo(lay: () => Promise<Parameters<typeof moChat>[0]>) {

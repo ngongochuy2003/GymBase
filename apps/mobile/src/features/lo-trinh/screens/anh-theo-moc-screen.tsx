@@ -11,6 +11,7 @@ import { useTheme } from '@/shared/theme/theme';
 import { DauManCheckIn } from '../components/check-in-bua-an';
 import { KhungThe } from '../components/khung-the';
 import { TrangThaiTai } from '../components/trang-thai-tai';
+import { useLoTrinhChiTiet } from '../hooks/use-lo-trinh-cua-toi';
 import { useDoiCheDoXem, useTienDo } from '../hooks/use-tien-do';
 import type { AnhDaGhi, QuyenXemAnh } from '../types';
 import { laKhongXemDuoc } from '../utils/loi-xem';
@@ -166,6 +167,8 @@ export function AnhTheoMocScreen({ id, hocVienId }: { id?: string; hocVienId?: s
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { du, dangTai, loi, thuLai } = useTienDo(id, hocVienId);
+  // Lộ trình tự tạo không có PT nên không có chuyện chọn ai xem được ảnh.
+  const tuTao = useLoTrinhChiTiet(hocVienId ? undefined : id).data?.tu_tao;
   const tienDo = laKhongXemDuoc(loi) ? undefined : du;
   const cacMoc = tienDo?.anhMoc ?? [];
   // Mặc định so sánh mốc đầu với mốc mới nhất.
@@ -204,7 +207,7 @@ export function AnhTheoMocScreen({ id, hocVienId }: { id?: string; hocVienId?: s
         {cacMoc.length === 0 ? (
           <KhungThe icon="images" tieuDe="Ảnh cơ thể theo mốc">
             <Text variant="muted">
-              Chưa có ảnh nào. Ảnh bạn ghi ở nhiệm vụ Ảnh cơ thể sẽ xuất hiện ở đây.
+              {`Chưa có ảnh nào. Ảnh ${hocVienId ? 'học viên' : 'bạn'} ghi ở nhiệm vụ Ảnh cơ thể sẽ xuất hiện ở đây.`}
             </Text>
           </KhungThe>
         ) : (
@@ -260,8 +263,8 @@ export function AnhTheoMocScreen({ id, hocVienId }: { id?: string; hocVienId?: s
                           <Text variant="muted" className="text-sm">
                             {kg === undefined ? 'Chưa ghi cân nặng' : `${soThapPhan(kg)} ${donVi}`}
                           </Text>
-                          <NhanQuyenXem quyenXem={m.quyenXem} />
-                          {hocVienId ? null : <DoiCheDoXem anh={m} />}
+                          {tuTao ? null : <NhanQuyenXem quyenXem={m.quyenXem} />}
+                          {hocVienId || tuTao ? null : <DoiCheDoXem anh={m} />}
                         </View>
                       </View>
                     );

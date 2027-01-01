@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cn } from '@/lib/utils';
+import { moMan } from '@/shared/navigation';
 import { MainHeader } from '@/shared/components/main-header';
 import { MainTabBar } from '@/shared/components/main-tab-bar';
 import { Icon } from '@/shared/icons';
@@ -22,6 +23,7 @@ import { useQuyenHan } from '@/shared/hooks/use-quyen-han';
 import { useLoTrinhCuaToi } from '../hooks/use-lo-trinh-cua-toi';
 import { useLoTrinhQuanLy } from '../hooks/use-lo-trinh-quan-ly';
 import { useNhiemVuHomNayApi } from '../hooks/use-nhiem-vu';
+import { useThoiDiemHomNay } from '../hooks/use-thoi-diem-hom-nay';
 import { useToastCheckIn } from '../hooks/use-toast-check-in';
 import type { ThangLoc, TrangThaiLoTrinh } from '../types';
 import { docNgayIso, homNayVietNam, thangHienTai } from '../utils/ngay';
@@ -96,17 +98,16 @@ function ONumThongKe({
         ? { accessibilityRole: 'button' as const, accessibilityLabel: `${giaTri} ${nhan}`, onPress }
         : {})}
       className={cn(
-        'flex-1 flex-row items-center gap-2 rounded-2xl border bg-card px-2.5 py-3',
+        'flex-1 rounded-2xl border bg-card px-2.5 py-3',
         onPress ? 'border-primary active:opacity-75' : 'border-border',
       )}
     >
-      <Icon name={icon} size={26} color={colors.text} />
-      <View className="flex-1">
+      {/* Nhãn nằm dưới icon để có đủ bề ngang: ba ô chia một hàng, đặt cạnh icon thì cỡ chữ lớn làm nhãn bị cắt. */}
+      <View className="flex-row items-center gap-2">
+        <Icon name={icon} size={26} color={colors.text} />
         <Text className="text-[22px] font-bold leading-7 text-foreground">{giaTri}</Text>
-        <Text className="text-xs text-muted-foreground" numberOfLines={2}>
-          {nhan}
-        </Text>
       </View>
+      <Text className="text-xs text-muted-foreground">{nhan}</Text>
       {/* Viền màu chính và mũi tên để biết ô này bấm được, khác hai ô chỉ hiển thị. */}
       {onPress ? (
         <View className="absolute right-1.5 top-1.5">
@@ -122,7 +123,7 @@ export function LoTrinhScreen() {
   const insets = useSafeAreaInsets();
   const thongBao = useThongBaoHeader();
   const { colors } = useTheme();
-  const homNay = useMemo(() => new Date(), []);
+  const homNay = useThoiDiemHomNay();
   const cuaToi = useLoTrinhCuaToi();
   const { loiMoi, dangChay, daKetThuc } = cuaToi;
   const toast = useToastCheckIn();
@@ -144,6 +145,7 @@ export function LoTrinhScreen() {
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <MainHeader
         badgeThongBao={thongBao.coChuaDoc}
+        onSearch={() => moMan(router, '/tim-kiem')}
         onNotifications={thongBao.moThongBao}
       />
       <ScrollView
@@ -199,7 +201,7 @@ export function LoTrinhScreen() {
                   nut={{
                     nhan: daKetThuc.length > 0 ? 'Tự tạo lộ trình mới' : 'Tự tạo lộ trình',
                     icon: 'plus',
-                    onPress: () => router.push('/tao-lo-trinh'),
+                    onPress: () => moMan(router, '/tao-lo-trinh'),
                   }}
                 />
               )}
@@ -225,20 +227,20 @@ export function LoTrinhScreen() {
                     giaTri={quanLy.thongKe.so_check_in_cho_duyet}
                     nhan="check‑in cần duyệt"
                     icon="clipboard-check"
-                    onPress={() => router.push('/duyet-nhanh')}
+                    onPress={() => moMan(router, '/duyet-nhanh')}
                   />
                   <ONumThongKe
                     giaTri={quanLy.thongKe.so_buoi_tap_hom_nay}
                     nhan="lịch tập hôm nay"
                     icon="calendar"
-                    onPress={() => router.push('/lich-tap')}
+                    onPress={() => moMan(router, '/lich-tap')}
                   />
                 </View>
               ) : null}
               <Button
                 shape="pill"
                 accessibilityLabel="Tạo lộ trình"
-                onPress={() => router.push('/tao-lo-trinh')}
+                onPress={() => moMan(router, '/tao-lo-trinh')}
                 className="min-h-0 gap-2 border-0 px-0 py-2.5"
               >
                 <Icon name="plus" size={20} color={colors.onPrimary} />
@@ -278,7 +280,9 @@ export function LoTrinhScreen() {
                       }
                       moTa={
                         locMacDinh
-                          ? 'Chọn học viên trong danh sách bạn bè, đặt bữa ăn và lịch tập để bắt đầu.'
+                          ? laPtDaXacMinh === false
+                            ? 'Đặt bữa ăn và lịch tập cho chính bạn để bắt đầu. Muốn tạo cho học viên, bạn cần là PT đã xác minh.'
+                            : 'Chọn học viên trong danh sách bạn bè, đặt bữa ăn và lịch tập để bắt đầu.'
                           : 'Thử đổi trạng thái hoặc tháng để xem các lộ trình khác.'
                       }
                       nut={
@@ -286,7 +290,7 @@ export function LoTrinhScreen() {
                           ? {
                               nhan: 'Tạo lộ trình',
                               icon: 'plus',
-                              onPress: () => router.push('/tao-lo-trinh'),
+                              onPress: () => moMan(router, '/tao-lo-trinh'),
                             }
                           : {
                               nhan: 'Xóa bộ lọc',

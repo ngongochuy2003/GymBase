@@ -64,11 +64,12 @@ export function TabHomNay({
             {nhiemVuHomNay.map((nv, i) => {
               const trangThai = trangThaiNhiemVuNhom(nv, thanhVien);
               const xong = trangThai === 'da_hoan_thanh';
+              const moTa = moTaTienDoNhiemVu(nv, thanhVien, laNhom);
               const daLam = thanhVien.filter((t) => nv.daCheckIn.includes(t.id));
               return (
                 <View
                   key={nv.id}
-                  accessibilityLabel={`${nv.tieuDe}, ${moTaTienDoNhiemVu(nv, thanhVien, laNhom)}`}
+                  accessibilityLabel={moTa ? `${nv.tieuDe}, ${moTa}` : nv.tieuDe}
                   className={cn(
                     'flex-row items-center gap-3 px-1 py-3',
                     i > 0 && 'border-t border-border',
@@ -88,9 +89,15 @@ export function TabHomNay({
                   </View>
                   <View className="min-w-0 flex-1">
                     <Text className="text-base font-bold">{nv.tieuDe}</Text>
-                    <Text variant="muted" className="text-sm" numberOfLines={1}>
-                      {moTaTienDoNhiemVu(nv, thanhVien, laNhom)}
-                    </Text>
+                    {moTa ? (
+                      <Text
+                        variant="muted"
+                        className="text-sm"
+                        numberOfLines={nv.loai === 'buoi_tap' ? undefined : 2}
+                      >
+                        {moTa}
+                      </Text>
+                    ) : null}
                   </View>
                   <View className="items-end gap-1.5">
                     <NhanNhiemVuNhom trangThai={trangThai} gio={nv.gio} />
@@ -131,7 +138,7 @@ export function TabHomNay({
               <View key={h.id} className="flex-row items-center gap-3 rounded-xl bg-secondary p-3">
                 <AnhDaiDien uri={h.nguoi.anh} ten={h.nguoi.ten} className="size-8" />
                 <View className="min-w-0 flex-1">
-                  <Text className="text-sm" numberOfLines={2}>
+                  <Text className="text-sm" numberOfLines={4}>
                     {h.noiDung}
                   </Text>
                   <Text variant="muted" className="text-xs">
@@ -149,7 +156,12 @@ export function TabHomNay({
           <View>
             {ganDay.map((c, i) => (
               <View key={c.id} className={cn(i > 0 && 'border-t border-border')}>
-                <DongCheckIn checkIn={c} hienTenHocVien={laNhom} onMo={() => onXemCheckIn(c)} />
+                <DongCheckIn
+                  checkIn={c}
+                  hienTenHocVien={laNhom}
+                  tuTao={chiTiet.loTrinh.tuTao}
+                  onMo={() => onXemCheckIn(c)}
+                />
               </View>
             ))}
           </View>

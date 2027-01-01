@@ -28,7 +28,8 @@ export function useLichTap(tu: string, den: string) {
   return {
     buoi: query.data?.buoi,
     dangTai: query.isPending,
-    loi: query.isError,
+    // Đang có lịch mà tải lại lỗi thì giữ lịch cũ, không thay cả lưới bằng màn lỗi.
+    loi: query.isError && !query.data,
     thuLai: () => void query.refetch(),
   };
 }
