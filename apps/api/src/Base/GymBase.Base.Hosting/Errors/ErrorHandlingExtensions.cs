@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GymBase.Base.Hosting.Errors;
@@ -11,6 +12,7 @@ public static class ErrorHandlingExtensions
     {
         services.AddProblemDetails(options => options.CustomizeProblemDetails = ProblemDetailsCustomizer.Customize);
         services.AddExceptionHandler<AppExceptionHandler>();
+        services.PostConfigure<ApiBehaviorOptions>(LoiKieuDuLieu.Dat);
         return services;
     }
 

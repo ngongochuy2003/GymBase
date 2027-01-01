@@ -138,6 +138,12 @@ public sealed class SuaLoTrinhService(
                 BizErrorCodes.RoadmapFieldLocked);
         }
 
+        // Chỉ chặn khi lần sửa này làm lộ trình hết nội dung; lộ trình vốn không còn gì từ ngày mai vẫn sửa được tên, ghi chú.
+        if (dongCu.Count > 0 && !LoTrinhNoiDungRules.CoNoiDung(dto))
+        {
+            throw new ValidationFailedException(nameof(LoTrinhSuaDto.bua_an), LoTrinhNoiDungRules.ThieuNoiDung);
+        }
+
         var ten = dto.ten_lo_trinh.Trim();
         var moTa = LoTrinhService.ChuanHoa(dto.mo_ta);
         if (dongCu.Count == 0 && dongMoi.Count == 0 && ten == loTrinh.ten_lo_trinh && moTa == loTrinh.mo_ta
@@ -194,7 +200,7 @@ public sealed class SuaLoTrinhService(
             throw new ConflictException(VuaDuocSua);
         }
 
-        await thongBao.BLBaoSuaAsync(loTrinh, thanhVien, homNay);
+        await thongBao.BLBaoSuaAsync(loTrinh, thanhVien, homNay, doiLich: dongCu.Count > 0 || dongMoi.Count > 0);
     }
 
     // Chỉ gỡ ảnh lần sửa này vừa gắn, trừ ảnh dữ liệu đã ghi đang trỏ tới: lần sửa khác có thể dùng chung tệp, hoặc lần ghi

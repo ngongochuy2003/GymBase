@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { resolveMediaUrl } from '@/core/config/api-origin';
 import { RemoteImage } from '@/shared/ui-kit/remote-image';
 
@@ -84,4 +84,29 @@ describe('RemoteImage Component', () => {
       warnSpy.mockRestore();
     }
   });
+});
+
+it('ảnh lỗi tự tải lại sau một lúc, lỗi tiếp thì chờ lâu hơn', async () => {
+  jest.useFakeTimers();
+  const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    await render(<RemoteImage uri="https://cdn.gymbase.vn/a.jpg" accessibilityLabel="Ảnh" />);
+    const hong = () =>
+      fireEvent(screen.getByLabelText('Ảnh'), 'error', { nativeEvent: { error: 'Mất mạng' } });
+    const cho = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+
+    await hong();
+    expect(screen.getByTestId('image-fallback')).toBeTruthy();
+    await cho(5_000);
+    expect(screen.queryByTestId('image-fallback')).toBeNull();
+
+    await hong();
+    await cho(5_000);
+    expect(screen.getByTestId('image-fallback')).toBeTruthy();
+    await cho(5_000);
+    expect(screen.queryByTestId('image-fallback')).toBeNull();
+  } finally {
+    warnSpy.mockRestore();
+    jest.useRealTimers();
+  }
 });

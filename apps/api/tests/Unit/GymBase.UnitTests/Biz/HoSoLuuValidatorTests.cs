@@ -75,6 +75,28 @@ public class HoSoLuuValidatorTests
         Assert.Equal(BizErrorCodes.RoleInvalid, error.ErrorCode);
     }
 
+    [Theory]
+    [InlineData("hoc_vien")]
+    [InlineData("pt")]
+    [InlineData("ca_hai")]
+    public void Every_role_may_send_a_bio_up_to_the_limit(string vaiTro)
+    {
+        HoSoLuuDto Voi(string gioiThieu) => new()
+        {
+            loai_nguoi_dung = vaiTro,
+            muc_tieu_tap_luyen = "tang_co",
+            trinh_do_tap = "co_nen_tang",
+            chieu_cao_cm = 170,
+            can_nang_kg = 60,
+            chuyen_mon = vaiTro == "hoc_vien" ? null : ["yoga"],
+            so_nam_kinh_nghiem = vaiTro == "hoc_vien" ? null : (short)2,
+            gioi_thieu = gioiThieu,
+        };
+
+        Assert.Empty(Fields(Voi(new string('a', HoSoLuuValidator.GioiThieuToiDa))));
+        Assert.Equal(["gioi_thieu"], Fields(Voi(new string('a', HoSoLuuValidator.GioiThieuToiDa + 1))));
+    }
+
     [Fact]
     public void Pt_may_skip_the_student_block_but_needs_the_pt_block()
     {
@@ -127,4 +149,23 @@ public class HoSoLuuValidatorTests
     [Fact]
     public void Rejects_an_empty_display_name() =>
         Assert.Equal(["ten_hien_thi"], Fields(Pt(tenHienThi: "  ")));
+
+    [Fact]
+    public void Phan_tu_null_trong_danh_sach_la_loi_nhap_chu_khong_nem()
+    {
+        HoSoLuuDto Dto(List<string> chuyenMon, List<ChungChiThanhTichItem>? chungChi = null) => new()
+        {
+            loai_nguoi_dung = "pt", chuyen_mon = chuyenMon, so_nam_kinh_nghiem = 3, chung_chi_thanh_tich = chungChi,
+        };
+
+        Assert.Equal(["chuyen_mon"], Fields(Dto([null!])));
+        Assert.Equal(["chung_chi_thanh_tich"], Fields(Dto(["yoga"], [null!])));
+    }
+
+    [Fact]
+    public void Enum_gui_bang_so_khong_duoc_nhan() =>
+        Assert.Equal(["che_do_hien_thi", "hinh_thuc_huan_luyen"], Fields(new HoSoLuuDto
+        {
+            loai_nguoi_dung = "pt", chuyen_mon = ["yoga"], so_nam_kinh_nghiem = 3, che_do_hien_thi = "1", hinh_thuc_huan_luyen = "1",
+        }));
 }

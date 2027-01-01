@@ -55,6 +55,17 @@ public sealed partial class LoTrinhTests
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
+    [Fact]
+    public async Task Man_ghi_chi_so_cho_biet_lo_trinh_tu_tao_hay_cua_pt()
+    {
+        var cuaPt = await TaoTuThuHai(_pt, _hocVien);
+        var tuTao = await TaoTuThuHai(_hocVien2, _hocVien2);
+        var luc = GioVietNam(ThuHai, 9);
+
+        Assert.False((await XemChiSo(_hocVien, cuaPt, LoaiNhiemVu.can_nang, luc)).GetProperty("tu_tao").GetBoolean());
+        Assert.True((await XemChiSo(_hocVien2, tuTao, LoaiNhiemVu.can_nang, luc)).GetProperty("tu_tao").GetBoolean());
+    }
+
     private async Task<HttpStatusCode> XemAnh(Guid nguoi, Guid tepId)
     {
         Lay<DongHoThu>().CoDinh = null;
@@ -389,6 +400,16 @@ public sealed partial class LoTrinhTests
         Assert.Equal((62.9m, 172.5m), (hoSo[0].can_nang_kg, hoSo[0].chieu_cao_cm));
         Assert.Equal(60m, hoSo[1].can_nang_kg);
         Assert.Single(SoDoLoTrinh());
+    }
+
+    [Fact]
+    public async Task Ghi_can_nang_luc_rang_sang_thi_so_do_ho_so_mang_ngay_viet_nam()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+
+        await GhiDuoc(_hocVien, id, LoaiNhiemVu.can_nang, new { can_nang_kg = 63.4 }, GioVietNam(ThuHai, 0, 18));
+
+        Assert.Equal(ThuHai, DateOnly.FromDateTime(Assert.Single(HoSoTuLoTrinh()).ngay_do));
     }
 
     [Fact]

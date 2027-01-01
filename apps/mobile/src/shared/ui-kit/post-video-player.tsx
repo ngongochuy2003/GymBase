@@ -6,6 +6,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
+import { useFocusEffect } from 'expo-router';
 import { useVideoPlayer, VideoView, type VideoPlayer, type VideoThumbnail } from 'expo-video';
 import { cssInterop } from 'nativewind';
 import { Icon } from '@/shared/icons';
@@ -17,7 +18,8 @@ cssInterop(ExpoImage, { className: 'style' });
 export interface PostVideoPlayerProps {
   uri: string;
   style?: StyleProp<ViewStyle>;
-  aspectRatio?: number;
+  /** null: không ép tỷ lệ, kích thước theo `style`. */
+  aspectRatio?: number | null;
   autoPlay?: boolean;
   loop?: boolean;
   onPress?(): void;
@@ -26,6 +28,10 @@ export interface PostVideoPlayerProps {
   accessibilityLabel?: string;
   /** Ảnh bìa do server tạo; có thì dùng, không thì tự lấy khung hình đầu trên máy. */
   poster?: string;
+  /** false: ẩn nút phát và nút tiếng, khi nơi dùng tự vẽ nút riêng đè lên. */
+  controls?: boolean;
+  /** Kích thước khung hình đo được trên máy; chỉ gọi khi không có `poster`. */
+  onKichThuoc?(rong: number, cao: number): void;
 }
 
 /**
@@ -69,11 +75,15 @@ export function PostVideoPlayer({
   onLongPress,
   accessibilityLabel = 'Video bài viết',
   poster,
+  controls = true,
+  onKichThuoc,
 }: PostVideoPlayerProps) {
   const [isPlaying, setIsPlaying] = useState(autoPlay);
   const [isMuted, setIsMuted] = useState(true);
   const [showControls, setShowControls] = useState(true);
   const [daPhat, setDaPhat] = useState(autoPlay);
+  /** Hết video mà không lặp: máy phát đứng ở cuối, `play` không chạy lại nếu chưa tua về đầu. */
+  const daHet = useRef(false);
   const hideControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const resolvedUri = useMemo(() => resolveMediaUrl(uri) ?? uri, [uri]);
@@ -98,15 +108,44 @@ export function PostVideoPlayer({
       if (playing) setDaPhat(true);
     });
 
+    const hetListener = player.addListener?.('playToEnd', () => {
+      daHet.current = true;
+    });
+
     const muteListener = player.addListener?.('mutedChange', ({ muted }: { muted: boolean }) => {
       setIsMuted(muted);
     });
 
     return () => {
       playListener?.remove?.();
+      hetListener?.remove?.();
       muteListener?.remove?.();
     };
   }, [player]);
+
+  useEffect(
+    () => () => {
+      if (hideControlsTimer.current) clearTimeout(hideControlsTimer.current);
+    },
+    [],
+  );
+
+  // Màn khác che lên thì Android hủy bề mặt vẽ, quay lại chỉ còn khung đen: dừng phát và hiện lại ảnh bìa.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        try {
+          player?.pause();
+        } catch {
+          // Máy phát đã được giải phóng cùng màn.
+        }
+        setIsPlaying(false);
+        setDaPhat(false);
+        setShowControls(true);
+      },
+      [player],
+    ),
+  );
 
   const resetHideTimer = useCallback(() => {
     setShowControls(true);
@@ -126,6 +165,10 @@ export function PostVideoPlayer({
         setIsPlaying(false);
         setShowControls(true);
       } else {
+        if (daHet.current) {
+          daHet.current = false;
+          player.replay();
+        }
         player.play();
         setIsPlaying(true);
         resetHideTimer();
@@ -149,6 +192,10 @@ export function PostVideoPlayer({
 
   // Có ảnh bìa từ server thì khỏi tạo khung hình trên máy.
   const anhBiaMay = useAnhBiaVideo(poster ? null : player);
+  const { width: rong, height: cao } = anhBiaMay ?? {};
+  useEffect(() => {
+    if (rong && cao) onKichThuoc?.(rong, cao);
+  }, [rong, cao, onKichThuoc]);
   const anhBia = poster ? { uri: resolveMediaUrl(poster) ?? poster } : anhBiaMay;
 
   return (
@@ -191,7 +238,7 @@ export function PostVideoPlayer({
         className="absolute inset-0 items-center justify-center"
       >
         {/* Nút Play/Pause ở chính giữa */}
-        {(!isPlaying || showControls) && (
+        {controls && (!isPlaying || showControls) && (
           <Pressable
             testID="post-video-toggle-play"
             accessibilityRole="button"
@@ -209,7 +256,7 @@ export function PostVideoPlayer({
         )}
 
         {/* Nút bật/tắt tiếng ở góc dưới */}
-        {showControls && (
+        {controls && showControls && (
           <Pressable
             testID="post-video-toggle-mute"
             accessibilityRole="button"

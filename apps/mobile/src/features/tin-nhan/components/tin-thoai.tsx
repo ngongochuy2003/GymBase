@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useColorScheme } from 'nativewind';
@@ -6,12 +7,25 @@ import { Text } from '@/components/ui/font-text';
 import { palette } from '@/shared/theme/palette';
 import { dinhDangThoiLuong } from '../logic/thoi-luong';
 
+/** Dừng tin thoại đang phát, để mỗi lúc chỉ có một tin phát tiếng. */
+let dungTinDangPhat: (() => void) | undefined;
+
 /** Bong bóng tin thoại: bấm để phát hoặc tạm dừng, hiện thời lượng (đang phát thì hiện chỗ đang nghe). */
 export function TinThoai({ uri, onGiu }: { uri?: string; onGiu?: () => void }) {
   const { colorScheme } = useColorScheme();
   const colors = palette[colorScheme === 'dark' ? 'dark' : 'light'];
   const mayPhat = useAudioPlayer(uri ?? null);
   const { playing, currentTime, duration } = useAudioPlayerStatus(mayPhat);
+
+  useEffect(() => {
+    if (!playing) return;
+    const dung = () => mayPhat.pause();
+    dungTinDangPhat?.();
+    dungTinDangPhat = dung;
+    return () => {
+      if (dungTinDangPhat === dung) dungTinDangPhat = undefined;
+    };
+  }, [playing, mayPhat]);
 
   const bam = () => {
     if (playing) {

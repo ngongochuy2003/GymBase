@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { moMan } from '@/shared/navigation';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import { thanhKeHoachBuoiTap, thanhTrangThaiDuyet } from '../api/lo-trinh-api';
@@ -54,7 +55,7 @@ export function ChiTietCheckInBuoiTapScreen({ checkInId }: { checkInId?: string 
             <KetQuaCheckIn
               kieu={KET_QUA_BUOI_TAP[checkIn.ket_qua as TrangThaiBuoiTap].kieu}
               tieuDe={KET_QUA_BUOI_TAP[checkIn.ket_qua as TrangThaiBuoiTap].nhan}
-              tieuDeDaDuyet="Buổi tập đã được duyệt"
+              tieuDeDaDuyet={checkIn.tu_tao ? undefined : 'Buổi tập đã được duyệt'}
               moTa={`${KET_QUA_BUOI_TAP[checkIn.ket_qua as TrangThaiBuoiTap].moTa} • gửi lúc ${gioVietNam(checkIn.gui_luc)}`}
               trangThaiDuyet={trangThaiDuyet}
             />
@@ -117,7 +118,7 @@ export function ChiTietCheckInBuoiTapScreen({ checkInId }: { checkInId?: string 
                 shape="pill"
                 accessibilityLabel="Chỉnh sửa check-in"
                 onPress={() =>
-                  router.push({
+                  moMan(router, {
                     pathname: '/check-in-buoi-tap',
                     params: { checkInId: checkIn.id },
                   })

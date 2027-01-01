@@ -8,8 +8,9 @@ import AuthLayout from '@/app/(auth)/_layout';
 import WelcomeRoute from '@/app/(auth)/welcome';
 import LoginRoute from '@/app/(auth)/login';
 import ProtectedLayout from '@/app/(protected)/_layout';
-import HomeRoute from '@/app/(protected)/home';
-import ProfileRoute from '@/app/(protected)/profile';
+import TabsLayout from '@/app/(protected)/(tabs)/_layout';
+import HomeRoute from '@/app/(protected)/(tabs)/home';
+import ProfileRoute from '@/app/(protected)/(tabs)/profile';
 import ProfileSetupRoute from '@/app/(protected)/profile-setup';
 import NotFound from '@/app/+not-found';
 import { ApiError } from '@/core/api/api-error';
@@ -52,8 +53,9 @@ const routes = {
   '(auth)/welcome': WelcomeRoute,
   '(auth)/login': LoginRoute,
   '(protected)/_layout': ProtectedLayout,
-  '(protected)/home': HomeRoute,
-  '(protected)/profile': ProfileRoute,
+  '(protected)/(tabs)/_layout': TabsLayout,
+  '(protected)/(tabs)/home': HomeRoute,
+  '(protected)/(tabs)/profile': ProfileRoute,
   '(protected)/profile-setup/index': ProfileSetupRoute,
   '+not-found': NotFound,
 };
@@ -120,6 +122,21 @@ test('login shows a field error for each invalid field and does not call the API
   await fireEvent.press(screen.getByRole('button', { name: 'Đăng nhập' }));
   expect(await screen.findByText('Email chưa đúng định dạng, ví dụ ban@email.com.')).toBeTruthy();
   expect(login).not.toHaveBeenCalled();
+});
+
+test('typing again after a failed sign in clears the old server message', async () => {
+  jest
+    .spyOn(authApi, 'login')
+    .mockRejectedValue(
+      new ApiError('Email hoặc mật khẩu không đúng.', 401, 'INVALID_CREDENTIALS'),
+    );
+  await openLogin();
+  await fillAndSubmit('minh.anh@gymbase.local', 'MatKhau@123');
+  expect(await screen.findByText('Email hoặc mật khẩu không đúng.')).toBeTruthy();
+
+  await fireEvent.changeText(screen.getByLabelText('Mật khẩu'), 'MatKhau@456');
+
+  expect(screen.queryByText('Email hoặc mật khẩu không đúng.')).toBeNull();
 });
 
 test('wrong credentials show the server message and stay on login', async () => {
@@ -239,7 +256,7 @@ test('a PROFILE_REQUIRED error sends the signed-in user to the role picker', asy
 
   // Màn "Trang chủ" được thay bằng một màn có query trả PROFILE_REQUIRED.
   await renderRouter(
-    { ...routes, '(protected)/home': NeedsProfile },
+    { ...routes, '(protected)/(tabs)/home': NeedsProfile },
     { initialUrl: '/home' },
   );
 

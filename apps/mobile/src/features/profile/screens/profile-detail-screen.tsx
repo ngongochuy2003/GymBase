@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch, type FieldErrors, type FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Pressable, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { Keyboard, Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
@@ -144,12 +145,15 @@ export function ProfileDetailScreen() {
   const hocVien = coKhoiHocVien(vaiTro);
   const pt = coKhoiPt(vaiTro);
   const { draft, update, reset } = useProfileDraft();
+  const queryClient = useQueryClient();
   const danhMuc = useDanhMuc(['muc_tieu_tap_luyen', 'trinh_do_tap', 'chuyen_mon_pt']);
   const [tab, setTab] = useState<Khoi>(hocVien ? 'hoc_vien' : 'pt');
   const [failure, setFailure] = useState<Failure | null>(null);
   const [uploadingChungChi, setUploadingChungChi] = useState(false);
 
-  const { control, handleSubmit, setError, formState } = useForm<ProfileDetailForm>({
+  const { control, handleSubmit, setError, setFocus, formState } = useForm<ProfileDetailForm>({
+    // Tự đặt con trỏ ở `onInvalid`: bàn phím mở ở chiều cao, cân nặng che mất dòng lỗi ngay dưới ô.
+    shouldFocusError: false,
     resolver: zodResolver(createProfileDetailSchema(vaiTro)),
     defaultValues: {
       muc_tieu_tap_luyen: draft.muc_tieu_tap_luyen,
@@ -179,7 +183,13 @@ export function ProfileDetailScreen() {
   const onInvalid = (errors: FieldErrors<ProfileDetailForm>) => {
     // Chỉ chuyển tab khi tab đang xem không có lỗi, để không giật người dùng đang sửa dở.
     const dangXem = tab === 'hoc_vien' ? HOC_VIEN_FIELDS : PT_FIELDS;
-    if (coLoi(errors, dangXem)) return;
+    if (coLoi(errors, dangXem)) {
+      const oChu = (['so_nam_kinh_nghiem', 'gioi_thieu'] as const).find((name) => errors[name]);
+      if (tab === 'pt' && oChu && !errors.chuyen_mon) setFocus(oChu);
+      else Keyboard.dismiss();
+      return;
+    }
+    Keyboard.dismiss();
     const first = Object.keys(errors)[0];
     if (first) showTabOfError(first);
   };
@@ -207,7 +217,8 @@ export function ProfileDetailScreen() {
       }),
     };
     try {
-      await profileApi.save(input);
+      // Màn chào mừng gọi đúng tên vừa lưu, không phải tên lúc đăng ký.
+      queryClient.setQueryData(['ho-so-chinh-chu'], await profileApi.save(input));
     } catch (error) {
       const apiError = error instanceof ApiError ? error : null;
       let shown = false;
@@ -231,9 +242,13 @@ export function ProfileDetailScreen() {
       }
       return;
     }
-    // Lưu xong: xóa bản nháp và thay màn thiết lập bằng màn kết quả (đã gửi hồ sơ PT hoặc chào mừng) để back không quay lại.
-    reset();
+    // Hồ sơ vừa có: bỏ kết quả "chưa có hồ sơ" đang nhớ để Menu và trang cá nhân hiện tên, ảnh mới.
+    void queryClient.invalidateQueries({ queryKey: ['ho-so-chinh-chu'] });
+    void queryClient.invalidateQueries({ queryKey: ['ho-so-cong-khai'] });
+    // Lưu xong: gỡ mọi bước thiết lập rồi mới mở màn kết quả, để Back không quay lại form đã gửi.
+    if (router.canDismiss()) router.dismissAll();
     router.replace(`/profile-setup/hoan-tat?loai=${vaiTro}`);
+    reset();
   }, onInvalid);
 
   // Vào thẳng màn này (mở lại app, đường dẫn trực tiếp) khi chưa nhập thông tin cá nhân thì quay về bước đó.

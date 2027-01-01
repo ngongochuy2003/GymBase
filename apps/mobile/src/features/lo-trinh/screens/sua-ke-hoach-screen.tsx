@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { moMan } from '@/shared/navigation';
 import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
@@ -8,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { SelectField } from '@/shared/components/select-field';
 import { TextField } from '@/shared/components/ui';
+import { useHoiBoThayDoi } from '@/shared/hooks/use-hoi-bo-thay-doi';
 import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
 import { useQuyenHan } from '@/shared/hooks/use-quyen-han';
 import { ChonAnhBia } from '../components/chon-anh-bia';
@@ -27,10 +29,12 @@ import {
 } from '../data/ban-nhap-lo-trinh-store';
 import { datThongBaoSuaKeHoach } from '../data/danh-gia-check-in-store';
 import { useChonMotAnh } from '../hooks/use-chon-mot-anh';
+import { useCuonToiLoi } from '../hooks/use-cuon-toi-loi';
 import { useBanSua, useSuaLoTrinh, type FormSua } from '../hooks/use-sua-ke-hoach';
 import { nhanNgayCoThu } from '../utils/ngay';
 import { cauLoi } from '../utils/loi-gui';
-import { loiLichTap } from '../utils/tao-yeu-cau';
+import { chuSoSanh } from '../utils/so-sanh';
+import { coNoiDungKeHoach, loiKeHoach, type LoiKeHoach } from '../utils/tao-yeu-cau';
 
 const TIEU_DE = 'Chỉnh sửa kế hoạch';
 
@@ -87,6 +91,14 @@ function DongChiDoc({ nhan, giaTri }: { nhan: string; giaTri: string }) {
   );
 }
 
+/** Phần áp dụng từ ngày mai; các phần khác của form đổi ngay khi lưu (N52). */
+const noiDungLich = (f: Pick<FormSua, 'buaAn' | 'lichTap' | 'canNang' | 'anhCoThe'>) =>
+  chuSoSanh([f.canNang, f.anhCoThe, f.buaAn, f.lichTap]);
+
+/** Nội dung sửa được của form ở dạng chữ, để biết đã đổi gì so với lúc mở (mở màn con rồi quay lại thì không tính là đổi). */
+const noiDungForm = (f: Omit<FormSua, 'chiDoc' | 'idTheoAnh'>) =>
+  chuSoSanh([f.ten, f.mucTieu, f.ghiChu, f.anhBia, noiDungLich(f)]);
+
 function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -104,17 +116,40 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
   const [anhCoThe, setAnhCoThe] = useState(banDau.anhCoThe);
   const [tuanDangSua, setTuanDangSua] = useState(chiDoc.tu_tuan);
   const [daKiem, setDaKiem] = useState(false);
-  const [loiKeHoach, setLoiKeHoach] = useState<string>();
+  const { cuonRef, ghiViTri, cuonToi } = useCuonToiLoi<'coBan' | LoiKeHoach['khoi']>();
+
+  const lucMo = useMemo(() => noiDungForm(banDau), [banDau]);
+  const hienTai = noiDungForm({
+    ten,
+    mucTieu,
+    ghiChu,
+    anhBia: anhBia.anh,
+    canNang,
+    anhCoThe,
+    buaAn,
+    lichTap,
+  });
+  const { thoat, thoatSauKhiLuu } = useHoiBoThayDoi(hienTai !== lucMo);
 
   const loiTen = daKiem && !ten.trim() ? 'Vui lòng nhập tên lộ trình.' : undefined;
   const loiMucTieu = daKiem && !mucTieu ? 'Vui lòng chọn mục tiêu.' : undefined;
 
+  const coTheoDoi = canNang.bat || anhCoThe.bat;
+  // Gần hết lộ trình thì từ ngày mai có thể không còn gì; chỉ chặn khi chính lần sửa này bỏ hết nội dung.
+  const [trongTuDau] = useState(() => !coNoiDungKeHoach(buaAn, lichTap, chiDoc.so_tuan, coTheoDoi));
+  const loiCuaKeHoach = loiKeHoach(buaAn, lichTap, chiDoc.so_tuan, coTheoDoi, trongTuDau);
+
   const luu = () => {
     if (sua.isPending) return;
     setDaKiem(true);
-    const loiTap = loiLichTap(lichTap, chiDoc.so_tuan);
-    setLoiKeHoach(loiTap);
-    if (!ten.trim() || !mucTieu || loiTap) return;
+    if (!ten.trim() || !mucTieu) {
+      cuonToi('coBan');
+      return;
+    }
+    if (loiCuaKeHoach) {
+      cuonToi(loiCuaKeHoach.khoi);
+      return;
+    }
     sua.mutate(
       {
         ten_lo_trinh: ten.trim(),
@@ -130,21 +165,25 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
       },
       {
         onSuccess: () => {
-          datThongBaoSuaKeHoach(id);
-          router.back();
+          datThongBaoSuaKeHoach(
+            id,
+            noiDungLich({ canNang, anhCoThe, buaAn, lichTap }) !== noiDungLich(banDau),
+          );
+          thoatSauKhiLuu();
         },
       },
     );
   };
 
   const loiGui =
-    loiKeHoach ??
+    (daKiem ? loiCuaKeHoach?.chu : undefined) ??
     (sua.error ? cauLoi(sua.error, 'Không lưu được thay đổi. Vui lòng thử lại.') : null);
 
   return (
     <KeyboardAvoider className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <DauMan tieuDe={TIEU_DE} />
+      <DauMan tieuDe={TIEU_DE} onQuayLai={thoat} />
       <ScrollView
+        ref={cuonRef}
         className="flex-1"
         contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4 pb-6"
         keyboardShouldPersistTaps="handled"
@@ -154,6 +193,7 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
         </Text>
 
         <KhoiForm
+          onLayout={ghiViTri('coBan')}
           icon="clipboard"
           tieuDe="Thông tin cơ bản"
           moTa={
@@ -175,6 +215,7 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
               value={ten}
               onChangeText={setTen}
               maxLength={100}
+              hienTuDau
               error={loiTen}
               containerClassName="h-11 px-3"
             />
@@ -206,16 +247,18 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
         </KhoiForm>
 
         <KeHoachDinhDuong
+          onLayout={ghiViTri('dinhDuong')}
           buaAn={buaAn}
           onDoi={datBuaAn}
-          onMoChiTiet={(buaId) => router.push({ pathname: '/dat-bua-an', params: { buaId } })}
+          onMoChiTiet={(buaId) => moMan(router, { pathname: '/dat-bua-an', params: { buaId } })}
           onThem={() => {
             const buaId = themBua();
-            if (buaId) router.push({ pathname: '/dat-bua-an', params: { buaId } });
+            if (buaId) moMan(router, { pathname: '/dat-bua-an', params: { buaId } });
           }}
         />
 
         <KeHoachTapLuyen
+          onLayout={ghiViTri('tapLuyen')}
           lich={lichTap}
           soTuan={chiDoc.so_tuan}
           tuTuan={chiDoc.tu_tuan}
@@ -224,7 +267,7 @@ function FormSuaKeHoach({ id, banDau }: { id: string; banDau: FormSua }) {
           onDoiTuan={setTuanDangSua}
           onDoiLich={datLichTap}
           onMoChiTiet={(thu) =>
-            router.push({
+            moMan(router, {
               pathname: '/dat-buoi-tap',
               params: { tuan: String(tuanDangSua), thu: String(thu) },
             })

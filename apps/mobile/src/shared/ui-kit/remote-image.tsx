@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image as ExpoImage } from 'expo-image';
 import { cssInterop } from 'nativewind';
 import {
@@ -38,8 +38,11 @@ const CONTENT_FIT = {
   repeat: 'cover',
 } as const;
 
+/** Chờ trước lần tải lại thứ `lan` sau khi lỗi: gấp đôi mỗi lần, để mạng có lại thì ảnh tự hiện mà ảnh hỏng hẳn không gọi dồn. */
+const choTaiLaiMs = (lan: number) => Math.min(5_000 * 2 ** lan, 60_000);
+
 /**
- * Ảnh từ URL; lỗi tải hoặc không có URI thì hiện nền xám thay vì crash/trống.
+ * Ảnh từ URL; lỗi tải hoặc không có URI thì hiện nền xám thay vì crash/trống, rồi tự tải lại sau một lúc.
  * Ảnh có `file_id` hoặc blurhash (tệp do người dùng tải lên) đi qua expo-image: cache theo `file_id` và hiện bản mờ khi đang tải.
  * Ảnh còn lại dùng `Image` của React Native như cũ.
  */
@@ -53,7 +56,7 @@ export function RemoteImage({
   onLoad,
   media,
 }: RemoteImageProps) {
-  const [failedUri, setFailedUri] = useState<string | undefined>(undefined);
+  const [loi, setLoi] = useState<{ uri: string; lan: number; dangCho: boolean }>();
   const resolvedUri = resolveMediaUrl(uri);
   // `rounded-full` đứng sau `className` để ảnh tròn không bị lớp bo góc khác đè.
   const lop = cn(
@@ -61,13 +64,27 @@ export function RemoteImage({
     className,
     circle && 'rounded-full',
   );
-  const failed = Boolean(resolvedUri && failedUri === resolvedUri);
+  const failed = Boolean(loi?.dangCho && loi.uri === resolvedUri);
+
+  useEffect(() => {
+    if (!loi?.dangCho) return;
+    const hen = setTimeout(
+      () => setLoi((cu) => cu && { ...cu, dangCho: false }),
+      choTaiLaiMs(loi.lan),
+    );
+    return () => clearTimeout(hen);
+  }, [loi]);
 
   const handleError = (error?: unknown) => {
     if (__DEV__) {
       console.warn('[RemoteImage] Không tải được ảnh:', resolvedUri, error);
     }
-    setFailedUri(resolvedUri);
+    if (!resolvedUri) return;
+    setLoi((cu) => ({
+      uri: resolvedUri,
+      lan: cu?.uri === resolvedUri ? cu.lan + 1 : 0,
+      dangCho: true,
+    }));
   };
 
   if (!resolvedUri || failed) {

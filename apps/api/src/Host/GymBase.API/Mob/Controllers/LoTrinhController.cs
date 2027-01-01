@@ -111,7 +111,7 @@ public sealed class LoTrinhController(
     }
 
     /// <summary>
-    /// Buổi tập của PT trong các lộ trình mình quản lý, từ <c>tu</c> đến <c>den</c> (<c>yyyy-MM-dd</c>, gồm cả hai đầu, tối
+    /// Buổi tập trong các lộ trình mình tạo (kể cả tự tạo cho mình), từ <c>tu</c> đến <c>den</c> (<c>yyyy-MM-dd</c>, gồm cả hai đầu, tối
     /// đa 42 ngày).
     /// </summary>
     [HttpGet("lich-tap")]

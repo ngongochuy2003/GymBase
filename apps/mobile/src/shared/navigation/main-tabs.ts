@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useRouter, type Href } from 'expo-router';
+import { moMan } from './mo-man';
 import { useThongBaoHeader } from '../notifications';
 import type { HeaderAction, TabItem } from '../ui-kit';
 
@@ -27,10 +28,12 @@ export const DEFAULT_HEADER_ACTIONS: HeaderAction[] = [
 ];
 
 /**
- * Action bên phải AppHeader kèm hành vi: chuông hiện chấm khi có thông báo chưa đọc và mở màn thông báo.
+ * Action bên phải AppHeader kèm hành vi: chuông hiện chấm khi có thông báo chưa đọc và mở màn thông báo, kính lúp mở màn
+ * tìm kiếm.
  * Dùng cho `header` của ScreenConfig: `header: { ...headerActions }`.
  */
 export function useHeaderActions(): { rightActions: HeaderAction[]; onActionPress(id: string): void } {
+  const router = useRouter();
   const { coChuaDoc, moThongBao } = useThongBaoHeader();
   const rightActions = useMemo(
     () => DEFAULT_HEADER_ACTIONS.map((a) => (a.id === 'notifications' ? { ...a, badge: coChuaDoc } : a)),
@@ -39,8 +42,9 @@ export function useHeaderActions(): { rightActions: HeaderAction[]; onActionPres
   const onActionPress = useCallback(
     (id: string) => {
       if (id === 'notifications') moThongBao();
+      else if (id === 'search') moMan(router, '/tim-kiem' as Href);
     },
-    [moThongBao],
+    [moThongBao, router],
   );
   return { rightActions, onActionPress };
 }
@@ -50,7 +54,7 @@ export function useTabNavigation(): (tab: TabItem) => void {
   const router = useRouter();
   return (tab) => {
     if (!tab.href) return;
-    if (tab.id === 'compose') router.push(tab.href as Href);
+    if (tab.id === 'compose') moMan(router, tab.href as Href);
     else router.navigate(tab.href as Href);
   };
 }

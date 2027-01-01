@@ -74,19 +74,21 @@ public sealed class LoTrinhThanhVienRepository(AppDbContext db) : ILoTrinhThanhV
                 cancellationToken);
     }
 
-    public async Task DLChamDutGiuaHaiTaiKhoanAsync(
+    public async Task<IReadOnlyList<Guid>> DLChamDutGiuaHaiTaiKhoanAsync(
         Guid taiKhoanA,
         Guid taiKhoanB,
         DateTime utcNow,
         string lyDo,
         CancellationToken cancellationToken)
     {
-        await db.Set<lo_trinh_thanh_vien>()
+        var canDong = db.Set<lo_trinh_thanh_vien>()
             .Where(tv => (tv.trang_thai == TrangThaiThanhVien.cho_chap_nhan || tv.trang_thai == TrangThaiThanhVien.tham_gia)
                 && db.Set<lo_trinh>().Any(lt =>
                     lt.Id == tv.lo_trinh_id
                     && ((lt.nguoi_tao_id == taiKhoanA && tv.hoc_vien_id == taiKhoanB)
-                        || (lt.nguoi_tao_id == taiKhoanB && tv.hoc_vien_id == taiKhoanA))))
+                        || (lt.nguoi_tao_id == taiKhoanB && tv.hoc_vien_id == taiKhoanA))));
+        var loTrinhIds = await canDong.Select(tv => tv.lo_trinh_id).Distinct().ToListAsync(cancellationToken);
+        await canDong
             .ExecuteUpdateAsync(
                 s => s
                     .SetProperty(tv => tv.trang_thai, TrangThaiThanhVien.cham_dut)
@@ -94,5 +96,6 @@ public sealed class LoTrinhThanhVienRepository(AppDbContext db) : ILoTrinhThanhV
                     .SetProperty(tv => tv.ngay_ket_thuc, utcNow)
                     .SetProperty(tv => tv.ngay_chinh_sua, utcNow),
                 cancellationToken);
+        return loTrinhIds;
     }
 }

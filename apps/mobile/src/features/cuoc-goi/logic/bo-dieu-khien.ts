@@ -17,7 +17,7 @@ export type PhaCuocGoi =
   | 'khong'
   /** Mình gọi, đang đổ chuông bên kia. */
   | 'dang_goi_di'
-  /** Có người gọi mình, chuông đang đổ (màn gọi đến là của hệ điều hành). */
+  /** Có người gọi mình, chuông đang đổ (chuông của hệ điều hành; Android đang mở app thì có thêm màn gọi đến của app). */
   | 'do_chuong_den'
   /** Đã bấm nghe, đang lấy token và vào phòng. */
   | 'dang_nghe'
@@ -39,6 +39,8 @@ export type TrangThaiCuocGoiApp = {
   camera: boolean;
   ketQua?: KetQuaCuocGoi;
   loi?: LoiCuocGoi;
+  /** Lý do server không nhận cuộc gọi (gọi quá nhiều, chưa được phép gọi...); trống khi lỗi do mạng. */
+  lyDoLoi?: string;
   /** Lúc bắt đầu nói (ms), để màn gọi đếm giờ. */
   noiTuLuc?: number;
 };
@@ -61,6 +63,8 @@ export interface HeThongCuocGoi {
   baoDen(thongTin: ThongTinCuocDen): Promise<void>;
   /** Báo hệ thống có cuộc gọi đi (giữ tiến trình sống, định tuyến âm thanh). */
   batDauDi(thongTin: { maCuocGoi: string; ten: string; coVideo: boolean }): Promise<void>;
+  /** Nghe từ nút trong app. `false` là hệ thống không có phiên của cuộc này nên sẽ không báo lại lần bấm. */
+  nghe(maCuocGoi: string): Promise<boolean>;
   /** Hai bên đã nói chuyện được. */
   daKetNoi(maCuocGoi: string): Promise<void>;
   ketThuc(maCuocGoi: string, lyDo: LyDoKetThucHeThong): Promise<void>;
@@ -68,7 +72,7 @@ export interface HeThongCuocGoi {
 
 /** Phòng LiveKit của một cuộc gọi. Hiện thực thật ở `services/phong-livekit.ts`. */
 export interface PhongGoi {
-  noi(phong: { url: string; token: string }, tuyChon: { coVideo: boolean }): Promise<void>;
+  noi(phong: { url: string; token: string }, tuyChon: { mic: boolean; camera: boolean }): Promise<void>;
   ngat(): Promise<void>;
   datMic(bat: boolean): Promise<void>;
   datCamera(bat: boolean): Promise<void>;
@@ -102,6 +106,17 @@ const MAN_KET_THUC_MS = 2_500;
 const laDayNguoi = (loi: unknown): boolean =>
   typeof loi === 'object' && loi !== null && (loi as { code?: unknown }).code === 'CALL_FULL';
 
+/** Server có trả lời và không nhận yêu cầu (cuộc đã hết, máy khác đã nghe...), khác với mất mạng hay server hỏng. */
+const laBiTuChoi = (loi: unknown): boolean => {
+  const status =
+    typeof loi === 'object' && loi !== null ? (loi as { status?: unknown }).status : undefined;
+  return typeof status === 'number' && status >= 400 && status < 500;
+};
+
+/** Câu server viết sẵn cho người dùng khi từ chối yêu cầu; `undefined` khi lỗi do mạng hay server hỏng. */
+const lyDoTuChoi = (loi: unknown): string | undefined =>
+  laBiTuChoi(loi) ? (loi as { message?: string }).message : undefined;
+
 /** Lỗi API cho biết mình không còn thuộc cuộc trò chuyện (bị loại khỏi nhóm, bị chặn) hoặc cuộc gọi không còn. */
 const laMatQuyenXem = (loi: unknown): boolean => {
   const status =
@@ -117,6 +132,12 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
   let phong: PhongGoi | undefined;
   const nguoiNghe = new Set<() => void>();
   const dangXuLyDen = new Set<string>();
+  /** Tăng mỗi lần một cuộc gọi khép lại, để `batDau` đang chờ dở biết cuộc của nó đã bị hủy. */
+  let soLanKhep = 0;
+  /** Cuộc gọi đã bấm nghe trong app, chặn bấm lặp khi hệ thống chưa kịp báo lại. */
+  let maDangBamNghe: string | undefined;
+  /** Cuộc mình đã từ chối: chuông tới muộn (FCM) của nó không được đổ lại, dù cuộc nhóm vẫn còn đổ chuông với người khác. */
+  const daTuChoi = new Set<string>();
 
   // Tách ra để TypeScript không thu hẹp kiểu `pha` sau một lần gán trong cùng hàm async.
   const layPha = (): PhaCuocGoi => trangThai.pha;
@@ -124,9 +145,11 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
     trangThai = { ...trangThai, ...rieng };
     nguoiNghe.forEach((xuLy) => xuLy());
   };
-  const veRanh = (loi?: LoiCuocGoi) => {
+  const veRanh = (loi?: LoiCuocGoi, lyDoLoi?: string) => {
+    soLanKhep++;
     phong = undefined;
-    trangThai = { ...TRANG_THAI_RANH, ...(loi ? { loi } : {}) };
+    maDangBamNghe = undefined;
+    trangThai = { ...TRANG_THAI_RANH, ...(loi ? { loi, lyDoLoi } : {}) };
     nguoiNghe.forEach((xuLy) => xuLy());
   };
 
@@ -134,6 +157,7 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
   const ketThucCucBo = async (ketQua: KetQuaCuocGoi, hienKetQua: boolean) => {
     const dong = phong;
     phong = undefined;
+    soLanKhep++;
     if (hienKetQua) {
       const ma = trangThai.maCuocGoi;
       doi({ pha: 'ket_thuc', ketQua });
@@ -170,13 +194,37 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
     });
     phong = moi;
     try {
-      await moi.noi({ url: cuocGoi.phong.url, token: cuocGoi.phong.token }, { coVideo });
+      const mic = trangThai.mic;
+      const camera = coVideo && trangThai.camera;
+      await moi.noi({ url: cuocGoi.phong.url, token: cuocGoi.phong.token }, { mic, camera });
+      // Người dùng bật tắt trong lúc đang nối: phòng vừa vào xong theo lựa chọn cũ.
+      if (phong === moi && trangThai.mic !== mic) await moi.datMic(trangThai.mic);
+      if (phong === moi && coVideo && trangThai.camera !== camera) await moi.datCamera(trangThai.camera);
     } catch (loi) {
       if (phong === moi) phong = undefined;
       await moi.ngat().catch(() => undefined);
       throw loi;
     }
     return moi;
+  };
+
+  /** Rời phòng vừa vào xong thì mới biết cuộc gọi đã bị hủy. */
+  const roiPhong = async (vuaVao: PhongGoi) => {
+    if (phong === vuaVao) phong = undefined;
+    await vuaVao.ngat().catch(() => undefined);
+  };
+
+  /** Không vướng cuộc nào. Màn kết quả của cuộc vừa xong không tính là bận. */
+  const dangRanh = () => trangThai.pha === 'khong' || trangThai.pha === 'ket_thuc';
+  /** Bỏ màn kết quả của cuộc vừa xong để nhận cuộc mới. */
+  const donKetQua = () => {
+    if (trangThai.pha === 'ket_thuc') veRanh();
+  };
+
+  /** Trả hàm cho biết cuộc gọi đang xử lý đã bị khép (mình bấm kết thúc, bên kia hủy) từ lúc này hay chưa. */
+  const theoDoiHuy = () => {
+    const lucDau = soLanKhep;
+    return () => soLanKhep !== lucDau;
   };
 
   const datCuocDen = (thongTin: ThongTinCuocDen) =>
@@ -190,15 +238,19 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
       camera: thongTin.coVideo,
       ketQua: undefined,
       loi: undefined,
+      lyDoLoi: undefined,
     });
 
-  /** Hỏi server cuộc gọi còn đổ chuông thật không, trước khi cho nghe (tránh nghe cuộc đã hủy). */
-  const conDoChuong = async (ma: string): Promise<boolean> => {
+  /**
+   * Hỏi server cuộc gọi còn đổ chuông thật không, trước khi cho nghe (tránh nghe cuộc đã hủy). `undefined` là không hỏi được
+   * (máy vừa thức dậy, mạng chưa kịp nối).
+   */
+  const conDoChuong = async (ma: string): Promise<boolean | undefined> => {
     try {
       const cuoc = await api.xem(ma);
       return cuoc.trang_thai === 'do_chuong' && !cuoc.la_nguoi_goi;
-    } catch {
-      return false;
+    } catch (loi) {
+      return laBiTuChoi(loi) ? false : undefined;
     }
   };
 
@@ -217,8 +269,10 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
       tenDoiPhuong: string;
       loai: LoaiCuocGoi;
     }): Promise<boolean> {
-      if (trangThai.pha !== 'khong') return false;
+      if (!dangRanh()) return false;
+      donKetQua();
       const coVideo = yeuCau.loai === 'video';
+      const daHuy = theoDoiHuy();
       doi({
         ...TRANG_THAI_RANH,
         pha: 'dang_goi_di',
@@ -227,7 +281,9 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
         tenDoiPhuong: yeuCau.tenDoiPhuong,
         camera: coVideo,
       });
-      if (!(await deps.xinQuyen({ video: coVideo }))) {
+      const coQuyen = await deps.xinQuyen({ video: coVideo });
+      if (daHuy()) return true;
+      if (!coQuyen) {
         veRanh('thieu_quyen');
         return true;
       }
@@ -240,7 +296,15 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
           loai: yeuCau.loai,
         });
       } catch (loi) {
-        veRanh(laDayNguoi(loi) ? 'day_nguoi' : 'khong_goi_duoc');
+        if (!daHuy()) veRanh(laDayNguoi(loi) ? 'day_nguoi' : 'khong_goi_duoc', lyDoTuChoi(loi));
+        return true;
+      }
+      if (daHuy()) {
+        // Người gọi đã hủy rồi gọi lại ngay: server gộp lần gọi mới vào chính cuộc này, đừng kết thúc nó.
+        if (!dangRanh() && trangThai.cuocTroChuyenId === yeuCau.cuocTroChuyenId)
+          return true;
+        // Người gọi đã hủy trước khi server trả mã: giờ mới có mã để tắt chuông bên kia.
+        await api.ketThuc(cuoc.id).catch(() => undefined);
         return true;
       }
       doi({ maCuocGoi: cuoc.id });
@@ -254,9 +318,19 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
       await heThong
         .batDauDi({ maCuocGoi: cuoc.id, ten: yeuCau.tenDoiPhuong, coVideo })
         .catch(() => undefined);
+      if (daHuy()) {
+        // Lệnh kết thúc có thể tới hệ thống trước lệnh đăng ký vừa xong: báo lại để không treo cuộc gọi.
+        await heThong.ketThuc(cuoc.id, 'toi').catch(() => undefined);
+        return true;
+      }
       try {
-        await vaoPhong(cuoc, coVideo);
+        const phongMoi = await vaoPhong(cuoc, coVideo);
+        if (daHuy()) {
+          await roiPhong(phongMoi);
+          return true;
+        }
       } catch {
+        if (daHuy()) return true;
         await api.ketThuc(cuoc.id).catch(() => undefined);
         await heThong.ketThuc(cuoc.id, 'toi').catch(() => undefined);
         veRanh('khong_goi_duoc');
@@ -270,11 +344,13 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
     /** Sự kiện `CuocGoiDen` (SignalR). Chuông thật do hệ điều hành hiện; ở đây chỉ kiểm tra rồi nhờ hệ thống hiện. */
     async xuLyCuocGoiDen(d: SuKienCuocGoiDen): Promise<void> {
       if (trangThai.maCuocGoi === d.cuoc_goi_id || dangXuLyDen.has(d.cuoc_goi_id)) return;
-      if (trangThai.pha !== 'khong') return;
+      if (daTuChoi.has(d.cuoc_goi_id)) return;
+      if (!dangRanh()) return;
       dangXuLyDen.add(d.cuoc_goi_id);
       try {
-        if (!(await conDoChuong(d.cuoc_goi_id))) return;
-        if (trangThai.pha !== 'khong') return;
+        if ((await conDoChuong(d.cuoc_goi_id)) === false) return;
+        if (!dangRanh()) return;
+        donKetQua();
         const thongTin = {
           maCuocGoi: d.cuoc_goi_id,
           cuocTroChuyenId: d.cuoc_tro_chuyen_id,
@@ -291,16 +367,32 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
 
     /** Hệ điều hành đã tự hiện chuông (FCM native, kể cả khi app vừa được dựng dậy). Kiểm tra server, hết hiệu lực thì tắt. */
     async heThongDaBaoDen(thongTin: ThongTinCuocDen): Promise<void> {
-      if (trangThai.maCuocGoi === thongTin.maCuocGoi) return;
-      if (trangThai.pha !== 'khong') {
+      if (trangThai.maCuocGoi === thongTin.maCuocGoi) {
+        // Đã nghe trước khi hệ thống kịp đăng ký phiên: trả lời luôn để nó thôi đổ chuông.
+        if (trangThai.pha === 'dang_nghe' || trangThai.pha === 'dang_noi')
+          await heThong.nghe(thongTin.maCuocGoi).catch(() => false);
+        else if (trangThai.pha === 'ket_thuc')
+          await heThong.ketThuc(thongTin.maCuocGoi, 'nguoiKhac').catch(() => undefined);
+        return;
+      }
+      if (daTuChoi.has(thongTin.maCuocGoi)) {
+        await heThong.ketThuc(thongTin.maCuocGoi, 'toi').catch(() => undefined);
+        return;
+      }
+      if (!dangRanh()) {
         // Đang ở cuộc khác: từ chối cuộc mới và tắt chuông hệ thống vừa hiện.
         await api.tuChoi(thongTin.maCuocGoi).catch(() => undefined);
         await heThong.ketThuc(thongTin.maCuocGoi, 'toi').catch(() => undefined);
         return;
       }
+      donKetQua();
       datCuocDen(thongTin);
-      if (!(await conDoChuong(thongTin.maCuocGoi))) {
-        if (trangThai.maCuocGoi === thongTin.maCuocGoi && layPha() === 'do_chuong_den') veRanh();
+      // Không hỏi được server thì cứ để chuông: bấm nghe server vẫn kiểm tra lại, còn tắt nhầm là lỡ cuộc gọi.
+      if ((await conDoChuong(thongTin.maCuocGoi)) === false) {
+        const vanLaCuocNay = trangThai.maCuocGoi === thongTin.maCuocGoi;
+        // Người dùng bấm nghe trong lúc hỏi: hết đổ chuông vì chính mình đã nghe, luồng nghe tự lo phần còn lại.
+        if (vanLaCuocNay && (layPha() === 'dang_nghe' || layPha() === 'dang_noi')) return;
+        if (vanLaCuocNay && layPha() === 'do_chuong_den') veRanh();
         await heThong.ketThuc(thongTin.maCuocGoi, 'nguoiKhac').catch(() => undefined);
       }
     },
@@ -310,21 +402,38 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
      * Chấp nhận trạng thái rảnh: app vừa được dựng dậy từ trạng thái tắt, chưa kịp biết gì về cuộc gọi.
      */
     async nguoiDungBamNghe(thongTin: ThongTinCuocDen): Promise<void> {
+      if (trangThai.maCuocGoi !== thongTin.maCuocGoi) donKetQua();
       if (trangThai.pha === 'khong') datCuocDen(thongTin);
       else if (trangThai.maCuocGoi !== thongTin.maCuocGoi) throw new Error('Đang ở cuộc gọi khác.');
+      // Hệ thống báo lại lần bấm của cuộc đang vào phòng hoặc đang nói: không vào phòng lần nữa.
+      else if (trangThai.pha !== 'do_chuong_den') return;
       const coVideo = thongTin.coVideo;
+      const daHuy = theoDoiHuy();
+      const dungNeuDaHuy = () => {
+        if (daHuy()) throw new Error('Cuộc gọi đã kết thúc trước khi vào phòng.');
+      };
       doi({ pha: 'dang_nghe', mic: true, camera: coVideo });
       try {
-        if (!(await deps.xinQuyen({ video: coVideo }))) {
+        const coQuyen = await deps.xinQuyen({ video: coVideo });
+        dungNeuDaHuy();
+        if (!coQuyen) {
           await api.tuChoi(thongTin.maCuocGoi).catch(() => undefined);
           veRanh('thieu_quyen');
           throw new Error('Thiếu quyền micro hoặc camera.');
         }
         const cuoc = await api.nghe(thongTin.maCuocGoi, await deps.maThietBi());
+        if (daHuy()) await api.ketThuc(thongTin.maCuocGoi).catch(() => undefined);
+        dungNeuDaHuy();
         doi({ cuocTroChuyenId: cuoc.cuoc_tro_chuyen_id });
-        await vaoPhong(cuoc, coVideo);
+        const phongMoi = await vaoPhong(cuoc, coVideo);
+        if (daHuy()) await roiPhong(phongMoi);
+        dungNeuDaHuy();
       } catch (loi) {
-        if (trangThai.maCuocGoi === thongTin.maCuocGoi) veRanh();
+        // Đã bấm nghe mà không vào được thì phải nói; bị server từ chối (máy khác đã nghe, người gọi đã hủy) thì chỉ đóng.
+        if (!daHuy()) {
+          if (laDayNguoi(loi)) veRanh('day_nguoi');
+          else veRanh(laBiTuChoi(loi) ? undefined : 'khong_goi_duoc');
+        }
         await heThong.ketThuc(thongTin.maCuocGoi, 'nguoiKhac').catch(() => undefined);
         throw loi;
       }
@@ -341,8 +450,10 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
       ten: string;
       loai: LoaiCuocGoi;
     }): Promise<boolean> {
-      if (trangThai.pha !== 'khong') return false;
+      if (!dangRanh()) return false;
+      donKetQua();
       const coVideo = yeuCau.loai === 'video';
+      const daHuy = theoDoiHuy();
       doi({
         ...TRANG_THAI_RANH,
         pha: 'dang_nghe',
@@ -352,7 +463,9 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
         tenDoiPhuong: yeuCau.ten,
         camera: coVideo,
       });
-      if (!(await deps.xinQuyen({ video: coVideo }))) {
+      const coQuyen = await deps.xinQuyen({ video: coVideo });
+      if (daHuy()) return true;
+      if (!coQuyen) {
         veRanh('thieu_quyen');
         return true;
       }
@@ -360,15 +473,29 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
       try {
         cuoc = await api.nghe(yeuCau.maCuocGoi, await deps.maThietBi());
       } catch (loi) {
-        veRanh(laDayNguoi(loi) ? 'day_nguoi' : 'khong_goi_duoc');
+        if (!daHuy()) veRanh(laDayNguoi(loi) ? 'day_nguoi' : 'khong_goi_duoc', lyDoTuChoi(loi));
+        return true;
+      }
+      if (daHuy()) {
+        // Rời cuộc tới server trước lúc vào: rời lại lần nữa để không treo tên mình trong nhóm.
+        await api.ketThuc(cuoc.id).catch(() => undefined);
         return true;
       }
       await heThong
         .batDauDi({ maCuocGoi: cuoc.id, ten: yeuCau.ten, coVideo })
         .catch(() => undefined);
+      if (daHuy()) {
+        await heThong.ketThuc(cuoc.id, 'toi').catch(() => undefined);
+        return true;
+      }
       try {
-        await vaoPhong(cuoc, coVideo);
+        const phongMoi = await vaoPhong(cuoc, coVideo);
+        if (daHuy()) {
+          await roiPhong(phongMoi);
+          return true;
+        }
       } catch {
+        if (daHuy()) return true;
         await api.ketThuc(cuoc.id).catch(() => undefined);
         await heThong.ketThuc(cuoc.id, 'toi').catch(() => undefined);
         veRanh('khong_goi_duoc');
@@ -379,13 +506,32 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
       return true;
     },
 
+    /** Nghe khi còn đổ chuông (nút trong app): đi qua hệ thống để nó tắt chuông và giữ cuộc gọi, rồi vào `nguoiDungBamNghe`. */
+    async nghe(): Promise<void> {
+      const { maCuocGoi: ma, cuocTroChuyenId, tenDoiPhuong, loai } = trangThai;
+      if (trangThai.pha !== 'do_chuong_den' || !ma || maDangBamNghe === ma) return;
+      maDangBamNghe = ma;
+      if (await heThong.nghe(ma).catch(() => false)) return;
+      await boDieuKhien
+        .nguoiDungBamNghe({
+          maCuocGoi: ma,
+          cuocTroChuyenId,
+          ten: tenDoiPhuong ?? '',
+          coVideo: loai === 'video',
+          idNguoiGoi: '',
+        })
+        .catch(() => undefined);
+    },
+
     /** Từ chối khi còn đổ chuông (nút trong app). */
     async tuChoi(): Promise<void> {
       const ma = trangThai.maCuocGoi;
       if (trangThai.pha !== 'do_chuong_den' || !ma) return;
-      await api.tuChoi(ma).catch(() => undefined);
-      await heThong.ketThuc(ma, 'toi').catch(() => undefined);
+      daTuChoi.add(ma);
+      // Đóng màn gọi đến ngay, không chờ mạng.
       veRanh();
+      await heThong.ketThuc(ma, 'toi').catch(() => undefined);
+      await api.tuChoi(ma).catch(() => undefined);
     },
 
     /** Người dùng bấm từ chối hoặc kết thúc trên màn hệ thống: hệ thống đã tự đóng cuộc gọi của nó. */
@@ -396,8 +542,9 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
 
     /** Nút kết thúc (hoặc hủy khi còn đổ chuông) trong màn gọi. */
     async ketThuc(): Promise<void> {
-      if (!trangThai.maCuocGoi) return;
-      await ketThucTheoPha(true);
+      if (trangThai.maCuocGoi) await ketThucTheoPha(true);
+      // Chưa có mã (đang hỏi quyền hoặc chờ server): đóng ở máy này, `batDau` sẽ hủy trên server khi có mã.
+      else if (trangThai.pha === 'dang_goi_di') veRanh();
     },
 
     /** Sự kiện `CuocGoiThayDoi` (SignalR hoặc FCM) cho cuộc gọi hiện tại; cuộc khác thì bỏ qua. */
@@ -437,6 +584,12 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
       }
     },
 
+    /** Chuông của hệ thống tự tắt (hết giờ, push `callEnded`): cập nhật theo server, không hỏi được thì cũng thôi đổ chuông. */
+    async chuongHeThongDaTat(ma: string): Promise<void> {
+      await boDieuKhien.doiChieu();
+      if (trangThai.maCuocGoi === ma && trangThai.pha === 'do_chuong_den') veRanh();
+    },
+
     async datMic(bat: boolean): Promise<void> {
       if (trangThai.pha === 'khong') return;
       doi({ mic: bat });
@@ -464,15 +617,17 @@ export function taoBoDieuKhienCuocGoi(deps: Deps) {
     if (!ma) return;
     const goiDi = pha === 'dang_goi_di';
     const dangRing = pha === 'do_chuong_den';
-    let ketQua: KetQuaCuocGoi = pha === 'dang_noi' ? 'hoan_thanh' : goiDi ? 'huy' : 'tu_choi';
+    if (dangRing) daTuChoi.add(ma);
+    // Rời phòng (tắt mic, camera) ngay lúc bấm rồi mới báo server: mạng kém thì lời gọi API chờ rất lâu.
+    await ketThucCucBo(pha === 'dang_noi' ? 'hoan_thanh' : goiDi ? 'huy' : 'tu_choi', !dangRing);
+    if (baoHeThong) await heThong.ketThuc(ma, 'toi').catch(() => undefined);
     try {
       const dto = dangRing ? await api.tuChoi(ma) : await api.ketThuc(ma);
-      if (dto.ket_qua) ketQua = dto.ket_qua;
+      if (dto.ket_qua && layPha() === 'ket_thuc' && trangThai.maCuocGoi === ma)
+        doi({ ketQua: dto.ket_qua });
     } catch {
-      // Mạng lỗi: vẫn rời cuộc gọi ở máy này; server tự đóng khi mất kết nối quá hạn.
+      // Mạng lỗi: đã rời cuộc gọi ở máy này; server tự đóng khi mất kết nối quá hạn.
     }
-    if (baoHeThong) await heThong.ketThuc(ma, 'toi').catch(() => undefined);
-    await ketThucCucBo(ketQua, !dangRing);
   }
 }
 

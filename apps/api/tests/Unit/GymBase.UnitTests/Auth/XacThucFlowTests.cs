@@ -434,4 +434,15 @@ public class XacThucFlowTests
 
         Assert.NotEqual(before, _userStore.Find(_user.Id)!.mat_khau_hash);
     }
+
+    [Fact]
+    public async Task Change_password_to_the_same_password_is_rejected()
+    {
+        var service = Service(new FakeCurrentUser(UserName, _user.Id));
+
+        var error = await Assert.ThrowsAsync<ValidationFailedException>(() => service.BLDoiMatKhauAsync(
+            new DoiMatKhauDto { mat_khau_cu = Password, mat_khau_moi = Password }, CancellationToken.None));
+
+        Assert.Equal(["mat_khau_moi"], error.Errors!.Keys);
+    }
 }

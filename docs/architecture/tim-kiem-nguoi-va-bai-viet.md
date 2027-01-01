@@ -73,7 +73,7 @@ Mở kết quả thì vào tab "Tất cả". Không có người khớp thì ẩ
 
 ### 1.8. Tìm người
 
-- Khớp theo **tên hiển thị** và **tên người dùng**. Không tìm theo email, số điện thoại.
+- Khớp theo **tên hiển thị** và **tên người dùng** (gõ kèm `@` ở đầu như app hiển thị cũng ra). Không tìm theo email, số điện thoại.
 - PT ra như mọi người, kèm nhãn "PT". Người vừa là PT vừa là học viên có nhãn PT.
 - Màn Tìm PT giữ nguyên.
 - Thứ tự: bạn bè, rồi người đang theo dõi, rồi người khác; trong mỗi nhóm xếp theo tên.

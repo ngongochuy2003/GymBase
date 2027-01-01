@@ -32,6 +32,19 @@ export const taoHubSignalR: TaoHub = (url, layToken) => {
   return ketNoi;
 };
 
+/**
+ * Server từ chối vì token. Hỏng ngay ở bước bắt tay (negotiate) thì signalr bọc lại thành lỗi khác, không còn `statusCode`,
+ * chỉ còn mã trong câu lỗi.
+ */
+function laHetHanToken(loi: unknown): boolean {
+  if (loi instanceof HttpError) return loi.statusCode === 401;
+  return (
+    loi instanceof Error &&
+    (loi as { errorType?: unknown }).errorType === 'FailedToNegotiateWithServerError' &&
+    loi.message.includes("Status code '401'")
+  );
+}
+
 type Deps = {
   url: string;
   /** Access token hiện có (có thể sắp hết hạn). */
@@ -101,7 +114,7 @@ export function taoKetNoiRealtime(deps: Deps) {
     } catch (loi) {
       if (!chay || the !== theHe) return;
       hub = undefined;
-      if (loi instanceof HttpError && loi.statusCode === 401) {
+      if (laHetHanToken(loi)) {
         // Token hết hạn: lấy token mới rồi nối ngay; không lấy được thì chờ như lỗi thường.
         try {
           dungToken = await lamMoiToken();

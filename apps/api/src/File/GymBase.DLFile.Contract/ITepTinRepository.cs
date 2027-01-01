@@ -53,6 +53,12 @@ public interface ITepTinRepository : IBaseRepository<tep_tin>
     /// <summary>Tệp chưa đánh dấu <c>da_xoa</c> của các tài khoản đã xóa.</summary>
     Task<IReadOnlyList<tep_tin>> DLFindCuaTaiKhoanDaXoaAsync(int soLuong, CancellationToken ct = default);
 
+    /// <summary>
+    /// Xóa hẳn một tệp chưa gắn vào đâu, cùng việc và kết quả kiểm duyệt của nó (hai bảng này trỏ tới tệp nên chặn việc xóa).
+    /// Tệp đã gắn hoặc không có thì không xóa gì và trả false.
+    /// </summary>
+    Task<bool> DLDeleteChuaGanAsync(Guid id, CancellationToken ct = default);
+
     /// <summary>Đánh dấu <c>da_xoa</c> và bỏ tên tệp gốc (có thể chứa thông tin cá nhân). Giữ dòng vì bảng khác trỏ tới.</summary>
     Task DLDeleteNoiDungAsync(Guid id, CancellationToken ct = default);
 }

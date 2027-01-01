@@ -1,4 +1,5 @@
 using GymBase.Base.Auth;
+using GymBase.Base.Crud;
 using GymBase.Base.Entities;
 using GymBase.Base.Exceptions;
 using GymBase.DLBiz.Contract.DLLoTrinh;
@@ -12,11 +13,11 @@ public sealed class LoiMoiService(
     ILoTrinhRepository loTrinhs,
     LoTrinhThongBaoService thongBao,
     NhomChatDongBoService nhomChat,
+    DongLoTrinhTrongService dongLoTrinhTrong,
+    IGiaoDich giaoDich,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
 {
-    private const string LyDoKhongConHocVien = "Không còn học viên tham gia";
-
     /// <summary>Nhiệm vụ của người tham gia tính từ lúc này.</summary>
     /// <exception cref="ForbiddenException">Người gọi không được mời vào lộ trình.</exception>
     /// <exception cref="BusinessRuleException">
@@ -44,16 +45,11 @@ public sealed class LoiMoiService(
             throw new BusinessRuleException("Lộ trình đã đóng nên không trả lời được nữa.", BizErrorCodes.RoadmapClosed);
         }
 
-        if (traLoi == TrangThaiThanhVien.tham_gia && thanhVien.trang_thai == TrangThaiThanhVien.cho_chap_nhan)
-        {
-            await LoTrinhService.KiemTraChuaThamGiaLoTrinhNaoAsync(loTrinhs, taiKhoanId, cancellationToken);
-        }
-
         var now = timeProvider.GetUtcNow().UtcDateTime;
         // Lần từ chối trước có thể đã ghi câu trả lời mà chưa kịp đóng lộ trình; bấm lại thì làm nốt.
         if (thanhVien.trang_thai == TrangThaiThanhVien.tu_choi)
         {
-            await DongNeuKhongConHocVienAsync(loTrinh, now);
+            await dongLoTrinhTrong.BLDongNeuKhongConHocVienAsync(loTrinh);
         }
 
         var dangCho = thanhVien.trang_thai == TrangThaiThanhVien.cho_chap_nhan;
@@ -61,8 +57,7 @@ public sealed class LoiMoiService(
         thanhVien.ngay_phan_hoi = now;
         thanhVien.ngay_bat_dau = traLoi == TrangThaiThanhVien.tham_gia ? now : null;
         thanhVien.MarkUpdated(currentUser.UserName, now);
-        // DL chỉ ghi khi dòng còn chờ, nên hai request trả lời cùng lúc chỉ một cái được.
-        if (!dangCho || !await loTrinhs.DLUpdatePhanHoiAsync(thanhVien, cancellationToken))
+        if (!dangCho || !await GhiTraLoiAsync(thanhVien, cancellationToken))
         {
             throw new ConcurrencyException("Lời mời này đã được trả lời.");
         }
@@ -76,29 +71,31 @@ public sealed class LoiMoiService(
         await thongBao.BLBaoTraLoiAsync(loTrinh, thanhVien);
         if (traLoi == TrangThaiThanhVien.tu_choi)
         {
-            await DongNeuKhongConHocVienAsync(loTrinh, now);
+            await dongLoTrinhTrong.BLDongNeuKhongConHocVienAsync(loTrinh);
         }
     }
 
-    // Đọc lại sau khi đã ghi câu trả lời: hai người cuối cùng từ chối cùng lúc thì request đọc sau vẫn thấy không còn ai.
-    // TODO(DB): ghi câu trả lời và đóng lộ trình chưa chung transaction; lỗi giữa hai bước thì lộ trình còn chạy mà không
-    //   còn ai cho tới khi người đó gửi từ chối lần nữa.
-    // TODO(ROUTE): chấm dứt thành viên vì chặn tài khoản (chưa có API) cũng phải gọi bước này (adr.md, N71).
-    private async Task DongNeuKhongConHocVienAsync(lo_trinh loTrinh, DateTime now)
-    {
-        var conNguoi = (await loTrinhs.DLFindThanhVienAsync([loTrinh.Id], CancellationToken.None))
-            .Any(t => t.trang_thai is TrangThaiThanhVien.cho_chap_nhan or TrangThaiThanhVien.tham_gia);
-        if (conNguoi)
-        {
-            return;
-        }
+    // Khóa tài khoản học viên: nhận hai lời mời, hoặc nhận lời và tự tạo cùng lúc, thì chỉ vào được một lộ trình.
+    private Task<bool> GhiTraLoiAsync(lo_trinh_thanh_vien thanhVien, CancellationToken cancellationToken) =>
+        giaoDich.ExecuteKhoaTaiKhoanAsync(
+            [thanhVien.hoc_vien_id],
+            async ct =>
+            {
+                var hienTai = (await loTrinhs.DLFindThanhVienAsync([thanhVien.lo_trinh_id], ct))
+                    .First(t => t.Id == thanhVien.Id);
+                // Bấm nhận hai lần: lần sau phải báo đã trả lời, không báo đang ở lộ trình khác.
+                if (hienTai.trang_thai != TrangThaiThanhVien.cho_chap_nhan)
+                {
+                    return false;
+                }
 
-        var daDong = await DongLoTrinhService.GhiDongAsync(
-            loTrinhs, loTrinh, TrangThaiLoTrinh.that_bai, LyDoKhongConHocVien, null, currentUser.UserName, now,
-            CancellationToken.None);
-        if (daDong is not null)
-        {
-            await thongBao.BLBaoTuDongAsync(loTrinh);
-        }
-    }
+                if (thanhVien.trang_thai == TrangThaiThanhVien.tham_gia)
+                {
+                    await LoTrinhService.KiemTraChuaThamGiaLoTrinhNaoAsync(loTrinhs, thanhVien.hoc_vien_id, ct);
+                }
+
+                // DL chỉ ghi khi dòng còn chờ, nên hai request trả lời cùng lúc chỉ một cái được.
+                return await loTrinhs.DLUpdatePhanHoiAsync(thanhVien, ct);
+            },
+            cancellationToken);
 }

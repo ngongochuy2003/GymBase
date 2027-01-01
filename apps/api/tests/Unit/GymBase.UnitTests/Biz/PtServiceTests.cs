@@ -126,4 +126,73 @@ public sealed class PtServiceTests
         Assert.Single(theoKinhNghiem.data);
         Assert.Equal(ptCaHai, theoKinhNghiem.data[0].tai_khoan_id);
     }
+
+    [Fact]
+    public async Task TimPt_TrungKhoaSapXep_CacTrangTheoThuTuId_KhongLapKhongSot()
+    {
+        var hoSoStore = new InMemoryHoSoNguoiDungStore();
+        var ids = Enumerable.Range(0, 25).Select(_ => Guid.NewGuid()).ToList();
+        foreach (var id in ids)
+        {
+            hoSoStore.Set(new ho_so_nguoi_dung
+            {
+                tai_khoan_id = id,
+                loai_nguoi_dung = LoaiNguoiDung.pt,
+                ten_hien_thi = "PT Trùng Tên",
+                che_do_hien_thi = CheDoHienThi.cong_khai,
+            });
+            hoSoStore.SetPt(new ho_so_pt { ho_so_id = id, chuyen_mon = ["yoga"], so_nam_kinh_nghiem = 3 });
+        }
+
+        var service = new PtService(
+            new InMemoryHoSoNguoiDungRepository(hoSoStore, new InMemoryChiSoCoTheStore()),
+            new InMemoryChanTaiKhoanRepository(new InMemoryChanTaiKhoanStore()),
+            new InMemoryTheoDoiRepository(new InMemoryTheoDoiStore()),
+            new TestDanhMucTraCuu(new InMemoryDanhMucRepository(new InMemoryStore<danh_muc>())),
+            new TestCurrentUser { UserId = Guid.CreateVersion7() });
+
+        var daTai = new List<Guid>();
+        var trang = 1;
+        int tongTrang;
+        do
+        {
+            var ketQua = await service.BLTimPtAsync(null, null, null, null, trang, 10, CancellationToken.None);
+            tongTrang = ketQua.meta.total_page;
+            daTai.AddRange(ketQua.data.Select(p => p.tai_khoan_id));
+        }
+        while (++trang <= tongTrang);
+
+        Assert.Equal(3, tongTrang);
+        Assert.Equal(ids.Order(), daTai);
+    }
+
+    [Fact]
+    public async Task TimPt_AnNguoiDaChanNhau_CaHaiChieu()
+    {
+        var hoSoStore = new InMemoryHoSoNguoiDungStore();
+        var (toi, chanToi, toiChan, binhThuong) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        foreach (var id in new[] { chanToi, toiChan, binhThuong })
+        {
+            hoSoStore.Set(new ho_so_nguoi_dung
+            {
+                tai_khoan_id = id, loai_nguoi_dung = LoaiNguoiDung.pt, ten_hien_thi = "PT", che_do_hien_thi = CheDoHienThi.cong_khai,
+            });
+            hoSoStore.SetPt(new ho_so_pt { ho_so_id = id, chuyen_mon = ["yoga"], so_nam_kinh_nghiem = 3 });
+        }
+
+        var chan = new InMemoryChanTaiKhoanStore();
+        chan.Add(chanToi, toi, DateTime.UtcNow);
+        chan.Add(toi, toiChan, DateTime.UtcNow);
+        var service = new PtService(
+            new InMemoryHoSoNguoiDungRepository(hoSoStore, new InMemoryChiSoCoTheStore()),
+            new InMemoryChanTaiKhoanRepository(chan),
+            new InMemoryTheoDoiRepository(new InMemoryTheoDoiStore()),
+            new TestDanhMucTraCuu(new InMemoryDanhMucRepository(new InMemoryStore<danh_muc>())),
+            new TestCurrentUser { UserId = toi });
+
+        var ketQua = await service.BLTimPtAsync(null, null, null, null, 1, 20, CancellationToken.None);
+
+        Assert.Equal([binhThuong], ketQua.data.Select(p => p.tai_khoan_id));
+        Assert.Equal(1, ketQua.meta.total);
+    }
 }

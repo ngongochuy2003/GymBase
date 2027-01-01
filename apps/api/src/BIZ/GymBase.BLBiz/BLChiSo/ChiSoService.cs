@@ -1,5 +1,6 @@
 using FluentValidation;
 using GymBase.Base.Auth;
+using GymBase.Base.Crud;
 using GymBase.Base.Exceptions;
 using GymBase.Base.Validation;
 using GymBase.BLBiz.BLLoTrinh;
@@ -23,6 +24,7 @@ public sealed class ChiSoService(
     IFileUrlProvider fileUrls,
     IValidator<ChiSoGhiDto> validator,
     IValidator<ChiSoCheDoXemDto> cheDoXemValidator,
+    IGiaoDich giaoDich,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
 {
@@ -54,7 +56,8 @@ public sealed class ChiSoService(
             LichNhiemVuCalculator.BLTinhTuan(viec.Lich, viec.HomNay),
             await DtoAsync(viec, viec.HomNayDaGhi, taiKhoanId, cancellationToken),
             await DtoAsync(viec, lanTruoc, taiKhoanId, cancellationToken),
-            CanNangMucTieuDto.Tu(viec.ThanhVien));
+            CanNangMucTieuDto.Tu(viec.ThanhVien),
+            viec.LoTrinh.pt_id is null);
     }
 
     /// <summary>Ghi số đo của hôm nay cho một nhiệm vụ đến hạn; đã ghi trong ngày thì sửa bản đó.</summary>
@@ -62,10 +65,18 @@ public sealed class ChiSoService(
     /// <exception cref="BusinessRuleException">
     /// <see cref="BizErrorCodes.CheckInOutOfWindow"/> hoặc <see cref="BizErrorCodes.RoadmapClosed"/>.
     /// </exception>
-    public async Task<ChiSoDaLuuDto> BLGhiChiSoAsync(
+    public Task<ChiSoDaLuuDto> BLGhiChiSoAsync(
         Guid loTrinhId, Guid lichNhiemVuId, ChiSoGhiDto dto, CancellationToken cancellationToken)
     {
         var taiKhoanId = TaiKhoanIdHienTai();
+        // Bấm lưu nhiều lần: lần sau phải thấy bản vừa ghi của hôm nay để sửa bản đó, không thêm dòng.
+        return giaoDich.ExecuteKhoaTaiKhoanAsync(
+            [taiKhoanId], ct => GhiChiSoAsync(taiKhoanId, loTrinhId, lichNhiemVuId, dto, ct), cancellationToken);
+    }
+
+    private async Task<ChiSoDaLuuDto> GhiChiSoAsync(
+        Guid taiKhoanId, Guid loTrinhId, Guid lichNhiemVuId, ChiSoGhiDto dto, CancellationToken cancellationToken)
+    {
         var viec = await LayViecHomNayAsync(loTrinhId, lichNhiemVuId, taiKhoanId, cancellationToken);
         await validator.ValidateOrThrowAsync(dto, cancellationToken);
 
@@ -105,8 +116,6 @@ public sealed class ChiSoService(
 
         // Gỡ ảnh cũ, gắn ảnh mới rồi mới lưu chế độ mới: chế độ chọn cho ảnh mới không bao giờ áp lên ảnh cũ. Gắn trước khi
         // lưu cũng để tệp sai thì không có bản ghi dở.
-        // TODO(DB): gắn tệp và lưu số đo chưa chung transaction, chưa khóa dòng; app tắt giữa chừng thì bản ghi thiếu ảnh,
-        //   hai lần sửa cùng lúc có thể để hai ảnh gắn một bản ghi và cùng theo một chế độ xem.
         try
         {
             await fileLienKet.BLGoAsync(doiTuong, MucDichAnh, anhIds, cancellationToken);
@@ -154,8 +163,6 @@ public sealed class ChiSoService(
             return new ChiSoDaLuuDto(chiSo.Id);
         }
 
-        // TODO(DB): chưa có ràng buộc duy nhất (thành viên, mục lịch, ngày); hai lần gửi cùng lúc ra hai dòng, màn lấy dòng
-        //   mới nhất.
         try
         {
             await chiSos.DLInsertAsync(chiSo, cancellationToken);
@@ -180,7 +187,7 @@ public sealed class ChiSoService(
         chi_so_co_the daGhi, DateTime now, CancellationToken cancellationToken)
     {
         var canNang = daGhi.can_nang_kg!.Value;
-        var homNay = await chiSos.DLFindHoSoTuLoTrinhAsync(daGhi.hoc_vien_id, now.Date, DauHieuHoSoTuLoTrinh, cancellationToken);
+        var homNay = await chiSos.DLFindHoSoTuLoTrinhAsync(daGhi.hoc_vien_id, NgayDo(now), DauHieuHoSoTuLoTrinh, cancellationToken);
         if (homNay is not null)
         {
             if (homNay.can_nang_kg == canNang)
@@ -202,7 +209,7 @@ public sealed class ChiSoService(
         {
             hoc_vien_id = daGhi.hoc_vien_id,
             nguoi_nhap_id = daGhi.hoc_vien_id,
-            ngay_do = now.Date,
+            ngay_do = NgayDo(now),
             can_nang_kg = canNang,
             chieu_cao_cm = moiNhat?.chieu_cao_cm,
             ty_le_mo_pct = moiNhat?.ty_le_mo_pct,
@@ -210,6 +217,10 @@ public sealed class ChiSoService(
             ngay_tao = now,
         }, true);
     }
+
+    /// <summary>Ngày của số đo hồ sơ là ngày Việt Nam: ghi từ 0h tới 7h sáng vẫn là hôm nay, không phải hôm qua theo UTC.</summary>
+    internal static DateTime NgayDo(DateTime utc) =>
+        LichNhiemVuCalculator.BLNgayVietNam(utc).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
     /// <summary>
     /// Đổi ai xem được ảnh của một lần ghi đã lưu, được cả khi lộ trình đã đóng. Có hiệu lực từ lần xin URL kế tiếp.

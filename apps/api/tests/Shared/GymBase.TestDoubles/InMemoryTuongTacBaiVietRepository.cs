@@ -48,4 +48,14 @@ public sealed class InMemoryTuongTacBaiVietRepository(InMemoryStore<tuong_tac_ba
                 .Where(t => t.bai_viet_id == baiVietId && t.loai_tuong_tac == LoaiTuongTac.binh_luan && t.ngay_xoa is null)
                 .OrderBy(t => t.ngay_tao)
                 .ToList());
+
+    public Task DLDeleteByPostIdAsync(Guid baiVietId, CancellationToken cancellationToken)
+    {
+        foreach (var tuongTac in Store.All().Where(t => t.bai_viet_id == baiVietId))
+        {
+            Store.TryRemove(tuongTac.Id);
+        }
+
+        return Task.CompletedTask;
+    }
 }

@@ -29,9 +29,7 @@ public sealed class NhomChatService(
     /// <summary>Số người tối đa trong một Nhóm chat, tính cả PT (49 học viên và PT).</summary>
     internal const int ThanhVienToiDa = 50;
 
-    private const string LoaiThayDoiThanhVien = "thanh_vien";
-
-    private sealed record KetQuaDongBo(Guid CuocTroChuyenId, bool CoNguoiVao, IReadOnlyList<Guid> NguoiConLai, IReadOnlyList<Guid> NguoiVuaRoi);
+    private sealed record KetQuaDongBo(Guid CuocTroChuyenId, bool CoThayDoi, IReadOnlyList<Guid> NguoiConLai, IReadOnlyList<Guid> NguoiVuaRoi);
 
     private DateTime UtcNow => timeProvider.GetUtcNow().UtcDateTime;
 
@@ -69,7 +67,7 @@ public sealed class NhomChatService(
             await cuocGoiDongKhiChan.BLDuoiKhiRoiNhomAsync(ketQua.CuocTroChuyenId, taiKhoanId, ct);
         }
 
-        if (!ketQua.CoNguoiVao)
+        if (!ketQua.CoThayDoi)
         {
             return;
         }
@@ -82,7 +80,7 @@ public sealed class NhomChatService(
                 await realtimePublisher.PhatAsync(
                     taiKhoanId,
                     SuKienRealtime.HoiThoaiThayDoi,
-                    new HoiThoaiThayDoiSuKien(ketQua.CuocTroChuyenId, LoaiThayDoiThanhVien),
+                    new HoiThoaiThayDoiSuKien(ketQua.CuocTroChuyenId, HoiThoaiThayDoiSuKien.ThanhVien),
                     ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -159,6 +157,6 @@ public sealed class NhomChatService(
         }
 
         var conLai = (await cuocTroChuyenRepository.DLGetThanhVienAsync(nhom.Id, ct)).Select(t => t.tai_khoan_id).ToList();
-        return new KetQuaDongBo(nhom.Id, coNguoiVao, conLai, nguoiVuaRoi);
+        return new KetQuaDongBo(nhom.Id, coNguoiVao || nguoiVuaRoi.Count > 0, conLai, nguoiVuaRoi);
     }
 }

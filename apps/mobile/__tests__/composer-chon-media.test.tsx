@@ -42,6 +42,16 @@ describe('Composer: chọn media', () => {
     expect(onMediaRejected.mock.calls[0]![0]).toContain('100MB');
   });
 
+  it('loại video dài quá 30 giây ngay lúc chọn, video đúng 30 giây vẫn nhận', async () => {
+    const result = await chon(
+      { ...video('dai', 5 * MB), duration: 54_000 },
+      { ...video('vua-du', 5 * MB), duration: 30_200 },
+    );
+
+    expect(result.current.media.map((m) => m.uri)).toEqual(['file:///clips/vua-du.mp4']);
+    expect(onMediaRejected.mock.calls[0]![0]).toContain('30 giây');
+  });
+
   it('lưu dung lượng video để uploader kiểm lại', async () => {
     const result = await chon(video('vua', 50 * MB));
 

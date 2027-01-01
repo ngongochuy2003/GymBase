@@ -9,6 +9,7 @@ const CHU_TRANG_THAI: Record<TrangThaiBuoi, string> = {
   da_qua: 'Đã qua',
   dang_dien_ra: 'Đang diễn ra',
   sap_toi: 'Sắp tới',
+  da_dong: 'Đã đóng',
 };
 
 /** Lộ trình nhóm hiện tên lộ trình kèm số học viên (kể cả khi chỉ còn một người); lộ trình đơn hiện tên học viên. */
@@ -51,7 +52,7 @@ export function DanhSachBuoi({
               daDong && 'opacity-60',
             )}
           >
-            <View className="w-16">
+            <View className="w-20">
               <Text className="text-sm text-foreground">{b.gio_bat_dau} –</Text>
               <Text className="text-sm text-foreground">{b.gio_ket_thuc}</Text>
             </View>

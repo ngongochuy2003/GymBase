@@ -16,6 +16,8 @@ jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
+  // Màn luôn được coi là đang mở.
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: jest.fn(), back: mockBack }),
 }));
 jest.mock('expo-image-picker', () => ({

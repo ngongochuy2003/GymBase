@@ -9,7 +9,7 @@ const SO_O_ANH = 3;
 const O_ANH = 'aspect-square flex-1';
 const O_THEM_ANH = cn(
   O_ANH,
-  'items-center justify-center gap-2 rounded-xl border border-dashed border-input',
+  'items-center justify-center gap-2 rounded-xl border border-dashed border-input px-2',
 );
 
 /**
@@ -60,7 +60,7 @@ export function ChonMotAnh({
             className={O_THEM_ANH}
           >
             <Icon name="camera" size={26} color={colors.text} />
-            <Text className="text-sm">Chụp ảnh</Text>
+            <Text className="text-center text-sm">Chụp ảnh</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"

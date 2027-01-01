@@ -120,6 +120,8 @@ export function Button({
   );
 }
 
+const DAU_CHU = { start: 0, end: 0 };
+
 export function TextField({
   label,
   error,
@@ -130,6 +132,7 @@ export function TextField({
   inputRef,
   errorAction,
   containerClassName,
+  hienTuDau = false,
   ...props
 }: TextInputProps & {
   /** Tên ô: hiện phía trên ô, và luôn là nhãn truy cập cho trình đọc màn hình. */
@@ -149,9 +152,12 @@ export function TextField({
   passwordToggle?: boolean;
   /** Class thêm vào khung ô, ghi đè kích thước mặc định (ví dụ `h-11 gap-2 px-3` cho ô gọn trong form). */
   containerClassName?: string;
+  /** Chữ dài hơn ô thì khi không gõ hiện phần đầu. Android mặc định cuộn tới cuối chữ. */
+  hienTuDau?: boolean;
 }) {
   const { colors } = useTheme();
   const [visible, setVisible] = useState(false);
+  const [dangGo, setDangGo] = useState(false);
   const toggleLabel = `${visible ? 'Ẩn' : 'Hiện'} ${label.toLowerCase()}`;
   return (
     <View className="gap-2">
@@ -168,6 +174,17 @@ export function TextField({
         {icon ? <Ionicons name={icon} size={20} color={colors.muted} /> : null}
         <Input
           {...props}
+          {...(hienTuDau && {
+            selection: dangGo ? undefined : DAU_CHU,
+            onFocus: (e) => {
+              setDangGo(true);
+              props.onFocus?.(e);
+            },
+            onBlur: (e) => {
+              setDangGo(false);
+              props.onBlur?.(e);
+            },
+          })}
           ref={inputRef}
           placeholder={props.placeholder ?? (hideLabel ? label : undefined)}
           secureTextEntry={passwordToggle ? !visible : props.secureTextEntry}

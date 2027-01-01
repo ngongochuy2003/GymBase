@@ -18,7 +18,7 @@ public static class SuKienRealtime
     public const string DaDoc = "DaDoc";
 
     /// <summary>
-    /// Hội thoại đổi (Nhóm chat có thêm người hoặc mới có nhóm): kèm <c>cuoc_tro_chuyen_id</c> và <c>loai_thay_doi</c>;
+    /// Hội thoại đổi (Nhóm chat có thêm người hoặc mới có nhóm; tin nhắn chờ được chấp nhận, bị từ chối hay mở khóa do kết bạn): kèm <c>cuoc_tro_chuyen_id</c> và <c>loai_thay_doi</c>;
     /// app tải lại hội thoại. Không gửi cho người đã rời.
     /// </summary>
     public const string HoiThoaiThayDoi = "HoiThoaiThayDoi";

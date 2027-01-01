@@ -3,21 +3,28 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Audio from 'expo-audio';
 import * as ImagePicker from 'expo-image-picker';
 import type { ReactNode } from 'react';
-import { Alert } from 'react-native';
+import { Alert, AppState } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChiTietChatScreen, tinNhanApi, xoaTinDangGui } from '@/features/tin-nhan';
 import type { CuocTroChuyen, TinNhan } from '@/features/tin-nhan';
 import { uploadMultipartFile } from '@/shared/file/file-uploader';
 import { useCuocGoi } from '@/features/cuoc-goi/runtime';
 import { ThemeProvider } from '@/shared/theme/theme';
+import { bamDoi } from '../test-helpers/bam-doi';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 // Ionicons nạp font qua expo-font, không chạy được trong Jest.
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn() }) }));
+jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]), useRouter: () => ({ push: jest.fn(), back: jest.fn() }) }));
 jest.mock('@/shared/components/user-avatar', () => ({
   UserAvatar: () => null,
-  useFileUrl: (id?: string | null) => (id ? `https://kho.test/${id}` : undefined),
+  useUrlTep: (id?: string | null) => ({
+    data: id ? { url: `https://kho.test/${id}`, hetHanMs: 0 } : undefined,
+    error: null,
+    errorUpdateCount: 0,
+  }),
 }));
 jest.mock('expo-image-picker', () => ({
   requestCameraPermissionsAsync: jest.fn(),
@@ -27,13 +34,17 @@ jest.mock('expo-image-picker', () => ({
 }));
 jest.mock('@/shared/file/file-uploader', () => ({
   uploadMultipartFile: jest.fn(),
-  kiemTraVideoKhiChon: (byte?: number) => (byte && byte > 1000 ? 'Video quá lớn' : null),
+  THOI_LUONG_VIDEO_TOI_DA_MS: 30_000,
+  kiemTraVideoKhiChon: (byte?: number, ms?: number) =>
+    ms && ms > 30_500 ? 'Video quá dài' : byte && byte > 1000 ? 'Video quá lớn' : null,
 }));
 // expo-video là thư viện native, không chạy được trong Jest.
 jest.mock('@/shared/ui-kit/post-video-player', () => {
   const { View } = jest.requireActual('react-native');
   return {
-    PostVideoPlayer: (p: { accessibilityLabel?: string }) => <View accessibilityLabel={p.accessibilityLabel} />,
+    PostVideoPlayer: (p: { accessibilityLabel?: string; onKichThuoc?: (rong: number, cao: number) => void }) => (
+      <View accessibilityLabel={p.accessibilityLabel} onLayout={() => p.onKichThuoc?.(720, 1280)} />
+    ),
   };
 });
 jest.mock('@/features/tin-nhan/api/tin-nhan-api', () => ({
@@ -120,8 +131,17 @@ async function chonTu(nhan: string) {
   await fireEvent.press(await screen.findByLabelText(nhan));
 }
 
+/** Chọn tệp xong còn bước xem trước, bấm Gửi mới đi. */
+async function chonRoiGui(nhan: string) {
+  await chonTu(nhan);
+  await fireEvent.press(await screen.findByLabelText('Gửi tệp đã chọn'));
+}
+
 beforeEach(() => {
   jest.resetAllMocks();
+  // resetAllMocks xóa cả AppState giả của react-native.
+  jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
+  jest.mocked(useSafeAreaInsets).mockReturnValue({ top: 0, bottom: 0, left: 0, right: 0 });
   xoaTinDangGui();
   trangThaiGoi.mockReturnValue({ pha: 'khong' } as never);
   api.danhDauDaDoc.mockResolvedValue(undefined);
@@ -145,7 +165,7 @@ describe('ảnh trong khung chat', () => {
     api.guiTinNhan.mockResolvedValue(tin({ id: 't9', tep_tin_id: 'f9', la_cua_toi: true }));
     await moChat();
 
-    await chonTu('Ảnh hoặc video từ thư viện');
+    await chonRoiGui('Ảnh hoặc video từ thư viện');
 
     await waitFor(() =>
       expect(api.guiTinNhan).toHaveBeenCalledWith(
@@ -154,6 +174,57 @@ describe('ảnh trong khung chat', () => {
     );
     expect(taiLen).toHaveBeenCalledWith('file:///anh.jpg', 'tin_nhan_anh', expect.anything());
     expect(await screen.findByLabelText('Ảnh trong tin nhắn')).toBeTruthy();
+  });
+
+  it('chọn nhiều ảnh: xem trước, bỏ bớt rồi gửi lần lượt đúng thứ tự', async () => {
+    boChon.launchImageLibraryAsync.mockResolvedValue({
+      canceled: false,
+      assets: ['a', 'b', 'c'].map((ten) => ({ uri: `file:///${ten}.jpg`, type: 'image' })),
+    } as never);
+    taiLen.mockImplementation(async (uri) => ({ file_id: `id-${uri}` }) as never);
+    api.guiTinNhan.mockImplementation(async (vao) =>
+      tin({ id: `t-${vao.tep_tin_id}`, tep_tin_id: vao.tep_tin_id, la_cua_toi: true }),
+    );
+    await moChat();
+    await chonTu('Ảnh hoặc video từ thư viện');
+
+    expect(boChon.launchImageLibraryAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ allowsMultipleSelection: true }),
+    );
+    expect(await screen.findByText('Gửi (3)')).toBeTruthy();
+    expect(taiLen).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText('Bỏ tệp 2'));
+    await fireEvent.press(screen.getByLabelText('Gửi tệp đã chọn'));
+
+    await waitFor(() => expect(api.guiTinNhan).toHaveBeenCalledTimes(2));
+    expect(api.guiTinNhan.mock.calls.map(([vao]) => vao.tep_tin_id)).toEqual([
+      'id-file:///a.jpg',
+      'id-file:///c.jpg',
+    ]);
+  });
+
+  it('ảnh hiện đúng tỉ lệ sau khi tải xong', async () => {
+    await moChat([tin()]);
+    const anh = await screen.findByLabelText('Ảnh trong tin nhắn');
+
+    await fireEvent(anh, 'load', { nativeEvent: { source: { width: 1600, height: 900 } } });
+
+    expect(screen.getByTestId('khung-tep')).toHaveStyle({ aspectRatio: 1600 / 900 });
+  });
+
+  it('bấm ảnh mở trình xem có nút đóng và phóng to, thu nhỏ', async () => {
+    await moChat([tin()]);
+    await fireEvent.press(await screen.findByLabelText('Ảnh trong tin nhắn'));
+
+    const phong = () => screen.getByTestId('anh-phong-to');
+    expect(phong()).toHaveStyle({ transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] });
+    await fireEvent.press(screen.getByLabelText('Phóng to ảnh'));
+    expect(phong()).toHaveStyle({ transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 2 }] });
+    await fireEvent.press(screen.getByLabelText('Thu nhỏ ảnh'));
+    expect(phong()).toHaveStyle({ transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] });
+
+    await fireEvent.press(screen.getByLabelText('Đóng ảnh'));
+    expect(screen.queryByTestId('anh-phong-to')).toBeNull();
   });
 
   it('gửi lỗi thì bấm gửi lại, không tải ảnh lên lần nữa', async () => {
@@ -165,7 +236,7 @@ describe('ảnh trong khung chat', () => {
     api.guiTinNhan.mockRejectedValueOnce(new Error('mất mạng'));
     api.guiTinNhan.mockResolvedValue(tin({ id: 't9', tep_tin_id: 'f9', la_cua_toi: true }));
     await moChat();
-    await chonTu('Ảnh hoặc video từ thư viện');
+    await chonRoiGui('Ảnh hoặc video từ thư viện');
 
     await fireEvent.press(await screen.findByLabelText('Gửi lại'));
 
@@ -199,7 +270,7 @@ describe('video trong khung chat', () => {
     );
     await moChat();
 
-    await chonTu('Ảnh hoặc video từ thư viện');
+    await chonRoiGui('Ảnh hoặc video từ thư viện');
 
     await waitFor(() =>
       expect(api.guiTinNhan).toHaveBeenCalledWith(expect.objectContaining({ tep_tin_id: 'v9' })),
@@ -212,6 +283,15 @@ describe('video trong khung chat', () => {
     expect(await screen.findByLabelText('Video trong tin nhắn')).toBeTruthy();
   });
 
+  it('video dọc chưa có ảnh bìa trên server: khung theo kích thước đo từ video, không cắt vuông', async () => {
+    await moChat([tin({ loai_tep: 'video', tep_tin_id: 'v9' })]);
+    const video = await screen.findByLabelText('Video trong tin nhắn');
+
+    await fireEvent(video, 'layout');
+
+    expect(screen.getByTestId('khung-tep').props.style.aspectRatio).toBeCloseTo(720 / 1280);
+  });
+
   it('video quá lớn thì báo ngay, không tải lên', async () => {
     const bao = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     chonVideo(5000);
@@ -220,6 +300,24 @@ describe('video trong khung chat', () => {
     await chonTu('Ảnh hoặc video từ thư viện');
 
     await waitFor(() => expect(bao).toHaveBeenCalledWith('Không gửi được', 'Video quá lớn'));
+    expect(taiLen).not.toHaveBeenCalled();
+  });
+
+  it('video quá 30 giây thì báo ngay lúc chọn, tệp còn lại vẫn gửi được', async () => {
+    const bao = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    boChon.launchImageLibraryAsync.mockResolvedValue({
+      canceled: false,
+      assets: [
+        { uri: 'file:///dai.mp4', type: 'video', fileSize: 500, duration: 45_000 },
+        { uri: 'file:///anh.jpg', type: 'image' },
+      ],
+    } as never);
+    await moChat();
+
+    await chonTu('Ảnh hoặc video từ thư viện');
+
+    await waitFor(() => expect(bao).toHaveBeenCalledWith('Không gửi được', 'Video quá dài'));
+    expect(await screen.findByText('Gửi (1)')).toBeTruthy();
     expect(taiLen).not.toHaveBeenCalled();
   });
 
@@ -234,7 +332,7 @@ describe('video trong khung chat', () => {
     });
     await moChat();
 
-    await chonTu('Ảnh hoặc video từ thư viện');
+    await chonRoiGui('Ảnh hoặc video từ thư viện');
 
     expect(await screen.findByText('Đang gửi... 42%')).toBeTruthy();
     // Kết thúc lượt tải để hàng đợi của hội thoại không bị treo sang test sau.
@@ -293,7 +391,7 @@ describe('lỗi gửi tệp và tin thoại', () => {
     );
     await moChat();
 
-    await chonTu('Ảnh hoặc video từ thư viện');
+    await chonRoiGui('Ảnh hoặc video từ thư viện');
 
     expect(await screen.findByText(/tối đa được tải lên trong ngày/)).toBeTruthy();
   });
@@ -341,7 +439,11 @@ describe('tin ghi âm', () => {
     await chonTu('Ghi âm');
 
     await waitFor(() =>
-      expect(bao).toHaveBeenCalledWith('Không ghi âm được', expect.stringContaining('micro')),
+      expect(bao).toHaveBeenCalledWith(
+        'Không ghi âm được',
+        expect.stringContaining('micro'),
+        expect.arrayContaining([expect.objectContaining({ text: 'Mở cài đặt' })]),
+      ),
     );
     expect(await screen.findByPlaceholderText('Nhắn tin')).toBeTruthy();
     expect(mayGhi.record).not.toHaveBeenCalled();
@@ -366,4 +468,26 @@ describe('tin ghi âm', () => {
 
     expect(mayPhat.play).toHaveBeenCalled();
   });
+});
+
+test('bấm đôi nút gửi tệp và nút gửi tin: mỗi thứ chỉ đi một lần', async () => {
+  boChon.launchImageLibraryAsync.mockResolvedValue({
+    canceled: false,
+    assets: [{ uri: 'file:///anh.jpg', type: 'image' }],
+  } as never);
+  taiLen.mockResolvedValue({ file_id: 'f9' } as never);
+  api.guiTinNhan.mockResolvedValue(tin({ la_cua_toi: true }));
+  await moChat();
+  await chonTu('Ảnh hoặc video từ thư viện');
+  await bamDoi(await screen.findByLabelText('Gửi tệp đã chọn'));
+  await waitFor(() => expect(taiLen).toHaveBeenCalled());
+  await act(async () => {});
+  expect(taiLen).toHaveBeenCalledTimes(1);
+  api.guiTinNhan.mockClear();
+
+  for (const cau of ['Chào Nam', 'Chào Nam']) {
+    await fireEvent.changeText(screen.getByPlaceholderText(/Nhắn tin|Nhập tin/), cau);
+    await bamDoi(screen.getByLabelText('Gửi'));
+  }
+  await waitFor(() => expect(api.guiTinNhan).toHaveBeenCalledTimes(2));
 });

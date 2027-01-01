@@ -26,6 +26,11 @@ describe('kéo buổi trong lưới tuần', () => {
     expect(timODich(100, 10, { ...HINH, cuonY: 56 * 3 }, NGAY)).toEqual({ ngay: '2026-12-14', gio: '08:00' });
   });
 
+  test('lưới bắt đầu sớm hơn 05:00 thì hàng đầu là giờ đó', () => {
+    expect(timODich(100, 10, HINH, NGAY, 3)).toEqual({ ngay: '2026-12-14', gio: '03:00' });
+    expect(timODich(100, 56 * 5 + 1, HINH, NGAY, 3)).toEqual({ ngay: '2026-12-14', gio: '08:00' });
+  });
+
   test.each([[10, 100], [100, -1], [100, 2000], [448, 100], [100, 56 * 19]])('(%d, %d) là ngoài lưới', (x, y) => {
     expect(timODich(x, y, { ...HINH, cao: 2000 }, NGAY)).toBeNull();
   });

@@ -20,6 +20,8 @@ const MAN_CO_DINH: Record<string, Href> = {
   he_thong: '/thong-bao',
 };
 
+const LOAI_KET_BAN = ['loi_moi_ket_ban', 'chap_nhan_ket_ban'];
+
 /** Thông tin để chọn màn: thông báo của server, hoặc nhắc giờ đặt trên máy (kèm lộ trình và nhiệm vụ). */
 export type ThongTinDieuHuong = Pick<
   ThongBaoDto,
@@ -37,6 +39,12 @@ export function thongBaoTuPhanHoi(phanHoi: PhanHoiThongBao | undefined): ThongTi
     lo_trinh_id: chuoi(data?.lo_trinh_id),
     nhiem_vu_id: chuoi(data?.nhiem_vu_id),
   };
+}
+
+/** Mã dòng trong hộp thư của push vừa bấm; nhắc giờ đặt trên máy không có. */
+export function maThongBaoTuPhanHoi(phanHoi: PhanHoiThongBao | undefined): string | null {
+  const ma = phanHoi?.notification?.request?.content?.data?.thong_bao_id;
+  return typeof ma === 'string' && ma.length > 0 ? ma : null;
 }
 
 /** Màn nhận của từng loại nhắc giờ; thiếu mã lộ trình hoặc nhiệm vụ thì không biết mở màn nào. */
@@ -65,6 +73,14 @@ export async function duongDanCuaThongBaoAsync(
       pathname: manNhac,
       params: { loTrinhId: thongBao.lo_trinh_id, nhiemVuId: thongBao.nhiem_vu_id },
     };
+  }
+  // `doi_tuong_id` của thông báo tin nhắn luôn là id hội thoại, kể cả dòng cũ ghi loại đối tượng là `tin_nhan`.
+  if (loai === 'tin_nhan') return id ? { pathname: '/chat', params: { id } } : '/tin-nhan';
+  if (LOAI_KET_BAN.includes(loai)) {
+    // Dòng cũ trỏ tới lời mời (`ket_ban`) nên không biết người kia là ai: mở danh sách kết nối.
+    return doiTuong === 'tai_khoan' && id
+      ? { pathname: '/ho-so', params: { taiKhoanId: id } }
+      : '/danh-sach-ket-noi';
   }
   if (!id) return MAN_MAC_DINH;
 

@@ -2,7 +2,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { ApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import type { CheckInChoDuyetDto } from '@/features/lo-trinh/api/lo-trinh-api';
-import { datLaiDanhGiaCheckIn } from '@/features/lo-trinh/data/danh-gia-check-in-store';
+import { xoaToastQuanLy } from '@/features/lo-trinh/data/danh-gia-check-in-store';
 import { ChiTietLoTrinhHocVienScreen } from '@/features/lo-trinh/screens/chi-tiet-lo-trinh-hoc-vien-screen';
 import { DanhGiaCheckInScreen } from '@/features/lo-trinh/screens/danh-gia-check-in-screen';
 import { DuyetNhanhScreen } from '@/features/lo-trinh/screens/duyet-nhanh-screen';
@@ -12,12 +12,13 @@ import { checkInGia, choTai, KE_HOACH, veMan } from '../test-helpers/gia-lap-che
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
 }));
 
 beforeEach(() => {
   jest.useFakeTimers();
-  datLaiDanhGiaCheckIn();
+  xoaToastQuanLy();
   mockPush.mockClear();
 });
 afterEach(() => jest.useRealTimers());

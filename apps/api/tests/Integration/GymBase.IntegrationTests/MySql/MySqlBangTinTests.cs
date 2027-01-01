@@ -1,3 +1,4 @@
+using GymBase.Base.Exceptions;
 using GymBase.Base.Paging;
 using GymBase.DLBiz.Contract;
 using GymBase.DLBiz.MySql;
@@ -99,6 +100,70 @@ public sealed class MySqlBangTinTests
 
         await repo.DLUnsavePostAsync(toi, giua, CancellationToken.None);
         Assert.Equal([dau], await repo.DLGetSavedIdsAsync(toi, [dau, giua], CancellationToken.None));
+    }
+
+    [MySqlFact]
+    public async Task Bai_chi_nguoi_theo_doi_chi_hien_voi_nguoi_theo_doi_va_tac_gia()
+    {
+        await MySqlThat.SanSangAsync();
+        var ct = CancellationToken.None;
+        var tacGia = await TaoNguoiAsync();
+        var theoDoi = await TaoNguoiAsync();
+        var nguoiLa = await TaoNguoiAsync();
+        var congKhai = await TaoBaiAsync(tacGia, DateTime.UtcNow);
+        var chiTheoDoi = await TaoBaiAsync(tacGia, DateTime.UtcNow, CheDoHienThi.nguoi_theo_doi);
+
+        await using var db = MySqlThat.TaoDb();
+        db.Add(new theo_doi { nguoi_theo_doi_id = theoDoi, nguoi_duoc_theo_doi_id = tacGia, ngay_theo_doi = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        var repo = new BaiVietRepository(db);
+
+        Assert.Equal(1, await repo.DLCountByTacGiaAsync(tacGia, nguoiLa, ct));
+        Assert.Equal(congKhai, Assert.Single(await repo.DLGetByTacGiaAsync(tacGia, nguoiLa, 10, ct)).Id);
+        Assert.Equal([congKhai], await repo.DLFindViewableIdsAsync(nguoiLa, [congKhai, chiTheoDoi], ct));
+        Assert.Equal([congKhai], await repo.DLFindViewableIdsAsync(null, [congKhai, chiTheoDoi], ct));
+        Assert.Equal(2, await repo.DLCountByTacGiaAsync(tacGia, theoDoi, ct));
+        Assert.Equal(2, (await repo.DLFindViewableIdsAsync(theoDoi, [congKhai, chiTheoDoi], ct)).Count);
+        Assert.Equal(2, await repo.DLCountByTacGiaAsync(tacGia, tacGia, ct));
+    }
+
+    [MySqlFact]
+    public async Task Xoa_luot_luu_va_tuong_tac_roi_moi_xoa_duoc_bai()
+    {
+        await MySqlThat.SanSangAsync();
+        var ct = CancellationToken.None;
+        var tacGia = await TaoNguoiAsync();
+        var nguoiDoc = await TaoNguoiAsync();
+        var bai = await TaoBaiAsync(tacGia, DateTime.UtcNow);
+
+        await using var db = MySqlThat.TaoDb();
+        var baiViets = new BaiVietRepository(db);
+        var tuongTacs = new TuongTacBaiVietRepository(db);
+        await baiViets.DLSavePostAsync(nguoiDoc, bai, DateTime.UtcNow, ct);
+        var binhLuan = new tuong_tac_bai_viet
+        {
+            bai_viet_id = bai, tai_khoan_id = nguoiDoc, loai_tuong_tac = LoaiTuongTac.binh_luan, noi_dung = "Hay", ngay_tao = DateTime.UtcNow,
+        };
+        await tuongTacs.DLInsertAsync(binhLuan, ct);
+        await tuongTacs.DLInsertAsync(
+            new tuong_tac_bai_viet
+            {
+                bai_viet_id = bai, tai_khoan_id = tacGia, loai_tuong_tac = LoaiTuongTac.binh_luan, noi_dung = "Cảm ơn",
+                tuong_tac_cha_id = binhLuan.Id, ngay_tao = DateTime.UtcNow,
+            },
+            ct);
+
+        await Assert.ThrowsAsync<ConflictException>(() => baiViets.DLDeleteAsync(bai, ct));
+        await new GymBase.Persistence.EfGiaoDich(db).ExecuteAsync(
+            async c =>
+            {
+                await baiViets.DLDeleteSavesByPostIdAsync(bai, c);
+                await tuongTacs.DLDeleteByPostIdAsync(bai, c);
+                Assert.True(await baiViets.DLDeleteAsync(bai, c));
+            },
+            ct);
+
+        Assert.Null(await baiViets.DLGetByIdAsync(bai, ct));
     }
 
     private static async Task<Guid> TaoNguoiAsync()

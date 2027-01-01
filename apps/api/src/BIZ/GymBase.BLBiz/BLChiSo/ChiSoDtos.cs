@@ -43,7 +43,7 @@ public sealed record CanNangMucTieuDto(decimal bat_dau, decimal muc_tieu)
 
 /// <summary>
 /// Thứ màn ghi cần cho một nhiệm vụ cân nặng hoặc ảnh cơ thể của hôm nay: bản đã ghi hôm nay (để sửa) và lần ghi cùng loại
-/// gần nhất trước hôm nay (để so sánh).
+/// gần nhất trước hôm nay (để so sánh). <c>tu_tao</c>: lộ trình không có PT.
 /// </summary>
 public sealed record NhiemVuChiSoDto(
     Guid lich_nhiem_vu_id,
@@ -53,4 +53,5 @@ public sealed record NhiemVuChiSoDto(
     int tuan,
     ChiSoDto? hom_nay,
     ChiSoDto? lan_truoc,
-    CanNangMucTieuDto? can_nang_muc_tieu);
+    CanNangMucTieuDto? can_nang_muc_tieu,
+    bool tu_tao);

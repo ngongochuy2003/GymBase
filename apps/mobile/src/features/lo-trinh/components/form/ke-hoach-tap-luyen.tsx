@@ -1,4 +1,4 @@
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { TextField } from '@/shared/components/ui';
 import { cn } from '@/lib/utils';
@@ -13,6 +13,9 @@ import { KhoiForm } from './thanh-phan-form';
 const THU_NGAN = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const THU_DAY_DU = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
 
+/** Điền sẵn cho buổi mới vì thời lượng là bắt buộc. */
+const THOI_LUONG_MAC_DINH = 60;
+
 export interface KeHoachTapLuyenProps {
   lich: LichTapTheoTuan;
   soTuan: number;
@@ -25,6 +28,7 @@ export interface KeHoachTapLuyenProps {
   tuTuan?: number;
   /** Lộ trình đã tạo: mỗi tuần là một bản độc lập, không theo Tuần 1 (adr.md, N51). */
   docLap?: boolean;
+  onLayout?(e: LayoutChangeEvent): void;
 }
 
 /**
@@ -40,6 +44,7 @@ export function KeHoachTapLuyen({
   onMoChiTiet,
   tuTuan,
   docLap = false,
+  onLayout,
 }: KeHoachTapLuyenProps) {
   const { colors } = useTheme();
   const danhSach = [...buoiTapCuaTuan(lich, tuanDangSua)].sort((a, b) => a.thu - b.thu);
@@ -51,7 +56,16 @@ export function KeHoachTapLuyen({
     ghiTuan(
       co
         ? danhSach.filter((b) => b.thu !== thu)
-        : [...danhSach, { thu, ten: 'Buổi tập', gio: '17:30', baiTap: [] }],
+        : [
+            ...danhSach,
+            {
+              thu,
+              ten: 'Buổi tập',
+              gio: '17:30',
+              thoiLuongPhut: THOI_LUONG_MAC_DINH,
+              baiTap: [],
+            },
+          ],
     );
   };
   const suaBuoi = (thu: number, phan: Partial<BuoiTapTuan>) =>
@@ -70,6 +84,7 @@ export function KeHoachTapLuyen({
           ? 'Mỗi tuần là một bản riêng: sửa tuần này không đổi tuần khác.'
           : 'Chọn ngày tập, đặt tên buổi và giờ.'
       }
+      onLayout={onLayout}
     >
       <ChonTuan
         lich={lich}
@@ -140,20 +155,9 @@ export function KeHoachTapLuyen({
           {danhSach.map((b, i) => (
             <View key={b.thu} className={cn('py-2.5', i > 0 && 'border-t border-border')}>
               <View className="flex-row items-center gap-2">
-                <Text className="w-[62px] text-base font-medium text-foreground">
+                <Text className="flex-1 text-base font-medium text-foreground">
                   {THU_DAY_DU[b.thu - 1]}
                 </Text>
-                <View className="min-w-0 flex-1">
-                  <TextField
-                    hideLabel
-                    label={`Tên buổi tập ${THU_DAY_DU[b.thu - 1]}`}
-                    value={b.ten}
-                    onChangeText={(ten) => suaBuoi(b.thu, { ten })}
-                    maxLength={60}
-                    placeholder="Tên buổi tập"
-                    containerClassName="h-10 px-3"
-                  />
-                </View>
                 <ChonGio
                   gio={b.gio}
                   tieuDe={`Giờ tập ${THU_DAY_DU[b.thu - 1]}`}
@@ -168,14 +172,27 @@ export function KeHoachTapLuyen({
                   <Icon name="chevron-right" size={20} color={colors.muted} />
                 </Pressable>
               </View>
+              {/* Ô tên nằm dòng riêng: chung hàng với thứ và giờ thì chỉ đủ chỗ cho vài chữ. */}
+              <View className="pt-2">
+                <TextField
+                  hideLabel
+                  label={`Tên buổi tập ${THU_DAY_DU[b.thu - 1]}`}
+                  value={b.ten}
+                  onChangeText={(ten) => suaBuoi(b.thu, { ten })}
+                  maxLength={60}
+                  hienTuDau
+                  placeholder="Tên buổi tập"
+                  containerClassName="h-10 px-3"
+                />
+              </View>
               {b.baiTap && b.baiTap.length > 0 ? (
-                <Text className="pl-[70px] pt-1 text-xs text-muted-foreground" numberOfLines={1}>
+                <Text className="pt-1 text-xs text-muted-foreground" numberOfLines={2}>
                   {b.baiTap.length} bài
                   {b.thoiLuongPhut ? ` • ${b.thoiLuongPhut} phút` : ''}
                   {b.nhomCo ? ` • ${b.nhomCo}` : ''}
                 </Text>
               ) : (
-                <Text className="pl-[70px] pt-1 text-xs text-warning-strong">Chưa đặt bài tập</Text>
+                <Text className="pt-1 text-xs text-warning-strong">Chưa đặt bài tập</Text>
               )}
             </View>
           ))}

@@ -11,6 +11,7 @@ import { AppProviders } from '@/providers/app-providers';
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   router: { navigate: jest.fn() },
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: mockBack, canGoBack: () => true }),
 }));
@@ -136,6 +137,22 @@ describe('PT xem lịch tháng', () => {
     expect(gio.map((g: string) => g.slice(5, 10))).toEqual(['17:00', '18:00', '19:00', '20:00']);
   });
 
+  test('buổi hôm nay của lộ trình vừa đóng thì ghi "Đã đóng", không ghi đang diễn ra hay sắp tới', async () => {
+    gaLapLichTap([
+      buoi('2026-12-18', '17:00', '17:30', [['a', 'An']], { trang_thai_lo_trinh: 'that_bai' }),
+      buoi('2026-12-18', '18:00', '19:00', [['b', 'Bình']], { trang_thai_lo_trinh: 'that_bai' }),
+      buoi('2026-12-18', '20:00', '21:00', [['c', 'Chi']], { trang_thai_lo_trinh: 'hoan_thanh' }),
+    ]);
+    await ve(<LichTapScreen />);
+    await screen.findByText('3 buổi tập · 3 học viên');
+
+    expect(within(dongCuaGio('17:00 – 17:30')).getByText('Đã qua')).toBeTruthy();
+    expect(within(dongCuaGio('18:00 – 19:00')).getByText('Đã đóng')).toBeTruthy();
+    expect(within(dongCuaGio('20:00 – 21:00')).getByText('Đã đóng')).toBeTruthy();
+    expect(screen.queryByText('Đang diễn ra')).toBeNull();
+    expect(screen.queryByText('Sắp tới')).toBeNull();
+  });
+
   test('chạm ngày trống thì xóa danh sách của ngày cũ, hiện 0 buổi; quay lại thì có lại', async () => {
     gaLapLichTap(NGAY_18);
     await ve(<LichTapScreen />);
@@ -144,7 +161,7 @@ describe('PT xem lịch tháng', () => {
     await fireEvent.press(screen.getByLabelText('Ngày 17/12/2026'));
 
     expect(screen.getByText('Thứ 5, 17/12')).toBeTruthy();
-    expect(screen.getByText('0 buổi tập · 0 học viên')).toBeTruthy();
+    expect(screen.getByText('0 buổi tập')).toBeTruthy();
     expect(screen.getByText('Chưa có lịch tập')).toBeTruthy();
     expect(screen.queryByText('Đàm Dung')).toBeNull();
 
@@ -255,6 +272,21 @@ describe('PT xem lịch tháng', () => {
     expect(within(dongCuaGio('19:00 – 20:00')).getByText('Chiều · 2 học viên')).toBeTruthy();
   });
 
+  test('buổi của lộ trình tự tạo không tính chính mình là học viên', async () => {
+    const cuaToi = buoi('2026-12-18', '06:00', '07:00', [['pt', 'Trần Đức Anh']]);
+    gaLapLichTap([
+      cuaToi,
+      buoi('2026-12-18', '19:00', '20:00', [['a', 'Mai Anh']]),
+      { ...cuaToi, ngay: '2026-12-19' },
+    ]);
+    await ve(<LichTapScreen />);
+    expect(await screen.findByText('2 buổi tập · 1 học viên')).toBeTruthy();
+
+    // Ngày chỉ có buổi của mình thì bỏ hẳn phần học viên.
+    await fireEvent.press(screen.getByLabelText('Ngày 19/12/2026, 1 buổi'));
+    expect(await screen.findByText('1 buổi tập')).toBeTruthy();
+  });
+
   test('lộ trình nhóm chỉ còn một thành viên vẫn hiện tên lộ trình, không hiện tên học viên', async () => {
     gaLapLichTap([
       buoi('2026-12-18', '19:00', '20:00', [['a', 'Mai Anh']], {
@@ -282,7 +314,7 @@ describe('PT xem lịch tháng', () => {
       buoi('2026-12-18', '20:00', '21:00', [['b', 'Lê Bình']]),
     ]);
     await ve(<LichTapScreen />);
-    await screen.findByText('Hôm nay, 18/12');
+    await screen.findByText('2 buổi tập · 2 học viên');
 
     await fireEvent.press(dongCuaGio('19:00 – 20:00'));
 

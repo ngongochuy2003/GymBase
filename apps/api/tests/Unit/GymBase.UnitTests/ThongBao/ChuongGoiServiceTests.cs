@@ -9,7 +9,7 @@ namespace GymBase.UnitTests.ThongBao;
 public sealed class ChuongGoiServiceTests
 {
     private static ChuongGoiService Tao(ThongBaoKit kit) =>
-        new(kit.ThietBis, kit.Sender, kit.Time, NullLogger<ChuongGoiService>.Instance);
+        new(kit.ThietBis, kit.Sender, kit.HangDoi, kit.Time, NullLogger<ChuongGoiService>.Instance);
 
     private static ChuongGoiDen Chuong(Guid nguoiNhan, int giayConLai = 30) =>
         new(nguoiNhan, Guid.CreateVersion7(), Guid.CreateVersion7(), "An", "video", ThongBaoKit.Now.AddSeconds(giayConLai));

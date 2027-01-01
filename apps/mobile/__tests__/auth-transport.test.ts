@@ -105,3 +105,82 @@ test('concurrent refreshes share one call so the refresh token rotates once', as
   expect(results).toEqual(['access-2', 'access-2']);
   expect(refresh).toHaveBeenCalledTimes(1);
 });
+
+describe('phiên đổi trong lúc đang đổi token', () => {
+  const phienMoi: Tokens = { accessToken: 'access-b', refreshToken: 'refresh-b' };
+
+  /** Yêu cầu refresh treo tới khi test cho kết quả. */
+  function dangRefresh() {
+    let xong!: (ketQua: AuthResult) => void;
+    let hong!: (loi: unknown) => void;
+    const refresh = jest.fn(
+      () =>
+        new Promise<AuthResult>((resolve, reject) => {
+          xong = resolve;
+          hong = reject;
+        }),
+    );
+    const thu = setup(tokens, refresh);
+    const ketQua = thu.auth.transport.refresh().then(
+      (token) => ({ token }),
+      (loi: unknown) => ({ loi }),
+    );
+    return { ...thu, ketQua, xong: () => xong(refreshed), hong: (loi: unknown) => hong(loi) };
+  }
+  const doi = { loi: expect.objectContaining({ code: 'SESSION_CHANGED' }) };
+  const nhuongLuot = () => new Promise<void>((resolve) => setImmediate(() => resolve()));
+
+  test('đã đăng xuất thì token mới không được lưu lại', async () => {
+    const { auth, storage, ketQua, xong } = dangRefresh();
+    await nhuongLuot();
+    await auth.clear();
+
+    xong();
+
+    expect(await ketQua).toEqual(doi);
+    expect(storage.write).not.toHaveBeenCalled();
+    expect(await auth.transport.getAccessToken()).toBeNull();
+  });
+
+  test('người khác đã đăng nhập thì giữ nguyên token của họ', async () => {
+    const { auth, storage, ketQua, xong } = dangRefresh();
+    await nhuongLuot();
+    await auth.save(phienMoi);
+
+    xong();
+
+    expect(await ketQua).toEqual(doi);
+    expect(storage.write).toHaveBeenCalledTimes(1);
+    expect(await auth.transport.getAccessToken()).toBe('access-b');
+  });
+
+  test('phiên cũ bị từ chối thì không xóa phiên của người vừa đăng nhập', async () => {
+    const { auth, storage, ketQua, hong } = dangRefresh();
+    await nhuongLuot();
+    await auth.save(phienMoi);
+
+    hong(new ApiError('Hết phiên.', 401, 'UNAUTHORIZED'));
+
+    expect(await ketQua).toEqual(doi);
+    expect(storage.clear).not.toHaveBeenCalled();
+    expect(await auth.transport.getAccessToken()).toBe('access-b');
+  });
+
+  test('đăng xuất đúng lúc đang ghi token mới thì kho vẫn trống', async () => {
+    const { auth, storage, ketQua, xong } = dangRefresh();
+    let ghiXong!: () => void;
+    storage.write.mockImplementationOnce(
+      () => new Promise((resolve) => (ghiXong = () => resolve(undefined))),
+    );
+    await nhuongLuot();
+    xong();
+    await nhuongLuot();
+    await auth.clear();
+
+    ghiXong();
+
+    expect(await ketQua).toEqual(doi);
+    expect(storage.clear).toHaveBeenCalledTimes(2);
+    expect(await auth.transport.getAccessToken()).toBeNull();
+  });
+});

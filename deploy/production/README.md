@@ -29,6 +29,7 @@ log), mở cổng trực tiếp thì client tự giả IP được.
 | `scripts/tao-admin.sh` | Tạo tài khoản quản trị |
 | `scripts/init-letsencrypt.sh` | Xin một chứng chỉ cho mọi tên miền (`cai-dat.sh` gọi; chạy lại khi đổi tên miền) |
 | `scripts/deploy.sh` | Cập nhật phiên bản: sao lưu, build image, áp migration, khởi động lại |
+| `scripts/canh-bao-push.sh` | Nhắc khi thông báo đẩy chưa gửi thật được (`cai-dat.sh` và `deploy.sh` tự gọi) |
 | `scripts/backup.sh` | Sao lưu database ra `backups/` |
 | `.env.example` | Danh sách biến cấu hình |
 
@@ -107,6 +108,10 @@ Mặc định `PUSH_PROVIDER=LOG`: điện thoại không nhận gì. Muốn g�
 ([thong-bao-fcm.md](../../docs/onboarding/thong-bao-fcm.md)), đặt vào `secrets/fcm.json` (git đã bỏ qua thư mục này;
 user trong container, uid 1654, phải đọc được), đặt `PUSH_PROVIDER=FCM` trong `.env` rồi
 `docker compose --env-file .env up -d api`.
+
+`cai-dat.sh` và `deploy.sh` in dòng `CẢNH BÁO` khi `PUSH_PROVIDER` khác `FCM` hoặc thiếu `secrets/fcm.json`. Đặt `FCM` mà
+thiếu tệp khóa thì API dừng ngay lúc khởi động. App cũng phải được build kèm `google-services.json` của cùng project
+Firebase ([build-android.md](../../docs/onboarding/build-android.md), mục 4).
 
 ## Cập nhật phiên bản
 

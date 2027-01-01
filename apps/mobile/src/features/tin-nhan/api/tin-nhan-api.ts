@@ -32,6 +32,17 @@ export const tinNhanApi = {
     return data;
   },
 
+  /** Tên và ảnh của một người, lấy từ hồ sơ công khai. */
+  async layNguoiSapNhan(
+    taiKhoanId: string,
+  ): Promise<{ ten_hien_thi: string; anh_dai_dien_tep_tin_id: string | null }> {
+    const { data } = await getMobClient().get<{
+      ten_hien_thi: string;
+      anh_dai_dien_tep_tin_id: string | null;
+    }>(`/ho-so/${taiKhoanId}`);
+    return data;
+  },
+
   async moHoiThoai(nguoiNhanId: string): Promise<CuocTroChuyen> {
     const { data } = await getMobClient().post<CuocTroChuyen>(
       `/tin-nhan/hoi-thoai/mo/${nguoiNhanId}`,

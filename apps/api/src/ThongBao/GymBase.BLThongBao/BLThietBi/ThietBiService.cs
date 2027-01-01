@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using GymBase.Base.Entities;
 using GymBase.Base.Exceptions;
+using GymBase.Base.Validation;
 using GymBase.DLThongBao.Contract;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
@@ -111,7 +112,7 @@ public sealed partial class ThietBiService(IThietBiRepository thietBis, TimeProv
             loi["ma_thiet_bi"] = [$"Mã thiết bị bắt buộc và tối đa {MaThietBiToiDa} ký tự."];
         }
 
-        var nenTangHopLe = Enum.TryParse<NenTang>(dto.NenTang, ignoreCase: true, out var nenTang) && Enum.IsDefined(nenTang);
+        var nenTangHopLe = EnumTheoTen.Doc<NenTang>(dto.NenTang, ignoreCase: true, out var nenTang);
         if (!nenTangHopLe)
         {
             loi["nen_tang"] = ["Nền tảng phải là android hoặc ios."];

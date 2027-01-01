@@ -1,18 +1,34 @@
+import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSession } from '@/core/auth/session';
 import { AppText, Button, Screen } from '@/shared/components/ui';
 import { useTheme } from '@/shared/theme/theme';
 import { AuthHeader } from '../components/auth-header';
 import { SuccessBadge } from '../components/success-badge';
 
+type Dich = '/profile-setup' | '/home';
+
 /** Hiện sau lần đăng nhập đầu tiên, cho tới khi người dùng bấm một trong hai nút (cờ `is_dang_nhap_lan_dau`). */
 export function OnboardingScreen() {
   const { completeOnboarding } = useSession();
   const { colors } = useTheme();
-  const go = async (href: '/profile-setup' | '/home') => {
+  // Đích đang chờ server; khóa cả hai nút để bấm liên tiếp không gửi trùng và không mở chồng màn.
+  const [dangDi, setDangDi] = useState<Dich | null>(null);
+  const khoa = useRef(false);
+  // Quay lại từ bước thiết lập hồ sơ thì chọn lại được.
+  useFocusEffect(
+    useCallback(() => {
+      khoa.current = false;
+      setDangDi(null);
+    }, []),
+  );
+  const go = async (href: Dich) => {
+    if (khoa.current) return;
+    khoa.current = true;
+    setDangDi(href);
     await completeOnboarding();
     // Thiết lập hồ sơ là bước tiếp theo nên push để back quay lại được; vào Trang chủ thì thay hẳn onboarding.
     if (href === '/home') router.replace(href);
@@ -42,6 +58,8 @@ export function OnboardingScreen() {
           pill
           label="Thiết lập hồ sơ ngay"
           trailingIcon="chevron-forward"
+          loading={dangDi === '/profile-setup'}
+          disabled={dangDi !== null}
           onPress={() => void go('/profile-setup')}
         />
         <Button
@@ -49,6 +67,8 @@ export function OnboardingScreen() {
           label="Bỏ qua, vào Trang chủ"
           secondary
           trailingIcon="chevron-forward"
+          loading={dangDi === '/home'}
+          disabled={dangDi !== null}
           onPress={() => void go('/home')}
         />
       </View>

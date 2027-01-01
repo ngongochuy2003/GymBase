@@ -1,9 +1,10 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { onlineManager } from '@tanstack/react-query';
 import { ApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import type { CheckInDto } from '@/features/lo-trinh/api/lo-trinh-api';
-import { datLaiDanhGiaCheckIn } from '@/features/lo-trinh/data/danh-gia-check-in-store';
+import { xoaToastQuanLy } from '@/features/lo-trinh/data/danh-gia-check-in-store';
 import { DanhGiaCheckInScreen } from '@/features/lo-trinh/screens/danh-gia-check-in-screen';
 import { checkInGia, choTai, gaLapCheckIn, veMan } from '../test-helpers/gia-lap-check-in';
 
@@ -12,12 +13,13 @@ import { checkInGia, choTai, gaLapCheckIn, veMan } from '../test-helpers/gia-lap
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: jest.fn(), back: mockBack, canGoBack: () => true }),
 }));
 
 beforeEach(() => {
   jest.useFakeTimers();
-  datLaiDanhGiaCheckIn();
+  xoaToastQuanLy();
   mockBack.mockClear();
 });
 afterEach(() => jest.useRealTimers());
@@ -78,6 +80,25 @@ describe('PT-04 check-in chờ duyệt', () => {
       nhan_xet: '',
     });
     expect(mockBack).toHaveBeenCalled();
+  });
+
+  test('đang viết nhận xét mà quay lại thì hỏi; gửi xong thì không hỏi', async () => {
+    const hoi = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    gaLapCheckIn(choDuyet());
+    await moDanhGia();
+    await fireEvent.press(screen.getByLabelText('Quay lại'));
+    expect(hoi).not.toHaveBeenCalled();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+
+    await fireEvent.changeText(screen.getByLabelText('Nhận xét của PT'), 'Tốt lắm');
+    await fireEvent.press(screen.getByLabelText('Quay lại'));
+    expect(hoi).toHaveBeenCalledTimes(1);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+
+    await bam('Duyệt');
+    expect(hoi).toHaveBeenCalledTimes(1);
+    expect(mockBack).toHaveBeenCalledTimes(2);
+    hoi.mockRestore();
   });
 
   test('Yêu cầu bổ sung bắt buộc có nhận xét', async () => {
@@ -186,6 +207,21 @@ describe('PT-04 chỉ xem', () => {
     expect(screen.getByText('Lộ trình đã đóng nên chỉ xem được.')).toBeTruthy();
     expect(screen.getByText('Chờ duyệt')).toBeTruthy();
     expect(screen.queryByLabelText('Duyệt')).toBeNull();
+  });
+
+  test.each([
+    ['bữa ăn', { loai: 'bua_an' as const }],
+    ['buổi tập', { loai: 'buoi_tap' as const, ket_qua: 'da_tap' as const }],
+  ])('lộ trình tự tạo, %s: xưng "bạn", không nhắc học viên hay PT', async (_ten, phan) => {
+    gaLapCheckIn(checkInGia({ tu_tao: true, trang_thai: 'dat', ...phan }));
+    await moDanhGia();
+
+    expect(screen.getByText('Kết quả bạn đã báo')).toBeTruthy();
+    expect(screen.getByText('Ghi chú của bạn')).toBeTruthy();
+    expect(screen.queryByText(/[Hh]ọc viên/)).toBeNull();
+    expect(screen.queryByText(/PT/)).toBeNull();
+    expect(screen.queryByText(/duyệt/)).toBeNull();
+    expect(screen.queryByLabelText('Nhắn tin học viên')).toBeNull();
   });
 
   test('không tìm thấy check-in thì báo', async () => {

@@ -11,6 +11,7 @@ import {
 } from '@/features/feed';
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ navigate: jest.fn(), back: jest.fn(), canGoBack: () => false }),
 }));
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
@@ -6,6 +6,7 @@ import { Text, TextInput } from '@/components/ui/font-text';
 import { FlatList } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSession } from '@/core/auth/session';
+import { moMan } from '@/shared/navigation';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/ui';
 import { useTheme } from '@/shared/theme/theme';
 import { DongKetNoi } from '../components/dong-ket-noi';
@@ -16,6 +17,8 @@ type Props = {
   initialTab?: TabKetNoi;
   taiKhoanId?: string;
 };
+
+const CHO_GO_MS = 300;
 
 const TAB_TITLES: Record<TabKetNoi, string> = {
   'ban-be': 'Bạn bè',
@@ -30,6 +33,12 @@ export function DanhSachKetNoiScreen({ initialTab = 'ban-be', taiKhoanId }: Prop
   const [vaiTro, setVaiTro] = useState<VaiTroKetNoiFilter>('tat_ca');
   const [moTimKiem, setMoTimKiem] = useState(false);
   const [search, setSearch] = useState('');
+  const [tuKhoaGui, setTuKhoaGui] = useState('');
+
+  useEffect(() => {
+    const hen = setTimeout(() => setTuKhoaGui(search.trim()), CHO_GO_MS);
+    return () => clearTimeout(hen);
+  }, [search]);
 
   // Lấy danh sách đầy đủ của tab hiện tại để tính chính xác tổng số, số PT và số Học viên trên pill lọc.
   const { data: tatCaData } = useDanhSachKetNoi(initialTab, {
@@ -41,7 +50,7 @@ export function DanhSachKetNoiScreen({ initialTab = 'ban-be', taiKhoanId }: Prop
   const { data, isLoading, isError, refetch } = useDanhSachKetNoi(initialTab, {
     taiKhoanId,
     vaiTro,
-    search,
+    search: tuKhoaGui,
   });
 
   const { tongSo, soPt, soHocVien } = useMemo(() => {
@@ -62,12 +71,15 @@ export function DanhSachKetNoiScreen({ initialTab = 'ban-be', taiKhoanId }: Prop
     };
   }, [tatCaData]);
 
-  const tieuDe = `${TAB_TITLES[initialTab]} (${tongSo.toLocaleString('vi-VN')})`;
+  // Chưa tải được thì không ghi số, để không hiểu nhầm là chưa có ai.
+  const kemSo = (nhan: string, so: number) =>
+    tatCaData ? `${nhan} (${so.toLocaleString('vi-VN')})` : nhan;
+  const tieuDe = kemSo(TAB_TITLES[initialTab], tongSo);
 
   const filters: { key: VaiTroKetNoiFilter; label: string }[] = [
     { key: 'tat_ca', label: 'Tất cả' },
-    { key: 'pt', label: `PT (${soPt.toLocaleString('vi-VN')})` },
-    { key: 'hoc_vien', label: `Học viên (${soHocVien.toLocaleString('vi-VN')})` },
+    { key: 'pt', label: kemSo('PT', soPt) },
+    { key: 'hoc_vien', label: kemSo('Học viên', soHocVien) },
   ];
 
   return (
@@ -155,7 +167,7 @@ export function DanhSachKetNoiScreen({ initialTab = 'ban-be', taiKhoanId }: Prop
         <View className="flex-1 px-4">
           <LoadingState />
         </View>
-      ) : isError ? (
+      ) : isError && !data ? (
         <View className="flex-1 px-4">
           <ErrorState
             message="Không tải được danh sách kết nối."
@@ -175,7 +187,7 @@ export function DanhSachKetNoiScreen({ initialTab = 'ban-be', taiKhoanId }: Prop
               tab={initialTab}
               isSelf={item.tai_khoan_id === user?.id}
               onPressHoSo={(id) =>
-                router.push({
+                moMan(router, {
                   pathname: '/ho-so',
                   params: { taiKhoanId: id },
                 } as unknown as Href)

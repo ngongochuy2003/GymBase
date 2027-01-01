@@ -37,15 +37,29 @@ export function createAuthTransport({ storage, refresh }: Deps) {
     await storage.clear();
   };
 
+  // Ném lỗi chứ không trả `null`: `null` làm client gọi `onUnauthorized` và đăng xuất oan người vừa đăng nhập.
+  const loiDoiPhien = () =>
+    new ApiError('Phiên đăng nhập đã thay đổi.', undefined, 'SESSION_CHANGED');
+
   const doRefresh = async () => {
     const current = await load();
     if (!current) return null;
     try {
       const result = await refresh(current.refreshToken);
-      await save({ accessToken: result.access_token, refreshToken: result.refresh_token });
+      // Đã đăng xuất hoặc người khác đăng nhập trong lúc chờ: token này là của phiên cũ.
+      if (cache !== current) throw loiDoiPhien();
+      const moi = { accessToken: result.access_token, refreshToken: result.refresh_token };
+      cache = moi;
+      await storage.write(moi);
+      if (cache !== moi) {
+        // Phiên đổi đúng lúc đang ghi: trả kho về đúng phiên hiện tại.
+        await (cache ? storage.write(cache) : storage.clear());
+        throw loiDoiPhien();
+      }
       return result.access_token;
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
+        if (cache !== current) throw loiDoiPhien();
         await clear();
         const ma = maKhangCaoCua(error);
         if (ma) onLocked(ma);

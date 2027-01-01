@@ -146,14 +146,14 @@ export function KienThucSection() {
         <View className="bg-black/55 p-4">
           <View className="max-w-[82%] gap-1.5">
             <View className="self-start rounded-full bg-card/20 px-2.5 py-0.5">
-              <Text className="text-[11px] font-semibold text-primary-foreground">
+              <Text className="text-[11px] font-semibold text-white">
                 Kiến thức GYM
               </Text>
             </View>
-            <Text className="text-xl font-bold leading-6 text-primary-foreground">
+            <Text className="text-xl font-bold leading-6 text-white">
               Tổng hợp kiến thức{'\n'}đúng & khoa học
             </Text>
-            <Text className="text-xs text-primary-foreground/85">
+            <Text className="text-xs text-white/85">
               Tập luyện • Dinh dưỡng • Phục hồi • Sức khỏe
             </Text>
           </View>
@@ -181,7 +181,7 @@ export function KienThucSection() {
                 className={`text-center text-[10px] font-semibold ${
                   active ? 'text-primary' : 'text-card-foreground'
                 }`}
-                numberOfLines={1}
+                numberOfLines={2}
               >
                 {item.label}
               </Text>
@@ -266,7 +266,7 @@ export function KienThucSection() {
                 <Image
                   source={{ uri: cd.anhUrl }}
                   resizeMode="cover"
-                  className="absolute inset-0 h-full w-full"
+                  className="absolute inset-0"
                 />
                 <View className="w-full items-center rounded-full bg-card/95 py-1">
                   <Text

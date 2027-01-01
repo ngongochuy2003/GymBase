@@ -42,6 +42,19 @@ public sealed partial class LoTrinhTests
     }
 
     [Fact]
+    public async Task Buoi_cua_lo_trinh_tu_tao_chi_chu_lo_trinh_xoa_duoc()
+    {
+        var id = await TaoTuThuHai(_hocVien2, _hocVien2);
+        var buoi = await BuoiLichTap(_hocVien2, ThuHai.AddDays(7));
+        var dongId = buoi.GetProperty("dong_id").GetGuid();
+        var phienBan = buoi.GetProperty("phien_ban").GetInt32();
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await XoaBuoi(_pt, id, dongId, phienBan)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await XoaBuoi(_hocVien2, id, dongId, phienBan)).StatusCode);
+        Assert.Empty(await LichTap(_hocVien2, ThuHai.AddDays(7), ThuHai.AddDays(7)));
+    }
+
+    [Fact]
     public async Task Xoa_buoi_hom_nay_thi_tu_choi_va_khong_doi_du_lieu()
     {
         var id = await TaoTuThuHai(_pt, _hocVien);

@@ -4,6 +4,7 @@ import {
   apDaDoc,
   apHoiThoaiThayDoi,
   apTatThongBao,
+  apTinDaGui,
   apTinNhanMoi,
   apTinNhanThayDoi,
   datHoiThoaiDangMo,
@@ -226,5 +227,55 @@ describe('Nhóm chat', () => {
     expect(c.getQueryData<CuocTroChuyen>(tinNhanKeys.hoiThoai('c1'))!.tat_thong_bao).toBe(true);
     apTatThongBao(c, 'c1', false);
     expect(hoiThoaiTrongCache(c).tat_thong_bao).toBe(false);
+  });
+});
+
+describe('lỡ sự kiện rồi mình gửi tin', () => {
+  const tren = (client: QueryClient) =>
+    client.getQueryData<TinNhan[]>(tinNhanKeys.tinNhans('c1'))!.map((t) => t.thu_tu);
+  const server = [1, 2, 3, 4, 5].map((n) => tin(n, { la_cua_toi: n === 5 }));
+
+  beforeEach(() => {
+    xoaMocTaiBu();
+    api.layTinNhan.mockReset();
+    api.taiBu.mockReset();
+    api.taiBu.mockImplementation(async (_id: string, sau: number) => ({
+      tin_nhan: server.filter((t) => t.thu_tu_thay_doi > sau),
+      con_nua: false,
+    }));
+  });
+
+  it('tin của người kia ở giữa được lấy bù', async () => {
+    const client = new QueryClient();
+    client.setQueryData(tinNhanKeys.tinNhans('c1'), server.slice(0, 2));
+
+    apTinDaGui(client, server[4]!);
+    expect(tren(client)).toEqual([1, 2, 5]);
+    await taiBuHoiThoai(client, 'c1');
+
+    expect(tren(client)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('lần lấy bù đầu lỗi mạng thì lần sau vẫn lấy từ chỗ thủng', async () => {
+    const client = new QueryClient();
+    client.setQueryData(tinNhanKeys.tinNhans('c1'), server.slice(0, 2));
+    api.taiBu.mockRejectedValueOnce(new Error('Network Error'));
+
+    apTinDaGui(client, server[4]!);
+    await taiBuHoiThoai(client, 'c1').catch(() => undefined);
+    await taiBuHoiThoai(client, 'c1');
+
+    expect(tren(client)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('hội thoại đang mở chưa có tin: tin đầu tiên của người khác hiện ra', async () => {
+    const client = new QueryClient();
+    client.setQueryData(tinNhanKeys.tinNhans('c1'), []);
+    api.layTinNhan.mockResolvedValue([tin(1)]);
+
+    apTinNhanMoi(client, tin(1));
+    await taiBuHoiThoai(client, 'c1');
+
+    expect(tren(client)).toEqual([1]);
   });
 });

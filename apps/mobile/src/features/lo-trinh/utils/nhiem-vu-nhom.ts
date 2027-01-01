@@ -8,6 +8,11 @@ export function thanhVienDangThamGia(thanhVien: readonly ThanhVienLoTrinh[]): Th
   return thanhVien.filter((t) => t.thamGia === 'tham_gia');
 }
 
+/** Thành viên còn trong nhóm, đếm như thẻ ở danh sách: không tính người từ chối, hủy lời mời hay đã rời. */
+export function thanhVienConTrongNhom(thanhVien: readonly ThanhVienLoTrinh[]): ThanhVienLoTrinh[] {
+  return thanhVien.filter((t) => !['tu_choi', 'da_huy', 'cham_dut'].includes(t.thamGia));
+}
+
 /**
  * Số người nhận thông báo khi đóng lộ trình: thành viên đang tham gia và người có lời mời đang chờ, trừ chính người đóng.
  * Lộ trình tự tạo chỉ có người đóng nên ra 0; còn người khác thì vẫn được tính.

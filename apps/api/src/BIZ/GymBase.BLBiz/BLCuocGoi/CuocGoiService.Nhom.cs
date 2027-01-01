@@ -61,7 +61,7 @@ public sealed partial class CuocGoiService
             {
                 await phongGoi.DuoiKhoiPhongAsync(cuocGoi.Id, taiKhoanId, cancellationToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "Không đuổi được tài khoản {TaiKhoanId} khỏi phòng gọi {CuocGoiId}.", taiKhoanId, cuocGoi.Id);
             }
@@ -235,7 +235,7 @@ public sealed partial class CuocGoiService
             {
                 await phongGoi.DongPhongAsync(cu.Id, cancellationToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "Không đóng được phòng gọi {CuocGoiId}.", cu.Id);
             }

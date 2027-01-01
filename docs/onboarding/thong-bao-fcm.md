@@ -12,8 +12,8 @@ Lý do thiết kế nằm ở [ADR-2](../adr/0002-thong-bao-day-bang-fcm-truc-ti
 | Hộp thư `thong_bao`, đọc, đánh dấu đã đọc | Đã có (backend và mobile) |
 | Đăng ký thiết bị, push token, múi giờ; gỡ khi đăng xuất | Đã có |
 | Worker đẩy push: giành dòng có điều kiện, backoff, phân loại lỗi, gỡ token chết | Đã có, có test |
-| Gửi qua FCM (`FcmPushSender`) | Đã có code và test bằng HTTP giả; **chưa thử với Firebase thật**. Mặc định `PushProvider = LOG` chỉ ghi log |
-| Nhắc ăn, nhắc tập bằng local notification (ADR-2, quyết định 12 đến 16) | Đã có (mobile); đọc lịch thật của lộ trình đang tham gia. Server ghi dòng hộp thư kênh `local` cho nhắc ăn, nhắc tập, cân nặng, ảnh cơ thể bằng `LoTrinhNhacGioWorker` (5 phút một lượt, tạo trước giờ nhắc 30 phút, bỏ nhiệm vụ đã xong; quyết định 17) |
+| Gửi qua FCM (`FcmPushSender`) | Đã có code và test bằng HTTP giả; đã gọi được FCM thật từ server (31/12/2026), **chưa thử nhận trên máy**. Mặc định `PushProvider = LOG` chỉ ghi log |
+| Nhắc ăn, nhắc tập bằng local notification (ADR-2, quyết định 12 đến 16) | Đã có (mobile); đọc lịch thật của lộ trình đang tham gia. Server ghi dòng hộp thư kênh `local` cho nhắc ăn, nhắc tập, cân nặng, ảnh cơ thể bằng `LoTrinhNhacGioWorker` (5 phút một lượt, tới giờ mới tạo nên hiện trễ tối đa 5 phút, bỏ nhiệm vụ đã xong và lộ trình đã đóng; quyết định 17) |
 | Cài đặt bật/tắt từng loại (có bảng `cai_dat_thong_bao`, chưa có API) | Chưa |
 | Push dự phòng khi lịch local không phủ được (quyết định 20) | Chưa |
 | iOS (cần Apple Developer và khóa APNs) | Chưa |
@@ -45,7 +45,7 @@ Hai loại này không đi qua server: app tự đặt lịch trên máy nên ch
 - **Cửa sổ ngắn:** chỉ đặt các nhắc trong 14 ngày tới và tối đa 50 nhắc gần nhất (iOS giới hạn khoảng 64 lịch đang chờ). Mỗi lần đồng bộ nạp lại cửa sổ.
 - **Đồng bộ idempotent** (`dongBoNhacGioAsync`): tính lại toàn bộ nhắc cần có, rồi thêm, đặt lại (đổi giờ) và hủy cho khớp lịch trên máy. Identifier cố định `{loai}:{maSuKien}:{yyyy-MM-dd}:{truoc15|dung_luc}` nên đặt lại là thay thế, không nhân đôi. Chỉ chạm vào nhắc có tiền tố `nhac_an:` hoặc `nhac_tap:`.
 - **Khi nào đồng bộ:** vào app, khi kế hoạch hoặc check-in đổi (nhiệm vụ hôm nay đã check thì bỏ nhắc), và mỗi lần quay lại foreground (cũng là lúc quyền thông báo vừa đổi trong cài đặt, hoặc sang ngày mới). Đăng xuất hủy hết nhắc, để máy dùng chung không nhắc theo lịch của người trước.
-- **Nội dung trung tính** ("Còn 15 phút nữa đến giờ tập", "Đến giờ ăn", "Mở GymBase để xem buổi tập và check-in."): nhắc hiện trên màn hình khóa nên không ghi giờ, bài tập hay món ăn. Mỗi nhắc đi qua kênh Android cùng tên loại (`nhac_tap`, `nhac_an`).
+- **Nội dung trung tính** ("Còn 15 phút nữa đến giờ tập", "Đến giờ ăn", "Mở GymBase để xem buổi tập và check-in."): nhắc hiện trên màn hình khóa nên không ghi giờ, bài tập hay món ăn. Mỗi nhắc đi qua kênh Android của loại đó (`nhac_tap_v2`, `nhac_an_v2`).
 - **Múi giờ:** lịch lộ trình là giờ Việt Nam, app đổi sang giờ của máy khi đặt nhắc.
 
 Mã nguồn: phần tính và đồng bộ ở `apps/mobile/src/shared/notifications/nhac-gio.ts` (không phụ thuộc lộ trình); phần đổi nhiệm vụ từ API thành sự kiện ở `features/lo-trinh/utils/nhac-gio.ts`; `NhacGioSync` gắn trong nhóm đã đăng nhập.
@@ -74,8 +74,8 @@ await thongBaoTao.BLTaoAsync(new TaoThongBaoRequest(
     LoaiThongBao: "tin_nhan",
     TieuDe: "Bạn có tin nhắn mới",      // trung tính: hiện cả trên màn hình khóa
     NoiDung: null,
-    LoaiDoiTuong: "tin_nhan",
-    DoiTuongId: tinNhanId,
+    LoaiDoiTuong: "cuoc_tro_chuyen",    // app mở đúng hội thoại này khi bấm
+    DoiTuongId: cuocTroChuyenId,
     MaChongTrung: $"tin_nhan:{tinNhanId}"));
 ```
 
@@ -114,11 +114,13 @@ Không cần thẻ thanh toán: FCM miễn phí trên gói Spark. Bỏ qua mọi
 5. **Expo Go không nhận push** (từ SDK 53). Máy ảo phải là image có **Google Play**.
 6. Service account cho backend: Project settings → Service accounts → Generate new private key. Tab Cloud Messaging phải thấy **Firebase Cloud Messaging API (V1)** ở trạng thái Enabled. Cất file JSON ngoài repo, không commit, không dán vào chat hay issue.
 
-`google-services.json` chứa khóa API của app Android (không phải bí mật như service account, nhưng gắn với project). Repo công khai nên file này **không commit** (đã có trong `.gitignore`): ai build Android thì tự tải từ Firebase console và đặt vào đúng chỗ, thiếu file thì prebuild báo lỗi.
+`google-services.json` chứa khóa API của app Android (không phải bí mật như service account, nhưng gắn với project). Repo công khai nên file này **không commit** (đã có trong `.gitignore`): ai build Android thì tự tải từ Firebase console và đặt vào đúng chỗ. Thiếu file thì `pnpm mobile:build:android` dừng lại (trừ khi thêm `--allow-no-push`); bản dev build vẫn dựng được nhưng `push_token` luôn NULL.
+
+**Kênh Android:** mỗi loại thông báo một kênh, id là `<loại>_v2` (`idKenhAndroid` trong `apps/mobile/src/shared/notifications/notification-service.ts`), phải khớp `channel_id` server gửi và `defaultChannel` trong `app.json`. Android không cho app đổi mức quan trọng của kênh đã tạo, nên muốn đổi thì tăng số phiên bản trong id (hai phía cùng lúc); app tự xóa kênh cũ.
 
 ## 8. Chạy thử
 
-**Với FCM thật** (sau khi xong mục 7): đặt `ThongBao:PushProvider = FCM` và `ThongBao:Fcm:CredentialsPath` bằng user-secrets, chạy API ở Development, đăng nhập trên dev build, rồi bấm **Gửi thông báo thử** ở màn thông báo (đưa app xuống nền trước khi bấm). Log API ghi số dòng, số tin thành công, token chết. Push gửi tới đúng `channel_id` bằng loại thông báo.
+**Với FCM thật** (sau khi xong mục 7): đặt `ThongBao:PushProvider = FCM` và `ThongBao:Fcm:CredentialsPath` bằng user-secrets, chạy API ở Development, đăng nhập trên dev build, rồi bấm **Gửi thông báo thử** ở màn thông báo (đưa app xuống nền trước khi bấm). Log API ghi số dòng, số tin thành công, token chết. Push gửi tới đúng `channel_id` bằng loại thông báo cộng `_v2`.
 
 **Chưa cần Firebase** (kiểm hộp thư và worker):
 1. Áp migration `ThemThongBaoOutbox`, chạy API ở Development.
@@ -138,6 +140,11 @@ Không cần thẻ thanh toán: FCM miễn phí trên gói Spark. Bỏ qua mọi
 | `push_token` NULL | Đang chạy Expo Go; thiếu `google-services.json` hoặc chưa prebuild lại; chưa cấp quyền thông báo (Android 13+); máy ảo không có Google Play; package name trong Firebase khác `com.gymbasestudio.gymbase` |
 | Có token nhưng không nhận push | `PushProvider` vẫn là `LOG`; thiết bị đã bị tắt `dang_hoat_dong` sau khi token chết; dòng `thong_bao` ở trạng thái `loi` (xem log: `LoiCauHinh` thường là sai service account hoặc project) |
 | API không khởi động, báo `ThongBao:Fcm:CredentialsPath` | `PushProvider = FCM` nhưng đường dẫn rỗng hoặc file không tồn tại |
+| Có push nhưng không hiện banner nổi | Loại đó dùng kênh mức thường (chỉ kêu, không nổi); hoặc người dùng đã hạ mức kênh trong cài đặt máy; hoặc app đang mở đúng hội thoại của tin đó |
+| OPPO, realme, Xiaomi, vivo, Huawei: cuộc gọi, tin nhắn chỉ hiện biểu tượng nhỏ, không nổi, không sáng màn hình khóa (logcat: `No heads up: unimportant notification`) | Hãng tắt sẵn cho app mới cài, dù kênh ở mức cao. Bật Màn hình khóa, Biểu ngữ, Nhạc chuông, Rung trong cài đặt thông báo của GymBase (app liệt kê các quyền này ở lần đầu vào app và ở Cài đặt thông báo) |
+| OPPO, realme: khóa máy thì cuộc gọi chỉ ra thẻ thông báo, không ra màn gọi (logcat: `OplusInterceptLockScreenWindow … showDialogForApp`) | Chưa cho phép Hiển thị trên màn hình khóa (Thông tin ứng dụng, mục Quyền) |
+| Đang dùng app khác thì cuộc gọi chỉ ra thẻ nổi, không ra màn gọi | Chưa bật Hiển thị trên ứng dụng khác cho GymBase |
+| OPPO, realme (và hãng tương tự): vuốt tắt app thì không nhận cuộc gọi, tin nhắn nữa (logcat: `Force stopping …`, sau đó `GCM … result=CANCELLED`) | Hãng buộc dừng app khi vuốt tắt, Android không giao push cho app bị buộc dừng cho tới khi mở lại. Bật Cho phép tự động khởi chạy (Thông tin ứng dụng, mục Pin); app không tự bật được |
 | Thông báo vào hộp thư nhưng không có chuông | Dòng có `kenh` là `local` hoặc `chi_hop_thu` (nhắc ăn, nhắc tập, hoặc loại đã tắt) |
 | Chấm chưa đọc không cập nhật | App chỉ tải lại khi mở, quay lại foreground, nhận push hoặc đánh dấu đã đọc |
 
@@ -146,5 +153,5 @@ Không cần thẻ thanh toán: FCM miễn phí trên gói Spark. Bỏ qua mọi
 - **iOS:** `getDevicePushTokenAsync` trên iOS thường trả token APNs, không phải token FCM mà ADR-2 giả định. Muốn đi qua FCM cần thêm `@react-native-firebase/messaging` hoặc tương đương, rồi sửa ADR-2. Không ảnh hưởng Android.
 - Cài đặt bật/tắt từng loại (có bảng, chưa có API), push dự phòng khi lịch local không phủ được (quyết định 19, 20). Các việc này cần lộ trình có API.
 - Nhắc local: quyền báo thức chính xác trên Android 12 trở lên (`SCHEDULE_EXACT_ALARM`, mặc định bị từ chối từ Android 14) có thể làm nhắc lệch vài phút; cần thử trên máy thật, kể cả việc lịch có còn sau khi khởi động lại máy. Chưa có cách phát hiện lịch local bị mất (ADR-2, điểm còn mở).
-- Bấm thông báo, từ hộp thư hay từ push (kể cả khi app đã tắt hẳn), mở đúng màn của lộ trình và check-in; tin nhắn và nhắc giờ vẫn mở màn lộ trình. Tìm `TODO(THONGBAO)` trong repo.
+- Bấm thông báo, từ hộp thư hay từ push (kể cả khi app đã tắt hẳn), mở đúng màn của lộ trình, check-in, hội thoại (tin nhắn) và hồ sơ người gửi hoặc nhận lời mời kết bạn; nhắc giờ mở màn lộ trình. Tìm `TODO(THONGBAO)` trong repo.
 - Cập nhật `database/diagrams/08-thong-bao.md` cho khớp cột mới (`kenh`, `so_lan_thu`, `thoi_diem_thu_lai`, `thoi_diem_nhan`, `mui_gio`, bảng `cai_dat_thong_bao`).

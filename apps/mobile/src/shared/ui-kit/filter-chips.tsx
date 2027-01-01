@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { type ComponentRef, type ReactNode, useRef } from 'react';
+import { View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll';
 import { Chip } from './chip';
 
@@ -16,10 +17,15 @@ export interface FilterChipsProps {
   renderItem?(item: FilterChipItem, active: boolean, select: () => void): ReactNode;
 }
 
+/** Phần chip đứng trước còn ló ra khi cuộn tới chip đang chọn, để thấy là vuốt lại được. */
+const LO_CHIP_TRUOC = 40;
+
 /** Thanh subheader chip danh mục cuộn ngang, tách nhau ra thêm một chút và cho phép vuốt sang phải xem thêm. */
 export function FilterChips({ items, activeId, onChange, renderItem }: FilterChipsProps) {
+  const cuon = useRef<ComponentRef<typeof ScrollView>>(null);
   return (
     <ScrollView
+      ref={cuon}
       horizontal
       showsHorizontalScrollIndicator={false}
       className="w-full bg-background"
@@ -31,13 +37,21 @@ export function FilterChips({ items, activeId, onChange, renderItem }: FilterChi
         return renderItem ? (
           renderItem(item, active, select)
         ) : (
-          <Chip
+          <View
             key={item.id}
-            label={item.label}
-            icon={item.icon}
-            selected={active}
-            onPress={select}
-          />
+            // Đổi chip có thể dựng lại cả thanh (màn đổi bố cục): cuộn tới chip đang chọn để không mất dấu.
+            onLayout={
+              active
+                ? (e) =>
+                    cuon.current?.scrollTo({
+                      x: Math.max(0, e.nativeEvent.layout.x - LO_CHIP_TRUOC),
+                      animated: false,
+                    })
+                : undefined
+            }
+          >
+            <Chip label={item.label} icon={item.icon} selected={active} onPress={select} />
+          </View>
         );
       })}
     </ScrollView>

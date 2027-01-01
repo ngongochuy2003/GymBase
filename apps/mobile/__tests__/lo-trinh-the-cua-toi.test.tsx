@@ -6,6 +6,7 @@ import { AppProviders } from '@/providers/app-providers';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: mockPush, back: jest.fn() }),
 }));
 
@@ -20,6 +21,8 @@ describe('TheLoTrinhCuaToi', () => {
     );
     expect(screen.getByText('Tăng 10 kg trong 3 tháng')).toBeTruthy();
     expect(screen.getByText('PT Trần Đức Anh')).toBeTruthy();
+    // Số % là thời gian đã qua, không phải kết quả tập.
+    expect(screen.getByText(`Thời gian đã qua: ${lo.tienDo}%`)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Tăng 10 kg trong 3 tháng' }));
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/chi-tiet-lo-trinh',

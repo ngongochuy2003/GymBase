@@ -15,13 +15,8 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
         IReadOnlyCollection<lo_trinh_thanh_vien> thanhVien,
         CancellationToken cancellationToken)
     {
-        // EnableRetryOnFailure: transaction phải nằm trong execution strategy (xem HoSoNguoiDungRepository).
-        var strategy = db.Database.CreateExecutionStrategy();
-        return strategy.ExecuteAsync(async () =>
+        return db.ChayTrongGiaoDichAsync(async _ =>
         {
-            db.ChangeTracker.Clear();
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-
             db.Add(loTrinh);
             db.AddRange(cacDong);
             db.AddRange(thanhVien);
@@ -30,18 +25,13 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
                 .ToListAsync(cancellationToken));
 
             await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        });
+        }, cancellationToken);
     }
 
     public Task DLInsertThanhVienAsync(lo_trinh_thanh_vien thanhVien, bool thanhNhom, CancellationToken cancellationToken)
     {
-        var strategy = db.Database.CreateExecutionStrategy();
-        return strategy.ExecuteAsync(async () =>
+        return db.ChayTrongGiaoDichAsync(async _ =>
         {
-            db.ChangeTracker.Clear();
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-
             db.Add(thanhVien);
             await db.SaveChangesAsync(cancellationToken);
             if (thanhNhom)
@@ -50,9 +40,7 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
                     .Where(l => l.Id == thanhVien.lo_trinh_id)
                     .ExecuteUpdateAsync(u => u.SetProperty(l => l.loai_lo_trinh, LoaiLoTrinh.nhom), cancellationToken);
             }
-
-            await transaction.CommitAsync(cancellationToken);
-        });
+        }, cancellationToken);
     }
 
     public Task<lo_trinh?> DLGetByIdAsync(Guid id, CancellationToken cancellationToken) =>
@@ -84,13 +72,8 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
 
     public Task<IReadOnlyList<lo_trinh_thanh_vien>?> DLUpdateDongAsync(lo_trinh loTrinh, CancellationToken cancellationToken)
     {
-        // EnableRetryOnFailure: transaction phải nằm trong execution strategy (xem HoSoNguoiDungRepository).
-        var strategy = db.Database.CreateExecutionStrategy();
-        return strategy.ExecuteAsync<IReadOnlyList<lo_trinh_thanh_vien>?>(async () =>
+        return db.ChayTrongGiaoDichAsync<IReadOnlyList<lo_trinh_thanh_vien>?>(async _ =>
         {
-            db.ChangeTracker.Clear();
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-
             var daDong = await db.Set<lo_trinh>()
                 .Where(l => l.Id == loTrinh.Id && l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong)
                 .ExecuteUpdateAsync(
@@ -138,9 +121,8 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
                 .ThenBy(t => t.Id)
                 .ToListAsync(cancellationToken);
 
-            await transaction.CommitAsync(cancellationToken);
             return daKetThuc;
-        });
+        }, cancellationToken);
     }
 
     public Task<bool> DLUpdateKeHoachAsync(
@@ -151,13 +133,8 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
         IReadOnlyCollection<lich_nhiem_vu> dongMoi,
         CancellationToken cancellationToken)
     {
-        // EnableRetryOnFailure: transaction phải nằm trong execution strategy (xem HoSoNguoiDungRepository).
-        var strategy = db.Database.CreateExecutionStrategy();
-        return strategy.ExecuteAsync(async () =>
+        return db.ChayTrongGiaoDichAsync(async _ =>
         {
-            db.ChangeTracker.Clear();
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-
             // Ghi lộ trình trước: khóa dòng này nên đóng lộ trình hay lần sửa khác phải đợi.
             var daGhi = await db.Set<lo_trinh>()
                 .Where(l => l.Id == loTrinh.Id && l.trang_thai == TrangThaiLoTrinh.dang_hoat_dong && l.phien_ban == phienBanCu)
@@ -188,9 +165,8 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
 
             db.AddRange(dongMoi);
             await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
             return true;
-        });
+        }, cancellationToken);
     }
 
     public async Task<IReadOnlyList<lo_trinh>> DLFindDangHoatDongAsync(CancellationToken cancellationToken) =>
@@ -213,23 +189,6 @@ public sealed class LoTrinhRepository(AppDbContext db) : ILoTrinhRepository
             query = query.Where(l => l.trang_thai == loc);
         }
 
-        if (tuNgay is { } tu)
-        {
-            query = query.Where(l => l.ngay_ket_thuc == null || l.ngay_ket_thuc >= tu);
-        }
-
-        if (denNgay is { } den)
-        {
-            query = query.Where(l => l.ngay_bat_dau <= den);
-        }
-
-        return await query.OrderByDescending(l => l.ngay_tao).ThenByDescending(l => l.Id).ToListAsync(cancellationToken);
-    }
-
-    public async Task<IReadOnlyList<lo_trinh>> DLFindByPtAsync(
-        Guid ptId, DateOnly? tuNgay, DateOnly? denNgay, CancellationToken cancellationToken)
-    {
-        var query = db.Set<lo_trinh>().Where(l => l.pt_id == ptId && l.nguoi_tao_id == ptId);
         if (tuNgay is { } tu)
         {
             query = query.Where(l => l.ngay_ket_thuc == null || l.ngay_ket_thuc >= tu);

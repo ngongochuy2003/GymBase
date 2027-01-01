@@ -149,6 +149,29 @@ public sealed class MySqlTimKiemTests : IAsyncLifetime
     }
 
     [MySqlFact]
+    public async Task Tim_pt_trung_khoa_sap_xep_thi_cac_trang_theo_thu_tu_id()
+    {
+        var pts = new List<Guid>();
+        for (var i = 0; i < 7; i++)
+        {
+            var id = await TaoNguoiAsync($"{_ma} PT", LoaiNguoiDung.pt);
+            await ThemAsync(new ho_so_pt { ho_so_id = id, chuyen_mon = [_ma], so_nam_kinh_nghiem = 3, ngay_tao = DateTime.UtcNow });
+            pts.Add(id);
+        }
+
+        var client = await ClientAsync(await TaoNguoiAsync("Người tìm"));
+        var daTai = new List<Guid>();
+        for (var trang = 1; trang <= 3; trang++)
+        {
+            var body = await client.GetFromJsonAsync<JsonElement>($"/api/v1/mob/pt?chuyen_mon={_ma}&page={trang}&page_size=3");
+            Assert.Equal(3, body.GetProperty("meta").GetProperty("total_page").GetInt32());
+            daTai.AddRange(body.GetProperty("data").EnumerateArray().Select(p => p.GetProperty("tai_khoan_id").GetGuid()));
+        }
+
+        Assert.Equal(pts.Order(), daTai);
+    }
+
+    [MySqlFact]
     public async Task Tim_nguoi_xep_ban_be_roi_dang_theo_doi_loc_pt_va_tai_tiep_bang_con_tro()
     {
         var toi = await TaoNguoiAsync("Người tìm");
@@ -190,6 +213,24 @@ public sealed class MySqlTimKiemTests : IAsyncLifetime
         Assert.Contains(dung, phanTram);
         Assert.Single(phanTram, id => id == dung);
         Assert.DoesNotContain((await TimAsync(client, Bai, $"{_ma}_tập")).Ids, id => id == dung);
+    }
+
+    [MySqlFact]
+    public async Task Tim_ten_nguoi_dung_co_a_cong_o_dau_van_ra()
+    {
+        var toi = await TaoNguoiAsync("Người tìm");
+        var can = await TaoNguoiAsync("Khác tên");
+        await using (var db = MySqlThat.TaoDb())
+        {
+            await db.Set<ho_so_nguoi_dung>().Where(h => h.tai_khoan_id == can)
+                .ExecuteUpdateAsync(s => s.SetProperty(h => h.ten_nguoi_dung, $"{_ma}.sua"));
+        }
+
+        var client = await ClientAsync(toi);
+
+        Assert.Equal([can], (await TimAsync(client, Nguoi, $"@{_ma}.sua")).Ids);
+        Assert.Equal([can], (await TimAsync(client, Nguoi, _ma)).Ids);
+        Assert.Empty((await TimAsync(client, Nguoi, $"@@{_ma}")).Ids);
     }
 
     [MySqlFact]

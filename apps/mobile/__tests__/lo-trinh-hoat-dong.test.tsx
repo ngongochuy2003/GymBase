@@ -6,6 +6,7 @@ import { gaLapChiTietLoTrinh } from '../test-helpers/gia-lap-chi-tiet-lo-trinh';
 import { choTai, veMan } from '../test-helpers/gia-lap-check-in';
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), canGoBack: () => true }),
 }));
 // eslint-disable-next-line @typescript-eslint/no-require-imports

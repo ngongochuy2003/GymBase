@@ -14,6 +14,7 @@ const CHU_TRANG_THAI: Record<TrangThaiBuoi, string> = {
   da_qua: 'Đã qua',
   dang_dien_ra: 'Đang diễn ra',
   sap_toi: 'Sắp tới',
+  da_dong: 'Đã đóng',
 };
 
 /** Tên đầy đủ của buổi: học viên với lộ trình cá nhân, tên lộ trình với lộ trình nhóm. */
@@ -44,7 +45,7 @@ export function ChiTietBuoi({
   buoi: readonly BuoiLichTapDto[] | null;
   /** Hôm nay `yyyy-MM-dd` giờ Việt Nam, để biết buổi nào còn xóa được. */
   homNay: string;
-  /** Trạng thái theo đồng hồ của một buổi (đã qua, đang diễn ra, sắp tới). */
+  /** Trạng thái theo đồng hồ của một buổi (đã qua, đang diễn ra, sắp tới, đã đóng). */
   trangThai(buoi: BuoiLichTapDto): TrangThaiBuoi;
   dangXoa?: boolean;
   /** Người dùng bấm Xóa ở một buổi (chưa xác nhận). */
@@ -84,7 +85,9 @@ export function ChiTietBuoi({
                   <Text
                     className={cn(
                       'text-sm font-medium',
-                      trangThai(b) === 'da_qua' ? 'text-muted-foreground' : 'text-primary',
+                      trangThai(b) === 'da_qua' || trangThai(b) === 'da_dong'
+                        ? 'text-muted-foreground'
+                        : 'text-primary',
                     )}
                   >
                     {CHU_TRANG_THAI[trangThai(b)]}

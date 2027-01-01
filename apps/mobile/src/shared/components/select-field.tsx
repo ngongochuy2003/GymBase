@@ -4,20 +4,13 @@ import { Modal, Pressable, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { cn } from '@/lib/utils';
+import { boDau } from '../text/bo-dau';
 import { Icon } from '../icons';
 import { useTheme } from '../theme/theme';
 import { FieldLabel } from './field-label';
 import { Button } from './ui';
 
 export type SelectOption = { ma: string; ten: string };
-
-/** Chữ thường, bỏ dấu, để gõ "ba dinh" vẫn tìm ra "Phường Ba Đình". */
-const boDau = (chu: string) =>
-  chu
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/gi, 'd')
-    .toLowerCase();
 
 /**
  * Ô chọn một giá trị từ danh sách (danh mục): hiển thị `ten`, giữ và trả `ma`. Bấm vào mở bảng chọn, mục đang chọn có dấu

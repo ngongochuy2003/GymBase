@@ -24,6 +24,9 @@ public static class ThongBaoBusinessExtensions
         services.AddScoped<IThongBaoTao>(sp => sp.GetRequiredService<ThongBaoService>());
         services.AddScoped<ThietBiService>();
         services.AddScoped<IChuongGoi, ChuongGoiService>();
+        services.AddSingleton<HangDoiGuiLaiChuong>();
+        services.AddScoped<GuiLaiChuongService>();
+        services.AddHostedService<GuiLaiChuongWorker>();
 
         AddPushSender(services, configuration);
         services.AddScoped<ThongBaoDayService>();

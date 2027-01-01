@@ -113,7 +113,7 @@ Bị từ chối thì `ly_do_tu_choi` có giá trị (chỉ chính chủ thấy)
 | --- | --- | --- |
 | Vai trò | `loai_nguoi_dung` là `hoc_vien`, `pt` hoặc `ca_hai` | `400 ROLE_INVALID` |
 | Khối học viên | Bắt buộc với `hoc_vien`/`ca_hai`: `muc_tieu_tap_luyen`, `trinh_do_tap`, `chieu_cao_cm`, `can_nang_kg`. `pt` có thể bỏ khối này; nếu gửi một trong hai số đo thì phải gửi cả hai | `400 VALIDATION_FAILED` |
-| Khối PT | Bắt buộc với `pt`/`ca_hai`: `chuyen_mon` (ít nhất 1) và `so_nam_kinh_nghiem`; `gioi_thieu` và `chung_chi_tep_tin_id` tùy chọn. `hoc_vien` không được gửi khối này | `400 VALIDATION_FAILED`; `hoc_vien` gửi thì `400 ROLE_INVALID` |
+| Khối PT | Bắt buộc với `pt`/`ca_hai`: `chuyen_mon` (ít nhất 1) và `so_nam_kinh_nghiem`; `chung_chi_tep_tin_id` tùy chọn. `hoc_vien` không được gửi khối này | `400 VALIDATION_FAILED`; `hoc_vien` gửi thì `400 ROLE_INVALID` |
 | Tên hiển thị | Tùy chọn. Có gửi thì ghi sau khi cắt khoảng trắng (1–100 ký tự); không gửi thì tạo mới lấy `tai_khoan.ho_ten`, cập nhật giữ nguyên | `400 VALIDATION_FAILED` |
 | Ngày sinh | Tùy chọn; không gửi thì lưu `null`. Có gửi thì `yyyy-MM-dd`, không ở tương lai, tuổi 13–100 | `400 VALIDATION_FAILED` |
 | Giới tính | Tùy chọn; không gửi thì lưu `null`. Có gửi thì một trong `nam`, `nu`, `khac`, `khong_muon_noi` (danh sách cố định trong code, **không** đọc từ `danh_muc`; app cũng để cố định). Lưu ở `ho_so_nguoi_dung.gioi_tinh` | `400 VALIDATION_FAILED` |
@@ -124,9 +124,12 @@ Bị từ chối thì `ly_do_tu_choi` có giá trị (chỉ chính chủ thấy)
 | Chiều cao | Khối học viên, 100–250 cm, làm tròn 1 chữ số thập phân | `400 VALIDATION_FAILED` |
 | Cân nặng | Khối học viên, 20–300 kg, làm tròn 2 chữ số thập phân | `400 VALIDATION_FAILED` |
 | Kinh nghiệm | Khối PT, 0–60 năm | `400 VALIDATION_FAILED` |
-| Giới thiệu | Khối PT, tùy chọn, tối đa 1000 ký tự | `400 VALIDATION_FAILED` |
+| Giới thiệu | Mọi vai trò, tùy chọn, tối đa 1000 ký tự. Không gửi hoặc gửi rỗng thì xóa | `400 VALIDATION_FAILED` |
+| Liên kết | `lien_ket` tùy chọn: chuỗi JSON `{ instagram, tiktok, website }` hoặc URL website. Website là địa chỉ http/https có tên miền; thiếu `https://` vẫn nhận | `400 VALIDATION_FAILED` ở `lien_ket` |
+| Năm cấp chứng chỉ | `chung_chi_thanh_tich[].nam` tùy chọn, từ 1950 đến năm hiện tại | `400 VALIDATION_FAILED` ở `chung_chi_thanh_tich` |
+| Dữ liệu cũ chưa đúng | Website và năm cấp chỉ kiểm khi khác giá trị đang lưu, nên hồ sơ cũ vẫn lưu được khi chỉ sửa ô khác | — |
 | Chỉ số cơ thể | Chỉ thêm dòng mới khi có số đo và chiều cao hoặc cân nặng khác bản ghi mới nhất; PT không gửi khối học viên thì không thêm | — |
-| Đổi vai trò | Lưu lại với vai trò khác thì khối không còn thuộc vai trò mới bị xóa (ví dụ PT sang học viên xóa chuyên môn, kinh nghiệm, giới thiệu) | — |
+| Đổi vai trò | Lưu lại với vai trò khác thì khối không còn thuộc vai trò mới bị xóa (ví dụ PT sang học viên xóa chuyên môn, kinh nghiệm). Giới thiệu dùng chung nên được giữ khi lần lưu đó không gửi `gioi_thieu` | — |
 | Giữ nguyên khi cập nhật | Ảnh đại diện, trạng thái xác minh của hồ sơ đã có (`ten_hien_thi` chỉ đổi khi có gửi) | — |
 | Tạo mới | `ten_hien_thi` = giá trị gửi lên, không có thì `tai_khoan.ho_ten`; `trang_thai_xac_minh` = `chua_xac_minh` | — |
 | Hồ sơ cũ | Hồ sơ tạo trước khi có các cột mới trả `null` cho `ngay_sinh`, `gioi_tinh`, `trinh_do_tap` | — |

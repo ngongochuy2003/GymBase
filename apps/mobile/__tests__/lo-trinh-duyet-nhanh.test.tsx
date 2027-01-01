@@ -1,8 +1,8 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { ApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import type { CheckInChoDuyetDto } from '@/features/lo-trinh/api/lo-trinh-api';
-import { datLaiDanhGiaCheckIn } from '@/features/lo-trinh/data/danh-gia-check-in-store';
+import { xoaToastQuanLy } from '@/features/lo-trinh/data/danh-gia-check-in-store';
 import { DuyetNhanhScreen } from '@/features/lo-trinh/screens/duyet-nhanh-screen';
 import { gioVietNam } from '@/features/lo-trinh/utils/ngay';
 import { choTai, veMan } from '../test-helpers/gia-lap-check-in';
@@ -12,12 +12,13 @@ import { choTai, veMan } from '../test-helpers/gia-lap-check-in';
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
 }));
 
 beforeEach(() => {
   jest.useFakeTimers();
-  datLaiDanhGiaCheckIn();
+  xoaToastQuanLy();
   mockPush.mockClear();
 });
 afterEach(() => jest.useRealTimers());
@@ -336,4 +337,18 @@ describe('PT-05 duyệt nhiều', () => {
       params: { loTrinhId: 'lt', checkInId: 'sang', tuDuyetNhanh: '1' },
     });
   });
+});
+
+test('dải báo kết quả tự ẩn sau vài giây', async () => {
+  const { hang } = gaLapHang([muc('a')]);
+  jest.spyOn(getMobClient(), 'post').mockImplementation(async () => {
+    hang.trang = [[]];
+    return { data: undefined };
+  });
+  await moPt05();
+  await fireEvent.press(screen.getByLabelText(/^Duyệt .*Bữa a/));
+  await act(async () => void (await jest.advanceTimersByTimeAsync(500)));
+  expect(screen.getByText('Đã gửi đánh giá cho 1 check-in.')).toBeTruthy();
+  await act(async () => void (await jest.advanceTimersByTimeAsync(9000)));
+  expect(screen.queryByText('Đã gửi đánh giá cho 1 check-in.')).toBeNull();
 });

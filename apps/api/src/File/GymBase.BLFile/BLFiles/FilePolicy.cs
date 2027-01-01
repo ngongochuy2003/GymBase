@@ -1,3 +1,4 @@
+using System.Globalization;
 using GymBase.BLFile.BLStorage;
 using GymBase.Entities.Biz.Enums;
 using GymBase.ModuleContracts.TepTin;
@@ -120,6 +121,35 @@ public static class FilePolicy
 
     public static LoaiFile? PhanLoai(string? mime) =>
         mime != null && MimeLoai.TryGetValue(mime, out var loai) ? loai : null;
+
+    /// <summary>Câu báo người dùng khi mục đích của <paramref name="rule"/> không nhận loại tệp này.</summary>
+    public static string CauLoaiKhongNhan(string? mime, FileMucDichRule rule)
+    {
+        const string dauAnh = "image/";
+        if (PhanLoai(mime) is not null)
+        {
+            return $"Chỉ chọn được {string.Join(" hoặc ", rule.Loai.Order().Select(TenLoai))}.";
+        }
+
+        return mime?.StartsWith(dauAnh, StringComparison.Ordinal) == true
+            ? $"Chưa hỗ trợ ảnh {mime[dauAnh.Length..].ToUpperInvariant()}."
+            : "Chưa hỗ trợ loại tệp này.";
+    }
+
+    /// <summary>Câu báo người dùng khi tệp lớn hơn <paramref name="toiDa"/> byte, ví dụ "Ảnh tối đa 10 MB.".</summary>
+    public static string CauQuaDungLuong(LoaiFile loai, long toiDa)
+    {
+        var ten = TenLoai(loai);
+        return string.Create(CultureInfo.InvariantCulture, $"{char.ToUpperInvariant(ten[0])}{ten[1..]} tối đa {toiDa / (1024 * 1024d):0.#} MB.");
+    }
+
+    private static string TenLoai(LoaiFile loai) => loai switch
+    {
+        LoaiFile.Anh => "ảnh",
+        LoaiFile.Video => "video",
+        LoaiFile.AmThanh => "tệp ghi âm",
+        _ => "tệp PDF",
+    };
 
     public static long DungLuongToiDa(LoaiFile loai, StorageOptions options) => loai switch
     {

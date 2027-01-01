@@ -14,20 +14,26 @@ import { useCollapsibleHeaderContext } from '@/shared/screen-config';
 import { useThemeColors } from '@/shared/theme/theme';
 import { FilterChips, type FilterChipsProps } from '@/shared/ui-kit';
 import type { FeedPostData, PostActionTemplate } from '../types';
+import { LoiThuLai } from './loi-thu-lai';
 import { PostCard, type PostCardAction, type PostCardProps } from './post-card';
 
 export interface PostListProps {
   posts: FeedPostData[];
   actionTemplates: PostActionTemplate[];
-  onActionPress?(postId: string, actionId: string): void;
+  /** Trả promise thì lúc promise hỏng nút bật/tắt trở về như trước khi bấm. */
+  onActionPress?(postId: string, actionId: string): void | Promise<unknown>;
   renderAction?: PostCardProps['renderAction'];
   filterChipsProps?: FilterChipsProps;
   /** Khối đặt trên bài đầu tiên, cuộn cùng danh sách. */
   header?: ReactElement;
   /** Câu thay cho "Chưa có bài viết" khi danh sách rỗng. */
   emptyText?: string;
+  /** Câu báo khi tải danh sách lỗi. */
+  loiText?: string;
   onEndReached?(): void;
   isFetchingNextPage?: boolean;
+  /** Lỗi của lần tải đoạn sau gần nhất: cuối danh sách hiện nút thử lại (gọi `onEndReached`) thay cho tự tải tiếp. */
+  loiTaiThem?: unknown;
   hasNextPage?: boolean;
   onRefresh?(): void;
   refreshing?: boolean;
@@ -59,7 +65,7 @@ interface PostListItemProps {
   actionTemplates: PostActionTemplate[];
   overrides: Record<string, ActionOverrideEntry>;
   onToggleAction: (key: string, nextActive: boolean, baseInitial: boolean) => void;
-  onActionPress?(postId: string, actionId: string): void;
+  onActionPress?: PostListProps['onActionPress'];
   renderAction?: PostCardProps['renderAction'];
   onPostPress?(post: FeedPostData): void;
   onImagePress?(post: FeedPostData, imageIndex: number): void;
@@ -103,8 +109,10 @@ const PostListItem = memo(function PostListItem({
       onPress: () => {
         if (template.toggle && !template.tuCha) {
           onToggleAction(key, !active, initial);
+          onActionPress?.(post.id, template.id)?.catch(() => onToggleAction(key, active, initial));
+          return;
         }
-        onActionPress?.(post.id, template.id);
+        void onActionPress?.(post.id, template.id);
       },
     };
   });
@@ -142,9 +150,11 @@ const PostListItem = memo(function PostListItem({
     <PostCard
       author={post.author}
       timeLabel={post.timeLabel}
+      publishedAt={post.publishedAt}
       content={post.content}
       imageUri={post.imageUri}
       imageUris={post.imageUris}
+      pendingUris={post.pendingUris}
       actions={actions}
       renderAction={renderAction}
       onPressContent={handlePressContent}
@@ -165,8 +175,10 @@ export function PostList({
   filterChipsProps,
   header,
   emptyText,
+  loiText = 'Không tải được bảng tin',
   onEndReached,
   isFetchingNextPage,
+  loiTaiThem,
   hasNextPage,
   onRefresh,
   refreshing,
@@ -190,6 +202,11 @@ export function PostList({
     },
     [],
   );
+
+  // Đang lỗi thì chờ bấm "Thử lại": chân danh sách đổi chiều cao sau mỗi lần hỏng nên tự tải sẽ gọi lại mãi.
+  const tuTaiThem = useCallback(() => {
+    if (!loiTaiThem) onEndReached?.();
+  }, [loiTaiThem, onEndReached]);
 
   const isFaded = Boolean(isLoading && posts.length > 0);
 
@@ -258,7 +275,7 @@ export function PostList({
           testID="feed-body-error"
           className="min-h-[280px] flex-1 items-center justify-center gap-[12px] px-[16px] py-[40px]"
         >
-          <Text className="text-[18px] font-bold text-foreground">Không tải được bảng tin</Text>
+          <Text className="text-[18px] font-bold text-foreground">{loiText}</Text>
           <Text className="max-w-[300px] text-center text-[14px] text-muted-foreground">
             Vui lòng kiểm tra kết nối mạng và thử lại.
           </Text>
@@ -293,7 +310,7 @@ export function PostList({
         </Text>
       </View>
     );
-  }, [colors.primary, emptyText, isError, isLoading, onRetry]);
+  }, [colors.primary, emptyText, isError, isLoading, loiText, onRetry]);
 
   const ListFooter = useMemo(() => {
     if (isFetchingNextPage) {
@@ -307,6 +324,7 @@ export function PostList({
         </View>
       );
     }
+    if (loiTaiThem && onEndReached) return <LoiThuLai loi={loiTaiThem} onThuLai={onEndReached} />;
     if (hasNextPage === false && posts.length > 0) {
       return (
         <View testID="feed-end-of-list" className="items-center justify-center gap-[8px] py-[16px]">
@@ -318,7 +336,7 @@ export function PostList({
       );
     }
     return <View className="h-[12px]" />;
-  }, [colors.primary, hasNextPage, isFetchingNextPage, posts.length]);
+  }, [colors.primary, hasNextPage, isFetchingNextPage, loiTaiThem, onEndReached, posts.length]);
 
   return (
     <View className="relative w-full flex-1">
@@ -330,7 +348,7 @@ export function PostList({
         ListHeaderComponent={ListHeader}
         ListEmptyComponent={ListEmpty}
         ListFooterComponent={ListFooter}
-        onEndReached={onEndReached}
+        onEndReached={tuTaiThem}
         onEndReachedThreshold={NGUONG_TAI_TIEP}
         onScroll={isCollapsible ? onScroll : undefined}
         scrollEventThrottle={16}

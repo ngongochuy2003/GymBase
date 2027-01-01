@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { SelectField, type SelectOption } from '@/shared/components/select-field';
@@ -101,6 +101,12 @@ function BangChonThang({
   );
 }
 
+/** Bề rộng (px) một ô lọc cần để hiện đủ chữ dài nhất: phần chữ lớn theo cỡ chữ máy, phần nút và lề thì không. */
+const RONG_CHU = 112;
+const RONG_NUT_VA_LE = 65;
+/** Lề hai bên màn và khoảng cách giữa hai ô. */
+const LE_VA_KHOANG_CACH = 35;
+
 export interface BoLocQuanLyProps {
   trangThai: TrangThaiLoTrinh;
   thang: ThangLoc;
@@ -108,13 +114,18 @@ export interface BoLocQuanLyProps {
   onDoiThang(thang: ThangLoc): void;
 }
 
-/** Bộ lọc của PT-01 trên một dòng: ô chọn trạng thái (dropdown) và bộ chọn tháng. Mặc định: đang hoạt động, tháng hiện tại. */
+/**
+ * Bộ lọc của PT-01 trên một dòng: ô chọn trạng thái (dropdown) và bộ chọn tháng. Mặc định: đang hoạt động, tháng hiện tại.
+ * Màn hẹp hoặc cỡ chữ máy lớn mà nửa màn không đủ chỗ thì xếp thành hai dòng để không cắt chữ.
+ */
 export function BoLocQuanLy({ trangThai, thang, onDoiTrangThai, onDoiThang }: BoLocQuanLyProps) {
   const { colors } = useTheme();
   const [moThang, setMoThang] = useState(false);
+  const { width, fontScale } = useWindowDimensions();
+  const haiDong = (width - LE_VA_KHOANG_CACH) / 2 < RONG_NUT_VA_LE + RONG_CHU * fontScale;
   return (
-    <View className="flex-row items-center gap-2">
-      <View className="flex-[5]">
+    <View className={cn('gap-2', !haiDong && 'flex-row items-center')}>
+      <View className={cn(!haiDong && 'flex-[5]')}>
         <SelectField
           hideLabel
           singleLine
@@ -127,7 +138,12 @@ export function BoLocQuanLy({ trangThai, thang, onDoiTrangThai, onDoiThang }: Bo
         />
       </View>
 
-      <View className="h-11 flex-[5] flex-row items-center justify-between rounded-full border border-input bg-card px-2">
+      <View
+        className={cn(
+          'h-11 flex-row items-center justify-between rounded-full border border-input bg-card px-2',
+          !haiDong && 'flex-[5]',
+        )}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Tháng trước"

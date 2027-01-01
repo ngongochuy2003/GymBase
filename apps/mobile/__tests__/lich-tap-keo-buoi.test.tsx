@@ -11,6 +11,7 @@ import { AppProviders } from '@/providers/app-providers';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   router: { navigate: jest.fn() },
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }),
 }));
@@ -120,6 +121,40 @@ describe('PT kéo thả buổi tập trong lưới tuần', () => {
     expect(Haptics.selectionAsync).toHaveBeenCalled();
     expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
     expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
+  });
+
+  test('đang lưu lần dời trước thì nhấn giữ buổi khác chỉ báo chờ, lưu xong mới kéo được', async () => {
+    let traLoi!: (kq: unknown) => void;
+    const post = gaLap(
+      [buoi('2026-12-19'), buoi('2026-12-20', { gio_bat_dau: '09:00', gio_ket_thuc: '10:00' })],
+      () => new Promise((resolve) => (traLoi = resolve)),
+    );
+    const vung = await moLuoi();
+    await fireEvent(await nhanBuoi(), 'longPress');
+    await keoDen(vung, diem(5, 20));
+    await tha(vung);
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+
+    await fireEvent(screen.getByLabelText(/^Buổi 09:00/), 'longPress');
+
+    expect(screen.queryByLabelText('Đích kéo')).toBeNull();
+    expect(await screen.findByText('Đang lưu thay đổi trước, thử lại sau giây lát.')).toBeTruthy();
+
+    await act(async () => traLoi({ data: { dong_id: 'dong-moi', phien_ban: 4 } }));
+    expect(await screen.findByText(/^Đã dời /)).toBeTruthy();
+    await fireEvent(screen.getByLabelText(/^Buổi 09:00/), 'longPress');
+    expect(screen.getByLabelText('Đích kéo')).toBeTruthy();
+  });
+
+  test('tuần có buổi trước 05:00: ô đích tính theo hàng đầu mới của lưới', async () => {
+    gaLap([buoi('2026-12-19'), buoi('2026-12-16', { gio_bat_dau: '03:30', gio_ket_thuc: '04:30' })]);
+    const vung = await moLuoi();
+    await fireEvent(await nhanBuoi(), 'longPress');
+
+    // Lưới bắt đầu từ 03:00 nên hàng thứ 5 (từ 0) là 08:00.
+    await keoDen(vung, { pageX: diem(6, 0).pageX, pageY: 5 * 56 + 20 });
+
+    expect(screen.getByLabelText('Ô 20/12/2026 08:00').props.accessibilityHint).toBe('Ô đích hợp lệ');
   });
 
   test('đang giữ buổi thì ô trống thả được hiện dấu +, ô không thả được thì không; thả ra thì hết', async () => {
@@ -274,6 +309,40 @@ describe('PT kéo thả buổi tập trong lưới tuần', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  test('kéo ngay sau khi nhấn giữ, sự kiện nhả tới trước lần vẽ: không kẹt ở chế độ kéo', async () => {
+    const post = gaLap([buoi('2026-12-19')]);
+    const vung = await moLuoi();
+    const o = await nhanBuoi();
+
+    // Hệ điều hành cướp cử chỉ để cuộn: nhấn giữ và nhả đến liền nhau, màn chưa kịp vẽ lại ở giữa.
+    await act(async () => {
+      void fireEvent(o, 'longPress');
+      void fireEvent(o, 'pressOut');
+    });
+    expect(screen.queryByLabelText('Đích kéo')).toBeNull();
+
+    await keoDen(vung, diem(6, 14));
+    await tha(vung);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  test('mất sự kiện nhả thì lần chạm sau bỏ lần kéo cũ, cuộn không dời nhầm buổi', async () => {
+    const post = gaLap([buoi('2026-12-19')]);
+    const vung = await moLuoi();
+    await fireEvent(await nhanBuoi(), 'longPress');
+    expect(screen.getByLabelText('Đích kéo')).toBeTruthy();
+
+    const luoi = screen.getByTestId('luoi-tuan');
+    await act(async () => {
+      luoi.props.onStartShouldSetResponderCapture({ nativeEvent: { pageX: 200, pageY: 300, touches: [{}] } });
+    });
+    expect(screen.queryByLabelText('Đích kéo')).toBeNull();
+
+    await keoDen(vung, diem(6, 14));
+    await tha(vung);
+    expect(post).not.toHaveBeenCalled();
+  });
+
   test('kéo sát mép dưới thì lưới tự cuộn xuống, ô đích đi theo dù tay đứng yên, rời mép thì dừng', async () => {
     jest.useRealTimers();
     giaDongHo(true);
@@ -304,4 +373,18 @@ describe('PT kéo thả buổi tập trong lưới tuần', () => {
     });
     expect(cuon).not.toHaveBeenCalled();
   });
+});
+
+test('lia nhanh rồi nhả: tính theo chỗ nhả tay, không theo lần di chuyển trước đó', async () => {
+  const post = gaLap([buoi('2026-12-19')]);
+  const vung = await moLuoi();
+  await fireEvent(await nhanBuoi(), 'longPress');
+  await keoDen(vung, diem(6, 18));
+  await fireEvent(vung, 'responderRelease', { nativeEvent: diem(6, 20) });
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      expect.stringContaining('/doi'),
+      expect.objectContaining({ ngay: '2026-12-20', gio: '20:00' }),
+    ),
+  );
 });

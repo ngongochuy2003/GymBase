@@ -148,6 +148,11 @@ public sealed class InMemoryTepTinRepository : InMemoryBaseRepository<tep_tin>, 
             .Take(soLuong)
             .ToList());
 
+    public Task<bool> DLDeleteChuaGanAsync(Guid id, CancellationToken ct = default) =>
+        Store.Find(id) is { trang_thai: not TrangThaiTepTin.da_lien_ket }
+            ? DLDeleteAsync(id, ct)
+            : Task.FromResult(false);
+
     public Task DLDeleteNoiDungAsync(Guid id, CancellationToken ct = default)
     {
         if (Store.Find(id) is { } tep)

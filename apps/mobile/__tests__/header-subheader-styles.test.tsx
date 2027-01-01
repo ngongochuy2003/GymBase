@@ -24,6 +24,8 @@ describe('Header and SubHeader CSS & Padding Separation', () => {
     expect(subHeaderContainer).toBeTruthy();
 
     expect(subHeaderContainer?.props.className).toContain('pt-[16px]');
+    // Đệm trên và dưới bằng nhau để tiêu đề không sát vạch dưới.
+    expect(subHeaderContainer?.props.className).toContain('pb-[16px]');
   });
 
   it('cho phép tùy biến style riêng (ví dụ tăng paddingTop) qua prop style', async () => {

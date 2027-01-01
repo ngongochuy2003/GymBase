@@ -1,6 +1,7 @@
 import { Children, useState, type PropsWithChildren } from 'react';
-import { Pressable, Switch, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
+import { CongTac } from '@/shared/components/cong-tac';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 
@@ -93,13 +94,7 @@ export function DongCongTac({
     <View className={DONG}>
       {icon ? <Icon name={icon} size={22} color={colors.primary} /> : null}
       <Text className="flex-1 text-base text-foreground">{nhan}</Text>
-      <Switch
-        accessibilityLabel={nhan}
-        value={bat}
-        onValueChange={onDoi}
-        trackColor={{ false: colors.border, true: colors.primary }}
-        thumbColor={colors.surface}
-      />
+      <CongTac nhan={nhan} bat={bat} onDoi={onDoi} />
     </View>
   );
 }

@@ -51,10 +51,10 @@ export function taoPhongLiveKit(): PhongLiveKit {
 
   return {
     room,
-    async noi({ url, token }, { coVideo }) {
+    async noi({ url, token }, { mic, camera }) {
       await room.connect(url, token);
-      await room.localParticipant.setMicrophoneEnabled(true);
-      if (coVideo) await room.localParticipant.setCameraEnabled(true);
+      if (mic) await room.localParticipant.setMicrophoneEnabled(true);
+      if (camera) await room.localParticipant.setCameraEnabled(true);
     },
     async ngat() {
       chuDongNgat = true;

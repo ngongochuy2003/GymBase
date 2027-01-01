@@ -9,6 +9,7 @@ using GymBase.DLBiz.Contract;
 using GymBase.DLBiz.Contract.DLBaoCao;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
+using GymBase.ModuleContracts.TaiKhoan;
 using GymBase.ModuleContracts.TepTin;
 
 namespace GymBase.BLBiz.BaiViet;
@@ -27,6 +28,8 @@ public sealed class BaiVietService
     private readonly IFileLienKet _fileLienKet;
     private readonly IFileUrlProvider _fileUrls;
     private readonly IBaoCaoViPhamRepository _baoCaoRepository;
+    private readonly ITaiKhoanTraCuu _taiKhoans;
+    private readonly IGiaoDich _giaoDich;
 
     public BaiVietService(
         IBaiVietRepository baiVietRepository,
@@ -38,7 +41,9 @@ public sealed class BaiVietService
         IValidator<BinhLuanCreateDto> commentValidator,
         IFileLienKet fileLienKet,
         IFileUrlProvider fileUrls,
-        IBaoCaoViPhamRepository baoCaoRepository)
+        IBaoCaoViPhamRepository baoCaoRepository,
+        ITaiKhoanTraCuu taiKhoans,
+        IGiaoDich giaoDich)
         : base(baiVietRepository, timeProvider, currentUser, createValidator, updateValidator)
     {
         _baiVietRepository = baiVietRepository;
@@ -48,7 +53,10 @@ public sealed class BaiVietService
         _fileLienKet = fileLienKet;
         _fileUrls = fileUrls;
         _baoCaoRepository = baoCaoRepository;
+        _taiKhoans = taiKhoans;
+        _giaoDich = giaoDich;
     }
+
     private static readonly HashSet<string> SystemSeedUserNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "seed",
@@ -155,15 +163,7 @@ public sealed class BaiVietService
         int limit,
         CancellationToken cancellationToken)
     {
-        if ((await LayDaChanAsync(cancellationToken)).Contains(tacGiaId))
-        {
-            return [];
-        }
-
-        var baoGomRiengTu = CurrentUser.UserId == tacGiaId;
-        var rows = await _baiVietRepository.DLGetByTacGiaAsync(tacGiaId, baoGomRiengTu, limit, cancellationToken);
-        var daBaoCao = await LayDaBaoCaoAsync(LoaiDoiTuongBaoCao.bai_viet, rows.Select(b => b.Id).ToList(), cancellationToken);
-        rows = rows.Where(b => !daBaoCao.Contains(b.Id)).ToList();
+        var rows = await _baiVietRepository.DLGetByTacGiaAsync(tacGiaId, CurrentUser.UserId, limit, cancellationToken);
         return await EnrichPostsAsync(rows, cancellationToken);
     }
 
@@ -178,15 +178,49 @@ public sealed class BaiVietService
         return dtos[0];
     }
 
-    /// <summary>Chỉ tác giả được xóa bài của mình; Admin muốn gỡ thì ẩn bài.</summary>
+    /// <summary>
+    /// Chỉ tác giả được xóa bài của mình; Admin muốn gỡ thì ẩn bài. Lượt lưu, thích, bình luận mất theo bài; tệp đính kèm được gỡ
+    /// để job dọn tệp xóa.
+    /// </summary>
     public override async Task BLDeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         await KiemTacGiaAsync(id, cancellationToken);
+        await _giaoDich.ExecuteAsync(ct => XoaBaiAsync(id, ct), cancellationToken);
+    }
+
+    private async Task XoaBaiAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await _baiVietRepository.DLDeleteSavesByPostIdAsync(id, cancellationToken);
+        await _tuongTacRepository.DLDeleteByPostIdAsync(id, cancellationToken);
+        await _fileLienKet.BLGoAsync(
+            new DoiTuongTep(nameof(LoaiDoiTuongTepTin.bai_viet), id), PostFilePurpose, [], cancellationToken);
         await base.BLDeleteAsync(id, cancellationToken);
     }
 
-    protected override Task BLBeforeUpdateAsync(Guid id, BaiVietUpdateDto dto, CancellationToken cancellationToken) =>
-        KiemTacGiaAsync(id, cancellationToken);
+    /// <summary>Tác giả sửa bài của mình; trả bài như lúc xem (tác giả, ảnh, số đếm).</summary>
+    public override async Task<BaiVietDto> BLUpdateAsync(Guid id, BaiVietUpdateDto dto, CancellationToken cancellationToken)
+    {
+        await base.BLUpdateAsync(id, dto, cancellationToken);
+        return await BLGetByIdAsync(id, cancellationToken);
+    }
+
+    protected override async Task BLBeforeUpdateAsync(Guid id, BaiVietUpdateDto dto, CancellationToken cancellationToken)
+    {
+        var baiViet = await KiemTacGiaAsync(id, cancellationToken);
+        if (EnumTheoTen.Doc<TrangThaiBaiViet>(dto.trang_thai, ignoreCase: true, out var trangThai)
+            && !TacGiaDoiDuoc(trangThai)
+            && trangThai != baiViet.trang_thai)
+        {
+            throw new ValidationFailedException(
+                nameof(BaiVietUpdateDto.trang_thai), "Bạn chỉ chuyển được bài giữa bản nháp và đã đăng.");
+        }
+
+        if (!ChuNhap.CoChu(dto.noi_dung)
+            && !(await _baiVietRepository.DLGetMediaByPostIdsAsync([id], cancellationToken)).ContainsKey(id))
+        {
+            throw new ValidationFailedException(nameof(BaiVietUpdateDto.noi_dung), BaiVietCreateValidator.ThieuNoiDung);
+        }
+    }
 
     public override async Task<BaiVietDto> BLCreateAsync(BaiVietCreateDto dto, CancellationToken cancellationToken)
     {
@@ -198,11 +232,34 @@ public sealed class BaiVietService
         var creatorName = CurrentUser.UserName;
         entity.MarkCreated(creatorName, utcNow);
 
+        // Bấm Đăng nhiều lần với cùng tệp: lần sau thấy tệp đã có bài nên không tạo thêm bài. Cùng mã thì trả bài đã tạo.
+        entity = await _giaoDich.ExecuteKhoaTaiKhoanAsync(
+            [entity.tac_gia_id],
+            async ct =>
+            {
+                if (dto.ma_bai_client is { } ma
+                    && await _baiVietRepository.DLGetByIdAsync(ma, ct) is { } daCo
+                    && daCo.tac_gia_id == entity.tac_gia_id)
+                {
+                    return daCo;
+                }
+
+                await LuuBaiMoiAsync(entity, dto, utcNow, ct);
+                return entity;
+            },
+            cancellationToken);
+
+        var enriched = await EnrichPostsAsync([entity], cancellationToken, dto.chu_de);
+        return enriched[0];
+    }
+
+    private async Task LuuBaiMoiAsync(bai_viet entity, BaiVietCreateDto dto, DateTime utcNow, CancellationToken cancellationToken)
+    {
         // Gắn tệp trước khi lưu bài: tệp sai (của người khác, chưa upload xong...) thì không tạo bài viết dở.
         if (dto.file_ids is { Count: > 0 } fileIds)
         {
             await _fileLienKet.BLGanAsync(
-                ResolveActorId(), fileIds, nameof(LoaiDoiTuongTepTin.bai_viet), entity.Id, [PostFilePurpose], cancellationToken);
+                entity.tac_gia_id, fileIds, nameof(LoaiDoiTuongTepTin.bai_viet), entity.Id, [PostFilePurpose], cancellationToken);
         }
 
         await _baiVietRepository.DLInsertAsync(entity, cancellationToken);
@@ -221,9 +278,6 @@ public sealed class BaiVietService
                 utcNow,
                 cancellationToken);
         }
-
-        var enriched = await EnrichPostsAsync([entity], cancellationToken, dto.chu_de);
-        return enriched[0];
     }
 
     /// <summary>Bật hoặc tắt lượt thích của người dùng hiện tại trên một bài viết.</summary>
@@ -232,10 +286,21 @@ public sealed class BaiVietService
         _ = await LayBaiXemDuocAsync(baiVietId, cancellationToken);
 
         var actorId = ResolveActorId();
+        var liked = await _giaoDich.ExecuteKhoaTaiKhoanAsync(
+            [actorId], ct => DoiLuotThichAsync(baiVietId, actorId, ct), cancellationToken);
+
+        var summaries = await _tuongTacRepository.DLGetSummariesByPostIdsAsync([baiVietId], actorId, cancellationToken);
+        var totalLikes = summaries.TryGetValue(baiVietId, out var summary) ? summary.so_luot_thich : (liked ? 1 : 0);
+
+        return new KetQuaThichBaiVietDto(baiVietId, liked, totalLikes);
+    }
+
+    /// <summary>Trả true khi sau lần bấm này là đang thích.</summary>
+    private async Task<bool> DoiLuotThichAsync(Guid baiVietId, Guid actorId, CancellationToken cancellationToken)
+    {
         var utcNow = TimeProvider.GetUtcNow().UtcDateTime;
         var existing = await _tuongTacRepository.DLFindLikeByUserAsync(baiVietId, actorId, cancellationToken);
 
-        bool liked;
         if (existing is null)
         {
             var interaction = new tuong_tac_bai_viet
@@ -249,26 +314,20 @@ public sealed class BaiVietService
                 ngay_xoa = null,
             };
             await _tuongTacRepository.DLInsertAsync(interaction, cancellationToken);
-            liked = true;
+            return true;
         }
-        else if (existing.ngay_xoa is null)
+
+        if (existing.ngay_xoa is null)
         {
             existing.ngay_xoa = utcNow;
             await _tuongTacRepository.DLUpdateAsync(existing, cancellationToken);
-            liked = false;
-        }
-        else
-        {
-            existing.ngay_xoa = null;
-            existing.ngay_tao = utcNow;
-            await _tuongTacRepository.DLUpdateAsync(existing, cancellationToken);
-            liked = true;
+            return false;
         }
 
-        var summaries = await _tuongTacRepository.DLGetSummariesByPostIdsAsync([baiVietId], actorId, cancellationToken);
-        var totalLikes = summaries.TryGetValue(baiVietId, out var summary) ? summary.so_luot_thich : (liked ? 1 : 0);
-
-        return new KetQuaThichBaiVietDto(baiVietId, liked, totalLikes);
+        existing.ngay_xoa = null;
+        existing.ngay_tao = utcNow;
+        await _tuongTacRepository.DLUpdateAsync(existing, cancellationToken);
+        return true;
     }
 
     /// <summary>Lấy danh sách bình luận còn hiệu lực của một bài viết.</summary>
@@ -294,10 +353,11 @@ public sealed class BaiVietService
             .Distinct()
             .ToList();
         var avatarUrls = await ResolveFileUrlsAsync(avatarFileIds, cancellationToken);
+        var hoTens = await LayHoTenChuaCoHoSoAsync(accountIds, profiles, cancellationToken);
 
         return comments.Select(c =>
         {
-            var author = ResolveAuthorInfo(c.tai_khoan_id, null, profiles, avatarUrls);
+            var author = ResolveAuthorInfo(c.tai_khoan_id, null, profiles, avatarUrls, hoTens);
             return new BinhLuanDto(
                 c.Id,
                 c.bai_viet_id,
@@ -337,6 +397,7 @@ public sealed class BaiVietService
         var utcNow = TimeProvider.GetUtcNow().UtcDateTime;
         var entity = new tuong_tac_bai_viet
         {
+            Id = dto.ma_binh_luan_client ?? Guid.CreateVersion7(),
             bai_viet_id = baiVietId,
             tai_khoan_id = actorId,
             loai_tuong_tac = LoaiTuongTac.binh_luan,
@@ -346,7 +407,22 @@ public sealed class BaiVietService
             ngay_xoa = null,
         };
 
-        await _tuongTacRepository.DLInsertAsync(entity, cancellationToken);
+        entity = await _giaoDich.ExecuteKhoaTaiKhoanAsync(
+            [actorId],
+            async ct =>
+            {
+                if (dto.ma_binh_luan_client is { } ma
+                    && await _tuongTacRepository.DLGetByIdAsync(ma, ct) is { } daCo
+                    && daCo.tai_khoan_id == actorId
+                    && daCo.bai_viet_id == baiVietId)
+                {
+                    return daCo;
+                }
+
+                await _tuongTacRepository.DLInsertAsync(entity, ct);
+                return entity;
+            },
+            cancellationToken);
 
         var profiles = await _baiVietRepository.DLGetProfilesByAccountIdsAsync([actorId], cancellationToken);
         var avatarFileIds = profiles.Values
@@ -354,7 +430,8 @@ public sealed class BaiVietService
             .Select(p => p.anh_dai_dien_tep_tin_id!.Value)
             .ToList();
         var avatarUrls = await ResolveFileUrlsAsync(avatarFileIds, cancellationToken);
-        var author = ResolveAuthorInfo(actorId, null, profiles, avatarUrls);
+        var hoTens = await LayHoTenChuaCoHoSoAsync([actorId], profiles, cancellationToken);
+        var author = ResolveAuthorInfo(actorId, null, profiles, avatarUrls, hoTens);
 
         return new BinhLuanDto(
             entity.Id,
@@ -362,7 +439,7 @@ public sealed class BaiVietService
             entity.tai_khoan_id,
             author.ten_hien_thi,
             author.anh_dai_dien_url,
-            entity.noi_dung,
+            entity.noi_dung ?? string.Empty,
             entity.tuong_tac_cha_id,
             entity.ngay_tao);
     }
@@ -392,7 +469,7 @@ public sealed class BaiVietService
     protected override bai_viet BLCreateEntity(BaiVietCreateDto dto)
     {
         var utcNow = TimeProvider.GetUtcNow().UtcDateTime;
-        var hasText = !string.IsNullOrWhiteSpace(dto.noi_dung);
+        var hasText = ChuNhap.CoChu(dto.noi_dung);
         var hasMedia = (dto.hinh_anh_urls is { Count: > 0 } && dto.hinh_anh_urls.Any(u => !string.IsNullOrWhiteSpace(u)))
                        || dto.file_ids is { Count: > 0 };
 
@@ -402,6 +479,7 @@ public sealed class BaiVietService
 
         return new bai_viet
         {
+            Id = dto.ma_bai_client ?? Guid.CreateVersion7(),
             tac_gia_id = ResolveActorId(),
             noi_dung = content,
             loai_bai_viet = postType,
@@ -413,7 +491,7 @@ public sealed class BaiVietService
 
     protected override void BLApplyUpdate(bai_viet entity, BaiVietUpdateDto dto)
     {
-        entity.noi_dung = string.IsNullOrWhiteSpace(dto.noi_dung) ? null : dto.noi_dung.Trim();
+        entity.noi_dung = ChuNhap.CoChu(dto.noi_dung) ? dto.noi_dung!.Trim() : null;
         entity.che_do_hien_thi = ParseVisibility(dto.che_do_hien_thi);
 
         // Tác giả chỉ chuyển giữa nháp và đã đăng. Bài bị Admin ẩn thì tác giả không tự mở lại được.
@@ -440,27 +518,32 @@ public sealed class BaiVietService
             : [];
 
     /// <summary>Bài người gọi được xem, cùng quy tắc với <see cref="BaiVietFileTruyCapPolicy"/>.</summary>
-    /// <exception cref="NotFoundException">Không có bài, hoặc bài nháp, đã ẩn, riêng tư của người khác, hoặc của người đã chặn nhau (không lộ là có tồn tại).</exception>
+    /// <exception cref="NotFoundException">
+    /// Không có bài, hoặc bài nháp, đã ẩn, riêng tư, chỉ cho người theo dõi mà người gọi không theo dõi, hoặc của người đã chặn nhau
+    /// (không lộ là có tồn tại).
+    /// </exception>
     private async Task<bai_viet> LayBaiXemDuocAsync(Guid id, CancellationToken cancellationToken)
     {
         var baiViet = await BLGetEntityOrThrowAsync(id, cancellationToken);
-        var congKhai = baiViet.trang_thai == TrangThaiBaiViet.da_dang && baiViet.che_do_hien_thi != CheDoHienThi.rieng_tu;
         if (baiViet.tac_gia_id == CurrentUser.UserId)
         {
             return baiViet;
         }
 
-        return congKhai && !(await LayDaChanAsync(cancellationToken)).Contains(baiViet.tac_gia_id) ? baiViet : throw BLNotFound();
+        var xemDuoc = await _baiVietRepository.DLFindViewableIdsAsync(CurrentUser.UserId, [id], cancellationToken);
+        return xemDuoc.Contains(id) ? baiViet : throw BLNotFound();
     }
 
     /// <exception cref="ForbiddenException">Người gọi không phải tác giả.</exception>
-    private async Task KiemTacGiaAsync(Guid id, CancellationToken cancellationToken)
+    private async Task<bai_viet> KiemTacGiaAsync(Guid id, CancellationToken cancellationToken)
     {
         var baiViet = await LayBaiXemDuocAsync(id, cancellationToken);
         if (baiViet.tac_gia_id != CurrentUser.UserId)
         {
             throw new ForbiddenException("Bạn chỉ sửa hoặc xóa được bài viết của mình.");
         }
+
+        return baiViet;
     }
 
     /// <summary>Dựng DTO cho các bài đã lọc quyền xem, giữ nguyên thứ tự (dùng cho tìm kiếm).</summary>
@@ -498,6 +581,7 @@ public sealed class BaiVietService
             .Distinct()
             .ToList();
         var avatarUrlsByFile = await ResolveFileUrlsAsync(avatarFileIds, cancellationToken);
+        var hoTenByAccount = await LayHoTenChuaCoHoSoAsync(authorIds, profilesByAccount, cancellationToken);
 
         var storedFileIds = mediaByPost.Values.SelectMany(f => f).Where(IsStoredFile).Select(f => f.Id).ToList();
         var signedMedia = await _fileUrls.BLLayUrlsAsync(viewerId, storedFileIds, cancellationToken);
@@ -519,7 +603,7 @@ public sealed class BaiVietService
                 ? s
                 : new PostInteractionSummary(0, 0, false);
 
-            var author = ResolveAuthorInfo(post.tac_gia_id, post.nguoi_tao, profilesByAccount, avatarUrlsByFile);
+            var author = ResolveAuthorInfo(post.tac_gia_id, post.nguoi_tao, profilesByAccount, avatarUrlsByFile, hoTenByAccount);
 
             result.Add(new BaiVietDto(
                 post.Id,
@@ -554,24 +638,50 @@ public sealed class BaiVietService
     {
         if (!IsStoredFile(file))
         {
-            return (ExtractExternalUrl(file), new BaiVietAnhMetaDto(null, null));
+            return (ExtractExternalUrl(file), new BaiVietAnhMetaDto(null, null, null));
         }
 
+        var trangThai = file.trang_thai_kiem_duyet.ToString();
         return signedMedia.TryGetValue(file.Id, out var signed)
-            ? (signed.Url, new BaiVietAnhMetaDto(file.Id, signed.Blurhash))
-            : (null, new BaiVietAnhMetaDto(file.Id, null));
+            ? (signed.Url, new BaiVietAnhMetaDto(file.Id, signed.Blurhash, trangThai))
+            : (null, new BaiVietAnhMetaDto(file.Id, null, trangThai));
+    }
+
+    private static bool CoTenHienThi(ho_so_nguoi_dung profile) =>
+        !string.IsNullOrWhiteSpace(profile.ten_hien_thi) && !Guid.TryParse(profile.ten_hien_thi.Trim(), out _);
+
+    /// <summary>
+    /// Họ tên tài khoản của những người chưa có tên trên hồ sơ (đăng ký xong nhưng chưa lập hồ sơ),
+    /// để bài viết và bình luận của họ vẫn hiện đúng tên. Tài khoản đã xóa thì bỏ qua.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<Guid, string>> LayHoTenChuaCoHoSoAsync(
+        IReadOnlyCollection<Guid> accountIds,
+        IReadOnlyDictionary<Guid, ho_so_nguoi_dung> profiles,
+        CancellationToken cancellationToken)
+    {
+        var chuaCoTen = accountIds
+            .Where(id => !profiles.TryGetValue(id, out var profile) || !CoTenHienThi(profile))
+            .Distinct()
+            .ToList();
+        if (chuaCoTen.Count == 0)
+        {
+            return new Dictionary<Guid, string>();
+        }
+
+        return (await _taiKhoans.BLLayTomTatAsync(chuaCoTen, cancellationToken)).Values
+            .Where(t => !t.DaXoa && !string.IsNullOrWhiteSpace(t.HoTen))
+            .ToDictionary(t => t.Id, t => t.HoTen.Trim());
     }
 
     private static TacGiaBaiVietDto ResolveAuthorInfo(
         Guid accountId,
         string? customCreatorName,
         IReadOnlyDictionary<Guid, ho_so_nguoi_dung> profiles,
-        IReadOnlyDictionary<Guid, string> avatarUrls)
+        IReadOnlyDictionary<Guid, string> avatarUrls,
+        IReadOnlyDictionary<Guid, string> hoTens)
     {
         // 1. Ưu tiên tên hiển thị từ hồ sơ người dùng nếu có và không phải dạng Guid
-        if (profiles.TryGetValue(accountId, out var profile)
-            && !string.IsNullOrWhiteSpace(profile.ten_hien_thi)
-            && !Guid.TryParse(profile.ten_hien_thi.Trim(), out _))
+        if (profiles.TryGetValue(accountId, out var profile) && CoTenHienThi(profile))
         {
             var avatarUrl = profile.anh_dai_dien_tep_tin_id is { } fileId
                             && avatarUrls.TryGetValue(fileId, out var url)
@@ -596,7 +706,13 @@ public sealed class BaiVietService
             return new TacGiaBaiVietDto(accountId, customCreatorName!.Trim(), avatarUrl);
         }
 
-        // 3. Fallback mặc định
+        // 3. Chưa lập hồ sơ thì lấy họ tên lúc đăng ký tài khoản
+        if (hoTens.TryGetValue(accountId, out var hoTen))
+        {
+            return new TacGiaBaiVietDto(accountId, hoTen, null);
+        }
+
+        // 4. Fallback mặc định
         return new TacGiaBaiVietDto(accountId, "Người dùng GymBase", null);
     }
 
@@ -676,12 +792,12 @@ public sealed class BaiVietService
 
     private static string? NormalizeContentWithTopic(string? content, string? topic, bool hasMedia)
     {
-        if (string.IsNullOrWhiteSpace(content))
+        if (!ChuNhap.CoChu(content))
         {
             return null;
         }
 
-        var trimmed = content.Trim();
+        var trimmed = content!.Trim();
         if (hasMedia || string.IsNullOrWhiteSpace(topic))
         {
             return trimmed;

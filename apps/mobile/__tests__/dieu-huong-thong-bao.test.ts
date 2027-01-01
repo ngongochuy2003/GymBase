@@ -60,12 +60,31 @@ describe('duongDanCuaThongBaoAsync', () => {
     });
   });
 
+  test('tin nhắn mở đúng hội thoại, thiếu id thì mở danh sách tin nhắn', async () => {
+    const chat = { pathname: '/chat', params: { id: 'h1' } };
+    expect(await duongDanCuaThongBaoAsync(tb('tin_nhan', 'cuoc_tro_chuyen', 'h1'))).toEqual(chat);
+    // Dòng cũ ghi loại đối tượng là tin_nhan nhưng id vẫn là của hội thoại.
+    expect(await duongDanCuaThongBaoAsync(tb('tin_nhan', 'tin_nhan', 'h1'))).toEqual(chat);
+    expect(await duongDanCuaThongBaoAsync(tb('tin_nhan', 'tin_nhan', null))).toBe('/tin-nhan');
+  });
+
+  test.each(['loi_moi_ket_ban', 'chap_nhan_ket_ban'])(
+    '%s mở hồ sơ người kia, dòng cũ trỏ tới lời mời thì mở danh sách kết nối',
+    async (loai) => {
+      expect(await duongDanCuaThongBaoAsync(tb(loai, 'tai_khoan', 'u2'))).toEqual({
+        pathname: '/ho-so',
+        params: { taiKhoanId: 'u2' },
+      });
+      expect(await duongDanCuaThongBaoAsync(tb(loai, 'ket_ban', 'loi-moi-1'))).toBe('/danh-sach-ket-noi');
+      expect(await duongDanCuaThongBaoAsync(tb(loai, null, null))).toBe('/danh-sach-ket-noi');
+    },
+  );
+
   test('thiếu đối tượng, loại chưa hỗ trợ hoặc tra cứu lỗi thì mở màn lộ trình', async () => {
     const loi = async () => {
       throw new Error('mất mạng');
     };
-    expect(await duongDanCuaThongBaoAsync(tb('tin_nhan', 'tin_nhan', null))).toBe('/route');
-    expect(await duongDanCuaThongBaoAsync(tb('tin_nhan', 'tin_nhan', 'x'))).toBe('/route');
+    expect(await duongDanCuaThongBaoAsync(tb('loai_moi_cua_server', 'gi_do', 'x'))).toBe('/route');
     expect(
       await duongDanCuaThongBaoAsync(tb('danh_gia', 'nhat_ky_hoat_dong', 'ci1'), {
         loaiCheckIn: loi,

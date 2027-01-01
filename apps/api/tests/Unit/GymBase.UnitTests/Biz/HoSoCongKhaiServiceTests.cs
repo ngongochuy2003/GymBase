@@ -101,7 +101,8 @@ public sealed class HoSoCongKhaiServiceTests
                 Time,
                 new HoSoLuuValidator(Time),
                 new FakeChungChiLienKet(),
-                new FakeAnhDaiDienLienKet());
+                new FakeAnhDaiDienLienKet(),
+                new NoOpGiaoDich());
         }
     }
 
@@ -153,6 +154,127 @@ public sealed class HoSoCongKhaiServiceTests
         Assert.NotNull(tuXem.chi_so_co_the);
     }
 
+    private static HoSoLuuDto PtDto(string? lienKet = null, string? gioiThieu = null, params ChungChiThanhTichItem[] chungChi) => new()
+    {
+        loai_nguoi_dung = "pt",
+        chuyen_mon = ["tang_co"],
+        so_nam_kinh_nghiem = 3,
+        lien_ket = lienKet,
+        gioi_thieu = gioiThieu,
+        chung_chi_thanh_tich = [.. chungChi],
+    };
+
+    private static Fixture CoHoSoPt(string? lienKet = null, string? gioiThieu = null)
+    {
+        var f = new Fixture();
+        var id = Guid.CreateVersion7();
+        f.CurrentUser.UserId = id;
+        f.HoSoStore.Set(new ho_so_nguoi_dung
+        {
+            tai_khoan_id = id, loai_nguoi_dung = LoaiNguoiDung.pt, ten_hien_thi = "HLV", lien_ket = lienKet, gioi_thieu = gioiThieu,
+        });
+        return f;
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("https://gymbase.vn")]
+    [InlineData("http://gymbase.vn/pt?id=1")]
+    [InlineData("gymbase.vn")]
+    [InlineData("{\"instagram\":\"abc\",\"tiktok\":\"\",\"website\":\"\"}")]
+    [InlineData("{\"instagram\":\"\",\"tiktok\":\"\",\"website\":\"https://gymbase.vn\"}")]
+    public async Task LuuHoSo_WebsiteHopLeHoacRong_LuuDuoc(string lienKet)
+    {
+        var f = CoHoSoPt();
+
+        var hoSo = await f.Service.BLLuuHoSoAsync(PtDto(lienKet), CancellationToken.None);
+
+        Assert.Equal(lienKet.Length == 0 ? null : lienKet, hoSo.lien_ket);
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("ftp://gymbase.vn")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("{\"website\":\"không phải web\"}")]
+    [InlineData("{\"website\":5}")]
+    [InlineData("{hỏng")]
+    public async Task LuuHoSo_WebsiteSai_BaoLoiDungTruong(string lienKet)
+    {
+        var f = CoHoSoPt("cũng sai");
+
+        var loi = await Assert.ThrowsAsync<ValidationFailedException>(
+            () => f.Service.BLLuuHoSoAsync(PtDto(lienKet), CancellationToken.None));
+
+        Assert.Equal(["lien_ket"], loi.Errors!.Keys);
+    }
+
+    [Theory]
+    [InlineData("abc", "abc")]
+    [InlineData("abc", "{\"instagram\":\"moi\",\"tiktok\":\"\",\"website\":\"abc\"}")]
+    public async Task LuuHoSo_WebsiteCuChuaDungNhungKhongDoi_VanLuuDuoc(string dangLuu, string guiLen)
+    {
+        var f = CoHoSoPt(dangLuu);
+
+        Assert.Equal(guiLen, (await f.Service.BLLuuHoSoAsync(PtDto(guiLen), CancellationToken.None)).lien_ket);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("", true)]
+    [InlineData("1950", true)]
+    [InlineData("2026", true)]
+    [InlineData("1949", false)]
+    [InlineData("2027", false)]
+    [InlineData("20x5", false)]
+    public async Task LuuHoSo_NamChungChi_TrongKhoangChoPhep(string? nam, bool hopLe)
+    {
+        var f = CoHoSoPt();
+        var dto = PtDto(chungChi: new ChungChiThanhTichItem("1", "NASM", "NASM", nam, Guid.CreateVersion7()));
+
+        if (hopLe)
+        {
+            await f.Service.BLLuuHoSoAsync(dto, CancellationToken.None);
+            return;
+        }
+
+        var loi = await Assert.ThrowsAsync<ValidationFailedException>(() => f.Service.BLLuuHoSoAsync(dto, CancellationToken.None));
+        Assert.Equal(["chung_chi_thanh_tich"], loi.Errors!.Keys);
+    }
+
+    [Fact]
+    public async Task LuuHoSo_NamChungChiCuChuaDungNhungKhongDoi_VanLuuDuoc()
+    {
+        var f = CoHoSoPt();
+        var tepId = Guid.CreateVersion7();
+        f.HoSoStore.SetChungChi(
+            f.CurrentUser.UserId!.Value,
+            new chung_chi_pt { ho_so_id = f.CurrentUser.UserId!.Value, tep_tin_id = tepId, ten = "NASM", nam_cap = 20 });
+
+        await f.Service.BLLuuHoSoAsync(
+            PtDto(chungChi: new ChungChiThanhTichItem("1", "NASM", "NASM", "20", tepId)), CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task LuuHoSo_DoiVaiTroKhongGuiGioiThieu_GiuNoiDungDangCo()
+    {
+        var f = CoHoSoPt(gioiThieu: "HLV 4 năm.");
+        HoSoLuuDto HocVien(string? gioiThieu) => new()
+        {
+            loai_nguoi_dung = "hoc_vien",
+            muc_tieu_tap_luyen = "tang_co",
+            trinh_do_tap = "moi_bat_dau",
+            chieu_cao_cm = 170,
+            can_nang_kg = 65,
+            gioi_thieu = gioiThieu,
+        };
+
+        Assert.Equal("HLV 4 năm.", (await f.Service.BLLuuHoSoAsync(HocVien(null), CancellationToken.None)).gioi_thieu);
+        Assert.Equal("Tập cho khỏe", (await f.Service.BLLuuHoSoAsync(HocVien("Tập cho khỏe"), CancellationToken.None)).gioi_thieu);
+        // Không đổi vai trò mà bỏ trống là người dùng xóa.
+        Assert.Null((await f.Service.BLLuuHoSoAsync(HocVien(null), CancellationToken.None)).gioi_thieu);
+    }
+
     [Fact]
     public async Task LuuHoSo_TrungUsername_NemConflictException()
     {
@@ -183,4 +305,66 @@ public sealed class HoSoCongKhaiServiceTests
 
         await Assert.ThrowsAsync<ConflictException>(() => f.Service.BLLuuHoSoAsync(dto, CancellationToken.None));
     }
+
+    [Theory]
+    [InlineData("{\"facebook\":\"javascript:alert(1)\"}")]
+    [InlineData("{\"instagram\":5}")]
+    [InlineData("[1]")]
+    public async Task LuuHoSo_LienKetLa_BaoLoiDungTruong(string lienKet)
+    {
+        var loi = await Assert.ThrowsAsync<ValidationFailedException>(
+            () => CoHoSoPt().Service.BLLuuHoSoAsync(PtDto(lienKet), CancellationToken.None));
+
+        Assert.Equal(["lien_ket"], loi.Errors!.Keys);
+    }
+
+    [Fact]
+    public async Task LuuHoSo_LienKetQuaDai_BaoLoi()
+    {
+        var dai = new string('a', 5000);
+        foreach (var lienKet in new[] { $"{{\"instagram\":\"{dai}\"}}", $"https://gymbase.vn/{dai}" })
+        {
+            var loi = await Assert.ThrowsAsync<ValidationFailedException>(
+                () => CoHoSoPt().Service.BLLuuHoSoAsync(PtDto(lienKet), CancellationToken.None));
+
+            Assert.Equal(["lien_ket"], loi.Errors!.Keys);
+        }
+    }
+
+    private static HoSoLuuDto TenDto(string? tenHienThi = null, string? tenNguoiDung = null) => new()
+    {
+        loai_nguoi_dung = "pt", chuyen_mon = ["tang_co"], so_nam_kinh_nghiem = 3,
+        ten_hien_thi = tenHienThi, ten_nguoi_dung = tenNguoiDung,
+    };
+
+    [Theory]
+    [InlineData("\u200B\u200B", null, "ten_hien_thi")]
+    [InlineData("\u0000", null, "ten_hien_thi")]
+    [InlineData(null, "...", "ten_nguoi_dung")]
+    [InlineData(null, "___", "ten_nguoi_dung")]
+    public async Task LuuHoSo_TenVoNghia_BaoLoiDungTruong(string? tenHienThi, string? tenNguoiDung, string truong)
+    {
+        var loi = await Assert.ThrowsAsync<ValidationFailedException>(
+            () => CoHoSoPt().Service.BLLuuHoSoAsync(TenDto(tenHienThi, tenNguoiDung), CancellationToken.None));
+
+        Assert.Equal([truong], loi.Errors!.Keys);
+    }
+
+    [Fact]
+    public async Task LuuHoSo_TenVoNghiaCuNhungKhongDoi_VanLuuDuoc()
+    {
+        var f = CoHoSoPt();
+        var hoSo = f.HoSoStore.Find(f.CurrentUser.UserId!.Value)!;
+        (hoSo.ten_hien_thi, hoSo.ten_nguoi_dung) = ("\u200B", "___");
+        f.HoSoStore.Set(hoSo);
+
+        await f.Service.BLLuuHoSoAsync(TenDto("\u200B", "___"), CancellationToken.None);
+    }
+
+    [Theory]
+    [InlineData("Minh\r\n Khôi", "Minh Khôi")]
+    [InlineData("Minh\u0000Khôi", "Minh Khôi")]
+    [InlineData(" Khôi 💪🏽 ", "Khôi 💪🏽")]
+    public async Task LuuHoSo_TenHienThi_LuuThanhMotDong(string gui, string luu) =>
+        Assert.Equal(luu, (await CoHoSoPt().Service.BLLuuHoSoAsync(TenDto(gui), CancellationToken.None)).ten_hien_thi);
 }

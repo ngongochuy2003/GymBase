@@ -21,13 +21,13 @@ public sealed partial class LoTrinhTests
         ThongBao(nguoi).Where(t => t.loai_thong_bao == LoaiThongBao.nhac_an).ToArray();
 
     [Fact]
-    public async Task Sap_toi_gio_an_thi_hop_thu_co_nhac_hien_tu_dung_gio_va_chay_lai_khong_nhan_doi()
+    public async Task Toi_gio_an_thi_hop_thu_co_nhac_ghi_dung_gio_va_chay_lai_khong_nhan_doi()
     {
         var id = await TaoTuThuHai(_pt, _hocVien);
 
-        await ChayNhacGio(GioVietNam(ThuHai, 6, 40));
-        await ChayNhacGio(GioVietNam(ThuHai, 6, 50));
-        await ChayNhacGio(GioVietNam(ThuHai, 6, 55));
+        await ChayNhacGio(GioVietNam(ThuHai, 7, 0));
+        await ChayNhacGio(GioVietNam(ThuHai, 7, 5));
+        await ChayNhacGio(GioVietNam(ThuHai, 7, 10));
 
         var nhac = Assert.Single(NhacTrongHopThu(_hocVien));
         Assert.Equal(KenhThongBao.local, nhac.kenh);
@@ -38,11 +38,11 @@ public sealed partial class LoTrinhTests
     }
 
     [Fact]
-    public async Task Con_xa_gio_an_thi_chua_tao_nhac()
+    public async Task Chua_toi_gio_an_thi_chua_tao_nhac()
     {
         await TaoTuThuHai(_pt, _hocVien);
 
-        await ChayNhacGio(GioVietNam(ThuHai, 5, 0));
+        await ChayNhacGio(GioVietNam(ThuHai, 6, 59));
 
         Assert.Empty(NhacTrongHopThu(_hocVien));
     }
@@ -53,7 +53,7 @@ public sealed partial class LoTrinhTests
         var id = await TaoTuThuHai(_pt, _hocVien);
         await GuiDuoc(_hocVien, id, NoiDung(Dong(id, LoaiNhiemVu.bua_an), "da_an"), GioVietNam(ThuHai, 6, 50));
 
-        await ChayNhacGio(GioVietNam(ThuHai, 6, 55));
+        await ChayNhacGio(GioVietNam(ThuHai, 7, 0));
 
         Assert.Empty(NhacTrongHopThu(_hocVien));
     }
@@ -64,8 +64,26 @@ public sealed partial class LoTrinhTests
         var id = await TaoTuThuHai(_pt, _hocVien);
         DoiTrangThaiLoTrinh(id, TrangThaiLoTrinh.hoan_thanh);
 
-        await ChayNhacGio(GioVietNam(ThuHai, 6, 55));
+        await ChayNhacGio(GioVietNam(ThuHai, 7, 0));
 
         Assert.Empty(NhacTrongHopThu(_hocVien));
+    }
+
+    [Theory]
+    [InlineData(18, 0)]
+    [InlineData(6, 1)]
+    public async Task Chi_nhac_moc_sau_luc_hoc_vien_tham_gia(int gioThamGia, int soNhac)
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var thanhVien = ThanhVienCua(id, _hocVien);
+        thanhVien.ngay_bat_dau = GioVietNam(ThuHai, gioThamGia).UtcDateTime;
+        Bang<lo_trinh_thanh_vien>().TryReplace(thanhVien);
+
+        // Bữa ăn 07:00 còn trong khung, cân nặng và ảnh cơ thể còn làm được đến hết ngày.
+        await ChayNhacGio(GioVietNam(ThuHai, Math.Max(gioThamGia, 7), 40));
+
+        Assert.Equal(soNhac, ThongBao(_hocVien).Count(t => t.loai_thong_bao == LoaiThongBao.nhac_an));
+        Assert.DoesNotContain(
+            ThongBao(_hocVien), t => t.kenh == KenhThongBao.local && t.thoi_diem_du_kien < thanhVien.ngay_bat_dau);
     }
 }

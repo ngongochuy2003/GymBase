@@ -9,9 +9,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MainTabBar } from '@/shared/components/main-tab-bar';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/ui';
 import { UserAvatar } from '@/shared/components/user-avatar';
-import { useHeaderActions } from '@/shared/navigation';
+import { moMan, useHeaderActions } from '@/shared/navigation';
+import { boDau } from '@/shared/text/bo-dau';
 import { palette } from '@/shared/theme/palette';
-import { useTheme } from '@/shared/theme/theme';
+import { useTheme, useThemeColors } from '@/shared/theme/theme';
 import { MainHeader } from '@/shared/components/main-header';
 import { useDanhSachHoiThoai } from '../hooks/use-tin-nhan';
 import { laNhomChat } from '../logic/dong-bo-tin';
@@ -91,13 +92,32 @@ function DongHoiThoai({
           </Text>
           {item.so_chua_doc > 0 ? (
             <View className="h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5">
-              <Text className="text-[11px] font-bold text-primary-foreground">
+              <Text
+                maxFontSizeMultiplier={1}
+                className="text-[11px] font-bold text-primary-foreground"
+              >
                 {item.so_chua_doc}
               </Text>
             </View>
           ) : null}
         </View>
       </View>
+    </Pressable>
+  );
+}
+
+/** Nhắc ở đầu tab "Tất cả" rằng có tin nhắn chờ, vì chúng nằm riêng ở tab khác. */
+function DongTinCho({ so, onPress }: { so: number; onPress: () => void }) {
+  const { colors } = useThemeColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      className="flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3.5"
+    >
+      <Ionicons name="mail-unread-outline" size={22} color={colors.primary} />
+      <Text className="flex-1 text-sm font-semibold text-card-foreground">{`Bạn có ${so} tin nhắn chờ`}</Text>
+      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>
   );
 }
@@ -117,7 +137,7 @@ export function DanhSachTinNhanScreen() {
 
   const danhSach = useMemo(() => {
     const nguon = filter === 'cho' ? (hoiThoaiCho ?? []) : (hoiThoaiChinh ?? []);
-    const q = search.trim().toLowerCase();
+    const q = boDau(search.trim());
 
     return nguon.filter((item) => {
       const laNhom = laNhomChat(item);
@@ -131,12 +151,13 @@ export function DanhSachTinNhanScreen() {
       }
 
       if (!q) return true;
-      return (
-        (item.doi_phuong_ten ?? '').toLowerCase().includes(q) ||
-        (item.ten_nhom ?? '').toLowerCase().includes(q) ||
-        (item.doi_phuong_username ?? '').toLowerCase().includes(q) ||
-        (item.tin_nhan_cuoi ?? '').toLowerCase().includes(q)
-      );
+      return [
+        item.doi_phuong_ten,
+        item.ten_nhom,
+        // Màn hình hiện tên người dùng kèm "@" nên gõ có hay không có "@" đều phải ra.
+        item.doi_phuong_username && `@${item.doi_phuong_username}`,
+        item.tin_nhan_cuoi,
+      ].some((chu) => boDau(chu ?? '').includes(q));
     });
   }, [filter, hoiThoaiChinh, hoiThoaiCho, search]);
 
@@ -147,7 +168,8 @@ export function DanhSachTinNhanScreen() {
   };
 
   // Chip và ô tìm kiếm lọc trên phần đã tải: còn ít kết quả thì tải tiếp, kẻo báo trống trong khi trang sau có.
-  const dangLoc = search.trim() !== '' || (filter !== 'tat_ca' && filter !== 'cho');
+  const dangTim = search.trim() !== '';
+  const dangLoc = dangTim || (filter !== 'tat_ca' && filter !== 'cho');
   const canTaiThem = dangLoc && danhSach.length < 10 && hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
   useEffect(() => {
     if (canTaiThem) void fetchNextPage();
@@ -188,7 +210,7 @@ export function DanhSachTinNhanScreen() {
             <TextInput
               value={search}
               onChangeText={setSearch}
-              placeholder="Tìm kiếm tin nhắn, người dùng hoặc nhóm"
+              placeholder="Tìm tin nhắn, người dùng, nhóm"
               placeholderTextColor={colors.muted}
               className="flex-1 text-sm text-foreground"
               autoCapitalize="none"
@@ -274,7 +296,7 @@ export function DanhSachTinNhanScreen() {
               <DongHoiThoai
                 item={item}
                 onPress={() =>
-                  router.push({
+                  moMan(router, {
                     pathname: '/chat',
                     params: { id: item.id },
                   } as unknown as Href)
@@ -283,17 +305,27 @@ export function DanhSachTinNhanScreen() {
             )}
             onEndReached={taiThem}
             onEndReachedThreshold={0.5}
+            ListHeaderComponent={
+              filter === 'tat_ca' && !dangTim && soTinChoNhan > 0 ? (
+                <DongTinCho so={soTinChoNhan} onPress={() => setFilter('cho')} />
+              ) : undefined
+            }
             ListFooterComponent={isFetchingNextPage ? <ActivityIndicator color={colors.primary} /> : undefined}
             ListEmptyComponent={
-              <EmptyState
-                message={
-                  filter === 'cho'
-                    ? 'Không có tin nhắn chờ nào.'
-                    : filter === 'nhom'
-                      ? 'Chưa có nhóm chat nào.'
-                      : 'Chưa có cuộc trò chuyện nào.'
-                }
-              />
+              // Còn trang chưa tải thì chưa kết luận là không có.
+              dangLoc && (canTaiThem || isFetchingNextPage) ? undefined : (
+                <EmptyState
+                  message={
+                    dangTim
+                      ? 'Không tìm thấy cuộc trò chuyện nào.'
+                      : filter === 'cho'
+                        ? 'Không có tin nhắn chờ nào.'
+                        : filter === 'nhom'
+                          ? 'Chưa có nhóm chat nào.'
+                          : 'Chưa có cuộc trò chuyện nào.'
+                  }
+                />
+              )
             }
           />
         )}

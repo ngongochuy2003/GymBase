@@ -1,8 +1,10 @@
 using FluentValidation;
 using GymBase.Base.Auth;
 using GymBase.Base.Entities;
+using GymBase.Base.Crud;
 using GymBase.Base.Exceptions;
 using GymBase.Base.Validation;
+using GymBase.BLBiz.BLChiSo;
 using GymBase.DLBiz.Contract;
 using GymBase.DLBiz.Contract.DLChanTaiKhoan;
 using GymBase.DLBiz.Contract.DLChiSoCoThe;
@@ -33,6 +35,7 @@ public sealed class HoSoService(
     IValidator<HoSoLuuDto> validator,
     IChungChiPtLienKet chungChiLienKet,
     IAnhDaiDienLienKet anhDaiDienLienKet,
+    IGiaoDich giaoDich,
     IFileLienKet? fileLienKet = null,
     IBaiVietRepository? baiVietRepository = null)
 {
@@ -87,31 +90,27 @@ public sealed class HoSoService(
         if (laChinhChu || hoSo.cong_khai_chi_so)
         {
             var lichSuChiSo = await chiSoRepository.DLGetLichSuAsync(taiKhoanId, 50, cancellationToken);
-            var chiSo = lichSuChiSo.Count > 0
-                ? lichSuChiSo[0]
-                : await chiSoRepository.DLFindMoiNhatAsync(taiKhoanId, cancellationToken);
-            if (chiSo is not null)
+            if (lichSuChiSo.Count > 0)
             {
-                chiSoDto = new ChiSoCoTheDto(chiSo.ngay_do, chiSo.chieu_cao_cm, chiSo.can_nang_kg);
-                var dauTien = lichSuChiSo.Count > 0 ? lichSuChiSo[^1] : chiSo;
-                decimal? chenhLech = chiSo.can_nang_kg.HasValue
-                    && dauTien.can_nang_kg.HasValue
-                    && lichSuChiSo.Count >= 2
-                        ? Math.Round(chiSo.can_nang_kg.Value - dauTien.can_nang_kg.Value, 2)
-                        : null;
+                // Lần đo mới nhất có thể thiếu một số đo: lấy giá trị gần nhất có của từng số đo.
+                var canNang = lichSuChiSo.FirstOrDefault(c => c.can_nang_kg is not null)?.can_nang_kg;
+                chiSoDto = new ChiSoCoTheDto(
+                    lichSuChiSo[0].ngay_do,
+                    lichSuChiSo.FirstOrDefault(c => c.chieu_cao_cm is not null)?.chieu_cao_cm,
+                    canNang);
+                var soLanDo = await chiSoRepository.DLCountLanDoAsync(
+                    taiKhoanId, ChiSoService.DauHieuHoSoTuLoTrinh, cancellationToken);
+                var canNangDau = lichSuChiSo.LastOrDefault(c => c.can_nang_kg is not null)?.can_nang_kg;
+                decimal? chenhLech = soLanDo >= 2 && canNang is not null ? Math.Round(canNang.Value - canNangDau!.Value, 2) : null;
                 var now = timeProvider.GetUtcNow().UtcDateTime;
-                var soTuan = Math.Max(1, (int)Math.Ceiling((now.Date - dauTien.ngay_do.Date).TotalDays / 7.0));
-                tienDoDto = new TienDoHoSoDto(
-                    chiSo.can_nang_kg,
-                    chenhLech,
-                    Math.Max(1, lichSuChiSo.Count),
-                    soTuan);
+                var soTuan = Math.Max(1, (int)Math.Ceiling((ChiSoService.NgayDo(now) - lichSuChiSo[^1].ngay_do.Date).TotalDays / 7.0));
+                tienDoDto = new TienDoHoSoDto(canNang, chenhLech, Math.Max(1, soLanDo), soTuan);
             }
         }
 
         var soBaiViet = baiVietRepository is null
             ? 0
-            : await baiVietRepository.DLCountByTacGiaAsync(taiKhoanId, laChinhChu, cancellationToken);
+            : await baiVietRepository.DLCountByTacGiaAsync(taiKhoanId, viewerId, cancellationToken);
 
         var banBeIds = await ketBanRepository.DLGetBanBeIdsAsync(taiKhoanId, cancellationToken);
         var dangTheoDoiIds = await theoDoiRepository.DLGetDangTheoDoiIdsAsync(taiKhoanId, cancellationToken);
@@ -167,13 +166,15 @@ public sealed class HoSoService(
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var loaiNguoiDung = HoSoLuuValidator.DocLoaiNguoiDung(dto.loai_nguoi_dung)!.Value;
         var gioiTinh = HoSoLuuValidator.DocGioiTinh(dto.gioi_tinh);
-        var tenHienThi = dto.ten_hien_thi?.Trim();
+        var tenHienThi = dto.ten_hien_thi is null ? null : ChuNhap.MotDong(dto.ten_hien_thi);
         var danhMuc = await KiemTraDanhMucAsync(dto, loaiNguoiDung, cancellationToken);
 
         var taiKhoanId = TaiKhoanIdHienTai();
 
         // AsNoTracking: entity trả về được sửa rồi ghi lại trong một lần ở DL.
         var hoSo = await hoSoRepository.DLFindByTaiKhoanIdAsync(taiKhoanId, cancellationToken);
+        await KiemTraPhanDoiAsync(dto, hoSo, cancellationToken);
+        var doiVaiTro = hoSo is not null && hoSo.loai_nguoi_dung != loaiNguoiDung;
         if (hoSo is null)
         {
             hoSo = new ho_so_nguoi_dung
@@ -205,7 +206,12 @@ public sealed class HoSoService(
         hoSo.trinh_do_tap_id = danhMuc.TrinhDoTapId;
         hoSo.muc_tieu_tap_luyen_id = danhMuc.MucTieuId;
         hoSo.khu_vuc_hoat_dong_id = danhMuc.KhuVucId;
-        hoSo.gioi_thieu = ChuanHoaChuoi(dto.gioi_thieu);
+
+        // Màn chọn vai trò không gửi giới thiệu của học viên: đổi vai trò không được làm mất nội dung đang có.
+        if (dto.gioi_thieu is not null || !doiVaiTro)
+        {
+            hoSo.gioi_thieu = ChuanHoaChuoi(dto.gioi_thieu);
+        }
 
         if (dto.ten_nguoi_dung is not null)
         {
@@ -213,11 +219,7 @@ public sealed class HoSoService(
             if (usernameMoi is not null
                 && !string.Equals(hoSo.ten_nguoi_dung, usernameMoi, StringComparison.OrdinalIgnoreCase))
             {
-                var trung = await hoSoRepository.DLFindByTenNguoiDungAsync(usernameMoi, cancellationToken);
-                if (trung is not null && trung.tai_khoan_id != taiKhoanId)
-                {
-                    throw new ConflictException("Tên người dùng này đã được sử dụng.", BizErrorCodes.UsernameExists);
-                }
+                await KiemTraTenNguoiDungAsync(taiKhoanId, usernameMoi, cancellationToken);
             }
 
             hoSo.ten_nguoi_dung = usernameMoi;
@@ -277,7 +279,7 @@ public sealed class HoSoService(
                 {
                     hoc_vien_id = taiKhoanId,
                     nguoi_nhap_id = taiKhoanId,
-                    ngay_do = now.Date,
+                    ngay_do = ChiSoService.NgayDo(now),
                     chieu_cao_cm = chieuCao,
                     can_nang_kg = canNang,
                     ngay_tao = now,
@@ -353,13 +355,21 @@ public sealed class HoSoService(
             hoSo.anh_dai_dien_tep_tin_id = anhMoiId;
         }
 
-        await hoSoRepository.DLUpsertAsync(
-            hoSo,
-            hoSoPt,
-            TaoDongChungChi(taiKhoanId, chungChi, now),
-            chiSoMoi,
-            cancellationToken,
-            chungChiMoiList);
+        try
+        {
+            // Khóa tài khoản: thiết lập hồ sơ lần đầu mà bấm nhiều lần thì lần sau sửa dòng vừa tạo.
+            await giaoDich.ExecuteKhoaTaiKhoanAsync(
+                [taiKhoanId],
+                ct => hoSoRepository.DLUpsertAsync(
+                    hoSo, hoSoPt, TaoDongChungChi(taiKhoanId, chungChi, now), chiSoMoi, ct, chungChiMoiList),
+                cancellationToken);
+        }
+        catch (ConflictException)
+        {
+            // Người khác vừa lưu cùng tên người dùng, sau bước kiểm ở trên.
+            await KiemTraTenNguoiDungAsync(taiKhoanId, hoSo.ten_nguoi_dung, cancellationToken);
+            throw;
+        }
 
         // Xóa ảnh cũ sau khi hồ sơ đã trỏ sang ảnh mới, để lưu lỗi giữa chừng không làm mất ảnh đang hiện.
         if (dto.anh_dai_dien_tep_tin_id is { } anhGiuLaiId)
@@ -397,6 +407,17 @@ public sealed class HoSoService(
         return dong;
     }
 
+    /// <exception cref="ConflictException"><see cref="BizErrorCodes.UsernameExists"/>: tên thuộc tài khoản khác.</exception>
+    private async Task KiemTraTenNguoiDungAsync(Guid taiKhoanId, string? tenNguoiDung, CancellationToken cancellationToken)
+    {
+        if (tenNguoiDung is not null
+            && await hoSoRepository.DLFindByTenNguoiDungAsync(tenNguoiDung, cancellationToken) is { } trung
+            && trung.tai_khoan_id != taiKhoanId)
+        {
+            throw new ConflictException("Tên người dùng này đã được sử dụng.", BizErrorCodes.UsernameExists);
+        }
+    }
+
     private Guid TaiKhoanIdHienTai() => currentUser.UserId ?? throw new UnauthorizedException();
 
     /// <summary>
@@ -417,6 +438,90 @@ public sealed class HoSoService(
         throw result.Errors.Any(error => error.ErrorCode == BizErrorCodes.RoleInvalid)
             ? new ValidationFailedException(errors, code: BizErrorCodes.RoleInvalid)
             : new ValidationFailedException(errors);
+    }
+
+    /// <summary>
+    /// Kiểm tên, liên kết và năm cấp chứng chỉ, chỉ với giá trị khác bản đang lưu: app gửi lại cả hồ sơ mỗi lần lưu, nên hồ sơ cũ có dữ
+    /// liệu chưa từng được kiểm vẫn lưu được khi người dùng chỉ sửa ô khác.
+    /// </summary>
+    private async Task KiemTraPhanDoiAsync(HoSoLuuDto dto, ho_so_nguoi_dung? hoSoCu, CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (dto.ten_hien_thi is not null && dto.ten_hien_thi != hoSoCu?.ten_hien_thi && !ChuNhap.CoChu(dto.ten_hien_thi))
+        {
+            errors[nameof(HoSoLuuDto.ten_hien_thi)] = ["Vui lòng nhập tên hiển thị."];
+        }
+
+        if (ChuanHoaChuoi(dto.ten_nguoi_dung) is { } tenNguoiDung
+            && !string.Equals(tenNguoiDung, hoSoCu?.ten_nguoi_dung, StringComparison.OrdinalIgnoreCase)
+            && !tenNguoiDung.Any(char.IsLetterOrDigit))
+        {
+            errors[nameof(HoSoLuuDto.ten_nguoi_dung)] = ["Tên người dùng phải có ít nhất một chữ hoặc số."];
+        }
+
+        if (LoiLienKet(dto.lien_ket, hoSoCu?.lien_ket) is { } loiLienKet)
+        {
+            errors[nameof(HoSoLuuDto.lien_ket)] = [loiLienKet];
+        }
+
+        var namHienTai = timeProvider.GetUtcNow().Year;
+        var namSai = HoSoLuuValidator.LaPt(dto)
+            ? (dto.chung_chi_thanh_tich ?? []).Where(c => !HoSoLuuValidator.NamCapHopLe(c.nam, namHienTai)).ToList()
+            : [];
+        if (namSai.Count > 0)
+        {
+            var dangLuu = hoSoCu is null
+                ? []
+                : await hoSoRepository.DLGetChungChiByHoSoIdAsync(hoSoCu.tai_khoan_id, cancellationToken);
+            if (namSai.Any(c => !dangLuu.Any(cu => cu.tep_tin_id == c.tep_tin_id && cu.nam_cap?.ToString() == c.nam!.Trim())))
+            {
+                errors[nameof(HoSoLuuDto.chung_chi_thanh_tich)] =
+                    [$"Năm cấp chứng chỉ phải từ {HoSoLuuValidator.NamCapNhoNhat} đến {namHienTai}."];
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new ValidationFailedException(errors);
+        }
+    }
+
+    /// <summary>Câu lỗi của liên kết đầu tiên chưa đúng, null khi lưu được.</summary>
+    private static string? LoiLienKet(string? moi, string? dangLuu)
+    {
+        const string websiteSai = "Website chưa đúng, ví dụ https://gymbase.vn.";
+        if (string.Equals(moi?.Trim(), dangLuu?.Trim(), StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        if (moi?.Length > LienKetHoSo.DaiToiDa)
+        {
+            return "Liên kết quá dài.";
+        }
+
+        if (!LienKetHoSo.Doc(moi, out var cacLienKet))
+        {
+            return websiteSai;
+        }
+
+        LienKetHoSo.Doc(dangLuu, out var dangCo);
+        foreach (var (ten, lienKet) in cacLienKet.Where(l => dangCo.GetValueOrDefault(l.Key) != l.Value))
+        {
+            if (ten == LienKetHoSo.Website)
+            {
+                if (!LienKetHoSo.WebsiteHopLe(lienKet))
+                {
+                    return websiteSai;
+                }
+            }
+            else if (!LienKetHoSo.MangXaHoiHopLe(lienKet))
+            {
+                return "Liên kết mạng xã hội chưa đúng, nhập tên tài khoản hoặc địa chỉ https.";
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

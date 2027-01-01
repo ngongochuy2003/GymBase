@@ -21,6 +21,7 @@ apps/mobile/google-services.json
 
 # Expo prebuild (dev build): thư mục native sinh ra từ app.json, không commit
 apps/mobile/android/
+apps/mobile/modules/*/android/build/
 apps/mobile/ios/
 # Thư mục build C++ của app Android, đặt ở gốc repo cho đường dẫn ngắn (plugins/with-cmake-path-limit.js)
 /.cxx/

@@ -12,9 +12,10 @@ public sealed class BaiVietFileTruyCapPolicyTests
     private static readonly Guid NguoiXem = Guid.NewGuid();
 
     private readonly InMemoryStore<bai_viet> _store = new();
+    private readonly InMemoryTheoDoiStore _theoDois = new();
     private readonly InMemoryBaiVietRepository _repo;
 
-    public BaiVietFileTruyCapPolicyTests() => _repo = new InMemoryBaiVietRepository(_store);
+    public BaiVietFileTruyCapPolicyTests() => _repo = new InMemoryBaiVietRepository(_store, theoDois: _theoDois);
 
     private async Task<TepTinTruyCap> BaiVietCoTepAsync(CheDoHienThi cheDo, TrangThaiBaiViet trangThai = TrangThaiBaiViet.da_dang)
     {
@@ -26,13 +27,23 @@ public sealed class BaiVietFileTruyCapPolicyTests
     private Task<IReadOnlySet<Guid>> HoiAsync(Guid nguoiXem, params TepTinTruyCap[] cacTep) =>
         new BaiVietFileTruyCapPolicy(_repo).BLKiemTruyCapAsync(nguoiXem, cacTep, default);
 
-    [Theory]
-    [InlineData(CheDoHienThi.cong_khai)]
-    [InlineData(CheDoHienThi.nguoi_theo_doi)]
-    public async Task PublicAndFollowersPosts_AreVisibleToAnyone(CheDoHienThi cheDo)
+    [Fact]
+    public async Task PublicPost_IsVisibleToAnyone()
     {
-        var tep = await BaiVietCoTepAsync(cheDo);
+        var tep = await BaiVietCoTepAsync(CheDoHienThi.cong_khai);
 
+        Assert.Contains(tep.Id, await HoiAsync(NguoiXem, tep));
+    }
+
+    [Fact]
+    public async Task FollowersPost_IsVisibleOnlyToFollowersAndAuthor()
+    {
+        var tep = await BaiVietCoTepAsync(CheDoHienThi.nguoi_theo_doi);
+
+        Assert.DoesNotContain(tep.Id, await HoiAsync(NguoiXem, tep));
+        Assert.Contains(tep.Id, await HoiAsync(TacGia, tep));
+
+        _theoDois.Add(NguoiXem, TacGia, DateTime.UtcNow);
         Assert.Contains(tep.Id, await HoiAsync(NguoiXem, tep));
     }
 

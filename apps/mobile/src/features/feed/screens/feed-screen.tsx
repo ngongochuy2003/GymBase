@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { type Href, useRouter } from 'expo-router';
-import { useHeaderActions, useTabNavigation } from '@/shared/navigation';
+import { moMan, useHeaderActions, useTabNavigation } from '@/shared/navigation';
 import { ScreenRenderer, registerSection, type ScreenConfig } from '@/shared/screen-config';
 import { KienThucSection } from '../components/kien-thuc-section';
 import { PostList } from '../components/post-list';
@@ -31,20 +31,22 @@ export function FeedScreen() {
     }
   }, [feed]);
 
+  const { lamMoi } = feed;
   const handleRefresh = useCallback(() => {
-    void feed.refetch();
-  }, [feed]);
+    void lamMoi();
+  }, [lamMoi]);
 
   const handleRetry = useCallback(() => {
     void feed.refetch();
   }, [feed]);
 
+  const loiTaiThem = feed.isFetchNextPageError ? feed.error : null;
   const isLoading = feed.isPending || (feed.isFetching && !feed.isFetchingNextPage);
 
   const handleFilterChange = useCallback(
     (nextId: string) => {
       if (nextId === 'find-pt') {
-        router.push('/tim-pt' as unknown as Href);
+        moMan(router, '/tim-pt' as unknown as Href);
         return;
       }
       setActiveFilter(nextId);
@@ -57,13 +59,7 @@ export function FeedScreen() {
     return {
       id: 'feed',
       scrollable: laTabKhamPha, // Dùng FlatList ảo hóa trong PostList cho Dành cho bạn; ScrollView cho Tập luyện / Kiến thức
-      header: {
-        ...headerActions,
-        onActionPress: (id: string) => {
-          if (id === 'search') router.push('/tim-kiem' as unknown as Href);
-          else headerActions.onActionPress(id);
-        },
-      },
+      header: headerActions,
       sections: laTabKhamPha
         ? [
             {
@@ -97,6 +93,7 @@ export function FeedScreen() {
                 onEndReached: handleEndReached,
                 hasNextPage: feed.hasNextPage,
                 isFetchingNextPage: feed.isFetchingNextPage,
+                loiTaiThem,
                 onRefresh: handleRefresh,
                 refreshing: feed.isRefetching,
                 isLoading,
@@ -121,8 +118,8 @@ export function FeedScreen() {
     headerActions,
     isLoading,
     listProps,
+    loiTaiThem,
     postsHienThi,
-    router,
   ]);
 
   return (

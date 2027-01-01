@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { ApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import {
@@ -6,6 +7,7 @@ import {
   datLaiBanNhap,
   layBanNhap,
 } from '@/features/lo-trinh/data/ban-nhap-lo-trinh-store';
+import { useChuToastQuanLy } from '@/features/lo-trinh/data/danh-gia-check-in-store';
 import { SuaKeHoachScreen } from '@/features/lo-trinh/screens/sua-ke-hoach-screen';
 import { AppProviders } from '@/providers/app-providers';
 import { uploadMultipartFile } from '@/shared/file/file-uploader';
@@ -14,6 +16,7 @@ import type { PropsWithChildren } from 'react';
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: mockPush, back: mockBack }),
 }));
 jest.mock('expo-image-picker', () => ({
@@ -165,6 +168,23 @@ describe('PT-06 chỉnh sửa kế hoạch', () => {
     expect(screen.queryByLabelText('Ghi chú cho học viên')).toBeNull();
   });
 
+  test('đã đổi mà quay lại thì hỏi; chưa đổi thì thoát luôn', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    gaLapGet();
+    await moMan();
+    await oTen();
+
+    await fireEvent.press(screen.getByLabelText('Quay lại'));
+    expect(alert).not.toHaveBeenCalled();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+
+    // Đổi ở màn con (bữa ăn) cũng tính.
+    await act(() => datBuaAn(layBanNhap().buaAn.map((b) => ({ ...b, gio: '08:00' }))));
+    await fireEvent.press(screen.getByLabelText('Quay lại'));
+    expect(alert).toHaveBeenCalledWith('Bỏ thay đổi?', expect.any(String), expect.any(Array));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
   test('lưu mà không đổi gì thì gửi lại đúng bản đang có, không tải ảnh, rồi quay lại', async () => {
     gaLapGet();
     const put = jest.spyOn(getMobClient(), 'put').mockResolvedValue({ data: undefined });
@@ -198,6 +218,65 @@ describe('PT-06 chỉnh sửa kế hoạch', () => {
     const body = put.mock.calls[0]?.[1] as typeof GUI_NGUYEN;
     expect(body.anh_bia_tep_tin_id).toBe('f-moi');
     expect(body.lich_tap.map((t) => t.buoi[0]?.ten)).toEqual(['Lower', 'Upper C']);
+  });
+
+  test('chỉ đổi tên thì không báo chờ tới ngày mai; đổi lịch thì có', async () => {
+    jest.spyOn(getMobClient(), 'put').mockResolvedValue({ data: undefined });
+    const chuToast = await renderHook(() => useChuToastQuanLy('lt-1'));
+    gaLapGet();
+    await moMan();
+    await fireEvent.changeText(await oTen(), 'Tên mới');
+    await luu();
+    await waitFor(() => expect(chuToast.result.current).toBe('Đã lưu kế hoạch.'));
+
+    await screen.unmount();
+    await moMan();
+    await oTen();
+    await fireEvent.changeText(screen.getByLabelText('Tên buổi tập Thứ 2'), 'Lower');
+    await luu();
+    await waitFor(() =>
+      expect(chuToast.result.current).toBe('Đã lưu kế hoạch. Thay đổi áp dụng từ ngày mai.'),
+    );
+  });
+
+  test('ô tên buổi: không gõ thì hiện phần đầu của tên dài, đang gõ thì để con trỏ tự do', async () => {
+    gaLapGet();
+    await moMan();
+    await oTen();
+    const oBuoi = () => screen.getByLabelText('Tên buổi tập Thứ 2');
+
+    expect(oBuoi().props.selection).toEqual({ start: 0, end: 0 });
+    await fireEvent(oBuoi(), 'focus');
+    expect(oBuoi().props.selection).toBeUndefined();
+    await fireEvent(oBuoi(), 'blur');
+    expect(oBuoi().props.selection).toEqual({ start: 0, end: 0 });
+  });
+
+  const TRONG = { ...BAN_SUA, bua_an: [], lich_tap: [], can_nang_moi_tuan: null };
+
+  test('bỏ hết nội dung thì báo và không gửi', async () => {
+    gaLapGet(() => ({ ...TRONG, can_nang_moi_tuan: 2 }));
+    const put = jest.spyOn(getMobClient(), 'put');
+    await moMan();
+    await oTen();
+    await fireEvent.press(screen.getByRole('checkbox', { name: /Cân nặng/ }));
+
+    await luu();
+
+    expect(screen.getByText(/Lộ trình đang trống/)).toBeTruthy();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  test('lộ trình vốn không còn nội dung thì vẫn sửa được tên', async () => {
+    gaLapGet(() => TRONG);
+    const put = jest.spyOn(getMobClient(), 'put').mockResolvedValue({ data: undefined });
+    await moMan();
+    await fireEvent.changeText(await oTen(), 'Tên mới');
+
+    await luu();
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(put.mock.calls[0]?.[1]).toMatchObject({ ten_lo_trinh: 'Tên mới' });
   });
 
   test('thiếu tên thì báo và không gửi', async () => {

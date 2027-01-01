@@ -13,6 +13,7 @@ import { checkInGia, choTai, gaLapCheckIn, veMan } from '../test-helpers/gia-lap
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
 }));
 

@@ -161,7 +161,7 @@ public sealed class NhomChatServiceTests
     }
 
     [Fact]
-    public async Task ChamDut_RoiNhom_HuyPushChuaGui_VaKhongThanhVienNaoDuocNhanSuKienNua()
+    public async Task ChamDut_RoiNhom_HuyPushChuaGui_VaChiNguoiConLaiDuocBao()
     {
         var f = new Fixture();
         var a = f.ThemHocVien(TrangThaiThanhVien.tham_gia);
@@ -176,7 +176,13 @@ public sealed class NhomChatServiceTests
         Assert.Equal((a, "tin_nhan", f.Nhom.Id), Assert.Single(f.ThongBao.DaHuy));
         // Nhóm đang gọi thì người vừa rời bị đuổi khỏi phòng gọi.
         Assert.Equal((f.Nhom.Id, a), Assert.Single(f.CuocGoiChan.DaDuoiKhiRoiNhom));
-        // Chấm dứt không thêm người nên không phát gì; người đã rời không bao giờ nhận.
+        // Người còn lại được báo để số thành viên trên máy họ đúng ngay; người đã rời không bao giờ nhận.
+        Assert.Equal(new[] { f.Pt, b }.Order(), f.Realtime.DaPhat.Select(p => p.TaiKhoanId).Order());
+        Assert.All(f.Realtime.DaPhat, p => Assert.Equal(new HoiThoaiThayDoiSuKien(f.Nhom.Id, "thanh_vien"), p.DuLieu));
+
+        // Đồng bộ lại mà không ai vào hay rời thì không báo nữa.
+        f.Realtime.Xoa();
+        await f.Service.BLDongBoThanhVienAsync(f.LoTrinh.Id);
         Assert.Empty(f.Realtime.DaPhat);
     }
 

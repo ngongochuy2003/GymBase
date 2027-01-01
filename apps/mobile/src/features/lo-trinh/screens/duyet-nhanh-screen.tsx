@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, View } from 'react-native';
+import { moMan } from '@/shared/navigation';
 import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
@@ -22,6 +23,9 @@ const LOAI: readonly { gia: LocLoai; nhan: string }[] = [
   { gia: 'bua_an', nhan: 'Bữa ăn' },
   { gia: 'buoi_tap', nhan: 'Buổi tập' },
 ];
+
+/** Dải báo tự ẩn sau chừng này; đủ lâu để đọc câu dài nhất (có bản bị bỏ qua). */
+const THOI_GIAN_BAO_MS = 8000;
 
 const baoDaGui = (so: number) => `Đã gửi đánh giá cho ${so} check-in.`;
 
@@ -55,6 +59,11 @@ export function DuyetNhanhScreen({ loTrinhId }: { loTrinhId?: string }) {
   const [hoi, setHoi] = useState<BanDuyetDto[] | null>(null);
   const [anh, setAnh] = useState<string | null>(null);
   const [thongBao, setThongBao] = useState<string>();
+  useEffect(() => {
+    if (!thongBao) return;
+    const hen = setTimeout(() => setThongBao(undefined), THOI_GIAN_BAO_MS);
+    return () => clearTimeout(hen);
+  }, [thongBao]);
 
   const danhSach = hang.danhSach.filter((m) => loai === 'tat_ca' || m.loai === loai);
   // Chỉ tính các bản đang hiện, để không duyệt nhầm bản đã bị bộ lọc giấu đi.
@@ -148,7 +157,7 @@ export function DuyetNhanhScreen({ loTrinhId }: { loTrinhId?: string }) {
             }
             onXemAnh={setAnh}
             onXemChiTiet={() =>
-              router.push({
+              moMan(router, {
                 pathname: '/danh-gia-check-in',
                 params: { loTrinhId: m.loTrinhId, checkInId: m.id, tuDuyetNhanh: '1' },
               })

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
+import { moMan } from '@/shared/navigation';
 import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import { useSession } from '@/core/auth/session';
 import { SelectField, type SelectOption } from '@/shared/components/select-field';
 import { TextField } from '@/shared/components/ui';
 import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
+import { useGuiMotLan } from '@/shared/hooks/use-gui-mot-lan';
 import { useQuyenHan } from '@/shared/hooks/use-quyen-han';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
@@ -25,6 +27,7 @@ import { HopThoaiNhap } from '../components/form/hop-thoai-nhap';
 import { NhapTuLoTrinh } from '../components/form/nhap-tu-lo-trinh';
 import { HangForm, KhoiForm } from '../components/form/thanh-phan-form';
 import { TheoDoiDinhKy, type MucTheoDoi } from '../components/form/theo-doi-dinh-ky';
+import { DangCoLoTrinh } from '../components/form/dang-co-lo-trinh';
 import {
   datBuaAn,
   datKeHoach,
@@ -33,8 +36,11 @@ import {
   themBua,
   useBanNhapLoTrinh,
 } from '../data/ban-nhap-lo-trinh-store';
+import { useCanNangHoSo } from '../hooks/use-can-nang-ho-so';
 import { useChonMotAnh } from '../hooks/use-chon-mot-anh';
-import { useHoiBoThayDoi } from '../hooks/use-hoi-bo-thay-doi';
+import { useCuonToiLoi } from '../hooks/use-cuon-toi-loi';
+import { useLoTrinhCuaToi } from '../hooks/use-lo-trinh-cua-toi';
+import { useHoiBoThayDoi } from '@/shared/hooks/use-hoi-bo-thay-doi';
 import { useLuuNhap, useNhapLoTrinh, useXoaNhap } from '../hooks/use-nhap-lo-trinh';
 import type { NoiDungNhap } from '../hooks/use-nhap-tu-lo-trinh';
 import { useTaoLoTrinh } from '../hooks/use-tao-lo-trinh';
@@ -48,7 +54,8 @@ import {
 import { cauLoi } from '../utils/loi-gui';
 import { congNgay, homNayVietNam, nhanNgayCoThu } from '../utils/ngay';
 import { moiAnh, type FormNhap } from '../utils/nhap';
-import { loiLichTap } from '../utils/tao-yeu-cau';
+import { chuSoSanh } from '../utils/so-sanh';
+import { loiKeHoach, type LoiKeHoach } from '../utils/tao-yeu-cau';
 
 /** `id` là số tuần. */
 const THOI_GIAN: readonly SelectOption[] = [
@@ -59,13 +66,10 @@ const THOI_GIAN: readonly SelectOption[] = [
   { ma: '24', ten: '6 tháng (24 tuần)' },
 ];
 
-interface Loi {
-  ten?: string;
-  mucTieu?: string;
-  canNang?: string;
-  thoiGian?: string;
-  hocVien?: string;
-}
+/** Các ô có thể báo lỗi, theo thứ tự trên form. */
+const CAC_O = ['ten', 'mucTieu', 'canNang', 'thoiGian', 'hocVien'] as const;
+type O = (typeof CAC_O)[number];
+type Loi = Partial<Record<O, string>>;
 
 /**
  * PT-02 Tạo lộ trình. Chờ đọc xong nháp mới dựng form: dựng form trống trước thì người dùng có thể lưu đè mất nháp. Có
@@ -77,8 +81,12 @@ export function TaoLoTrinhScreen() {
   const nhap = useNhapLoTrinh();
   const xoaNhap = useXoaNhap();
   const [dungNhap, setDungNhap] = useState(false);
+  const chiTuTao = useQuyenHan().data?.la_pt_da_xac_minh === false;
+  const { dangChay } = useLoTrinhCuaToi();
+  // Không tạo thêm được thì khỏi hỏi về nháp: form báo ngay.
+  const khongTaoDuoc = chiTuTao && dangChay.length > 0;
 
-  if (nhap.data && !dungNhap) {
+  if (nhap.data && !dungNhap && !khongTaoDuoc) {
     return (
       <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
         <DauMan tieuDe="Tạo lộ trình" />
@@ -144,18 +152,31 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
   const [ten, setTen] = useState(banDau?.ten ?? '');
   const [mucTieu, setMucTieu] = useState<string | null>(banDau?.mucTieu ?? null);
   const [thoiGian, setThoiGian] = useState<string | null>(banDau?.thoiGian ?? null);
-  const [canNangHienTai, setCanNangHienTai] = useState(banDau?.canNangHienTai ?? '');
-  const [canNangMucTieu, setCanNangMucTieu] = useState(banDau?.canNangMucTieu ?? '');
+  // `null` là chưa nhập: người tự tạo cho mình thấy sẵn cân nặng ở hồ sơ.
+  const [canNangDaNhap, setCanNangDaNhap] = useState<string | null>(
+    chuanHoaCanNangDangNhap(banDau?.canNangHienTai ?? '') || null,
+  );
+  const [canNangMucTieu, setCanNangMucTieu] = useState(
+    chuanHoaCanNangDangNhap(banDau?.canNangMucTieu ?? ''),
+  );
+  const canNangHoSo = useCanNangHoSo(laPtDaXacMinh === false);
+  const canNangHienTai =
+    canNangDaNhap ??
+    (canNangHoSo === undefined ? '' : chuanHoaCanNangDangNhap(String(canNangHoSo)));
+  // Số điền sẵn chỉ dùng khi đã đặt cân nặng mục tiêu, không thì thành nhập thiếu một ô.
+  const canNangBatDau = canNangDaNhap ?? (canNangMucTieu ? canNangHienTai : '');
   const homNay = homNayVietNam();
   const [ngayDaChon, setNgayDaChon] = useState(banDau?.ngayBatDau ?? homNay);
   // Để form qua nửa đêm thì ngày đã chọn không còn hợp lệ, lấy hôm nay.
   const ngayBatDau = ngayDaChon < homNay ? homNay : ngayDaChon;
   const danhMuc = useDanhMuc(['muc_tieu_tap_luyen']);
   // Mục tiêu tăng hoặc giảm thì hỏi thêm cân nặng hiện tại và mục tiêu.
-  const coCanNang = mucTieuCoCanNang(
-    danhMuc.items('muc_tieu_tap_luyen').find((m) => m.ma === mucTieu)?.ten,
-  );
+  const tenMucTieu = danhMuc.items('muc_tieu_tap_luyen').find((m) => m.ma === mucTieu)?.ten;
+  const coCanNang = mucTieuCoCanNang(tenMucTieu);
   const tao = useTaoLoTrinh();
+  const { dangChay } = useLoTrinhCuaToi();
+  // Tạo xong thì chính lộ trình vừa tạo cũng đang chạy, nên chỉ xét khi chưa tạo.
+  const loTrinhDangCo = tao.isPending || tao.isSuccess ? undefined : dangChay[0];
   const luuNhap = useLuuNhap();
   const dangBan = tao.isPending || luuNhap.isPending;
   const anhBia = useChonMotAnh(banDau?.anhBia, 'ảnh bìa lộ trình');
@@ -181,7 +202,7 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
   );
   const [ghiChu, setGhiChu] = useState(banDau?.ghiChu ?? '');
   // Thoát khi đã đổi so với lúc mở form hoặc lần lưu nháp gần nhất thì phải hỏi (nháp đã lưu vẫn còn).
-  const hienTai = JSON.stringify([
+  const hienTai = chuSoSanh([
     ten,
     mucTieu,
     thoiGian,
@@ -193,33 +214,44 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
     anhCoThe,
     ghiChu,
     anhBia.anh,
-    canNangHienTai,
+    canNangDaNhap,
     canNangMucTieu,
   ]);
-  const [mocDaLuu, setMocDaLuu] = useState(hienTai);
-  const { thoat } = useHoiBoThayDoi(hienTai !== mocDaLuu);
-  const [loi, setLoi] = useState<Loi>({});
-  const [loiKeHoach, setLoiKeHoach] = useState<string>();
+  const [mocDaLuu, setMocDaLuu] = useState({ form: hienTai, keHoach: { buaAn, lichTap } });
+  // Bữa ăn, lịch tập nằm ở kho dùng chung nên bỏ thay đổi phải trả kho về mốc.
+  const { thoat } = useHoiBoThayDoi(hienTai !== mocDaLuu.form, () => datKeHoach(mocDaLuu.keHoach));
+  // Đã bấm tạo ít nhất một lần: từ đó lỗi tính lại theo từng lần sửa nên tự mất khi đã sửa đúng.
+  const [daKiem, setDaKiem] = useState(false);
+  const { cuonRef, ghiViTri, cuonToi } = useCuonToiLoi<O | 'coBan' | LoiKeHoach['khoi']>();
 
   const soTuan = Number(thoiGian ?? 12);
   const tuanHienThi = Math.min(tuanDangSua, soTuan);
 
-  const kiemTra = (): Loi => ({
+  const loiTuTao =
+    loTrinhDangCo && hocVien.some((h) => h.id === toi.id)
+      ? `Bạn đang tham gia lộ trình “${loTrinhDangCo.ten}”. Hãy kết thúc lộ trình đó trước khi tạo cho mình.`
+      : undefined;
+  const loiCacO: Loi = {
     ten: ten.trim() ? undefined : 'Vui lòng nhập tên lộ trình.',
     mucTieu: mucTieu ? undefined : 'Vui lòng chọn mục tiêu.',
     thoiGian: thoiGian ? undefined : 'Vui lòng chọn thời gian của lộ trình.',
-    hocVien: hocVien.length > 0 ? undefined : 'Vui lòng chọn ít nhất 1 học viên.',
-    canNang: coCanNang ? loiCanNang(canNangHienTai, canNangMucTieu) : undefined,
-  });
+    hocVien: hocVien.length > 0 ? loiTuTao : 'Vui lòng chọn ít nhất 1 học viên.',
+    canNang: coCanNang ? loiCanNang(canNangBatDau, canNangMucTieu, mucTieu) : undefined,
+  };
+  const loi: Loi = daKiem ? loiCacO : { hocVien: loiTuTao };
+  const loiCuaKeHoach = loiKeHoach(buaAn, lichTap, soTuan, canNang.bat || anhCoThe.bat);
 
+  const guiMotLan = useGuiMotLan();
   const taoLoTrinh = () => {
-    const ketQua = kiemTra();
-    setLoi(ketQua);
-    const loiTap = loiLichTap(lichTap, Number(thoiGian));
-    setLoiKeHoach(loiTap);
-    if (Object.values(ketQua).some(Boolean) || loiTap || dangBan) return;
+    setDaKiem(true);
+    const oLoi = CAC_O.find((o) => loiCacO[o]) ?? loiCuaKeHoach?.khoi;
+    if (oLoi) {
+      cuonToi(oLoi);
+      return;
+    }
+    if (dangBan) return;
     luuNhap.reset();
-    const giaTriBatDau = coCanNang ? docCanNang(canNangHienTai) : undefined;
+    const giaTriBatDau = coCanNang ? docCanNang(canNangBatDau) : undefined;
     const giaTriMucTieu = coCanNang ? docCanNang(canNangMucTieu) : undefined;
     // TODO(CHISO): tạm cố định chỉ số mục tiêu là cân nặng; thêm lựa chọn tỷ lệ mỡ khi có thiết kế.
     const mucTieuCanNang =
@@ -230,33 +262,36 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
             gia_tri_muc_tieu: giaTriMucTieu,
           }
         : {};
-    tao.mutate(
-      {
-        ten_lo_trinh: ten.trim(),
-        muc_tieu: mucTieu!,
-        ngay_bat_dau: ngayBatDau,
-        so_tuan: Number(thoiGian),
-        mo_ta: ghiChu.trim() || undefined,
-        hoc_vien_ids: hocVien.map((h) => h.id),
-        buaAn,
-        lichTap,
-        anhBia: anhBia.anh,
-        can_nang_moi_tuan: canNang.bat ? Number(canNang.tanSuat) : undefined,
-        anh_moi_may_tuan: anhCoThe.bat ? Number(anhCoThe.tanSuat) : undefined,
-        ...mucTieuCanNang,
-      },
-      {
-        onSuccess: ({ id }) => {
-          datLaiBanNhap();
-          router.replace({ pathname: '/chi-tiet-hoc-vien', params: { id } });
+    guiMotLan((moLai) =>
+      tao.mutate(
+        {
+          ten_lo_trinh: ten.trim(),
+          muc_tieu: mucTieu!,
+          ngay_bat_dau: ngayBatDau,
+          so_tuan: Number(thoiGian),
+          mo_ta: ghiChu.trim() || undefined,
+          hoc_vien_ids: hocVien.map((h) => h.id),
+          buaAn,
+          lichTap,
+          anhBia: anhBia.anh,
+          can_nang_moi_tuan: canNang.bat ? Number(canNang.tanSuat) : undefined,
+          anh_moi_may_tuan: anhCoThe.bat ? Number(anhCoThe.tanSuat) : undefined,
+          ...mucTieuCanNang,
         },
-      },
+        {
+          onSuccess: ({ id }) => {
+            datLaiBanNhap();
+            router.replace({ pathname: '/chi-tiet-hoc-vien', params: { id } });
+          },
+          onError: moLai,
+        },
+      ),
     );
   };
   const luu = () => {
     if (dangBan) return;
     tao.reset();
-    setLoiKeHoach(undefined);
+    setDaKiem(false);
     luuNhap.mutate(
       {
         ten,
@@ -275,10 +310,10 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
         anhCoThe,
         ghiChu,
         anhBia: anhBia.anh,
-        canNangHienTai,
+        canNangHienTai: canNangBatDau,
         canNangMucTieu,
       },
-      { onSuccess: () => setMocDaLuu(hienTai) },
+      { onSuccess: () => setMocDaLuu({ form: hienTai, keHoach: { buaAn, lichTap } }) },
     );
   };
 
@@ -292,10 +327,9 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
     setCanNang(noiDung.canNang);
     setAnhCoThe(noiDung.anhCoThe);
     setGhiChu(noiDung.ghiChu);
-    setCanNangHienTai(noiDung.canNangHienTai ?? '');
-    setCanNangMucTieu(noiDung.canNangMucTieu ?? '');
-    setLoi({});
-    setLoiKeHoach(undefined);
+    setCanNangDaNhap(chuanHoaCanNangDangNhap(noiDung.canNangHienTai ?? ''));
+    setCanNangMucTieu(chuanHoaCanNangDangNhap(noiDung.canNangMucTieu ?? ''));
+    setDaKiem(false);
     tao.reset();
     luuNhap.reset();
   };
@@ -333,12 +367,21 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
       : THOI_GIAN;
 
   const loiGui =
-    loiKeHoach ??
+    (daKiem ? loiCuaKeHoach?.chu : undefined) ??
     (tao.error
       ? cauLoi(tao.error, 'Không tạo được lộ trình. Vui lòng thử lại.')
       : luuNhap.error
         ? cauLoi(luuNhap.error, 'Không lưu được nháp. Vui lòng thử lại.')
         : null);
+
+  if (laPtDaXacMinh === false && loTrinhDangCo) {
+    return (
+      <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+        <DauMan tieuDe="Tạo lộ trình" onQuayLai={thoat} />
+        <DangCoLoTrinh loTrinh={loTrinhDangCo} />
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoider className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -362,11 +405,13 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
       />
 
       <ScrollView
+        ref={cuonRef}
         className="flex-1"
         contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4 pb-6"
         keyboardShouldPersistTaps="handled"
       >
         <KhoiForm
+          onLayout={ghiViTri('coBan')}
           icon="clipboard"
           tieuDe="Thông tin cơ bản"
           moTa="Tên, mục tiêu và thời gian của lộ trình."
@@ -377,19 +422,20 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
             onThuVien={anhBia.thuVien}
             onXoa={anhBia.xoa}
           />
-          <HangForm nhan="Tên lộ trình" batBuoc>
+          <HangForm nhan="Tên lộ trình" batBuoc onLayout={ghiViTri('ten', 'coBan')}>
             <TextField
               hideLabel
               label="Tên lộ trình"
               value={ten}
               onChangeText={setTen}
               maxLength={100}
+              hienTuDau
               placeholder="Ví dụ: Tăng 10 kg trong 3 tháng"
               error={loi.ten}
               containerClassName="h-11 px-3"
             />
           </HangForm>
-          <HangForm nhan="Mục tiêu" batBuoc>
+          <HangForm nhan="Mục tiêu" batBuoc onLayout={ghiViTri('mucTieu', 'coBan')}>
             <SelectField
               hideLabel
               singleLine
@@ -407,29 +453,36 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
             />
           </HangForm>
           {coCanNang ? (
-            <View className="gap-1.5">
-              <View className="flex-row gap-3">
+            <View className="gap-1.5" onLayout={ghiViTri('canNang', 'coBan')}>
+              {/* Cỡ chữ máy lớn thì nhãn có thể xuống dòng: canh đáy để hai ô vẫn thẳng hàng. */}
+              <View className="flex-row items-end gap-3">
                 <View className="flex-1">
-                  <TextField
-                    hideLabel
-                    label="Cân nặng hiện tại (kg)"
-                    placeholder="Cân nặng hiện tại"
-                    keyboardType="decimal-pad"
-                    value={canNangHienTai}
-                    onChangeText={(chu) => setCanNangHienTai(chuanHoaCanNangDangNhap(chu))}
-                    containerClassName="h-11 px-3"
-                  />
+                  <HangForm nhan="Cân nặng hiện tại">
+                    <TextField
+                      hideLabel
+                      label="Cân nặng hiện tại (kg)"
+                      placeholder="Nhập số"
+                      keyboardType="decimal-pad"
+                      value={canNangHienTai}
+                      onChangeText={(chu) => setCanNangDaNhap(chuanHoaCanNangDangNhap(chu))}
+                      trailing={<Text className="text-base text-muted-foreground">kg</Text>}
+                      containerClassName="h-11 px-3"
+                    />
+                  </HangForm>
                 </View>
                 <View className="flex-1">
-                  <TextField
-                    hideLabel
-                    label="Cân nặng mục tiêu (kg)"
-                    placeholder="Cân nặng mục tiêu"
-                    keyboardType="decimal-pad"
-                    value={canNangMucTieu}
-                    onChangeText={(chu) => setCanNangMucTieu(chuanHoaCanNangDangNhap(chu))}
-                    containerClassName="h-11 px-3"
-                  />
+                  <HangForm nhan="Cân nặng mục tiêu">
+                    <TextField
+                      hideLabel
+                      label="Cân nặng mục tiêu (kg)"
+                      placeholder="Nhập số"
+                      keyboardType="decimal-pad"
+                      value={canNangMucTieu}
+                      onChangeText={(chu) => setCanNangMucTieu(chuanHoaCanNangDangNhap(chu))}
+                      trailing={<Text className="text-base text-muted-foreground">kg</Text>}
+                      containerClassName="h-11 px-3"
+                    />
+                  </HangForm>
                 </View>
               </View>
               {loi.canNang ? (
@@ -447,7 +500,7 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
               onChange={setNgayDaChon}
             />
           </HangForm>
-          <HangForm nhan="Thời gian" batBuoc>
+          <HangForm nhan="Thời gian" batBuoc onLayout={ghiViTri('thoiGian', 'coBan')}>
             <SelectField
               hideLabel
               singleLine
@@ -466,8 +519,17 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
               </Text>
             ) : null}
           </HangForm>
-          {laPtDaXacMinh === false ? null : (
-            <HangForm nhan="Học viên tham gia" batBuoc loi={loi.hocVien}>
+          {laPtDaXacMinh === false ? (
+            <Text className="text-sm text-muted-foreground">
+              Lộ trình này dành cho chính bạn. Muốn tạo cho học viên, bạn cần là PT đã xác minh.
+            </Text>
+          ) : (
+            <HangForm
+              nhan="Học viên tham gia"
+              batBuoc
+              loi={loi.hocVien}
+              onLayout={ghiViTri('hocVien', 'coBan')}
+            >
               <ChonHocVien
                 toi={toi}
                 daBietQuyen={laPtDaXacMinh === true}
@@ -482,23 +544,25 @@ function FormTaoLoTrinh({ banDau }: { banDau: FormNhap | null }) {
         </KhoiForm>
 
         <KeHoachDinhDuong
+          onLayout={ghiViTri('dinhDuong')}
           buaAn={buaAn}
           onDoi={datBuaAn}
-          onMoChiTiet={(buaId) => router.push({ pathname: '/dat-bua-an', params: { buaId } })}
+          onMoChiTiet={(buaId) => moMan(router, { pathname: '/dat-bua-an', params: { buaId } })}
           onThem={() => {
             const buaId = themBua();
-            if (buaId) router.push({ pathname: '/dat-bua-an', params: { buaId } });
+            if (buaId) moMan(router, { pathname: '/dat-bua-an', params: { buaId } });
           }}
         />
 
         <KeHoachTapLuyen
+          onLayout={ghiViTri('tapLuyen')}
           lich={lichTap}
           soTuan={soTuan}
           tuanDangSua={tuanHienThi}
           onDoiTuan={setTuanDangSua}
           onDoiLich={datLichTap}
           onMoChiTiet={(thu) =>
-            router.push({
+            moMan(router, {
               pathname: '/dat-buoi-tap',
               params: { tuan: String(tuanHienThi), thu: String(thu) },
             })

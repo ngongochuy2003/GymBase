@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { type Href, useRouter } from 'expo-router';
-import { Alert, Linking, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/font-text';
 import { ScrollView } from '@/components/ui/scroll';
 import { env } from '@/core/config/env';
 import { useSession } from '@/core/auth/session';
 import { profileApi } from '@/features/profile';
+import { moMan } from '@/shared/navigation';
 import { MainTabBar } from '@/shared/components/main-tab-bar';
 import { UserAvatar } from '@/shared/components/user-avatar';
 import { Icon } from '@/shared/icons';
@@ -40,10 +41,12 @@ export function MenuScreen() {
     }, 200);
   };
 
-  const mo = (href: string) => router.push(href as Href);
+  const mo = (href: string) => moMan(router, href as Href);
   const moLienKet = (url: string) => {
     void Linking.openURL(url).catch(() => Alert.alert('Không mở được liên kết', url));
   };
+  // Mạng chậm thì đăng xuất mất vài giây: báo đang chạy và không cho bấm chồng.
+  const [dangDangXuat, setDangDangXuat] = useState(false);
   const hoiDangXuat = () => {
     Alert.alert('Đăng xuất', 'Bạn muốn đăng xuất khỏi GymBase?', [
       { text: 'Hủy', style: 'cancel' },
@@ -51,9 +54,12 @@ export function MenuScreen() {
         text: 'Đăng xuất',
         style: 'destructive',
         onPress: () => {
-          void signOut().catch(() => {
-            /* Phiên đã bị thu hồi */
-          });
+          setDangDangXuat(true);
+          void signOut()
+            .catch(() => {
+              /* Phiên đã bị thu hồi */
+            })
+            .finally(() => setDangDangXuat(false));
         },
       },
     ]);
@@ -146,10 +152,16 @@ export function MenuScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Đăng xuất"
+          accessibilityState={{ disabled: dangDangXuat, busy: dangDangXuat }}
+          disabled={dangDangXuat}
           onPress={hoiDangXuat}
           className="min-h-[52px] items-center justify-center rounded-2xl border border-border bg-card"
         >
-          <Text className="text-base font-semibold text-destructive">Đăng xuất</Text>
+          {dangDangXuat ? (
+            <ActivityIndicator color={colors.muted} />
+          ) : (
+            <Text className="text-base font-semibold text-destructive">Đăng xuất</Text>
+          )}
         </Pressable>
       </ScrollView>
       <MainTabBar activeId="profile" />

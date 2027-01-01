@@ -81,8 +81,9 @@ vào app lúc build, **đổi giá trị là phải build lại**.
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Không | Thiếu thì nút "Đăng nhập với Google" báo chưa cấu hình ([dang-nhap-google.md](../auth/dang-nhap-google.md)) |
 | `EXPO_PUBLIC_TERMS_URL`, `EXPO_PUBLIC_PRIVACY_URL` | Không | Trang pháp lý đã triển khai ([trang-phap-ly.md](trang-phap-ly.md)); thiếu thì app mở URL giữ chỗ |
 
-Thêm `apps/mobile/google-services.json` của package `com.gymbasestudio.gymbase` nếu cần thông báo đẩy
-([thong-bao-fcm.md](thong-bao-fcm.md)); thiếu tệp này app vẫn build và chạy, chỉ không nhận được thông báo đẩy.
+Đặt `apps/mobile/google-services.json` của package `com.gymbasestudio.gymbase` (tải từ Firebase console,
+[thong-bao-fcm.md](thong-bao-fcm.md), mục 7). Thiếu tệp này thì app không nhận được thông báo đẩy nên script dừng lại; chỉ để
+thử thì thêm `--allow-no-push`.
 
 **Thử trong mạng nội bộ (chưa có máy chủ thật):** đặt `EXPO_PUBLIC_API_URL=http://<IP-máy-tính>:5020`. Khi địa chỉ là
 `http://`, bản build tự bật HTTP không mã hóa (plugin `with-cleartext-traffic.js`); địa chỉ `https://` thì không bật.
@@ -108,8 +109,9 @@ pnpm mobile:build:android -- --apk
 | `--apk` | Dựng thêm APK để cài thẳng lên máy thử (AAB không cài trực tiếp được) |
 | `--skip-prebuild` | Dùng lại thư mục `android/` đã sinh; chỉ dùng khi không đổi `app.json`, plugin hay thư viện native |
 | `--allow-debug-signing` | Cho phép build khi chưa có khóa ký; bản này không đưa lên Google Play được |
+| `--allow-no-push` | Cho phép build khi thiếu `google-services.json`; bản này không có thông báo đẩy, đừng phát cho người dùng |
 
-Script làm lần lượt: đọc `.env.production`, kiểm tra SDK và khóa ký, `expo prebuild --platform android --clean`,
+Script làm lần lượt: đọc `.env.production`, kiểm tra `google-services.json`, SDK và khóa ký, `expo prebuild --platform android --clean`,
 `gradlew bundleRelease assembleRelease`, rồi chép kết quả vào `apps/mobile/release/`:
 
 ```text
@@ -162,7 +164,7 @@ sơ, đăng xuất rồi đăng nhập lại.
 3. Lấy SHA-1 của **App signing key** (Thiết lập > Tính toàn vẹn của ứng dụng) khai thêm cho Google Sign-In, vì bản tải từ
    Play do Google ký lại.
 4. Trước khi lên kênh production, khai trong Play Console: chính sách quyền riêng tư, An toàn dữ liệu (kèm URL xóa tài
-   khoản), tiêu chuẩn an toàn trẻ em, và lý do dùng các quyền `USE_FULL_SCREEN_INTENT`, `SCHEDULE_EXACT_ALARM`,
+   khoản), tiêu chuẩn an toàn trẻ em, và lý do dùng các quyền `USE_FULL_SCREEN_INTENT`, `SYSTEM_ALERT_WINDOW`, `SCHEDULE_EXACT_ALARM`,
    dịch vụ nền loại `phoneCall`, `microphone`, `camera` (đều phục vụ gọi thoại, gọi video). URL lấy ở
    [trang-phap-ly.md](trang-phap-ly.md).
 
@@ -177,5 +179,6 @@ sơ, đăng xuất rồi đăng nhập lại.
 | `Package ... not found` khi chạy `sdkmanager` | Sai kiểu tên gói, xem ghi chú cuối mục 2 |
 | App mở lên nhưng mọi request lỗi mạng | `EXPO_PUBLIC_API_URL` sai, hoặc điện thoại không cùng mạng với backend `http://`. Sửa `.env.production` rồi build lại |
 | Bài viết hiện khung ảnh trống, tải ảnh lên lỗi | MinIO chưa chạy, hoặc `Storage:PublicServiceUrl` của backend không phải địa chỉ điện thoại vào được ([chay-mobile.md](chay-mobile.md)) |
+| Script dừng vì thiếu `google-services.json` | Đặt tệp vào `apps/mobile/` (mục 4) hoặc thêm `--allow-no-push` |
 | Google Play báo tệp ký bằng khóa debug hoặc sai khóa | Chưa khai bốn thuộc tính ở mục 3, hoặc dùng khóa khác với lần tải lên đầu tiên |
 | Google Play báo trùng `versionCode` | Tăng `versionCode` (mục 6) rồi build lại |

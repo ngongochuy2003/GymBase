@@ -19,10 +19,12 @@ public sealed class TimKiemRepository(AppDbContext db, int cuaSoLike = 10_000) :
         CancellationToken ct = default)
     {
         var mau = MauLike(tuKhoa);
+        // App hiện tên người dùng kèm "@" nhưng dữ liệu lưu không có.
+        var mauTenNguoiDung = tuKhoa.Length > 1 && tuKhoa[0] == '@' ? MauLike(tuKhoa[1..]) : mau;
         var an = await LayAnAsync(nguoiTimId, loaiTru, ct);
         var hoSos = db.Set<ho_so_nguoi_dung>().AsNoTracking()
             .Where(h => EF.Functions.Like(h.ten_hien_thi, mau, Thoat)
-                        || (h.ten_nguoi_dung != null && EF.Functions.Like(h.ten_nguoi_dung, mau, Thoat)))
+                        || (h.ten_nguoi_dung != null && EF.Functions.Like(h.ten_nguoi_dung, mauTenNguoiDung, Thoat)))
             .Where(h => !an.Contains(h.tai_khoan_id));
 
         if (loai is { } can)

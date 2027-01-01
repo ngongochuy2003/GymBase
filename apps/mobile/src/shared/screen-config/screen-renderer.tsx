@@ -70,6 +70,15 @@ export function ScreenRenderer({ config, onTabPress, overlay }: ScreenRendererPr
             {config.subHeader ? <SubHeader {...config.subHeader} /> : null}
           </Animated.View>
         ) : null}
+        {isCollapsible ? (
+          // Header trượt đi thì vùng thanh trạng thái vẫn có nền, nội dung không chạy dưới đồng hồ và pin.
+          <View
+            testID="nen-thanh-trang-thai"
+            pointerEvents="none"
+            className="absolute left-0 right-0 top-0 z-20 bg-background"
+            style={{ height: insets.top }}
+          />
+        ) : null}
         {config.scrollable === false ? (
           <CollapsibleHeaderContext.Provider
             value={{

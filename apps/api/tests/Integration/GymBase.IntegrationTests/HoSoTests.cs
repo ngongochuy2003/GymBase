@@ -833,4 +833,22 @@ public sealed class HoSoTests : IAsyncLifetime
 
     private static Dictionary<string, object?> ToDictionary(object body) =>
         System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object?>>(System.Text.Json.JsonSerializer.Serialize(body))!;
+
+    [Theory]
+    [InlineData("{\"ngay_sinh\":\"abc\"}", "ngay_sinh")]
+    [InlineData("{\"chieu_cao_cm\":\"cao\"}", "chieu_cao_cm")]
+    [InlineData("[]", "body")]
+    [InlineData("", "body")]
+    [InlineData("{hỏng", "body")]
+    public async Task Sai_kieu_du_lieu_thi_errors_la_tieng_Viet_va_khong_lo_ten_lop(string body, string truong)
+    {
+        var response = await Client(HocVien).PutAsync(HoSo, new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("VALIDATION_FAILED", json.GetProperty("code").GetString());
+        var loi = Assert.Single(json.GetProperty("errors").EnumerateObject());
+        Assert.Equal(truong, loi.Name);
+        Assert.Equal(["Giá trị không đúng dạng."], loi.Value.EnumerateArray().Select(c => c.GetString()));
+    }
 }

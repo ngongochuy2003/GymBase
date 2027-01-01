@@ -56,6 +56,7 @@ export {
   useAddCommentMutation,
   usePostComments,
 } from './hooks/use-post-comments';
+export { useAnhTenCuaToi } from './hooks/use-anh-ten-cua-toi';
 export { useSavedPosts } from './hooks/use-saved-posts';
 export { useTuongTacBaiViet } from './hooks/use-tuong-tac-bai-viet';
 export { DaLuuScreen } from './screens/da-luu-screen';

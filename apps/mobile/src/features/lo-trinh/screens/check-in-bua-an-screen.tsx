@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Alert, Image, Pressable, View } from 'react-native';
 import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
@@ -9,14 +9,17 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { TextField } from '@/shared/components/ui';
+import { LOI_LAY_TEP, layTepTuMay } from '@/shared/file/lay-tep-tu-may';
 import { Icon } from '@/shared/icons';
+import { baoThieuQuyen } from '@/shared/quyen/bao-thieu-quyen';
 import { useTheme } from '@/shared/theme/theme';
 import { BaoChiXem, docLyDoChiXem, type LyDoChiXem } from '../components/bao-chi-xem';
 import { DauManCheckIn, GiaiThichPt, TheBuaAn } from '../components/check-in-bua-an';
 import { KhungThe } from '../components/khung-the';
 import { TrangThaiTai } from '../components/trang-thai-tai';
 import { useFormCheckInBuaAn, useLuuCheckIn, type FormCheckIn } from '../hooks/use-check-in';
-import { useHoiBoThayDoi } from '../hooks/use-hoi-bo-thay-doi';
+import { useGuiMotLan } from '@/shared/hooks/use-gui-mot-lan';
+import { useHoiBoThayDoi } from '@/shared/hooks/use-hoi-bo-thay-doi';
 import type { KeHoachBuaAn, TrangThaiBuaAn } from '../types';
 
 /** Số ảnh bữa ăn tối đa (HV-04). */
@@ -87,11 +90,13 @@ function FormBuaAn({ du, lyDoChiXem }: { du: FormCheckIn<KeHoachBuaAn>; lyDoChiX
   const [ghiChu, setGhiChu] = useState(daGui?.ghi_chu ?? '');
   const [loiTrangThai, setLoiTrangThai] = useState<string>();
   const [loiAnh, setLoiAnh] = useState<string>();
-  // Đổi so với lúc mở form (trống, hoặc dữ liệu đã gửi khi sửa) thì thoát phải hỏi.
+  // Đổi so với lúc mở form (trống, hoặc dữ liệu đã gửi khi sửa) thì thoát phải hỏi. Giữ bản lúc mở vì URL ảnh được ký mới
+  // mỗi lần tải lại.
+  const [banDau] = useState({ trangThaiBua, anh, ghiChu });
   const coThayDoi =
-    trangThaiBua !== ((daGui?.ket_qua as TrangThaiBuaAn | undefined) ?? null) ||
-    ghiChu !== (daGui?.ghi_chu ?? '') ||
-    anh.join('|') !== (daGui?.anh.map((a) => a.url) ?? []).join('|');
+    trangThaiBua !== banDau.trangThaiBua ||
+    ghiChu !== banDau.ghiChu ||
+    anh.join('|') !== banDau.anh.join('|');
   const { thoat, thoatSauKhiLuu } = useHoiBoThayDoi(coThayDoi);
 
   const themAnh = async (nguon: 'camera' | 'thu_vien') => {
@@ -102,23 +107,26 @@ function FormBuaAn({ du, lyDoChiXem }: { du: FormCheckIn<KeHoachBuaAn>; lyDoChiX
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!quyen.granted) {
-      setLoiAnh(
+      const loi =
         nguon === 'camera'
           ? 'GymBase cần quyền camera để chụp ảnh bữa ăn.'
-          : 'GymBase cần quyền truy cập thư viện ảnh để chọn ảnh bữa ăn.',
-      );
+          : 'GymBase cần quyền truy cập thư viện ảnh để chọn ảnh bữa ăn.';
+      setLoiAnh(loi);
+      if (quyen.canAskAgain === false) baoThieuQuyen('Cần quyền truy cập', loi);
       return;
     }
-    const ketQua =
+    const ketQua = await layTepTuMay(() =>
       nguon === 'camera'
-        ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 })
-        : await ImagePicker.launchImageLibraryAsync({
+        ? ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 })
+        : ImagePicker.launchImageLibraryAsync({
             mediaTypes: ['images'],
             allowsMultipleSelection: true,
             selectionLimit: TOI_DA_ANH - anh.length,
             quality: 0.8,
-          });
-    if (ketQua.canceled) return;
+          }),
+    );
+    if (!ketQua) setLoiAnh(LOI_LAY_TEP);
+    if (!ketQua || ketQua.canceled) return;
     setAnh((truoc) => [...truoc, ...ketQua.assets.map((a) => a.uri)].slice(0, TOI_DA_ANH));
   };
 
@@ -130,38 +138,56 @@ function FormBuaAn({ du, lyDoChiXem }: { du: FormCheckIn<KeHoachBuaAn>; lyDoChiX
       { text: 'Hủy', style: 'cancel' },
     ]);
 
+  const cuon = useRef<ComponentRef<typeof ScrollView>>(null);
+  const guiMotLan = useGuiMotLan();
   const gui = () => {
     if (!trangThaiBua) {
       setLoiTrangThai('Vui lòng chọn trạng thái bữa ăn.');
+      // Nút gửi ở cuối form, ô trạng thái ở đầu: cuộn lên để thấy câu báo.
+      cuon.current?.scrollTo({ y: 0, animated: true });
       return;
     }
     const ten = keHoach.ten.toLowerCase();
-    luu.mutate(
-      {
-        ketQua: trangThaiBua,
-        ghiChu,
-        anh,
-        baiTapXong: [],
-        thongBao: {
-          choDuyet: `Đã gửi check-in ${ten}. PT sẽ xem sớm.`,
-          daDuyet: `Đã lưu check-in ${ten}`,
+    guiMotLan((moLai) =>
+      luu.mutate(
+        {
+          ketQua: trangThaiBua,
+          ghiChu,
+          anh,
+          baiTapXong: [],
+          thongBao: {
+            choDuyet: `Đã gửi check-in ${ten}. PT sẽ xem sớm.`,
+            daDuyet: `Đã lưu check-in ${ten}`,
+          },
         },
-      },
-      { onSuccess: thoatSauKhiLuu },
+        { onSuccess: thoatSauKhiLuu, onError: moLai },
+      ),
     );
   };
 
   const dangSua = Boolean(daGui);
+  // Chỉ hạ chữ đầu: tên bữa do PT đặt có thể có tên riêng.
+  const tenBua = keHoach.ten.charAt(0).toLowerCase() + keHoach.ten.slice(1);
+  // Lộ trình tự tạo không có PT: check-in chỉ là lưu cho mình.
+  const nhanGhiChu = du.tuTao ? 'Ghi chú' : 'Ghi chú gửi PT';
+  const nhanGui = du.tuTao
+    ? dangSua
+      ? 'Lưu thay đổi'
+      : 'Lưu check-in'
+    : dangSua
+      ? 'Gửi lại cho PT'
+      : 'Gửi PT đánh giá';
   const conTrong = TOI_DA_ANH - anh.length;
 
   return (
     <KeyboardAvoider className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <DauManCheckIn
-        tieuDe={`${dangSua ? 'Sửa check-in' : 'Check-in'} ${keHoach.ten.toLowerCase()}`}
+        tieuDe={`${dangSua ? 'Sửa check-in' : 'Check-in'} ${tenBua}`}
         phuDe={`Lộ trình: ${du.tenLoTrinh}`}
         onQuayLai={thoat}
       />
       <ScrollView
+        ref={cuon}
         className="flex-1"
         contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
         contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
@@ -243,11 +269,11 @@ function FormBuaAn({ du, lyDoChiXem }: { du: FormCheckIn<KeHoachBuaAn>; lyDoChiX
                   onPress={() => void themAnh('camera')}
                   className={cn(
                     O_ANH,
-                    'items-center justify-center gap-2 rounded-xl border border-dashed border-input',
+                    'items-center justify-center gap-2 rounded-xl border border-dashed border-input px-2',
                   )}
                 >
                   <Icon name="camera" size={26} color={colors.text} />
-                  <Text className="text-sm">Chụp ảnh</Text>
+                  <Text className="text-center text-sm">Chụp ảnh</Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
@@ -255,7 +281,7 @@ function FormBuaAn({ du, lyDoChiXem }: { du: FormCheckIn<KeHoachBuaAn>; lyDoChiX
                   onPress={() => void themAnh('thu_vien')}
                   className={cn(
                     O_ANH,
-                    'items-center justify-center gap-2 rounded-xl border border-dashed border-input',
+                    'items-center justify-center gap-2 rounded-xl border border-dashed border-input px-2',
                   )}
                 >
                   <Icon name="image" size={26} color={colors.text} />
@@ -270,11 +296,11 @@ function FormBuaAn({ du, lyDoChiXem }: { du: FormCheckIn<KeHoachBuaAn>; lyDoChiX
                 onPress={hoiNguonAnh}
                 className={cn(
                   O_ANH,
-                  'items-center justify-center gap-2 rounded-xl border border-dashed border-input',
+                  'items-center justify-center gap-2 rounded-xl border border-dashed border-input px-2',
                 )}
               >
                 <Icon name="camera" size={26} color={colors.text} />
-                <Text className="text-sm">Thêm ảnh</Text>
+                <Text className="text-center text-sm">Thêm ảnh</Text>
               </Pressable>
             ) : null}
             {/* Giữ ô ảnh đã thêm không giãn ra khi còn ít chỗ trống. */}
@@ -289,12 +315,12 @@ function FormBuaAn({ du, lyDoChiXem }: { du: FormCheckIn<KeHoachBuaAn>; lyDoChiX
           ) : null}
         </KhungThe>
 
-        <KhungThe icon="edit" tieuDe="Ghi chú gửi PT" tieuDePhu="(không bắt buộc)">
+        <KhungThe icon="edit" tieuDe={nhanGhiChu} tieuDePhu="(không bắt buộc)">
           <View>
             <TextField
               hideLabel
               multiline
-              label="Ghi chú gửi PT"
+              label={nhanGhiChu}
               placeholder="Ví dụ: Mình dùng 150g ức gà, 1 bát cơm và nhiều rau hơn kế hoạch một chút."
               value={ghiChu}
               onChangeText={setGhiChu}
@@ -318,12 +344,12 @@ function FormBuaAn({ du, lyDoChiXem }: { du: FormCheckIn<KeHoachBuaAn>; lyDoChiX
           <Button
             shape="pill"
             disabled={luu.isPending}
-            accessibilityLabel={dangSua ? 'Gửi lại cho PT' : 'Gửi PT đánh giá'}
+            accessibilityLabel={nhanGui}
             onPress={gui}
             className="min-h-[56px]"
           >
-            <Icon name="send" size={20} color={colors.onPrimary} />
-            <Text>{dangSua ? 'Gửi lại cho PT' : 'Gửi PT đánh giá'}</Text>
+            <Icon name={du.tuTao ? 'check' : 'send'} size={20} color={colors.onPrimary} />
+            <Text>{nhanGui}</Text>
           </Button>
         )}
 

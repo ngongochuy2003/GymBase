@@ -1,4 +1,4 @@
-import { tenNgan, tuanCuaNgay, xepBuoiTrongNgay } from '@/features/lo-trinh/utils/lich-tuan';
+import { gioDauLuoi, tenNgan, tuanCuaNgay, xepBuoiTrongNgay } from '@/features/lo-trinh/utils/lich-tuan';
 
 describe('tuanCuaNgay', () => {
   test('bảy ngày từ thứ Hai đến Chủ nhật, dù ngày chọn là ngày nào trong tuần', () => {
@@ -62,6 +62,23 @@ describe('xepBuoiTrongNgay', () => {
 
   test('buổi nằm hẳn ngoài khung thì bỏ', () => {
     expect(xepBuoiTrongNgay([b('03:00', '04:30')])).toEqual([]);
+  });
+
+  test('lưới mở sớm hơn thì giữ đủ buổi trước 05:00', () => {
+    expect(xepBuoiTrongNgay([b('03:30', '04:30')], 3)).toEqual([
+      { buoi: b('03:30', '04:30'), batDau: 210, ketThuc: 270, lan: 0, soLan: 1 },
+    ]);
+  });
+});
+
+describe('gioDauLuoi', () => {
+  test.each([
+    [[], 5],
+    [[b('07:00', '08:00')], 5],
+    [[b('07:00', '08:00'), b('04:30', '05:30')], 4],
+    [[b('00:15', '01:00')], 0],
+  ])('%j bắt đầu từ hàng %d giờ', (cacBuoi, gio) => {
+    expect(gioDauLuoi(cacBuoi)).toBe(gio);
   });
 });
 

@@ -1,12 +1,14 @@
 import { View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSession } from '@/core/auth/session';
 import { SuccessBadge } from '@/features/auth';
 import { Button, FixedScreen } from '@/shared/components/ui';
 import { Rise } from '@/shared/motion';
 import { useTheme } from '@/shared/theme/theme';
+import type { HoSo } from '../api/profile-api';
 import { coKhoiPt } from '../schemas/profile-detail-schema';
 import { parseVaiTro } from '../types/vai-tro';
 
@@ -46,7 +48,8 @@ export function ProfileDoneScreen() {
   const { loai } = useLocalSearchParams<{ loai?: string }>();
   const vaiTro = parseVaiTro(loai);
   const laPt = coKhoiPt(vaiTro);
-  const ten = tenGoi(user?.ho_ten);
+  const hoSo = useQueryClient().getQueryData<HoSo>(['ho-so-chinh-chu']);
+  const ten = tenGoi(hoSo?.ten_hien_thi ?? user?.ho_ten);
   const tieuDe = laPt
     ? 'Đã gửi hồ sơ PT!'
     : ten

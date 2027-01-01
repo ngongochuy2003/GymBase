@@ -10,6 +10,10 @@ public sealed record GuiTinNhanDto(
     string? noi_dung,
     Guid? tep_tin_id = null);
 
+/// <summary>
+/// Một tin theo góc nhìn của người đang xem. <c>ma_tin_nhan_client</c> chỉ trả cho người gửi, để app ghép tin với bong bóng "đang gửi" kể cả
+/// khi mất phản hồi của lệnh gửi.
+/// </summary>
 public sealed record TinNhanDto(
     Guid id,
     Guid cuoc_tro_chuyen_id,
@@ -24,7 +28,8 @@ public sealed record TinNhanDto(
     Guid? cuoc_goi_id = null,
     Guid? tep_tin_id = null,
     [property: JsonConverter(typeof(JsonStringEnumConverter))] LoaiTepTinNhan? loai_tep = null,
-    IReadOnlyList<CamXucDto>? cam_xuc = null);
+    IReadOnlyList<CamXucDto>? cam_xuc = null,
+    Guid? ma_tin_nhan_client = null);
 
 /// <summary>Một loại cảm xúc trên một tin: số người thả, và người đang xem có thả loại này không.</summary>
 public sealed record CamXucDto(string cam_xuc, int so_luong, bool cua_toi);
@@ -81,5 +86,12 @@ public sealed record TinNhanThayDoiSuKien(Guid id, Guid cuoc_tro_chuyen_id, long
 /// <summary>Dữ liệu sự kiện <c>DaDoc</c>: <c>tai_khoan_id</c> đã xem đến <c>ngay_doc_den</c>.</summary>
 public sealed record DaDocSuKien(Guid cuoc_tro_chuyen_id, Guid tai_khoan_id, DateTime ngay_doc_den);
 
-/// <summary>Dữ liệu sự kiện <c>HoiThoaiThayDoi</c>: <c>loai_thay_doi</c> hiện chỉ có <c>thanh_vien</c>.</summary>
-public sealed record HoiThoaiThayDoiSuKien(Guid cuoc_tro_chuyen_id, string loai_thay_doi);
+/// <summary>Dữ liệu sự kiện <c>HoiThoaiThayDoi</c>: <c>loai_thay_doi</c> là <see cref="ThanhVien"/> hoặc <see cref="TrangThai"/>.</summary>
+public sealed record HoiThoaiThayDoiSuKien(Guid cuoc_tro_chuyen_id, string loai_thay_doi)
+{
+    /// <summary>Nhóm chat có người vào, hoặc nhóm mới có.</summary>
+    internal const string ThanhVien = "thanh_vien";
+
+    /// <summary>Tin nhắn chờ được chấp nhận, bị từ chối, hoặc mở khóa vì hai người đã kết bạn.</summary>
+    internal const string TrangThai = "trang_thai";
+}

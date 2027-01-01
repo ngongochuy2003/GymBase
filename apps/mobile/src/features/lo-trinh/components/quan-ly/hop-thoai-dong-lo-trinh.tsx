@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Modal, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { Button } from '@/components/ui/button';
+import { ScrollView } from '@/components/ui/scroll';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { TextField } from '@/shared/components/ui';
@@ -13,7 +15,7 @@ import type { DongLoTrinhDto } from '../../api/lo-trinh-api';
 const TOI_DA_KY_TU_LY_DO = 300;
 
 const KET_QUA: readonly { gia: DongLoTrinhDto['ket_qua']; nhan: string; moTa: string }[] = [
-  { gia: 'hoan_thanh', nhan: 'Hoàn thành', moTa: 'Học viên đã đạt hoặc gần đạt mục tiêu.' },
+  { gia: 'hoan_thanh', nhan: 'Hoàn thành', moTa: 'Đã đạt hoặc gần đạt mục tiêu.' },
   {
     gia: 'that_bai',
     nhan: 'Thất bại',
@@ -51,7 +53,7 @@ export function MenuLoTrinh({
             <View className="flex-1">
               <Text className="text-base font-medium text-destructive">Đóng lộ trình</Text>
               <Text variant="muted" className="text-sm">
-                Kết thúc trước hạn, học viên chỉ còn xem được.
+                Kết thúc trước hạn, lộ trình chỉ còn xem được.
               </Text>
             </View>
           </Pressable>
@@ -63,7 +65,8 @@ export function MenuLoTrinh({
 
 /**
  * Hộp xác nhận đóng lộ trình trước hạn (N28): PT chọn kết quả (hoàn thành hoặc thất bại, đề xuất cho M19) và bắt buộc nhập lý
- * do. Đóng rồi thì lộ trình chỉ xem và học viên được thông báo.
+ * do. Đóng rồi thì lộ trình chỉ xem và học viên được thông báo. Bàn phím mở mà không đủ chỗ thì phần trên cuộn được, ô lý do
+ * và hai nút luôn hiện.
  */
 export function HopThoaiDongLoTrinh({
   hien,
@@ -85,6 +88,7 @@ export function HopThoaiDongLoTrinh({
   onHuy(): void;
   onXacNhan(dong: DongLoTrinhDto): void;
 }) {
+  const insets = useSafeAreaInsets();
   const [ketQua, setKetQua] = useState<DongLoTrinhDto['ket_qua']>('hoan_thanh');
   const [lyDo, setLyDo] = useState('');
   const [thieuLyDo, setThieuLyDo] = useState(false);
@@ -100,100 +104,111 @@ export function HopThoaiDongLoTrinh({
 
   return (
     <Modal visible={hien} transparent animationType="fade" onRequestClose={onHuy}>
-      <KeyboardAvoider className="flex-1 items-center justify-center bg-black/40 px-5">
+      <KeyboardAvoider className="flex-1 bg-black/40">
         <View
-          accessibilityViewIsModal
-          className="w-full max-w-[420px] gap-4 rounded-3xl bg-background p-5"
+          className="flex-1 items-center justify-center px-5"
+          style={{ paddingTop: insets.top, paddingBottom: insets.top }}
         >
-          <View className="gap-1">
-            <Text accessibilityRole="header" className="text-xl font-bold">
-              Đóng lộ trình?
-            </Text>
-            <Text variant="muted" className="text-sm leading-5">
-              {tenLoTrinh}. Sau khi đóng, lộ trình chỉ để xem
-              {soDuocBao > 0
-                ? `; ${soDuocBao > 1 ? `cả ${soDuocBao} học viên` : 'học viên'} sẽ nhận thông báo.`
-                : '.'}
-            </Text>
-          </View>
+          <View
+            accessibilityViewIsModal
+            className="max-h-full w-full max-w-[420px] gap-4 rounded-3xl bg-background p-5"
+          >
+            <ScrollView
+              className="grow-0"
+              contentContainerClassName="gap-4"
+              keyboardShouldPersistTaps="handled"
+            >
+              <View className="gap-1">
+                <Text accessibilityRole="header" className="text-xl font-bold">
+                  Đóng lộ trình?
+                </Text>
+                <Text variant="muted" className="text-sm leading-5">
+                  {tenLoTrinh}. Sau khi đóng, lộ trình chỉ để xem
+                  {soDuocBao > 0
+                    ? `; ${soDuocBao > 1 ? `cả ${soDuocBao} học viên` : 'học viên'} sẽ nhận thông báo.`
+                    : '.'}
+                </Text>
+              </View>
 
-          <View accessibilityRole="radiogroup" className="gap-2">
-            {KET_QUA.map((k) => {
-              const dangChon = ketQua === k.gia;
-              return (
-                <Pressable
-                  key={k.gia}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: dangChon }}
-                  accessibilityLabel={k.nhan}
-                  onPress={() => setKetQua(k.gia)}
-                  className={cn(
-                    'rounded-xl border px-3 py-2.5',
-                    dangChon ? 'border-primary bg-secondary' : 'border-border bg-card',
-                  )}
-                >
-                  <Text className="font-bold">{k.nhan}</Text>
-                  <Text variant="muted" className="text-sm">
-                    {k.moTa}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+              <View accessibilityRole="radiogroup" className="gap-2">
+                {KET_QUA.map((k) => {
+                  const dangChon = ketQua === k.gia;
+                  return (
+                    <Pressable
+                      key={k.gia}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: dangChon }}
+                      accessibilityLabel={k.nhan}
+                      onPress={() => setKetQua(k.gia)}
+                      className={cn(
+                        'rounded-xl border px-3 py-2.5',
+                        dangChon ? 'border-primary bg-secondary' : 'border-border bg-card',
+                      )}
+                    >
+                      <Text className="font-bold">{k.nhan}</Text>
+                      <Text variant="muted" className="text-sm">
+                        {k.moTa}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
 
-          <View className="gap-1">
-            <View>
-              <TextField
-                hideLabel
-                multiline
-                label="Lý do đóng lộ trình"
-                placeholder="Nhập lý do đóng lộ trình (bắt buộc)"
-                value={lyDo}
-                onChangeText={(chu) => {
-                  setLyDo(chu);
-                  if (chu.trim()) setThieuLyDo(false);
-                }}
-                maxLength={TOI_DA_KY_TU_LY_DO}
-                textAlignVertical="top"
-                containerClassName="min-h-[96px] pb-8"
-              />
-              <Text variant="muted" className="absolute bottom-2 right-3 text-xs">
-                {lyDo.length}/{TOI_DA_KY_TU_LY_DO}
-              </Text>
+            <View className="gap-1">
+              <View>
+                <TextField
+                  hideLabel
+                  multiline
+                  label="Lý do đóng lộ trình"
+                  placeholder="Nhập lý do đóng lộ trình (bắt buộc)"
+                  value={lyDo}
+                  onChangeText={(chu) => {
+                    setLyDo(chu);
+                    if (chu.trim()) setThieuLyDo(false);
+                  }}
+                  maxLength={TOI_DA_KY_TU_LY_DO}
+                  textAlignVertical="top"
+                  containerClassName="min-h-[96px] pb-8"
+                />
+                <Text variant="muted" className="absolute bottom-2 right-3 text-xs">
+                  {lyDo.length}/{TOI_DA_KY_TU_LY_DO}
+                </Text>
+              </View>
+              {thieuLyDo ? (
+                <Text accessibilityRole="alert" variant="destructive" className="text-sm">
+                  Vui lòng nhập lý do đóng lộ trình.
+                </Text>
+              ) : null}
             </View>
-            {thieuLyDo ? (
+
+            {loi ? (
               <Text accessibilityRole="alert" variant="destructive" className="text-sm">
-                Vui lòng nhập lý do đóng lộ trình.
+                {loi}
               </Text>
             ) : null}
-          </View>
 
-          {loi ? (
-            <Text accessibilityRole="alert" variant="destructive" className="text-sm">
-              {loi}
-            </Text>
-          ) : null}
-
-          <View className="flex-row gap-3">
-            <Button
-              variant="outline"
-              shape="pill"
-              accessibilityLabel="Hủy"
-              onPress={onHuy}
-              className="flex-1"
-            >
-              <Text>Hủy</Text>
-            </Button>
-            <Button
-              variant="destructive"
-              shape="pill"
-              accessibilityLabel="Xác nhận đóng lộ trình"
-              onPress={xacNhan}
-              disabled={dangGui}
-              className="flex-1"
-            >
-              <Text>Đóng lộ trình</Text>
-            </Button>
+            <View className="flex-row gap-3">
+              <Button
+                variant="outline"
+                shape="pill"
+                accessibilityLabel="Hủy"
+                onPress={onHuy}
+                className="flex-1"
+              >
+                <Text>Hủy</Text>
+              </Button>
+              <Button
+                variant="destructive"
+                shape="pill"
+                accessibilityLabel="Xác nhận đóng lộ trình"
+                onPress={xacNhan}
+                disabled={dangGui}
+                className="flex-1"
+              >
+                <Text className="text-center">Đóng lộ trình</Text>
+              </Button>
+            </View>
           </View>
         </View>
       </KeyboardAvoider>

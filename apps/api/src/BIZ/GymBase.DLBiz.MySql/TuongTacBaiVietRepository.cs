@@ -26,6 +26,11 @@ public sealed class TuongTacBaiVietRepository(AppDbContext db)
             .Select(t => new { t.bai_viet_id, t.tai_khoan_id, t.loai_tuong_tac })
             .ToListAsync(cancellationToken);
 
+        // Danh sách bình luận ẩn người đã chặn nhau với người xem, nên số đếm cũng bỏ họ.
+        var daChan = currentUserId is { } nguoiXemId
+            ? (await NguoiDaChan.LayAsync(Db, nguoiXemId, cancellationToken)).ToHashSet()
+            : [];
+
         var result = new Dictionary<Guid, PostInteractionSummary>(postIds.Count);
         foreach (var postId in postIds)
         {
@@ -48,7 +53,7 @@ public sealed class TuongTacBaiVietRepository(AppDbContext db)
                         likedByCurrent = true;
                     }
                 }
-                else if (item.loai_tuong_tac == LoaiTuongTac.binh_luan)
+                else if (item.loai_tuong_tac == LoaiTuongTac.binh_luan && !daChan.Contains(item.tai_khoan_id))
                 {
                     comments++;
                 }
@@ -84,4 +89,12 @@ public sealed class TuongTacBaiVietRepository(AppDbContext db)
             .OrderBy(t => t.ngay_tao)
             .ThenBy(t => t.Id)
             .ToListAsync(cancellationToken);
+
+    public async Task DLDeleteByPostIdAsync(Guid baiVietId, CancellationToken cancellationToken)
+    {
+        // Gỡ liên kết trả lời trước vì khóa ngoại tự tham chiếu là RESTRICT.
+        await Set.Where(t => t.bai_viet_id == baiVietId && t.tuong_tac_cha_id != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.tuong_tac_cha_id, (Guid?)null), cancellationToken);
+        await Set.Where(t => t.bai_viet_id == baiVietId).ExecuteDeleteAsync(cancellationToken);
+    }
 }

@@ -40,6 +40,26 @@ public sealed partial class LoTrinhTests
         Bang<lo_trinh_thanh_vien>().All().Single(t => t.lo_trinh_id == loTrinhId && t.hoc_vien_id == hocVienId);
 
     [Fact]
+    public async Task Cua_toi_lo_trinh_vua_dong_len_dau_nhom_da_ket_thuc()
+    {
+        var dongTruoc = await TaoId(_hocVien, _hocVien);
+        DoiTrangThaiLoTrinh(dongTruoc, TrangThaiLoTrinh.hoan_thanh);
+        var dongSau = await TaoId(_hocVien, _hocVien);
+        DoiTrangThaiLoTrinh(dongSau, TrangThaiLoTrinh.that_bai);
+        var moc = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        foreach (var (id, luc) in new[] { (dongTruoc, moc), (dongSau, moc.AddDays(1)) })
+        {
+            var loTrinh = Bang<lo_trinh>().All().Single(l => l.Id == id);
+            loTrinh.ngay_dong = luc;
+            Bang<lo_trinh>().TryReplace(loTrinh);
+        }
+
+        var cuaToi = await Doc(_hocVien, "/cua-toi");
+
+        Assert.Equal([dongSau, dongTruoc], Ids(cuaToi.GetProperty("da_ket_thuc")));
+    }
+
+    [Fact]
     public async Task Cua_toi_chia_loi_moi_dang_thuc_hien_va_da_ket_thuc()
     {
         var duocMoi = await TaoId(_pt, _hocVien);

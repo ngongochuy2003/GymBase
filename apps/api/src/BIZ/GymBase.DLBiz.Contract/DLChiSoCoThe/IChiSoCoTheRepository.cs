@@ -33,8 +33,15 @@ public interface IChiSoCoTheRepository
 
     Task DLUpdateAsync(chi_so_co_the chiSo, CancellationToken cancellationToken);
 
-    /// <summary>Lịch sử đo chỉ số cơ thể của học viên (mới nhất trước, tối đa <paramref name="limit"/> bản ghi).</summary>
-    Task<IReadOnlyList<chi_so_co_the>> DLGetLichSuAsync(
-        Guid hocVienId, int limit, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<chi_so_co_the>>([]);
+    /// <summary>
+    /// Số đo hồ sơ của học viên, mới nhất trước, tối đa <paramref name="limit"/> dòng. Không tính số đo ghi trong lộ trình (xem
+    /// <see cref="DLFindMoiNhatAsync"/>): cân nặng ghi ở đó đã có dòng hồ sơ đi kèm.
+    /// </summary>
+    Task<IReadOnlyList<chi_so_co_the>> DLGetLichSuAsync(Guid hocVienId, int limit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Số lần đo của học viên: mỗi lần lưu số đo ở hồ sơ và mỗi lần ghi cân nặng trong lộ trình tính một. Dòng hồ sơ đi kèm lần
+    /// ghi trong lộ trình (<c>ghi_chu</c> bằng <paramref name="dauHieu"/>) không tính lại.
+    /// </summary>
+    Task<int> DLCountLanDoAsync(Guid hocVienId, string dauHieu, CancellationToken cancellationToken);
 }

@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
+import { moMan } from '@/shared/navigation';
 import { Icon } from '@/shared/icons';
 import { systemReduceMotion } from '@/shared/motion';
 import { useTheme } from '@/shared/theme/theme';
@@ -46,7 +47,8 @@ function NutCheckInNgay({ nhan }: { nhan: string }) {
   }, [nhip]);
   const vong = useAnimatedStyle(() => ({
     opacity: 0.45 * (1 - nhip.value),
-    transform: [{ scale: 1 + 0.35 * nhip.value }],
+    // Nút rộng nên chiều ngang nở ít hơn, để vòng sáng không vượt lề của dòng.
+    transform: [{ scaleX: 1 + 0.12 * nhip.value }, { scaleY: 1 + 0.35 * nhip.value }],
   }));
   return (
     <View className="items-center justify-center">
@@ -108,17 +110,17 @@ export function KhoiHomNay({
     } as const;
     const params = { loTrinhId, nhiemVuId: nv.id };
     if (nv.checkInId && (nv.trangThai === 'da_check' || nv.trangThai === 'khong_hoan_thanh')) {
-      router.push({ pathname: duongDan[nv.loai].chiTiet, params: { checkInId: nv.checkInId } });
+      moMan(router, { pathname: duongDan[nv.loai].chiTiet, params: { checkInId: nv.checkInId } });
     } else if (nv.trangThai === 'check_in_ngay') {
-      router.push({ pathname: duongDan[nv.loai].form, params });
+      moMan(router, { pathname: duongDan[nv.loai].form, params });
     } else if (nv.loai === 'bua_an' || nv.loai === 'buoi_tap') {
       // Chưa tới khung hoặc đã bỏ lỡ (N69): mở form để xem nội dung, không gửi được.
-      router.push({
+      moMan(router, {
         pathname: duongDan[nv.loai].form,
         params: { ...params, chiXem: nv.boLo ? 'bo_lo' : 'sap_toi' },
       });
     } else {
-      router.push({ pathname: duongDan[nv.loai].chiTiet, params });
+      moMan(router, { pathname: duongDan[nv.loai].chiTiet, params });
     }
   };
 
@@ -128,19 +130,21 @@ export function KhoiHomNay({
   const nhiemVuNgay = nhiemVu.filter((nv) => !laDinhKy(nv));
   const nhiemVuDinhKy = nhiemVu.filter(laDinhKy);
 
-  const dongNhiemVu = (nv: NhiemVuHomNay, i: number) => {
+  const dongNhiemVu = (nv: NhiemVuHomNay, i: number, cac: readonly NhiemVuHomNay[]) => {
     const checkInNgay = nv.trangThai === 'check_in_ngay';
     return (
       <Pressable
         key={nv.id}
         accessibilityRole="button"
-        accessibilityLabel={`${nv.tieuDe}, ${nv.moTa}${nv.boLo ? ', Bỏ lỡ' : ''}${nv.canBoSung ? ', Cần bổ sung' : ''}`}
+        accessibilityLabel={`${nv.tieuDe}${nv.moTa ? `, ${nv.moTa}` : ''}${nv.boLo ? ', Bỏ lỡ' : ''}${nv.canBoSung ? ', Cần bổ sung' : ''}`}
         onPress={() => moNhiemVu(nv)}
         className={cn(
           'flex-row items-center gap-3 px-3 py-3',
           checkInNgay
             ? 'rounded-2xl border border-primary bg-card'
             : i > 0 && 'border-t border-border',
+          // Hai thẻ có viền đứng liền nhau thì tách ra.
+          checkInNgay && cac[i - 1]?.trangThai === 'check_in_ngay' && 'mt-2',
         )}
       >
         <View className="h-12 w-12 items-center justify-center rounded-full bg-secondary">
@@ -148,9 +152,15 @@ export function KhoiHomNay({
         </View>
         <View className="flex-1">
           <Text className="text-base font-bold text-foreground">{nv.tieuDe}</Text>
-          <Text className="text-sm text-muted-foreground" numberOfLines={1}>
-            {nv.moTa}
-          </Text>
+          {nv.moTa ? (
+            // Tên buổi tập hiện đủ như tab Kế hoạch; mô tả bữa ăn có thể rất dài nên gọn một dòng.
+            <Text
+              className="text-sm text-muted-foreground"
+              numberOfLines={nv.loai === 'buoi_tap' ? undefined : 1}
+            >
+              {nv.moTa}
+            </Text>
+          ) : null}
         </View>
         {checkInNgay ? (
           <NutCheckInNgay

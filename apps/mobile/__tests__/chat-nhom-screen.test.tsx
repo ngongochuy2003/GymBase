@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ChiTietChatScreen, DanhSachTinNhanScreen, tinNhanApi } from '@/features/tin-nhan';
@@ -14,6 +15,7 @@ jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock
 // Ionicons nạp font qua expo-font, không chạy được trong Jest.
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({
     push: mockRouterPush,
     back: jest.fn(),
@@ -22,9 +24,16 @@ jest.mock('expo-router', () => ({
   }),
 }));
 jest.mock('@/shared/components/main-tab-bar', () => ({ MainTabBar: () => null }));
-jest.mock('@/shared/navigation', () => ({ useHeaderActions: () => ({ rightActions: [], onActionPress: jest.fn() }) }));
+jest.mock('@/shared/navigation', () => ({
+  ...jest.requireActual('@/shared/navigation/mo-man'),
+  useHeaderActions: () => ({ rightActions: [], onActionPress: jest.fn() }),
+}));
 jest.mock('@/shared/components/main-header', () => ({ MainHeader: () => null }));
-jest.mock('@/shared/ui-kit', () => ({ AppHeader: () => null }));
+const mockBaoToast = jest.fn();
+jest.mock('@/shared/ui-kit', () => ({
+  AppHeader: () => null,
+  baoToast: (cau: string) => mockBaoToast(cau),
+}));
 jest.mock('@/shared/components/user-avatar', () => ({ UserAvatar: () => null }));
 jest.mock('@/features/tin-nhan/api/tin-nhan-api', () => ({
   tinNhanApi: {
@@ -133,6 +142,8 @@ function moChat(h: CuocTroChuyen, tins: TinNhan[]) {
 
 beforeEach(() => {
   jest.resetAllMocks();
+  // resetAllMocks xóa cả AppState giả của react-native.
+  jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
   api.danhDauDaDoc.mockResolvedValue(undefined);
   api.datTatThongBao.mockResolvedValue(undefined);
 });
@@ -193,6 +204,7 @@ describe('khung chat nhóm', () => {
 
     fireEvent.press(await screen.findByLabelText('Tắt chuông nhóm'));
     await waitFor(() => expect(screen.getByLabelText('Tắt chuông nhóm')).toBeTruthy());
+    await waitFor(() => expect(mockBaoToast).toHaveBeenCalledTimes(1));
   });
 
   it('mở màn thông tin nhóm từ nút thông tin', async () => {

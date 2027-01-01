@@ -1,14 +1,15 @@
 import { Alert, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import * as RootLayout from '@/app/_layout';
 import EntryRoute from '@/app/index';
 import AuthLayout from '@/app/(auth)/_layout';
 import WelcomeRoute from '@/app/(auth)/welcome';
 import LoginRoute from '@/app/(auth)/login';
 import ProtectedLayout from '@/app/(protected)/_layout';
-import HomeRoute from '@/app/(protected)/home';
-import ProfileRoute from '@/app/(protected)/profile';
+import TabsLayout from '@/app/(protected)/(tabs)/_layout';
+import HomeRoute from '@/app/(protected)/(tabs)/home';
+import ProfileRoute from '@/app/(protected)/(tabs)/profile';
 import ProfileSetupRoute from '@/app/(protected)/profile-setup';
 import OnboardingRoute from '@/app/(protected)/onboarding';
 import NotFound from '@/app/+not-found';
@@ -48,8 +49,9 @@ const routes = {
   '(auth)/welcome': WelcomeRoute,
   '(auth)/login': LoginRoute,
   '(protected)/_layout': ProtectedLayout,
-  '(protected)/home': HomeRoute,
-  '(protected)/profile': ProfileRoute,
+  '(protected)/(tabs)/_layout': TabsLayout,
+  '(protected)/(tabs)/home': HomeRoute,
+  '(protected)/(tabs)/profile': ProfileRoute,
   '(protected)/profile-setup/index': ProfileSetupRoute,
   '(protected)/onboarding': OnboardingRoute,
   '+not-found': NotFound,
@@ -94,6 +96,26 @@ test('first Google sign-in stores the session, shows onboarding until a button i
   await waitFor(() => expect(screen).toHavePathname('/home'));
   expect(complete).toHaveBeenCalledTimes(1);
   expect(await screen.findByRole('tab', { name: 'Trang chủ' })).toBeTruthy();
+});
+
+test('bấm nút onboarding nhiều lần khi mạng chậm chỉ gửi một lần và mở một màn', async () => {
+  jest.spyOn(authApi, 'google').mockResolvedValue(result(true));
+  let traLoi!: (nguoi: AuthUser) => void;
+  const complete = jest
+    .spyOn(authApi, 'hoanTatDangNhapLanDau')
+    .mockReturnValue(new Promise((resolve) => (traLoi = resolve)));
+  await openWelcome();
+  await fireEvent.press(screen.getByRole('button', GOOGLE));
+  const nut = await screen.findByRole('button', { name: 'Thiết lập hồ sơ ngay' });
+
+  await fireEvent.press(nut);
+  await fireEvent.press(screen.getByRole('button', { name: 'Thiết lập hồ sơ ngay' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Bỏ qua, vào Trang chủ' }));
+
+  expect(complete).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'Bỏ qua, vào Trang chủ' })).toBeDisabled();
+  await act(async () => traLoi({ ...user, is_dang_nhap_lan_dau: false }));
+  await waitFor(() => expect(screen).toHavePathname('/profile-setup'));
 });
 
 test('a returning Google user goes straight to the app', async () => {

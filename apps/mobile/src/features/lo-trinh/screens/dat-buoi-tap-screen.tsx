@@ -1,12 +1,13 @@
+import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { TextField } from '@/shared/components/ui';
+import { useHoiBoThayDoi } from '@/shared/hooks/use-hoi-bo-thay-doi';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import { DauManCheckIn } from '../components/check-in-bua-an';
@@ -23,6 +24,7 @@ import {
   xoaBuoiTapCuaTuan,
 } from '../utils/lich-tap';
 import { laLinkHopLe } from '../utils/link-huong-dan';
+import { chuSoSanh } from '../utils/so-sanh';
 
 const THU_DAY_DU = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
 const TOI_DA_CHU_SO = 3;
@@ -83,8 +85,10 @@ function DongBaiTap({
   onDoiCho(huong: -1 | 1): void;
 }) {
   const { colors } = useTheme();
+  const [loiAnh, setLoiAnh] = useState<string>();
   const layAnh = async () => {
     const ketQua = await layMotAnh('thu_vien', 'ảnh minh họa bài tập');
+    setLoiAnh(ketQua.loi);
     if (ketQua.uri) onSua({ anh: ketQua.uri });
   };
   return (
@@ -99,6 +103,7 @@ function DongBaiTap({
             value={bai.ten}
             onChangeText={(ten) => onSua({ ten })}
             maxLength={80}
+            hienTuDau
             containerClassName="h-11 px-3"
           />
         </View>
@@ -146,10 +151,10 @@ function DongBaiTap({
           accessibilityRole="button"
           accessibilityLabel={bai.anh ? `Đổi ảnh bài ${stt}` : `Thêm ảnh bài ${stt}`}
           onPress={() => void layAnh()}
-          className="flex-row items-center gap-1.5 rounded-lg border border-dashed border-input px-3 py-2"
+          className="shrink flex-row items-center gap-1.5 rounded-lg border border-dashed border-input px-3 py-2"
         >
           <Icon name="image" size={16} color={colors.muted} />
-          <Text className="text-sm">{bai.anh ? 'Đổi ảnh' : 'Thêm ảnh minh họa'}</Text>
+          <Text className="shrink text-sm">{bai.anh ? 'Đổi ảnh' : 'Thêm ảnh minh họa'}</Text>
         </Pressable>
         {bai.anh ? (
           <NutIcon
@@ -172,6 +177,11 @@ function DongBaiTap({
           onPress={() => onDoiCho(1)}
         />
       </View>
+      {loiAnh ? (
+        <Text accessibilityRole="alert" variant="destructive" className="pl-8 text-sm">
+          {loiAnh}
+        </Text>
+      ) : null}
       <View className="pl-8">
         <TextField
           hideLabel
@@ -183,6 +193,7 @@ function DongBaiTap({
           autoCorrect={false}
           keyboardType="url"
           maxLength={500}
+          hienTuDau
           error={
             bai.link && !laLinkHopLe(bai.link)
               ? 'Link chưa đúng. Vui lòng dán link bắt đầu bằng https://.'
@@ -198,14 +209,18 @@ function DongBaiTap({
 /**
  * PT-02b Chi tiết buổi tập (màn con của PT-02): PT đặt tên buổi, nhóm cơ, giờ, thời lượng và danh sách bài tập (số set,
  * số lần, ảnh minh họa, thứ tự) của buổi rơi vào `thu` trong tuần `tuan`. Sửa tuần 1 thì các tuần chưa sửa riêng đổi theo;
- * sửa tuần khác thì tách riêng tuần đó (N29). Sửa tới đâu ghi vào bản nháp của form tới đó nên không cần nút lưu.
+ * sửa tuần khác thì tách riêng tuần đó (N29). Sửa tới đâu ghi vào bản nháp của form tới đó; quay lại mà không bấm "Xong" thì hỏi bỏ thay đổi.
  */
 // TODO(ROUTE): hướng dẫn mới là link (N41), chưa tải tệp video; ảnh minh họa chưa upload (shared/file), chỉ giữ đường dẫn cục bộ.
 export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string }) {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { lichTap, suaId } = useBanNhapLoTrinh();
+  // Sửa tới đâu ghi vào kho tới đó nên bỏ thay đổi là trả kho về bản lúc mở màn.
+  const [lucMo] = useState(lichTap);
+  const { thoat, thoatSauKhiLuu } = useHoiBoThayDoi(chuSoSanh(lichTap) !== chuSoSanh(lucMo), () =>
+    datLichTap(lucMo),
+  );
   const soTuan = Number(tuan) || 1;
   const soThu = Number(thu);
   const buoi = buoiTapCuaTuan(lichTap, soTuan).find((b) => b.thu === soThu);
@@ -242,7 +257,7 @@ export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string })
   };
   const xoaBuoi = () => {
     datLichTap(xoaBuoiTapCuaTuan(layBanNhap().lichTap, soTuan, soThu));
-    router.back();
+    thoatSauKhiLuu();
   };
 
   return (
@@ -250,7 +265,7 @@ export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string })
       <DauManCheckIn
         tieuDe="Chi tiết buổi tập"
         phuDe={buoi ? `Tuần ${soTuan} • ${THU_DAY_DU[soThu - 1] ?? ''}` : 'Không tìm thấy buổi tập'}
-        onQuayLai={() => router.back()}
+        onQuayLai={thoat}
       />
       {buoi ? (
         <>
@@ -279,6 +294,7 @@ export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string })
                   value={buoi.ten}
                   onChangeText={(ten) => sua({ ten })}
                   maxLength={60}
+                  hienTuDau
                   containerClassName="h-11 px-3"
                 />
                 <TextField
@@ -287,6 +303,7 @@ export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string })
                   value={buoi.nhomCo ?? ''}
                   onChangeText={(nhomCo) => sua({ nhomCo })}
                   maxLength={80}
+                  hienTuDau
                   containerClassName="h-11 px-3"
                 />
                 <View className="flex-row items-center gap-3">
@@ -320,7 +337,7 @@ export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string })
             <KhungThe icon="clipboard" tieuDe="Bài tập" chuPhu={`${baiTap.length} bài`}>
               {baiTap.length === 0 ? (
                 <Text variant="muted" className="text-sm">
-                  Chưa có bài tập nào. Học viên sẽ không thấy gì để tập trong buổi này.
+                  Chưa có bài tập nào. Mỗi buổi cần ít nhất một bài tập.
                 </Text>
               ) : (
                 <View>
@@ -357,7 +374,7 @@ export function DatBuoiTapScreen({ tuan, thu }: { tuan?: string; thu?: string })
               soTuan === 1 && !suaId ? ' Các tuần đang theo Tuần 1 cũng mất buổi này.' : ''
             }`}
             onXoa={xoaBuoi}
-            onXong={() => router.back()}
+            onXong={thoatSauKhiLuu}
           />
         </>
       ) : (

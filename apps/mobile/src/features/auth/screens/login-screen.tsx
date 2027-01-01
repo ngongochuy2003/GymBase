@@ -41,6 +41,12 @@ export function LoginScreen() {
     defaultValues: { email: registeredEmail ?? '', password: '' },
   });
 
+  /** Sửa ô nhập thì câu lỗi của lần đăng nhập trước không còn đúng nữa. */
+  const doiO = (ghi: (text: string) => void) => (text: string) => {
+    setFailure(null);
+    ghi(text);
+  };
+
   const submit = handleSubmit(async ({ email, password }) => {
     setFailure(null);
     try {
@@ -96,7 +102,7 @@ export function LoginScreen() {
               autoCapitalize="none"
               autoCorrect={false}
               value={field.value}
-              onChangeText={field.onChange}
+              onChangeText={doiO(field.onChange)}
               onBlur={field.onBlur}
               error={fieldState.error?.message}
               returnKeyType="next"
@@ -116,7 +122,7 @@ export function LoginScreen() {
               autoComplete="current-password"
               autoCapitalize="none"
               value={field.value}
-              onChangeText={field.onChange}
+              onChangeText={doiO(field.onChange)}
               onBlur={field.onBlur}
               error={fieldState.error?.message}
               returnKeyType="go"

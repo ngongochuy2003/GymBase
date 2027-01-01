@@ -21,3 +21,5 @@ export { AnhTheoMocScreen } from './screens/anh-theo-moc-screen';
 export { GhiCanNangScreen } from './screens/ghi-can-nang-screen';
 export { GhiAnhCoTheScreen } from './screens/ghi-anh-co-the-screen';
 export { useLoTrinhDeMoi, useMoiVaoLoTrinh } from './hooks/use-moi-vao-lo-trinh';
+export { useLoTrinhCuaToi } from './hooks/use-lo-trinh-cua-toi';
+export { useNhiemVuNhieuNgay } from './hooks/use-nhiem-vu';

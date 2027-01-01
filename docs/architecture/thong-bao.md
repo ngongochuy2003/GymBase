@@ -62,7 +62,7 @@ sequenceDiagram
         W->>D: Tìm kenh push, cho_gui đến hạn (hoặc dang_gui quá 5 phút)
         W->>D: Giành dòng bằng UPDATE có điều kiện (sang dang_gui)
         W->>D: Lấy thiet_bi đang hoạt động có push_token
-        W->>F: Gửi từng thiết bị (notification + data, channel_id = loại)
+        W->>F: Gửi từng thiết bị (notification + data, channel_id = loại + _v2)
         F-->>W: Thành công, lỗi tạm, token chết hoặc lỗi cấu hình
         W->>D: Gỡ token chết, ghi da_gui, cho_gui lại (backoff), loi hoặc huy
     end
@@ -182,27 +182,28 @@ Bảng này nằm ở **một nơi duy nhất** trong BL: `ThongBaoPolicy`.
 
 | `loai_thong_bao` | Kênh mặc định | Ưu tiên push | TTL push | Android `channel_id` |
 | --- | --- | --- | --- | --- |
-| `nhac_tap` | `local` | cao | 10 phút | `nhac_tap` |
-| `nhac_an` | `local` | cao | 10 phút | `nhac_an` |
-| `tin_nhan` | `push` | cao | 1 giờ | `tin_nhan` |
-| `danh_gia` | `push` | thường | 1 ngày | `danh_gia` |
-| `loi_moi_lo_trinh` | `push` | thường | 1 ngày | `loi_moi_lo_trinh` |
-| `check_in` | `push` | thường | 1 ngày | `check_in` |
-| `cap_nhat_lo_trinh` | `push` | thường | 1 ngày | `cap_nhat_lo_trinh` |
-| `xac_minh_pt` | `push` | thường | 1 ngày | `xac_minh_pt` |
-| `he_thong` | `push` | thường | 1 ngày | `he_thong` |
-| `nhac_can_nang` | `local` | cao | 10 phút | `nhac_can_nang` |
-| `nhac_anh_co_the` | `local` | cao | 10 phút | `nhac_anh_co_the` |
+| `nhac_tap` | `local` | cao | 10 phút | `nhac_tap_v2` |
+| `nhac_an` | `local` | cao | 10 phút | `nhac_an_v2` |
+| `tin_nhan` | `push` | cao | 1 giờ | `tin_nhan_v2` |
+| `danh_gia` | `push` | thường | 1 ngày | `danh_gia_v2` |
+| `loi_moi_lo_trinh` | `push` | thường | 1 ngày | `loi_moi_lo_trinh_v2` |
+| `check_in` | `push` | thường | 1 ngày | `check_in_v2` |
+| `cap_nhat_lo_trinh` | `push` | thường | 1 ngày | `cap_nhat_lo_trinh_v2` |
+| `xac_minh_pt` | `push` | thường | 1 ngày | `xac_minh_pt_v2` |
+| `he_thong` | `push` | thường | 1 ngày | `he_thong_v2` |
+| `nhac_can_nang` | `local` | cao | 10 phút | `nhac_can_nang_v2` |
+| `nhac_anh_co_the` | `local` | cao | 10 phút | `nhac_anh_co_the_v2` |
 
 - Thông báo có giờ giấc dùng TTL ngắn: quá giờ thì thôi, không giao muộn (ADR-2, quyết định 8). Ưu tiên cao ánh xạ sang `priority: HIGH` (Android) và `apns-priority: 10`.
 - Người dùng đã tắt loại nào trong `cai_dat_thong_bao` thì dòng mới của loại đó có `kenh = chi_hop_thu` (quyết định 19). Người dùng đổi ở màn Cài đặt thông báo qua `GET /api/v1/mob/thong-bao/cai-dat` (đủ mọi loại, chưa có dòng nghĩa là đang bật) và `PUT /api/v1/mob/thong-bao/cai-dat/{loai}` với `{ "bat": false }` (204; loại không hợp lệ trả 400). Nhắc đặt lịch trên máy thuộc loại đã tắt thì app không đặt và hủy nhắc đã đặt.
-- Loại thông báo là enum `LoaiThongBao`; thêm loại mới phải sửa cùng lúc: enum, `ThongBaoPolicy`, `KENH_ANDROID` ở mobile (kênh Android cùng tên loại).
+- Loại thông báo là enum `LoaiThongBao`; thêm loại mới phải sửa cùng lúc: enum, `ThongBaoPolicy`, `KENH_ANDROID` ở mobile (id kênh Android là tên loại cộng `_v2`).
 
 ## 5. Gửi qua FCM
 
 `FcmPushSender` gọi FCM HTTP v1 trực tiếp (`https://fcm.googleapis.com/v1/projects/{id}/messages:send`, timeout 15 giây), không dùng Expo Push Service (quyết định 2).
 
-**Tin gửi đi** gồm: `notification` chỉ có `title`, kèm `data` (`thong_bao_id`, `loai_thong_bao`, `loai_doi_tuong`, `doi_tuong_id`); phần `android` có `priority`, `ttl`, `channel_id` bằng loại thông báo,
+**Tin gửi đi** gồm: `notification` chỉ có `title`, kèm `data` (`thong_bao_id`, `loai_thong_bao`, `loai_doi_tuong`, `doi_tuong_id`); phần `android` có `priority`, `ttl`, `channel_id` bằng loại thông báo cộng `_v2`
+(bản của kênh; Android không cho đổi mức ưu tiên của kênh đã tạo nên đổi mức thì tăng số này ở cả server và mobile),
 `visibility: PUBLIC`; phần `apns` có `apns-priority`, `apns-expiration`. Nội dung chi tiết không đi qua push: màn hình khóa và máy chủ Google, Apple đều thấy payload, mà dữ liệu sức khỏe là nhạy cảm (quyết định 7).
 
 **Phân loại kết quả** thành bốn nhóm để worker quyết định:

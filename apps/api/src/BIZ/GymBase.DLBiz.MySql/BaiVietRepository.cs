@@ -128,15 +128,30 @@ public sealed class BaiVietRepository(AppDbContext db) : BaseRepository<bai_viet
         return rows.Select(x => new BaiDaLuu(x.bai, x.ngay_luu)).ToList();
     }
 
-    /// <summary>Bài đã đăng mà người dùng được xem: đúng quyền, không phải của người đã chặn nhau, chưa bị họ báo cáo.</summary>
+    public async Task DLDeleteSavesByPostIdAsync(Guid baiVietId, CancellationToken cancellationToken) =>
+        await Db.Set<bai_viet_luu>().Where(l => l.bai_viet_id == baiVietId).ExecuteDeleteAsync(cancellationToken);
+
+    /// <summary>Bài hiện trong các danh sách của người dùng: có quyền xem và chưa bị họ báo cáo.</summary>
     private async Task<IQueryable<bai_viet>> XemDuocAsync(Guid? currentUserId, CancellationToken cancellationToken)
+    {
+        var query = await CoQuyenXemAsync(currentUserId, cancellationToken);
+
+        // Bài người này đã báo cáo thì ẩn với chính họ, kể cả khi Admin đã xử lý.
+        return currentUserId is not { } uid
+            ? query
+            : query.Where(p => !Db.Set<bao_cao_vi_pham>().Any(b =>
+                b.nguoi_bao_cao_id == uid && b.loai_doi_tuong == LoaiDoiTuongBaoCao.bai_viet && b.doi_tuong_id == p.Id));
+    }
+
+    /// <summary>Bài đã đăng mà người dùng có quyền xem: đúng chế độ hiển thị, không phải của người đã chặn nhau.</summary>
+    private async Task<IQueryable<bai_viet>> CoQuyenXemAsync(Guid? currentUserId, CancellationToken cancellationToken)
     {
         IQueryable<bai_viet> query = Set.AsNoTracking()
             .Where(p => p.trang_thai == TrangThaiBaiViet.da_dang);
 
         if (currentUserId is not { } uid)
         {
-            return query.Where(p => p.che_do_hien_thi != CheDoHienThi.rieng_tu);
+            return query.Where(p => p.che_do_hien_thi == CheDoHienThi.cong_khai);
         }
 
         var chan = await NguoiDaChan.LayAsync(Db, uid, cancellationToken);
@@ -150,10 +165,7 @@ public sealed class BaiVietRepository(AppDbContext db) : BaseRepository<bai_viet
                 p.che_do_hien_thi == CheDoHienThi.cong_khai
                 || p.tac_gia_id == uid
                 || (p.che_do_hien_thi == CheDoHienThi.nguoi_theo_doi
-                    && Db.Set<theo_doi>().Any(f => f.nguoi_theo_doi_id == uid && f.nguoi_duoc_theo_doi_id == p.tac_gia_id)))
-            // Bài người này đã báo cáo thì ẩn với chính họ, kể cả khi Admin đã xử lý.
-            .Where(p => !Db.Set<bao_cao_vi_pham>().Any(b =>
-                b.nguoi_bao_cao_id == uid && b.loai_doi_tuong == LoaiDoiTuongBaoCao.bai_viet && b.doi_tuong_id == p.Id));
+                    && Db.Set<theo_doi>().Any(f => f.nguoi_theo_doi_id == uid && f.nguoi_duoc_theo_doi_id == p.tac_gia_id)));
     }
 
     private IQueryable<bai_viet> LocTheoTab(IQueryable<bai_viet> query, string? tab)
@@ -353,35 +365,25 @@ public sealed class BaiVietRepository(AppDbContext db) : BaseRepository<bai_viet
             ? []
             : await Db.Set<bai_viet>().AsNoTracking().Where(b => ids.Contains(b.Id)).ToListAsync(cancellationToken);
 
-    public Task<int> DLCountByTacGiaAsync(Guid tacGiaId, bool baoGomRiengTu, CancellationToken cancellationToken)
-    {
-        var query = Db.Set<bai_viet>()
-            .AsNoTracking()
-            .Where(b => b.tac_gia_id == tacGiaId  && b.trang_thai == TrangThaiBaiViet.da_dang);
-        if (!baoGomRiengTu)
-        {
-            query = query.Where(b => b.che_do_hien_thi != CheDoHienThi.rieng_tu);
-        }
-
-        return query.CountAsync(cancellationToken);
-    }
+    public async Task<int> DLCountByTacGiaAsync(Guid tacGiaId, Guid? nguoiXemId, CancellationToken cancellationToken) =>
+        await (await XemDuocAsync(nguoiXemId, cancellationToken)).CountAsync(b => b.tac_gia_id == tacGiaId, cancellationToken);
 
     public async Task<IReadOnlyList<bai_viet>> DLGetByTacGiaAsync(
-        Guid tacGiaId, bool baoGomRiengTu, int limit, CancellationToken cancellationToken)
-    {
-        var query = Db.Set<bai_viet>()
-            .AsNoTracking()
-            .Where(b => b.tac_gia_id == tacGiaId && b.trang_thai == TrangThaiBaiViet.da_dang);
-        if (!baoGomRiengTu)
-        {
-            query = query.Where(b => b.che_do_hien_thi != CheDoHienThi.rieng_tu);
-        }
-
-        return await query
+        Guid tacGiaId, Guid? nguoiXemId, int limit, CancellationToken cancellationToken) =>
+        await (await XemDuocAsync(nguoiXemId, cancellationToken))
+            .Where(b => b.tac_gia_id == tacGiaId)
             .OrderByDescending(b => b.ngay_tao)
             .Take(Math.Clamp(limit, 1, 50))
             .ToListAsync(cancellationToken);
-    }
+
+    public async Task<IReadOnlySet<Guid>> DLFindViewableIdsAsync(
+        Guid? nguoiXemId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        ids.Count == 0
+            ? new HashSet<Guid>()
+            : (await (await CoQuyenXemAsync(nguoiXemId, cancellationToken))
+                .Where(b => ids.Contains(b.Id))
+                .Select(b => b.Id)
+                .ToListAsync(cancellationToken)).ToHashSet();
 
     /// <summary>URL ngoài của dòng "external"; dòng khác (tệp ở MinIO/S3) trả null.</summary>
     private static string? ExternalUrl(tep_tin file)

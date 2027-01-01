@@ -573,6 +573,25 @@ public sealed partial class LoTrinhTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Gui_lai_cung_ma_thi_tra_lo_trinh_da_tao_va_khong_moi_lan_nua()
+    {
+        var body = Body(_hocVien);
+        body["ma_lo_trinh_client"] = Guid.CreateVersion7();
+        var truoc = ThongBao(_hocVien).Count();
+
+        var lanDau = await Tao(_pt, body);
+        var guiLai = await Tao(_pt, body);
+
+        Assert.Contains($"{body["ma_lo_trinh_client"]}", lanDau.ToString());
+        Assert.Equal(lanDau.ToString(), guiLai.ToString());
+        Assert.Single(Bang<lo_trinh>().All());
+        Assert.Equal(truoc + 1, ThongBao(_hocVien).Count());
+
+        body["ma_lo_trinh_client"] = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.BadRequest, (await ThuTao(_pt, body)).Status);
+    }
+
+    [Fact]
     public async Task Tao_lo_trinh_loi_thi_nhap_con_nguyen()
     {
         await LuuNhap(_pt, new { ten = "Nháp" });
