@@ -9,12 +9,14 @@ import { ChiTietLoTrinhHocVienScreen } from '@/features/lo-trinh/screens/chi-tie
 import { LoTrinhScreen } from '@/features/lo-trinh/screens/lo-trinh-screen';
 import { homNayVietNam } from '@/features/lo-trinh/utils/ngay';
 import { suKienNhacCuaLoTrinh } from '@/features/lo-trinh/utils/nhac-gio';
+import { thanhNhiemVuHomNay } from '@/features/lo-trinh/utils/nhiem-vu';
 import { AppProviders } from '@/providers/app-providers';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   router: { navigate: jest.fn() },
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
 }));
@@ -209,7 +211,7 @@ describe('HV-01 Nhiệm vụ hôm nay', () => {
     await ve(<LoTrinhScreen />);
 
     expect(screen.getByText('Cần bổ sung')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Bữa phụ – 07:00, , Cần bổ sung'));
+    await fireEvent.press(screen.getByLabelText('Bữa phụ – 07:00, Cần bổ sung'));
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/chi-tiet-check-in',
       params: { checkInId: 'ci' },
@@ -407,4 +409,11 @@ describe('đồng bộ nhắc giờ', () => {
 
     expect(mockDongBo.mock.calls.length).toBeGreaterThan(soLan);
   });
+});
+
+test('buổi để tên mặc định thì dòng phụ không lặp lại "Buổi tập" (P17-08)', () => {
+  const moTa = (tieu_de: string) => thanhNhiemVuHomNay(nhiemVu('b', 'buoi_tap', { tieu_de })).moTa;
+
+  expect(moTa('Buổi tập')).toBe('');
+  expect(moTa('Upper A')).toBe('Upper A');
 });

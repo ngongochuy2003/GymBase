@@ -6,8 +6,9 @@ import AuthLayout from '@/app/(auth)/_layout';
 import WelcomeRoute from '@/app/(auth)/welcome';
 import LoginRoute from '@/app/(auth)/login';
 import ProtectedLayout from '@/app/(protected)/_layout';
-import HomeRoute from '@/app/(protected)/home';
-import ProfileRoute from '@/app/(protected)/profile';
+import TabsLayout from '@/app/(protected)/(tabs)/_layout';
+import HomeRoute from '@/app/(protected)/(tabs)/home';
+import ProfileRoute from '@/app/(protected)/(tabs)/profile';
 import ProfileSetupRoute from '@/app/(protected)/profile-setup';
 import PersonalInfoRoute from '@/app/(protected)/profile-setup/ca-nhan';
 import ProfileDetailRoute from '@/app/(protected)/profile-setup/chi-tiet';
@@ -48,8 +49,9 @@ const routes = {
   '(auth)/welcome': WelcomeRoute,
   '(auth)/login': LoginRoute,
   '(protected)/_layout': ProtectedLayout,
-  '(protected)/home': HomeRoute,
-  '(protected)/profile': ProfileRoute,
+  '(protected)/(tabs)/_layout': TabsLayout,
+  '(protected)/(tabs)/home': HomeRoute,
+  '(protected)/(tabs)/profile': ProfileRoute,
   '(protected)/profile-setup/index': ProfileSetupRoute,
   '(protected)/profile-setup/ca-nhan': PersonalInfoRoute,
   '(protected)/profile-setup/chi-tiet': ProfileDetailRoute,

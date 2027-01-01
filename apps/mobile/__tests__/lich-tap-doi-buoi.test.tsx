@@ -11,6 +11,7 @@ import { AppProviders } from '@/providers/app-providers';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   router: { navigate: jest.fn() },
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }),
 }));

@@ -1,11 +1,13 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
+import * as Application from 'expo-application';
 import { ApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import { CaiDatThongBaoScreen } from '@/features/cai-dat/screens/cai-dat-thong-bao-screen';
 import { choTai, veMan } from '../test-helpers/gia-lap-check-in';
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ back: jest.fn(), replace: jest.fn(), canGoBack: () => true }),
 }));
 
@@ -74,4 +76,17 @@ test('tải lỗi thì có nút thử lại, không hiện công tắc', async (
   expect(screen.getByText('Máy chủ bận.')).toBeTruthy();
   expect(screen.getByText('Thử lại')).toBeTruthy();
   expect(screen.queryByLabelText('Tin nhắn mới')).toBeNull();
+});
+
+test('Android: có lối mở cài đặt thông báo của máy', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  const mo = jest.spyOn(Linking, 'sendIntent').mockResolvedValue(undefined);
+  giaLapServer();
+  await veMan(<CaiDatThongBaoScreen />);
+
+  fireEvent.press(screen.getByLabelText('Cài đặt thông báo của máy'));
+
+  expect(mo).toHaveBeenCalledWith('android.settings.APP_NOTIFICATION_SETTINGS', [
+    { key: 'android.provider.extra.APP_PACKAGE', value: Application.applicationId },
+  ]);
 });

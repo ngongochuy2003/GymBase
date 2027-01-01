@@ -1,5 +1,6 @@
 import { configure } from '@testing-library/react-native';
 import mockSafeAreaContext from 'react-native-safe-area-context/jest/mock';
+import { quenLanMo } from './src/shared/navigation/mo-man';
 
 // Các suite chạy song song nên máy tải nặng: 1 giây mặc định của `findBy`/`waitFor` không đủ.
 configure({ asyncUtilTimeout: 5000 });
@@ -34,3 +35,6 @@ jest.mock('react-native-safe-area-context', () => mockSafeAreaContext);
 // Jest không qua metro nên NativeWind không nhận cờ `darkMode: 'class'`; đặt tay để đổi theme được.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 require('react-native-css-interop').StyleSheet.registerCompiled({ flags: { darkMode: 'class' } });
+
+// Hai test liền nhau mở cùng một màn không phải là bấm đúp.
+afterEach(() => quenLanMo());

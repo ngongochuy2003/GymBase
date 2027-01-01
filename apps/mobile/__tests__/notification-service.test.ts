@@ -1,4 +1,7 @@
+import appJson from '../app.json';
 import {
+  dangKyHoiThoaiDangMo,
+  idKenhAndroid,
   KENH_ANDROID,
   LOAI_THONG_BAO,
   setupNotificationChannelsAsync,
@@ -10,6 +13,7 @@ function taoAdapter(quyen: { granted: boolean; canAskAgain?: boolean } = { grant
   const adapter: jest.Mocked<NotificationAdapter> = {
     setNotificationHandler: jest.fn(),
     setNotificationChannelAsync: jest.fn().mockResolvedValue({}),
+    deleteNotificationChannelAsync: jest.fn().mockResolvedValue(undefined),
     getPermissionsAsync: jest.fn().mockResolvedValue(quyen),
     requestPermissionsAsync: jest.fn().mockResolvedValue({ granted: true }),
     getDevicePushTokenAsync: jest.fn(),
@@ -24,22 +28,45 @@ function taoAdapter(quyen: { granted: boolean; canAskAgain?: boolean } = { grant
 }
 
 describe('setupNotificationChannelsAsync', () => {
-  it('tạo một kênh Android cho mỗi loại thông báo, id trùng tên loại', async () => {
+  it('tạo một kênh Android cho mỗi loại thông báo, mức theo thang của expo-notifications', async () => {
     const adapter = taoAdapter();
 
     await setupNotificationChannelsAsync(adapter, 'android');
 
     expect(adapter.setNotificationChannelAsync.mock.calls.map(([id]) => id).sort()).toEqual(
-      [...LOAI_THONG_BAO].sort(),
+      LOAI_THONG_BAO.map((loai) => `${loai}_v2`).sort(),
+    );
+    // AndroidImportance: HIGH = 6 (hiện banner), DEFAULT = 5.
+    expect(adapter.setNotificationChannelAsync).toHaveBeenCalledWith(
+      'tin_nhan_v2',
+      expect.objectContaining({ name: KENH_ANDROID.tin_nhan.name, importance: 6, lockscreenVisibility: 1 }),
     );
     expect(adapter.setNotificationChannelAsync).toHaveBeenCalledWith(
-      'tin_nhan',
-      expect.objectContaining({ name: KENH_ANDROID.tin_nhan.name, importance: 5, lockscreenVisibility: 1 }),
+      'danh_gia_v2',
+      expect.objectContaining({ importance: 5 }),
     );
     expect(adapter.setNotificationChannelAsync).toHaveBeenCalledWith(
-      'danh_gia',
-      expect.objectContaining({ importance: 3 }),
+      'loi_moi_ket_ban_v2',
+      expect.objectContaining({ name: 'Lời mời kết bạn' }),
     );
+  });
+
+  it('xóa kênh của bản đầu (id là tên loại), máy không xóa được vẫn tạo đủ kênh mới', async () => {
+    const adapter = taoAdapter();
+    const xoaKenh = jest.fn(async (_id: string): Promise<void> => {
+      throw new Error('không có kênh');
+    });
+    adapter.deleteNotificationChannelAsync = xoaKenh;
+
+    await setupNotificationChannelsAsync(adapter, 'android');
+
+    expect(xoaKenh.mock.calls.map(([id]) => id)).toEqual([...LOAI_THONG_BAO]);
+    expect(adapter.setNotificationChannelAsync).toHaveBeenCalledTimes(LOAI_THONG_BAO.length);
+  });
+
+  it('kênh mặc định trong app.json là một kênh app có tạo', () => {
+    const plugin = appJson.expo.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-notifications');
+    expect(plugin?.[1]).toMatchObject({ defaultChannel: idKenhAndroid('tin_nhan') });
   });
 
   it('không đặt sound (chuỗi "default" bị Android coi là tên file âm thanh)', async () => {
@@ -73,6 +100,29 @@ describe('setupNotificationChannelsAsync', () => {
       shouldShowBanner: true,
       shouldShowList: true,
     });
+  });
+
+  it('tin nhắn của hội thoại đang mở thì không hiện banner, không kêu; hội thoại khác vẫn hiện', async () => {
+    const adapter = taoAdapter();
+    await setupNotificationChannelsAsync(adapter, 'ios');
+    const { handleNotification } = adapter.setNotificationHandler.mock.calls[0]![0] as {
+      handleNotification(tb: unknown): Promise<Record<string, boolean>>;
+    };
+    const tinCua = (id: string) => ({
+      request: {
+        content: { data: { loai_thong_bao: 'tin_nhan', loai_doi_tuong: 'cuoc_tro_chuyen', doi_tuong_id: id } },
+      },
+    });
+    const go = dangKyHoiThoaiDangMo(() => 'h1');
+
+    await expect(handleNotification(tinCua('h1'))).resolves.toMatchObject({
+      shouldShowBanner: false,
+      shouldPlaySound: false,
+    });
+    await expect(handleNotification(tinCua('h2'))).resolves.toMatchObject({ shouldShowBanner: true });
+
+    go();
+    await expect(handleNotification(tinCua('h1'))).resolves.toMatchObject({ shouldShowBanner: true });
   });
 
   it('không có adapter (Jest, web) thì bỏ qua, không ném lỗi', async () => {

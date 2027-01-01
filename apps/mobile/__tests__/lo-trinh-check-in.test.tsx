@@ -14,6 +14,8 @@ jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
+  // Màn luôn được coi là đang mở.
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: mockPush, back: mockBack, canGoBack: () => true }),
 }));
 
@@ -244,6 +246,41 @@ describe('CheckInBuaAnScreen (HV-04)', () => {
     expect(screen.queryByText('PT sẽ xem và phản hồi')).toBeNull();
   });
 
+  test('lộ trình tự tạo: ghi chú và nút gửi không nhắc PT', async () => {
+    const { post } = gaLapCheckIn(undefined, true);
+    await veForm();
+    expect(screen.queryByText(/PT/)).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Ghi chú'), 'Ăn ít');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Đã ăn' }));
+    await bam('Lưu check-in');
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  test('sửa: URL ảnh được ký lại mà chưa đổi gì thì thoát không hỏi', async () => {
+    const hoi = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const anh = (url: string) => checkInGia({ anh: [{ tep_tin_id: 'cu', url }] });
+    const { put } = gaLapCheckIn(anh('https://x/cu.jpg?chu-ky=1'));
+    put.mockRejectedValueOnce(new ApiError('Không thể kết nối.', undefined, 'NETWORK'));
+    await veMan(<CheckInBuaAnScreen checkInId="ci" />);
+    // Lần gửi lỗi làm check-in được tải lại, server ký URL mới.
+    gaLapCheckIn(anh('https://x/cu.jpg?chu-ky=2'));
+    await bam('Gửi lại cho PT');
+
+    await bam('Quay lại');
+    expect(hoi).not.toHaveBeenCalled();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  test('máy không đọc được ảnh đã chọn thì báo, không im lặng', async () => {
+    mockLaunchLibrary.mockRejectedValueOnce(new Error('E_READ'));
+    gaLapCheckIn();
+    await veForm();
+    await bam('Chọn từ thư viện');
+    expect(
+      await screen.findByText('Không lấy được tệp. Vui lòng thử lại hoặc chọn tệp khác.'),
+    ).toBeTruthy();
+  });
+
   test('chỉ thêm tối đa 3 ảnh và có thể xóa', async () => {
     mockLaunchLibrary.mockResolvedValue({
       canceled: false,
@@ -318,6 +355,7 @@ describe('ChiTietCheckInBuaAnScreen (HV-05)', () => {
     await ve();
     expect(screen.getByLabelText('Chỉnh sửa check-in')).toBeTruthy();
     expect(screen.queryByLabelText('Nhắn PT')).toBeNull();
+    expect(screen.queryByText('Bữa ăn đã được duyệt')).toBeNull();
   });
 
   test('không có check-in thì báo chưa có check-in', async () => {

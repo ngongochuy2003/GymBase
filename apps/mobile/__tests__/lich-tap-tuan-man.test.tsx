@@ -1,4 +1,5 @@
-import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { ApiError } from '@/core/api/api-error';
@@ -6,12 +7,14 @@ import { getMobClient } from '@/core/api/mobile-client';
 import type { BuoiLichTapDto } from '@/features/lo-trinh/api/lo-trinh-api';
 import { LichTapScreen } from '@/features/lo-trinh/screens/lich-tap-screen';
 import { AppProviders } from '@/providers/app-providers';
+import { ThemeProvider } from '@/shared/theme/theme';
 
 // Animation chạy trên luồng UI của native; trong test dùng bản giả.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   router: { navigate: jest.fn() },
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: mockBack, canGoBack: () => true }),
 }));
@@ -284,6 +287,57 @@ describe('PT xem lịch tuần', () => {
     expect(cuon).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText('Hôm nay'));
     expect(cuon).toHaveBeenLastCalledWith({ y: 13 * 56, animated: false });
+  });
+
+  test('tuần có buổi trước 05:00 thì lưới thêm hàng giờ, chỗ đang xem không bị đẩy đi', async () => {
+    const cuon = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    gaLapLichTap([buoi('2026-12-23', '03:30', '04:30', [['a', 'Mai Anh']])]);
+    await moTuan();
+    await screen.findByText('0 buổi tập');
+    await fireEvent(screen.getByLabelText('Hàng giờ 18:00'), 'scroll', {
+      nativeEvent: { contentOffset: { x: 0, y: 13 * 56 } },
+    });
+    cuon.mockClear();
+
+    await fireEvent.press(screen.getByLabelText('Tuần sau'));
+
+    const o = await screen.findByLabelText(/^Buổi 03:30 – 04:30/);
+    expect(StyleSheet.flatten(o.props.style)).toMatchObject({ top: 28 + 1, height: 56 - 2 });
+    const gio = screen.getAllByLabelText(/^Hàng giờ /).map((e) => e.props.accessibilityLabel);
+    expect(gio[0]).toBe('Hàng giờ 03:00');
+    expect(gio).toHaveLength(21);
+    // 18:00 từ hàng thứ 13 thành hàng thứ 15.
+    expect(cuon).toHaveBeenLastCalledWith({ y: 15 * 56, animated: false });
+
+    await fireEvent.press(screen.getByLabelText('Hôm nay'));
+    expect(cuon).toHaveBeenLastCalledWith({ y: 13 * 56, animated: false });
+  });
+
+  test('đang có lịch mà tải lại lỗi thì vẫn giữ lưới', async () => {
+    let hong = false;
+    gaLapLichTap([buoi('2026-12-15', '07:00', '08:00', [['a', 'Mai Anh']])], () => {
+      if (hong) throw new ApiError('Không thể kết nối.', undefined, 'NETWORK');
+      return undefined;
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    await render(
+      <ThemeProvider>
+        <QueryClientProvider client={client}>
+          <LichTapScreen />
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    await fireEvent.press(screen.getByRole('tab', { name: 'Tuần' }));
+    await screen.findByLabelText(/^Buổi 07:00 – 08:00/);
+    hong = true;
+
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ['lo-trinh', 'lich-tap'] });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    expect(screen.getByLabelText(/^Buổi 07:00 – 08:00/)).toBeTruthy();
+    expect(screen.queryByText('Không tải được lịch.')).toBeNull();
   });
 
   test('chuyển Tháng và Tuần giữ ngày đã chọn', async () => {

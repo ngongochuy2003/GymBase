@@ -4,6 +4,7 @@ import { PostCard, PostOptionsSheet, type FeedPostData } from '@/features/feed';
 import { ScreenRenderer, type ScreenConfig } from '@/shared/screen-config';
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ navigate: jest.fn(), back: jest.fn(), canGoBack: () => false }),
 }));
 

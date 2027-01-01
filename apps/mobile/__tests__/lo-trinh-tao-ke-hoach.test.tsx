@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+import {
+  requestMediaLibraryPermissionsAsync,
+  type MediaLibraryPermissionResponse,
+} from 'expo-image-picker';
 import {
   datBuaAn,
   datLaiBanNhap,
@@ -21,6 +26,8 @@ import { AppProviders } from '@/providers/app-providers';
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
+  // Màn luôn được coi là đang mở.
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: mockPush, back: mockBack, canGoBack: () => true }),
 }));
 jest.mock('expo-image-picker', () => ({
@@ -109,6 +116,47 @@ describe('PT-02 Tạo lộ trình nối sang chi tiết bữa ăn và buổi t�
   });
 });
 
+describe('màn con: quay lại khi đang sửa dở (TC-051)', () => {
+  const cacMan = [
+    ['bữa ăn', <DatBuaAnScreen key="bua" buaId="sang" />, 'Mô tả món ăn'],
+    ['buổi tập', <DatBuoiTapScreen key="buoi" tuan="3" thu="1" />, 'Tên buổi tập'],
+  ] as const;
+
+  test.each(cacMan)('%s: hỏi trước, "Bỏ thay đổi" trả lại như lúc mở', async (_ten, man, o) => {
+    const hoi = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const luc = layBanNhap();
+    await render(<AppProviders>{man}</AppProviders>);
+    await fireEvent.changeText(screen.getByLabelText(o), 'Sửa dở');
+
+    await fireEvent.press(screen.getByLabelText('Quay lại'));
+    expect(hoi).toHaveBeenCalledTimes(1);
+    expect(mockBack).not.toHaveBeenCalled();
+    await act(async () =>
+      hoi.mock.calls[0]?.[2]?.find((n) => n.text === 'Bỏ thay đổi')?.onPress?.(),
+    );
+
+    expect(layBanNhap().buaAn).toEqual(luc.buaAn);
+    expect(layBanNhap().lichTap).toEqual(luc.lichTap);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    hoi.mockRestore();
+  });
+
+  test.each(cacMan)('%s: chưa đổi gì, hoặc bấm "Xong" thì không hỏi', async (_ten, man, o) => {
+    const hoi = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await render(<AppProviders>{man}</AppProviders>);
+    await fireEvent.press(screen.getByLabelText('Quay lại'));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+
+    await fireEvent.changeText(screen.getByLabelText(o), 'Giữ lại');
+    await fireEvent.press(screen.getByLabelText('Xong'));
+
+    expect(hoi).not.toHaveBeenCalled();
+    expect(mockBack).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(layBanNhap())).toContain('Giữ lại');
+    hoi.mockRestore();
+  });
+});
+
 describe('DatBuaAnScreen (PT-02a)', () => {
   test('sửa mô tả, năng lượng, giờ ghi thẳng vào bản nháp của form', async () => {
     await render(
@@ -167,6 +215,19 @@ describe('DatBuoiTapScreen (PT-02b)', () => {
     expect(buoi?.baiTap?.[0]).toMatchObject({ ten: 'Bench press', soSet: 5, soLan: '5 rep' });
     // Tuần khác chưa sửa riêng vẫn theo Tuần 1.
     expect(layBanNhap().lichTap.rieng).toEqual({});
+  });
+
+  test('không được cấp quyền thư viện ảnh thì báo ngay tại bài tập', async () => {
+    jest
+      .mocked(requestMediaLibraryPermissionsAsync)
+      .mockResolvedValueOnce({ granted: false } as MediaLibraryPermissionResponse);
+    await render(
+      <AppProviders>
+        <DatBuoiTapScreen tuan="1" thu="1" />
+      </AppProviders>,
+    );
+    await fireEvent.press(screen.getByLabelText('Thêm ảnh bài 2'));
+    expect(await screen.findByText(/GymBase cần quyền truy cập thư viện ảnh/)).toBeTruthy();
   });
 
   test('thêm, đổi thứ tự và xóa bài tập', async () => {

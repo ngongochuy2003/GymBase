@@ -21,6 +21,7 @@ import { choTai, KE_HOACH, veMan } from '../test-helpers/gia-lap-check-in';
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
 }));
 
@@ -148,16 +149,23 @@ const CHI_TIET = {
 
 type Params = Record<string, unknown>;
 
+const DANG_CHAY = { ...CHI_TIET, trang_thai: 'dang_hoat_dong', ly_do_dong: null };
+
 /** HTTP giả của lộ trình `lt`. */
 function gaLap({
+  chiTiet = CHI_TIET,
   tienDo = (_p: Params): TienDoDto => TIEN_DO,
   history = (_p: Params): LichSuDto => lichSu([dong(), BO_LO]),
-}: { tienDo?: (p: Params) => TienDoDto; history?: (p: Params) => LichSuDto } = {}) {
+}: {
+  chiTiet?: typeof DANG_CHAY | typeof CHI_TIET;
+  tienDo?: (p: Params) => TienDoDto;
+  history?: (p: Params) => LichSuDto;
+} = {}) {
   return jest.spyOn(getMobClient(), 'get').mockImplementation(async (url, cauHinh) => {
     const params = (cauHinh?.params ?? {}) as Params;
     if (url === '/lo-trinh/lt/tien-do') return { data: tienDo(params) };
     if (url === '/lo-trinh/lt/lich-su-check-in') return { data: history(params) };
-    if (url === '/lo-trinh/lt') return { data: CHI_TIET };
+    if (url === '/lo-trinh/lt') return { data: chiTiet };
     if (url === '/lo-trinh/lt/ke-hoach') return { data: KE_HOACH };
     if (url === '/lo-trinh/lt/nhiem-vu') return { data: { cac_ngay: [] } };
     if (url === '/check-in/cho-duyet')
@@ -204,6 +212,32 @@ describe('HV-02 tiến độ thật', () => {
     expect(screen.getByText('6,5 kg')).toBeTruthy();
   });
 
+  test('tab Kế hoạch mở đúng tuần hiện tại; nhiệm vụ hôm nay tải lỗi thì báo lỗi và thử lại được', async () => {
+    const get = gaLap();
+    const goc = get.getMockImplementation()!;
+    let lanGoi = 0;
+    get.mockImplementation(async (url, cauHinh) => {
+      if (url === '/lo-trinh/lt')
+        return { data: { ...CHI_TIET, trang_thai: 'dang_hoat_dong', ly_do_dong: null } };
+      if (url === '/lo-trinh/lt/nhiem-vu') {
+        lanGoi += 1;
+        if (lanGoi === 1) throw new ApiError('Máy chủ đang bận.', 400);
+      }
+      return goc(url, cauHinh);
+    });
+    await veMan(<ChiTietLoTrinhScreen id="lt" />);
+    await cho();
+
+    expect(screen.getByText('Không tải được dữ liệu.')).toBeTruthy();
+    expect(screen.queryByText('Hôm nay chưa có nhiệm vụ.')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Thử lại'));
+    await cho();
+    expect(screen.getByText('Hôm nay chưa có nhiệm vụ.')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Kế hoạch' }));
+    expect(screen.getByRole('tab', { name: /^Tuần 5/, selected: true })).toBeTruthy();
+  });
+
   test('hiện mục tiêu, cân nặng, số đã check, tuân thủ, ảnh theo mốc và nhận xét của PT', async () => {
     const get = gaLap();
     await veMan(<ChiTietLoTrinhScreen id="lt" />);
@@ -217,7 +251,9 @@ describe('HV-02 tiến độ thật', () => {
     expect(screen.getByText('63,5 kg')).toBeTruthy();
     expect(screen.getByText('6,5 kg')).toBeTruthy();
     expect(screen.getByText('35%')).toBeTruthy();
-    expect(screen.getByText(/Đã tăng 3,5 kg • Còn 20 ngày/)).toBeTruthy();
+    // Lộ trình mẫu đã đóng nên không đếm ngày còn lại nữa.
+    expect(screen.getByText('Đã tăng 3,5 kg • Đã kết thúc')).toBeTruthy();
+    expect(screen.queryByText(/Còn \d+ ngày/)).toBeNull();
     expect(screen.getByText('Cân nặng 2 tuần')).toBeTruthy();
     expect(screen.getByText('/5')).toBeTruthy();
     expect(screen.getByText('/9')).toBeTruthy();
@@ -267,29 +303,49 @@ describe('HV-02 tiến độ thật', () => {
   });
 
   test.each([
-    ['HV-02', <ChiTietLoTrinhScreen key="hv" id="lt" />, undefined],
+    ['HV-02', <ChiTietLoTrinhScreen key="hv" id="lt" />, 'Tiến độ'],
     ['tab Tiến độ của PT-03', <ChiTietLoTrinhHocVienScreen key="pt" id="lt" />, 'Tiến độ'],
   ])('%s đếm ngày còn lại theo hôm nay ở Việt Nam, không theo giờ máy', async (_, man, tab) => {
     // Máy đặt múi giờ khác thì ngày của máy lệch ngày Việt Nam.
     jest.spyOn(ngay, 'homNayVietNam').mockReturnValue('2026-11-01');
-    gaLap({ tienDo: () => ({ ...TIEN_DO, ngay_ket_thuc: '2026-11-11' }) });
+    gaLap({
+      chiTiet: DANG_CHAY,
+      tienDo: () => ({ ...TIEN_DO, ngay_ket_thuc: '2026-11-11' }),
+    });
     await veMan(man);
     await cho();
-    if (tab) {
-      await fireEvent.press(screen.getByRole('tab', { name: tab }));
-      await cho();
-    }
+    await fireEvent.press(screen.getByRole('tab', { name: tab }));
+    await cho();
 
-    expect(screen.getByText(/Còn 10 ngày/)).toBeTruthy();
+    expect(screen.getByText(/• Còn 10 ngày/)).toBeTruthy();
+  });
+
+  test.each([
+    ['có số mục tiêu', TIEN_DO.can_nang_muc_tieu],
+    ['chưa đặt số mục tiêu', null],
+  ])('PT xem lộ trình đã đóng, %s: ghi "Đã kết thúc", không đếm ngày', async (_, mucTieu) => {
+    gaLap({ tienDo: () => ({ ...TIEN_DO, can_nang_muc_tieu: mucTieu }) });
+    await veMan(<ChiTietLoTrinhHocVienScreen id="lt" />);
+    await cho();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Tiến độ' }));
+    await cho();
+
+    expect(screen.getByText(/Đã kết thúc$/)).toBeTruthy();
+    expect(screen.queryByText(/Còn \d+ ngày/)).toBeNull();
   });
 
   test('chưa đặt số mục tiêu thì ghi mục tiêu tập luyện, không vẽ phần trăm', async () => {
-    gaLap({ tienDo: () => ({ ...TIEN_DO, can_nang_muc_tieu: null, tuan_thu: null }) });
+    gaLap({
+      chiTiet: DANG_CHAY,
+      tienDo: () => ({ ...TIEN_DO, can_nang_muc_tieu: null, tuan_thu: null }),
+    });
     await veMan(<ChiTietLoTrinhScreen id="lt" />);
+    await cho();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Tiến độ' }));
     await cho();
 
     expect(screen.getByText('Tăng cơ')).toBeTruthy();
-    expect(screen.getByText('Còn 20 ngày')).toBeTruthy();
+    expect(screen.getAllByText('Còn 20 ngày').length).toBeGreaterThan(0);
     expect(screen.queryByText(/→/)).toBeNull();
     expect(screen.queryByText(/Đã tăng/)).toBeNull();
     expect(screen.getByText('—')).toBeTruthy();
@@ -390,6 +446,18 @@ describe('HV-07b ảnh theo mốc', () => {
     expect(screen.queryByText('Chỉ mình tôi')).toBeNull();
   });
 
+  test('lộ trình tự tạo không có PT nên không hiện chỗ chọn ai xem ảnh (BUG-048)', async () => {
+    const goc = gaLap().getMockImplementation()!;
+    jest.spyOn(getMobClient(), 'get').mockImplementation(async (url, cauHinh) =>
+      url === '/lo-trinh/lt' ? { data: { ...CHI_TIET, tu_tao: true } } : goc(url, cauHinh),
+    );
+    await veMan(<AnhTheoMocScreen id="lt" />);
+    await cho();
+    expect(screen.getByText('Cách nhau 2 tuần')).toBeTruthy();
+    expect(screen.queryByText('Cho PT xem')).toBeNull();
+    expect(screen.queryByText('Đổi chế độ xem')).toBeNull();
+  });
+
   test('đổi mốc so sánh thì ảnh và khoảng cách đổi theo', async () => {
     gaLap();
     await veMan(<AnhTheoMocScreen id="lt" />);
@@ -446,7 +514,7 @@ describe('HV-07c lịch sử check-in', () => {
     // Một ở chip lọc, một ở dòng bỏ lỡ.
     expect(screen.getAllByText('Bỏ lỡ')).toHaveLength(2);
     expect(
-      screen.getByLabelText('Buổi tập – Upper A ngày 09/11').props.accessibilityState.disabled,
+      screen.getByLabelText(/^Buổi tập Upper A – \d\d:\d\d ngày 09\/11$/).props.accessibilityState.disabled,
     ).toBe(true);
 
     await fireEvent.press(screen.getByLabelText('Bữa sáng – 07:00 ngày 10/11'));
@@ -460,6 +528,14 @@ describe('HV-07c lịch sử check-in', () => {
     expect(get).toHaveBeenLastCalledWith('/lo-trinh/lt/lich-su-check-in', {
       params: { loai: 'buoi_tap', ket_qua: 'bo_lo', page: 1, page_size: 20 },
     });
+  });
+
+  test('buổi tập để tên mặc định thì không lặp chữ "Buổi tập" (H-01)', async () => {
+    gaLap({ history: () => lichSu([dong({ loai: 'buoi_tap', tieu_de: 'Buổi tập', gio: '06:00' })]) });
+    await veMan(<LichSuCheckInScreen id="lt" />);
+    await cho();
+
+    expect(screen.getByText('Buổi tập – 06:00')).toBeTruthy();
   });
 
   test('tải thêm trang sau', async () => {
@@ -477,6 +553,23 @@ describe('HV-07c lịch sử check-in', () => {
 
     expect(screen.getByLabelText('Bữa sáng – 07:00 ngày 08/11')).toBeTruthy();
     expect(screen.queryByLabelText('Xem thêm lịch sử')).toBeNull();
+  });
+
+  test('danh sách đổi giữa hai lần tải nên một dòng nằm ở cả hai trang thì chỉ hiện một lần', async () => {
+    gaLap({
+      history: (p) =>
+        p.page === 1
+          ? lichSu([dong()], 1, 2)
+          : lichSu([dong(), dong({ lich_nhiem_vu_id: 'bua-2', ngay: '2026-11-08' })], 2, 2),
+    });
+    await veMan(<LichSuCheckInScreen id="lt" />);
+    await cho();
+
+    await fireEvent.press(screen.getByLabelText('Xem thêm lịch sử'));
+    await cho();
+
+    expect(screen.getAllByLabelText('Bữa sáng – 07:00 ngày 10/11')).toHaveLength(1);
+    expect(screen.getByLabelText('Bữa sáng – 07:00 ngày 08/11')).toBeTruthy();
   });
 
   test('không xem được thì báo không tìm thấy', async () => {
@@ -517,6 +610,20 @@ describe('PT-03 tiến độ và check-in', () => {
     expect(screen.queryByText(/nên không hiện ở đây/)).toBeNull();
   });
 
+  test('lộ trình tự tạo không có ai để nhắn nên không có nút "Nhắn tin" (H-02)', async () => {
+    gaLap({});
+    await veMan(<ChiTietLoTrinhHocVienScreen id="lt" />);
+    await cho();
+    expect(screen.getByLabelText('Nhắn tin')).toBeTruthy();
+    await screen.unmount();
+
+    gaLap({ chiTiet: { ...DANG_CHAY, loai_lo_trinh: 'don', tu_tao: true } });
+    await veMan(<ChiTietLoTrinhHocVienScreen id="lt" />);
+    await cho();
+    expect(screen.getByLabelText('Chỉnh sửa kế hoạch')).toBeTruthy();
+    expect(screen.queryByLabelText('Nhắn tin')).toBeNull();
+  });
+
   test('tab Hôm nay có khối check-in gần đây gồm các bản đã đánh giá', async () => {
     const get = gaLap({ history: () => lichSu([dong({ trang_thai: 'can_dieu_chinh' })]) });
     await veMan(<ChiTietLoTrinhHocVienScreen id="lt" />);
@@ -531,7 +638,7 @@ describe('PT-03 tiến độ và check-in', () => {
 });
 
 describe('thẻ PT-01', () => {
-  const the = (tiepTheo: { ngay: string; qua_han: boolean }) =>
+  const the = (tiepTheo: { ngay: string; qua_han: boolean; tieu_de?: string }) =>
     thanhTheQuanLy({
       id: 'lt',
       ten_lo_trinh: 'Tăng cơ 8 tuần',
@@ -558,6 +665,14 @@ describe('thẻ PT-01', () => {
 
     expect(screen.getByText('Nhiệm vụ tiếp theo:')).toBeTruthy();
     expect(screen.getByText('Buổi tập Upper A (hôm nay, 17:30)')).toBeTruthy();
+  });
+
+  test('buổi tập quá hạn, tên mặc định hay tên riêng đều ghi chữ "buổi tập" một lần (H-01)', () => {
+    const chiTiet = (tieu_de: string) =>
+      the({ ngay: homNayVietNam(), qua_han: true, tieu_de }).nhiemVuTiepTheo?.chiTiet;
+
+    expect(chiTiet('Buổi tập')).toBe('Check-in buổi tập (hôm nay, 17:30)');
+    expect(chiTiet('Upper A')).toBe('Check-in buổi tập Upper A (hôm nay, 17:30)');
   });
 
   test('"Còn n ngày" tính theo ngày Việt Nam của thời điểm hiện tại, không theo múi giờ máy', async () => {

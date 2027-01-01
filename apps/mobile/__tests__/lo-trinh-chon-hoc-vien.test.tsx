@@ -7,6 +7,7 @@ import { AppProviders } from '@/providers/app-providers';
 import type { PropsWithChildren } from 'react';
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), canGoBack: () => true }),
 }));
 jest.mock('expo-image-picker', () => ({
@@ -81,6 +82,14 @@ describe('PT-02 ô "Học viên tham gia" của PT đã xác minh', () => {
     expect(screen.getByText('@hv_quan')).toBeTruthy();
     expect(screen.getByText('Mai Anh')).toBeTruthy();
     expect(dong('Tôi')).toBeTruthy();
+  });
+
+  test('bấm vào khoảng trống của ô cũng mở bảng chọn', async () => {
+    gaLapApi();
+    await moManTao();
+    await fireEvent.press(await screen.findByTestId('o-chon-hoc-vien'));
+
+    expect(await screen.findByText('Minh Quân')).toBeTruthy();
   });
 
   test('chưa có bạn thì vẫn có dòng "Tôi" và báo chưa có bạn bè', async () => {

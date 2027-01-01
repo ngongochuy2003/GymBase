@@ -119,6 +119,30 @@ describe('kết nối realtime', () => {
     expect(m.khiDaNoi).toHaveBeenCalledTimes(1);
   });
 
+  it('401 lúc bắt tay (signalr bọc lại, mất statusCode) cũng lấy token mới', async () => {
+    const loi = Object.assign(
+      new Error(
+        "Failed to complete negotiation with the server: Error: Unauthorized: Status code '401'",
+      ),
+      { errorType: 'FailedToNegotiateWithServerError' },
+    );
+    const m = taoMoi([loi]);
+    m.kn.batDau();
+    await doi();
+    expect(m.lamMoiToken).toHaveBeenCalled();
+    expect(m.hen[0]!.ms).toBe(0);
+  });
+
+  it('lỗi bắt tay khác 401 thì không xin token', async () => {
+    const loi = Object.assign(new Error("Unavailable: Status code '503'"), {
+      errorType: 'FailedToNegotiateWithServerError',
+    });
+    const m = taoMoi([loi]);
+    m.kn.batDau();
+    await doi();
+    expect(m.lamMoiToken).not.toHaveBeenCalled();
+  });
+
   it('dừng thì đóng hẳn và không nối lại', async () => {
     const m = taoMoi();
     m.kn.batDau();

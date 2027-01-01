@@ -1,9 +1,14 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ApiError } from '@/core/api/api-error';
 import { ThongBaoScreen } from '@/features/thong-bao';
 import { thongBaoApi } from '@/shared/notifications';
+import * as dieuHuong from '@/shared/notifications/dieu-huong';
 import { ThemeProvider } from '@/shared/theme/theme';
+import { baoToast } from '@/shared/ui-kit';
 import type { HopThuDto, ThongBaoDto } from '@/shared/notifications';
 
 // Màn thông báo kéo theo public API của lo-trinh (tra cứu điều hướng), mà module đó dùng reanimated; trong test dùng bản giả.
@@ -11,11 +16,14 @@ import type { HopThuDto, ThongBaoDto } from '@/shared/notifications';
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 
 const mockPush = jest.fn();
+const mockVeTab = jest.fn();
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, back: mockBack, navigate: jest.fn(), canGoBack: () => true }),
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
+  useRouter: () => ({ push: mockPush, dismissTo: mockVeTab, back: mockBack, canGoBack: () => true }),
 }));
 
+jest.mock('@/shared/ui-kit', () => ({ ...jest.requireActual('@/shared/ui-kit'), baoToast: jest.fn() }));
 jest.mock('@/shared/notifications/thong-bao-api', () => ({
   thongBaoApi: {
     layHopThu: jest.fn(),
@@ -90,14 +98,38 @@ describe('ThongBaoScreen', () => {
     expect(await screen.findByText('Tiêu đề a')).toBeTruthy();
   });
 
-  it('bấm dòng chưa đọc: đánh dấu đã đọc và mở màn lộ trình', async () => {
+  it('đang có danh sách mà kéo làm mới lỗi thì giữ danh sách, chỉ báo một câu', async () => {
+    api.layHopThu.mockResolvedValueOnce(hopThu([thongBao('a', true)]));
+    await renderScreen();
+    await screen.findByText('Tiêu đề a');
+    api.layHopThu.mockRejectedValue(new ApiError('Không thể kết nối. Kiểm tra mạng và thử lại.', undefined, 'NETWORK'));
+
+    await act(async () => screen.getByTestId('hop-thu').props.refreshControl.props.onRefresh());
+
+    await waitFor(() => expect(baoToast).toHaveBeenCalledWith('Không thể kết nối. Kiểm tra mạng và thử lại.'));
+    expect(screen.getByText('Tiêu đề a')).toBeTruthy();
+    expect(screen.queryByText('Thử lại')).toBeNull();
+  });
+
+  it('dòng cuối nằm trên thanh điều hướng của máy', async () => {
+    jest.mocked(useSafeAreaInsets).mockReturnValue({ top: 0, left: 0, right: 0, bottom: 48 });
+    api.layHopThu.mockResolvedValue(hopThu([thongBao('a', true)]));
+    await renderScreen();
+    await screen.findByText('Tiêu đề a');
+
+    const { contentContainerStyle } = screen.getByTestId('hop-thu').props;
+    expect(StyleSheet.flatten(contentContainerStyle).paddingBottom).toBeGreaterThan(48);
+  });
+
+  it('bấm dòng chưa đọc: đánh dấu đã đọc và mở màn của thông báo', async () => {
     api.layHopThu.mockResolvedValue(hopThu([thongBao('a', false)]));
     await renderScreen();
 
     await fireEvent.press(await screen.findByText('Tiêu đề a'));
 
     await waitFor(() => expect(api.danhDauDaDoc).toHaveBeenCalledWith('a'));
-    expect(mockPush).toHaveBeenCalledWith('/route');
+    // Màn gốc của tab: quay về bản đang có, không dựng thêm bản nữa.
+    expect(mockVeTab).toHaveBeenCalledWith('/tin-nhan');
   });
 
   it('bấm dòng đã đọc: chỉ điều hướng, không gọi đánh dấu', async () => {
@@ -106,8 +138,32 @@ describe('ThongBaoScreen', () => {
 
     await fireEvent.press(await screen.findByText('Tiêu đề b'));
 
-    expect(mockPush).toHaveBeenCalledWith('/route');
+    // Màn gốc của tab: quay về bản đang có, không dựng thêm bản nữa.
+    expect(mockVeTab).toHaveBeenCalledWith('/tin-nhan');
     expect(api.danhDauDaDoc).not.toHaveBeenCalled();
+  });
+
+  it('đang tra màn cần mở mà bấm thêm thì chỉ mở một màn, xong thì bấm lại được', async () => {
+    api.layHopThu.mockResolvedValue(hopThu([thongBao('a', true), thongBao('b', true)]));
+    let traLoi!: (href: '/tin-nhan') => void;
+    const tra = jest
+      .spyOn(dieuHuong, 'duongDanCuaThongBaoAsync')
+      .mockReturnValueOnce(new Promise((resolve) => (traLoi = resolve)));
+    await renderScreen();
+
+    await fireEvent.press(await screen.findByLabelText('Tiêu đề a'));
+    expect(screen.getByLabelText('Tiêu đề a')).toBeBusy();
+    await fireEvent.press(screen.getByLabelText('Tiêu đề a'));
+    await fireEvent.press(screen.getByLabelText('Tiêu đề b'));
+    await act(async () => traLoi('/tin-nhan'));
+
+    expect(tra).toHaveBeenCalledTimes(1);
+    expect(mockVeTab).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Tiêu đề a')).not.toBeBusy();
+
+    await fireEvent.press(screen.getByLabelText('Tiêu đề b'));
+    await waitFor(() => expect(mockVeTab).toHaveBeenCalledTimes(2));
+    tra.mockRestore();
   });
 
   it('"Đọc tất cả" gọi server và bị khóa khi không còn dòng chưa đọc', async () => {

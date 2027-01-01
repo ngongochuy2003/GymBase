@@ -8,6 +8,7 @@ import {
 import { pickTabs } from '@/shared/navigation';
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ navigate: jest.fn(), back: jest.fn(), canGoBack: () => false }),
 }));
 
@@ -171,6 +172,26 @@ describe('ScreenRenderer Collapsible Header UI Integration', () => {
     });
 
     expect(header.props.pointerEvents).toBe('auto');
+  });
+
+  it('header trượt đi thì vùng thanh trạng thái vẫn có nền che nội dung (BUG-088)', async () => {
+    await render(<ThemeProvider><ScreenRenderer config={dummyConfig} /></ThemeProvider>);
+    await act(async () => {
+      fireEvent.scroll(screen.getByTestId('screen-scroll-view'), {
+        nativeEvent: { contentOffset: { y: 100 } },
+      });
+    });
+
+    const nen = screen.getByTestId('nen-thanh-trang-thai', { includeHiddenElements: true });
+    expect(nen.props.pointerEvents).toBe('none');
+    expect(nen.props.style).toEqual(expect.objectContaining({ height: expect.any(Number) }));
+  });
+
+  it('nhãn tab giữ một dòng, không phóng theo cỡ chữ của máy (BUG-093)', async () => {
+    await render(<ThemeProvider><ScreenRenderer config={dummyConfig} /></ThemeProvider>);
+    const nhan = screen.getByText('Trang chủ');
+    expect(nhan.props.numberOfLines).toBe(1);
+    expect(nhan.props.maxFontSizeMultiplier).toBe(1);
   });
 
   it('tôn trọng collapsibleHeader: false khi người dùng muốn cố định header', async () => {

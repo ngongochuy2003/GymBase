@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { ApiError } from '@/core/api/api-error';
 import { lichSuTimKiem } from '@/core/storage/lich-su-tim-kiem';
 import { timKiemApi } from '@/features/tim-kiem/api/tim-kiem-api';
 import { TimKiemScreen } from '@/features/tim-kiem';
@@ -12,6 +13,7 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: jest.fn(async (k: string) => void mockKho.delete(k)),
 }));
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
 }));
 jest.mock('@/core/auth/session', () => ({
@@ -96,4 +98,53 @@ test('xóa từng mục và xóa hết lịch sử', async () => {
   expect(screen.queryByText('squat')).toBeNull();
   await fireEvent.press(screen.getByText('Xóa hết'));
   expect(screen.queryByText('bench')).toBeNull();
+});
+
+test('tải thêm lỗi thì giữ kết quả đang có, không tự gọi lại, bấm Thử lại thì tải tiếp', async () => {
+  jest.mocked(timKiemApi.timNguoi).mockResolvedValue({ muc: [minh], cursor: 'c2' });
+  await ve();
+  const o = screen.getByLabelText('Từ khóa tìm kiếm');
+  await fireEvent.changeText(o, 'tập');
+  await fireEvent(o, 'submitEditing');
+  await fireEvent.press(await screen.findByText('Xem tất cả'));
+  const dong = await screen.findByLabelText('Minh Lê');
+
+  jest.mocked(timKiemApi.timNguoi).mockClear();
+  jest.mocked(timKiemApi.timNguoi).mockRejectedValue(new ApiError('Mất kết nối.'));
+  await fireEvent(dong, 'endReached');
+  expect(await screen.findByText('Mất kết nối.')).toBeTruthy();
+  expect(screen.getByLabelText('Minh Lê')).toBeTruthy();
+  await fireEvent(screen.getByLabelText('Minh Lê'), 'endReached');
+  expect(timKiemApi.timNguoi).toHaveBeenCalledTimes(1);
+
+  jest.mocked(timKiemApi.timNguoi).mockResolvedValue({
+    muc: [{ ...minh, tai_khoan_id: 'n2', ten_hien_thi: 'Lan Vũ' }],
+    cursor: null,
+  });
+  await fireEvent.press(screen.getByText('Thử lại'));
+  expect(await screen.findByLabelText('Lan Vũ')).toBeTruthy();
+});
+
+test('tải thêm bài viết lỗi thì giữ bài đang có và cho thử lại', async () => {
+  const bai = {
+    id: 'b1',
+    author: { id: 'n1', name: 'Minh Lê' },
+    timeLabel: 'Vừa xong',
+    content: 'tập chân',
+  };
+  jest.mocked(timKiemApi.timBaiViet).mockResolvedValue({ muc: [bai], cursor: 'c2' });
+  await ve();
+  const o = screen.getByLabelText('Từ khóa tìm kiếm');
+  await fireEvent.changeText(o, 'tập');
+  await fireEvent(o, 'submitEditing');
+  await screen.findByText('tập chân');
+
+  jest.mocked(timKiemApi.timBaiViet).mockClear();
+  jest.mocked(timKiemApi.timBaiViet).mockRejectedValue(new ApiError('Mất kết nối.'));
+  const cuoi = () => fireEvent(screen.getByTestId('screen-scroll-view'), 'endReached');
+  await cuoi();
+  expect(await screen.findByText('Thử lại')).toBeTruthy();
+  expect(screen.getByText('tập chân')).toBeTruthy();
+  await cuoi();
+  expect(timKiemApi.timBaiViet).toHaveBeenCalledTimes(1);
 });
