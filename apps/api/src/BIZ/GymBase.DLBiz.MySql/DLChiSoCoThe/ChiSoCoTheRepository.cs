@@ -40,14 +40,10 @@ public sealed class ChiSoCoTheRepository(AppDbContext db) : IChiSoCoTheRepositor
     public Task DLSaveCanNangLoTrinhAsync(
         chi_so_co_the chiSo, bool chiSoLaMoi, chi_so_co_the? hoSo, bool hoSoLaMoi, CancellationToken cancellationToken)
     {
-        // EnableRetryOnFailure: transaction phải nằm trong execution strategy (xem HoSoNguoiDungRepository).
-        var strategy = db.Database.CreateExecutionStrategy();
-        return strategy.ExecuteAsync(async () =>
+        return db.ChayTrongGiaoDichAsync(async _ =>
         {
-            db.ChangeTracker.Clear();
             try
             {
-                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
                 if (chiSoLaMoi)
                 {
                     db.Add(chiSo);
@@ -70,13 +66,12 @@ public sealed class ChiSoCoTheRepository(AppDbContext db) : IChiSoCoTheRepositor
                 }
 
                 await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
             }
             finally
             {
                 db.ChangeTracker.Clear();
             }
-        });
+        }, cancellationToken);
     }
 
     public Task DLInsertAsync(chi_so_co_the chiSo, CancellationToken cancellationToken)
@@ -108,9 +103,17 @@ public sealed class ChiSoCoTheRepository(AppDbContext db) : IChiSoCoTheRepositor
         Guid hocVienId, int limit, CancellationToken cancellationToken) =>
         await db.Set<chi_so_co_the>()
             .AsNoTracking()
-            .Where(c => c.hoc_vien_id == hocVienId)
+            .Where(c => c.hoc_vien_id == hocVienId && c.lo_trinh_thanh_vien_id == null)
             .OrderByDescending(c => c.ngay_do)
             .ThenByDescending(c => c.ngay_tao)
             .Take(Math.Clamp(limit, 1, 100))
             .ToListAsync(cancellationToken);
+
+    public Task<int> DLCountLanDoAsync(Guid hocVienId, string dauHieu, CancellationToken cancellationToken) =>
+        db.Set<chi_so_co_the>().CountAsync(
+            c => c.hoc_vien_id == hocVienId
+                && (c.lo_trinh_thanh_vien_id == null
+                    ? c.ghi_chu == null || c.ghi_chu != dauHieu
+                    : c.can_nang_kg != null),
+            cancellationToken);
 }

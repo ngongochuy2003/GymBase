@@ -1,4 +1,4 @@
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import * as RootLayout from '@/app/_layout';
 import EntryRoute from '@/app/index';
@@ -10,6 +10,11 @@ import NotFound from '@/app/+not-found';
 import { ApiError } from '@/core/api/api-error';
 import { authApi } from '@/core/api/auth-api';
 import { env } from '@/core/config/env';
+
+// Nút Google chỉ có trên Android.
+beforeAll(() => {
+  Platform.OS = 'android';
+});
 
 const routes = {
   _layout: RootLayout,
@@ -64,19 +69,22 @@ test('the back arrow on the register screen returns to the welcome screen', asyn
   await waitFor(() => expect(screen).toHavePathname('/welcome'));
 });
 
-test('the register fields have placeholders and the referral info icon explains the code', async () => {
+test('the register fields have placeholders and there is no referral field', async () => {
   await renderRouter(routes, { initialUrl: '/register' });
   expect((await screen.findByLabelText('Họ và tên')).props.placeholder).toBe('Họ và tên');
-  expect(screen.getByLabelText('Mã giới thiệu (nếu có)').props.placeholder).toBe(
-    'Mã giới thiệu (nếu có)',
-  );
-  expect(screen.queryByText('Mã giới thiệu là gì?')).toBeNull();
+  expect(screen.queryByLabelText('Mã giới thiệu (nếu có)')).toBeNull();
+});
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Mã giới thiệu là gì?' }));
-  expect(await screen.findByText('Người giới thiệu nhận được')).toBeTruthy();
-
-  await fireEvent.press(screen.getByRole('button', { name: 'Đã hiểu' }));
-  await waitFor(() => expect(screen.queryByText('Người giới thiệu nhận được')).toBeNull());
+test('iOS does not offer Google sign-in', async () => {
+  Platform.OS = 'ios';
+  try {
+    await renderRouter(routes, { initialUrl: '/welcome' });
+    expect(await screen.findByRole('button', { name: 'Đăng nhập' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Đăng nhập với Google' })).toBeNull();
+    expect(screen.queryByText('Hoặc tiếp tục với')).toBeNull();
+  } finally {
+    Platform.OS = 'android';
+  }
 });
 
 test('the welcome hero is a carousel of three slides starting on the first', async () => {

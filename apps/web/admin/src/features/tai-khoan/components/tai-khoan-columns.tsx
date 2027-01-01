@@ -48,14 +48,16 @@ export const buildTaiKhoanColumns = ({
   {
     key: 'dang_hoat_dong',
     header: 'Trạng thái',
-    cell: (row) =>
-      row.dang_hoat_dong ? (
+    cell: (row) => {
+      if (row.ngay_xoa) return <Badge variant="neutral">Đã xóa</Badge>;
+      return row.dang_hoat_dong ? (
         <Badge variant="success">Đang hoạt động</Badge>
       ) : (
         <Badge variant="destructive" title={row.ly_do_khoa ?? undefined}>
           Đã khóa
         </Badge>
-      ),
+      );
+    },
   },
   {
     key: 'ngay_tao',
@@ -66,49 +68,52 @@ export const buildTaiKhoanColumns = ({
   {
     key: 'thao_tac',
     header: 'Thao tác',
-    cell: (row) => (
-      <div className="flex gap-1">
-        <Button
-          variant="ghost"
-          size="icon"
-          title="Sửa"
-          aria-label={`Sửa ${row.ho_ten}`}
-          onClick={() => onAction('sua', row)}
-        >
-          <Pencil aria-hidden />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          title="Đặt lại mật khẩu"
-          aria-label={`Đặt lại mật khẩu của ${row.ho_ten}`}
-          onClick={() => onAction('dat-lai-mat-khau', row)}
-        >
-          <KeyRound aria-hidden />
-        </Button>
-        {row.dang_hoat_dong ? (
+    cell: (row) =>
+      row.ngay_xoa ? (
+        EMPTY
+      ) : (
+        <div className="flex gap-1">
           <Button
             variant="ghost"
             size="icon"
-            title={row.id === currentUserId ? 'Không thể khóa chính mình' : 'Khóa'}
-            aria-label={`Khóa ${row.ho_ten}`}
-            disabled={row.id === currentUserId}
-            onClick={() => onAction('khoa', row)}
+            title="Sửa"
+            aria-label={`Sửa ${row.ho_ten}`}
+            onClick={() => onAction('sua', row)}
           >
-            <Lock aria-hidden />
+            <Pencil aria-hidden />
           </Button>
-        ) : (
           <Button
             variant="ghost"
             size="icon"
-            title="Mở khóa"
-            aria-label={`Mở khóa ${row.ho_ten}`}
-            onClick={() => onAction('mo-khoa', row)}
+            title="Đặt lại mật khẩu"
+            aria-label={`Đặt lại mật khẩu của ${row.ho_ten}`}
+            onClick={() => onAction('dat-lai-mat-khau', row)}
           >
-            <LockOpen aria-hidden />
+            <KeyRound aria-hidden />
           </Button>
-        )}
-      </div>
-    ),
+          {row.dang_hoat_dong ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              title={row.id === currentUserId ? 'Không thể khóa chính mình' : 'Khóa'}
+              aria-label={`Khóa ${row.ho_ten}`}
+              disabled={row.id === currentUserId}
+              onClick={() => onAction('khoa', row)}
+            >
+              <Lock aria-hidden />
+            </Button>
+          ) : (
+            <Button
+              variant="ghost"
+              size="icon"
+              title="Mở khóa"
+              aria-label={`Mở khóa ${row.ho_ten}`}
+              onClick={() => onAction('mo-khoa', row)}
+            >
+              <LockOpen aria-hidden />
+            </Button>
+          )}
+        </div>
+      ),
   },
 ];

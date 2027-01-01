@@ -1,3 +1,4 @@
+using GymBase.Base.Exceptions;
 using GymBase.Base.Paging;
 using GymBase.DLBiz.Contract;
 using GymBase.Entities.Biz;
@@ -6,7 +7,11 @@ using GymBase.Entities.Biz.Enums;
 namespace GymBase.TestDoubles;
 
 /// <summary><see cref="IBaiVietRepository"/> trong bộ nhớ dùng cho unit/integration test.</summary>
-public sealed class InMemoryBaiVietRepository(InMemoryStore<bai_viet> store)
+public sealed class InMemoryBaiVietRepository(
+    InMemoryStore<bai_viet> store,
+    InMemoryStore<bao_cao_vi_pham>? baoCaos = null,
+    InMemoryTheoDoiStore? theoDois = null,
+    InMemoryStore<tuong_tac_bai_viet>? tuongTacs = null)
     : InMemoryBaseRepository<bai_viet>(store), IBaiVietRepository
 {
     private readonly List<tep_tin> _files = [];
@@ -19,7 +24,8 @@ public sealed class InMemoryBaiVietRepository(InMemoryStore<bai_viet> store)
     public void SeedProfile(ho_so_nguoi_dung profile) => _profiles[profile.tai_khoan_id] = profile;
 
     /// <summary>Thêm một tệp đã upload (lưu ở kho, không phải URL ngoài) gắn vào bài viết, như khi <c>IFileLienKet</c> đã gắn.</summary>
-    public void AddUploadedFile(Guid postId, Guid fileId, int order) => _files.Add(new tep_tin
+    public void AddUploadedFile(
+        Guid postId, Guid fileId, int order, TrangThaiKiemDuyet kiemDuyet = TrangThaiKiemDuyet.da_duyet) => _files.Add(new tep_tin
     {
         Id = fileId,
         nguoi_tai_len_id = Guid.NewGuid(),
@@ -32,9 +38,109 @@ public sealed class InMemoryBaiVietRepository(InMemoryStore<bai_viet> store)
         kich_thuoc_byte = 1,
         che_do_truy_cap = CheDoTruyCap.cong_khai,
         trang_thai = TrangThaiTepTin.da_lien_ket,
+        trang_thai_kiem_duyet = kiemDuyet,
         thu_tu_hien_thi = order,
         ngay_tao = DateTime.UtcNow,
     });
+
+    private readonly List<(Guid TaiKhoan, Guid Bai, DateTime Ngay)> _luu = [];
+
+    public Task DLSavePostAsync(Guid taiKhoanId, Guid baiVietId, DateTime ngayLuu, CancellationToken cancellationToken)
+    {
+        if (!_luu.Any(l => l.TaiKhoan == taiKhoanId && l.Bai == baiVietId))
+        {
+            _luu.Add((taiKhoanId, baiVietId, ngayLuu));
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task DLUnsavePostAsync(Guid taiKhoanId, Guid baiVietId, CancellationToken cancellationToken)
+    {
+        _luu.RemoveAll(l => l.TaiKhoan == taiKhoanId && l.Bai == baiVietId);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyCollection<Guid>> DLGetSavedIdsAsync(
+        Guid taiKhoanId, IReadOnlyCollection<Guid> postIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyCollection<Guid>>(
+            _luu.Where(l => l.TaiKhoan == taiKhoanId && postIds.Contains(l.Bai)).Select(l => l.Bai).ToHashSet());
+
+    public Task<IReadOnlyList<BaiDaLuu>> DLGetSavedAsync(
+        Guid taiKhoanId, ConTroDaLuu? sau, int soLuong, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<BaiDaLuu>>(_luu
+            .Where(l => l.TaiKhoan == taiKhoanId)
+            .OrderByDescending(l => l.Ngay)
+            .ThenBy(l => l.Bai)
+            .Where(l => sau is null || l.Ngay < sau.ngay_luu || (l.Ngay == sau.ngay_luu && l.Bai.CompareTo(sau.id) > 0))
+            .Join(XemDuoc(taiKhoanId), l => l.Bai, p => p.Id, (l, p) => new BaiDaLuu(p, l.Ngay))
+            .Take(soLuong)
+            .ToList());
+
+    public Task DLDeleteSavesByPostIdAsync(Guid baiVietId, CancellationToken cancellationToken)
+    {
+        _luu.RemoveAll(l => l.Bai == baiVietId);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Như khóa ngoại RESTRICT của MySQL: còn lượt lưu hoặc tương tác thì không xóa được.</summary>
+    public override Task<bool> DLDeleteAsync(Guid id, CancellationToken cancellationToken) =>
+        _luu.Any(l => l.Bai == id) || tuongTacs?.All().Any(t => t.bai_viet_id == id) == true
+            ? throw new ConflictException("Không xóa được vì dữ liệu đang được dùng ở nơi khác.", ErrorCodes.InUse)
+            : base.DLDeleteAsync(id, cancellationToken);
+
+    /// <summary>Cùng quy tắc với <c>BaiVietRepository.CoQuyenXemAsync</c>.</summary>
+    private IEnumerable<bai_viet> CoQuyenXem(Guid? nguoiXemId) => Store.All()
+        .Where(p => p.trang_thai == TrangThaiBaiViet.da_dang)
+        .Where(p => p.che_do_hien_thi == CheDoHienThi.cong_khai
+            || p.tac_gia_id == nguoiXemId
+            || (p.che_do_hien_thi == CheDoHienThi.nguoi_theo_doi
+                && nguoiXemId is { } id && theoDois?.Exists(id, p.tac_gia_id) == true))
+        .Where(p => !_chan.Any(c => (c.Item1 == nguoiXemId && c.Item2 == p.tac_gia_id)
+            || (c.Item2 == nguoiXemId && c.Item1 == p.tac_gia_id)));
+
+    /// <summary>Cùng quy tắc với <c>BaiVietRepository.XemDuocAsync</c>.</summary>
+    private IEnumerable<bai_viet> XemDuoc(Guid? nguoiXemId) => CoQuyenXem(nguoiXemId)
+        .Where(p => baoCaos?.All().Any(b => b.nguoi_bao_cao_id == nguoiXemId
+            && b.loai_doi_tuong == LoaiDoiTuongBaoCao.bai_viet && b.doi_tuong_id == p.Id) != true);
+
+    public Task<int> DLCountByTacGiaAsync(Guid tacGiaId, Guid? nguoiXemId, CancellationToken cancellationToken) =>
+        Task.FromResult(XemDuoc(nguoiXemId).Count(p => p.tac_gia_id == tacGiaId));
+
+    public Task<IReadOnlyList<bai_viet>> DLGetByTacGiaAsync(
+        Guid tacGiaId, Guid? nguoiXemId, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<bai_viet>>(XemDuoc(nguoiXemId)
+            .Where(p => p.tac_gia_id == tacGiaId)
+            .OrderByDescending(p => p.ngay_tao)
+            .Take(Math.Clamp(limit, 1, 50))
+            .ToList());
+
+    public Task<IReadOnlySet<Guid>> DLFindViewableIdsAsync(
+        Guid? nguoiXemId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlySet<Guid>>(CoQuyenXem(nguoiXemId).Select(p => p.Id).Where(ids.Contains).ToHashSet());
+
+    private readonly List<(Guid, Guid)> _chan = [];
+
+    public void SeedBlock(Guid nguoiChan, Guid nguoiBiChan) => _chan.Add((nguoiChan, nguoiBiChan));
+
+    public Task<IReadOnlyCollection<Guid>> DLGetBlockedIdsAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyCollection<Guid>>(_chan
+            .Where(c => c.Item1 == taiKhoanId || c.Item2 == taiKhoanId)
+            .Select(c => c.Item1 == taiKhoanId ? c.Item2 : c.Item1)
+            .ToList());
+
+    public async Task<IReadOnlyList<bai_viet>> DLGetFeedAsync(
+        string? tab, Guid? currentUserId, ConTroBaiViet? sau, int boQua, int soLuong, CancellationToken cancellationToken)
+    {
+        var tatCa = await DLGetFeedPagingAsync(tab, currentUserId, new PagingRequest { page_size = 100 }, cancellationToken);
+        return tatCa.data
+            .OrderByDescending(p => p.ngay_dang)
+            .ThenBy(p => p.Id)
+            .Where(p => sau is null || p.ngay_dang < sau.ngay_dang || (p.ngay_dang == sau.ngay_dang && p.Id.CompareTo(sau.id) > 0))
+            .Skip(boQua)
+            .Take(soLuong)
+            .ToList();
+    }
 
     public Task<PagingResult<bai_viet>> DLGetFeedPagingAsync(
         string? tab,
@@ -43,11 +149,7 @@ public sealed class InMemoryBaiVietRepository(InMemoryStore<bai_viet> store)
         CancellationToken cancellationToken)
     {
         var normalized = request.Normalize();
-        var items = Store.All()
-            .Where(p => p.trang_thai == TrangThaiBaiViet.da_dang)
-            .Where(p => currentUserId.HasValue
-                ? p.che_do_hien_thi != CheDoHienThi.rieng_tu || p.tac_gia_id == currentUserId.Value
-                : p.che_do_hien_thi != CheDoHienThi.rieng_tu);
+        var items = XemDuoc(currentUserId);
 
         if (normalized.search is { Length: > 0 } search)
         {

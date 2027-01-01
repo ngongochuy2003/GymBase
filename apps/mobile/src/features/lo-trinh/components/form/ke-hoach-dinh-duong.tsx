@@ -1,4 +1,4 @@
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type LayoutChangeEvent } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
@@ -16,19 +16,31 @@ export interface KeHoachDinhDuongProps {
   onMoChiTiet(id: string): void;
   /** Thêm một bữa mới (N40). */
   onThem(): void;
+  onLayout?(e: LayoutChangeEvent): void;
 }
 
 /**
  * Khối "Kế hoạch dinh dưỡng": các bữa ăn trong ngày, bật tắt từng bữa và đặt giờ. Dưới tên bữa là tóm tắt món đã đặt
  * (hoặc nhắc chưa đặt); mũi tên mở PT-02a.
  */
-export function KeHoachDinhDuong({ buaAn, onDoi, onMoChiTiet, onThem }: KeHoachDinhDuongProps) {
+export function KeHoachDinhDuong({
+  buaAn,
+  onDoi,
+  onMoChiTiet,
+  onThem,
+  onLayout,
+}: KeHoachDinhDuongProps) {
   const { colors } = useTheme();
   const sua = (id: string, phan: Partial<BuaAnKeHoach>) =>
     onDoi(buaAn.map((b) => (b.id === id ? { ...b, ...phan } : b)));
 
   return (
-    <KhoiForm icon="meal" tieuDe="Kế hoạch dinh dưỡng" moTa="Bật các bữa cần check-in và đặt giờ.">
+    <KhoiForm
+      icon="meal"
+      tieuDe="Kế hoạch dinh dưỡng"
+      moTa="Bật các bữa cần check-in và đặt giờ."
+      onLayout={onLayout}
+    >
       <View>
         {xepTheoGio(buaAn).map((b, i) => (
           <View
@@ -39,9 +51,9 @@ export function KeHoachDinhDuong({ buaAn, onDoi, onMoChiTiet, onThem }: KeHoachD
             <Icon name="meal" size={22} color={colors.text} />
             <View className="min-w-0 flex-1">
               <Text className="text-base text-foreground">{tenBua(b)}</Text>
-              {b.kcal ? (
+              {b.kcal || b.moTa?.trim() ? (
                 <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-                  ~{b.kcal} kcal{b.moTa ? ` • ${b.moTa}` : ''}
+                  {[b.kcal ? `~${b.kcal} kcal` : '', b.moTa?.trim()].filter(Boolean).join(' • ')}
                 </Text>
               ) : (
                 <Text className="text-xs text-warning-strong">Chưa đặt món</Text>

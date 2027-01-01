@@ -1,3 +1,4 @@
+import type { BuoiLichTapDto } from '../api/lo-trinh-api';
 import type { ThangLoc } from '../types';
 import { congNgay, dinhDangNgayIso } from './ngay';
 
@@ -23,17 +24,20 @@ export function ngaySauKhiDoiThang(ngay: string, thangDich: ThangLoc): string {
   return `${thangDich.nam}-${thang}-${String(Math.min(soNgay, cuoiThang)).padStart(2, '0')}`;
 }
 
-export type TrangThaiBuoi = 'da_qua' | 'dang_dien_ra' | 'sap_toi';
+export type TrangThaiBuoi = 'da_qua' | 'dang_dien_ra' | 'sap_toi' | 'da_dong';
 
 /**
  * Trạng thái của buổi theo đồng hồ: `luc` là ngày `yyyy-MM-dd` và giờ `HH:mm` hiện tại (giờ Việt Nam). Giờ dạng `HH:mm`
- * nên so chuỗi là đúng, kể cả giờ kết thúc `24:00`.
+ * nên so chuỗi là đúng, kể cả giờ kết thúc `24:00`. Lộ trình đã đóng thì buổi chưa qua là "đã đóng": sẽ không diễn ra nữa.
  */
 export function trangThaiBuoi(
-  buoi: { ngay: string; gio_bat_dau: string; gio_ket_thuc: string },
+  buoi: Pick<BuoiLichTapDto, 'ngay' | 'gio_bat_dau' | 'gio_ket_thuc' | 'trang_thai_lo_trinh'>,
   luc: { ngay: string; gio: string },
 ): TrangThaiBuoi {
   const bayGio = `${luc.ngay} ${luc.gio}`;
   if (bayGio >= `${buoi.ngay} ${buoi.gio_ket_thuc}`) return 'da_qua';
+  if (buoi.trang_thai_lo_trinh === 'hoan_thanh' || buoi.trang_thai_lo_trinh === 'that_bai') {
+    return 'da_dong';
+  }
   return bayGio >= `${buoi.ngay} ${buoi.gio_bat_dau}` ? 'dang_dien_ra' : 'sap_toi';
 }

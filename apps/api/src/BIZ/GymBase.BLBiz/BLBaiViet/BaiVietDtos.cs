@@ -11,9 +11,10 @@ public sealed record TacGiaBaiVietDto(
 /// <summary>
 /// Thông tin đi kèm một ảnh hoặc video của bài viết, cùng vị trí với phần tử của <c>hinh_anh_urls</c>:
 /// <c>file_id</c> để app cache theo id (URL ký đổi mỗi lần), <c>blurhash</c> để vẽ bản mờ khi ảnh đang tải.
-/// Nội dung ngoài (URL http/https của dữ liệu mẫu) không có cả hai.
+/// <c>trang_thai_kiem_duyet</c> là tên giá trị của <c>TrangThaiKiemDuyet</c>; tệp chưa được duyệt chỉ tác giả nhận được, người khác không
+/// có phần tử đó. Nội dung ngoài (URL http/https của dữ liệu mẫu) để trống cả ba.
 /// </summary>
-public sealed record BaiVietAnhMetaDto(Guid? file_id, string? blurhash);
+public sealed record BaiVietAnhMetaDto(Guid? file_id, string? blurhash, string? trang_thai_kiem_duyet);
 
 /// <summary>Dữ liệu bài viết trả ra API cho cả bảng tin và chi tiết bài viết.</summary>
 public sealed record BaiVietDto(
@@ -32,7 +33,8 @@ public sealed record BaiVietDto(
     DateTime? ngay_dang,
     DateTime ngay_tao,
     DateTime? ngay_chinh_sua,
-    IReadOnlyList<BaiVietAnhMetaDto>? hinh_anh_meta = null) : IHasId;
+    IReadOnlyList<BaiVietAnhMetaDto>? hinh_anh_meta = null,
+    bool da_luu = false) : IHasId;
 
 /// <summary>Body khi tạo bài viết mới từ web hoặc mobile.</summary>
 public sealed class BaiVietCreateDto
@@ -58,6 +60,11 @@ public sealed class BaiVietCreateDto
     /// </summary>
     public List<Guid>? file_ids { get; init; }
 
+    /// <summary>
+    /// Tùy chọn: UUID (v7) do app sinh cho một lần soạn, thành <c>id</c> của bài. Mạng chậm nên app tưởng đăng hỏng rồi gửi lại
+    /// cùng mã thì server trả bài đã tạo, không tạo bài thứ hai.
+    /// </summary>
+    public Guid? ma_bai_client { get; init; }
 }
 
 /// <summary>Body khi cập nhật bài viết.</summary>
@@ -70,7 +77,10 @@ public sealed class BaiVietUpdateDto
     public string trang_thai { get; init; } = "da_dang";
 }
 
-/// <summary>Kết quả sau khi bật/tắt lượt thích trên bài viết.</summary>
+/// <summary>Trạng thái lưu của bài sau thao tác.</summary>
+public sealed record KetQuaLuuBaiVietDto(Guid bai_viet_id, bool da_luu);
+
+/// <summary>Kết quả bật hoặc tắt lượt thích.</summary>
 public sealed record KetQuaThichBaiVietDto(
     Guid bai_viet_id,
     bool da_thich,
@@ -83,6 +93,11 @@ public sealed class BinhLuanCreateDto
 
     public Guid? tuong_tac_cha_id { get; init; }
 
+    /// <summary>
+    /// Tùy chọn: UUID (v7) do app sinh cho một lần viết, thành <c>id</c> của bình luận. Gửi lại cùng mã thì server trả bình luận
+    /// đã có, không tạo cái thứ hai.
+    /// </summary>
+    public Guid? ma_binh_luan_client { get; init; }
 }
 
 /// <summary>Thông tin một bình luận trả ra API.</summary>

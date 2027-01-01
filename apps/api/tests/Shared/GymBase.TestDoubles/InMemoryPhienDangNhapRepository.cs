@@ -62,4 +62,12 @@ public sealed class InMemoryPhienDangNhapRepository(InMemoryStore<phien_dang_nha
             .Select(s => s.tai_khoan_id)
             .Distinct()
             .Count());
+
+    public async Task DLDeleteAllOfUserAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        foreach (var session in Store.All().Where(s => s.tai_khoan_id == userId).ToList())
+        {
+            await DLDeleteAsync(session.Id, cancellationToken);
+        }
+    }
 }

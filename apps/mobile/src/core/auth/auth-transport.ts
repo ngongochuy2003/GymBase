@@ -1,4 +1,4 @@
-import { ApiError } from '../api/api-error';
+import { ApiError, maKhangCaoCua } from '../api/api-error';
 import type { AuthTransport } from '../api/client';
 import type { Tokens } from '../storage/token-storage';
 import type { AuthResult } from './types';
@@ -22,6 +22,7 @@ type Deps = {
 export function createAuthTransport({ storage, refresh }: Deps) {
   let cache: Tokens | null | undefined;
   let onSignedOut: () => void = () => {};
+  let onLocked: (ma: string) => void = () => {};
 
   const load = async () => {
     if (cache === undefined) cache = await storage.read();
@@ -36,16 +37,32 @@ export function createAuthTransport({ storage, refresh }: Deps) {
     await storage.clear();
   };
 
+  // Ném lỗi chứ không trả `null`: `null` làm client gọi `onUnauthorized` và đăng xuất oan người vừa đăng nhập.
+  const loiDoiPhien = () =>
+    new ApiError('Phiên đăng nhập đã thay đổi.', undefined, 'SESSION_CHANGED');
+
   const doRefresh = async () => {
     const current = await load();
     if (!current) return null;
     try {
       const result = await refresh(current.refreshToken);
-      await save({ accessToken: result.access_token, refreshToken: result.refresh_token });
+      // Đã đăng xuất hoặc người khác đăng nhập trong lúc chờ: token này là của phiên cũ.
+      if (cache !== current) throw loiDoiPhien();
+      const moi = { accessToken: result.access_token, refreshToken: result.refresh_token };
+      cache = moi;
+      await storage.write(moi);
+      if (cache !== moi) {
+        // Phiên đổi đúng lúc đang ghi: trả kho về đúng phiên hiện tại.
+        await (cache ? storage.write(cache) : storage.clear());
+        throw loiDoiPhien();
+      }
       return result.access_token;
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
+        if (cache !== current) throw loiDoiPhien();
         await clear();
+        const ma = maKhangCaoCua(error);
+        if (ma) onLocked(ma);
         return null;
       }
       throw error;
@@ -82,6 +99,10 @@ export function createAuthTransport({ storage, refresh }: Deps) {
     /** Phiên gọi khi token bị xóa ngoài ý muốn, để chuyển về trạng thái khách. */
     setOnSignedOut(callback: () => void) {
       onSignedOut = callback;
+    },
+    /** Refresh bị từ chối vì tài khoản bị khóa: kèm mã để gửi kháng cáo. */
+    setOnLocked(callback: (ma: string) => void) {
+      onLocked = callback;
     },
   };
 }

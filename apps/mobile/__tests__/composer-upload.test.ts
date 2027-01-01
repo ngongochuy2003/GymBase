@@ -66,6 +66,21 @@ describe('composer: đăng bài có ảnh/video', () => {
     expect(del.mock.calls.map((c) => c[0])).toEqual(['/files/f1', '/files/f2']);
   });
 
+  it('đăng lại đúng bài vừa lỗi thì giữ mã cũ; sửa bài hoặc đã đăng xong thì mã mới', async () => {
+    const kho = createComposerRepository(client);
+    const bai = { ...payload, mediaItems: [] };
+    post.mockRejectedValueOnce(new Error('Quá thời gian chờ')).mockRejectedValueOnce(new Error('Quá thời gian chờ'));
+    await expect(kho.createPost(bai)).rejects.toThrow();
+    await expect(kho.createPost({ ...bai })).rejects.toThrow();
+    await kho.createPost({ ...bai, content: 'Đã sửa' });
+    await kho.createPost({ ...bai, content: 'Đã sửa' });
+
+    const ma = post.mock.calls.map((c) => c[1].ma_bai_client as string);
+    expect(ma[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(ma[1]).toBe(ma[0]);
+    expect(new Set(ma).size).toBe(3);
+  });
+
   it('upload tệp thứ hai lỗi thì xóa tệp thứ nhất và không đăng bài', async () => {
     jest
       .spyOn(uploader, 'uploadMultipartFile')

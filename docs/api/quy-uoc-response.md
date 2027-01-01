@@ -114,6 +114,16 @@ Trang vượt quá số trang **không phải lỗi**: trả 200, `data` rỗng.
 
 ---
 
+### 2.x. Danh sách tải theo con trỏ (tìm kiếm)
+
+Danh sách cuộn vô hạn không đếm tổng (`CursorResult<T>`), đang dùng cho tìm kiếm và bảng tin của app (`/api/v1/mob/baiviet/feed`):
+
+```json
+{ "data": [], "meta": { "page_size": 20, "has_more": true, "cursor": "eyJ..." } }
+```
+
+Lấy đoạn sau bằng cách gửi lại nguyên văn `cursor`; `has_more = false` thì `cursor` là `null`. Client không tự đọc hay dựng con trỏ.
+
 ## 3. Khi lỗi
 
 Mọi lỗi trả header `Content-Type: application/problem+json` và body (response thật của
@@ -152,8 +162,8 @@ Lỗi do framework tự trả cũng theo đúng dạng trên: 400 khi JSON hỏn
 khi sai đường dẫn, 405 khi sai method… `ProblemDetailsCustomizer` điền `title`, `detail`, `code`,
 `trace_id` cho mọi ProblemDetails, kể cả những lỗi này.
 
-**Hạn chế hiện tại:** lỗi JSON hỏng hoặc sai kiểu có khóa dạng `$.ten_dang_nhap` và thông báo tiếng Anh
-của framework. Client không nên hiện `errors` của các lỗi này cho người dùng.
+Lỗi JSON sai kiểu có khóa là tên trường (`body` khi hỏng cả nội dung gửi lên) và thông báo "Giá trị không
+đúng dạng.".
 
 ---
 

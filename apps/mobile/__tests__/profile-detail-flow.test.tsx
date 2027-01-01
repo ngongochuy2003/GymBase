@@ -1,14 +1,16 @@
 import * as ImagePicker from 'expo-image-picker';
 import * as SecureStore from 'expo-secure-store';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { router } from 'expo-router';
 import * as RootLayout from '@/app/_layout';
 import EntryRoute from '@/app/index';
 import AuthLayout from '@/app/(auth)/_layout';
 import WelcomeRoute from '@/app/(auth)/welcome';
 import LoginRoute from '@/app/(auth)/login';
 import ProtectedLayout from '@/app/(protected)/_layout';
-import HomeRoute from '@/app/(protected)/home';
-import ProfileRoute from '@/app/(protected)/profile';
+import TabsLayout from '@/app/(protected)/(tabs)/_layout';
+import HomeRoute from '@/app/(protected)/(tabs)/home';
+import ProfileRoute from '@/app/(protected)/(tabs)/profile';
 import ProfileSetupRoute from '@/app/(protected)/profile-setup';
 import PersonalInfoRoute from '@/app/(protected)/profile-setup/ca-nhan';
 import ProfileDetailRoute from '@/app/(protected)/profile-setup/chi-tiet';
@@ -22,6 +24,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { profileApi, type HoSo } from '@/features/profile/api/profile-api';
 import * as uploader from '@/shared/file/file-uploader';
 import type { AuthUser } from '@/core/auth/types';
+import { quenLanMo } from '@/shared/navigation/mo-man';
 
 const user: AuthUser = {
   id: '0193f0a0-0000-7000-8000-000000000013',
@@ -90,8 +93,9 @@ const routes = {
   '(auth)/welcome': WelcomeRoute,
   '(auth)/login': LoginRoute,
   '(protected)/_layout': ProtectedLayout,
-  '(protected)/home': HomeRoute,
-  '(protected)/profile': ProfileRoute,
+  '(protected)/(tabs)/_layout': TabsLayout,
+  '(protected)/(tabs)/home': HomeRoute,
+  '(protected)/(tabs)/profile': ProfileRoute,
   '(protected)/profile-setup/index': ProfileSetupRoute,
   '(protected)/profile-setup/ca-nhan': PersonalInfoRoute,
   '(protected)/profile-setup/chi-tiet': ProfileDetailRoute,
@@ -334,6 +338,8 @@ test('going back to the personal info keeps both steps, and forward again keeps 
   await waitFor(() => expect(screen).toHavePathname('/profile-setup/ca-nhan'));
   expect(screen.getByLabelText('Ngày sinh')).toHaveDisplayValue('20/05/1998');
 
+  // Người thật không quay lại rồi đi tiếp trong 0,6 giây (khoảng bị coi là bấm đúp).
+  quenLanMo();
   await fireEvent.press(screen.getByRole('button', { name: 'Tiếp tục' }));
 
   await waitFor(() => expect(screen).toHavePathname('/profile-setup/chi-tiet'));
@@ -436,6 +442,18 @@ test('a PT saving sends the PT block only, with no learner fields', async () => 
     so_nam_kinh_nghiem: 4,
     gioi_thieu: 'HLV 4 năm.',
   });
+});
+
+test('Back on the done screen does not reopen the form that was already sent', async () => {
+  jest.spyOn(profileApi, 'save').mockResolvedValue(saved);
+  await openDetail('hoc_vien');
+  await fillValid();
+  await fireEvent.press(screen.getByRole('button', SAVE));
+  expect(await screen.findByText('Chào mừng Anh đến với GymBase!')).toBeTruthy();
+
+  await act(async () => router.back());
+
+  await waitFor(() => expect(screen).toHavePathname('/home'));
 });
 
 test('an empty PT form shows its errors and does not call the API', async () => {
@@ -724,6 +742,14 @@ test('after saving a PT profile the done screen says it is waiting for verificat
   expect(screen.getByText(/đang chờ đội ngũ GymBase xác minh/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Về Trang chủ' }));
   await waitFor(() => expect(screen).toHavePathname('/home'));
+});
+
+test('màn chào mừng gọi tên vừa lưu, không phải tên lúc đăng ký', async () => {
+  jest.spyOn(profileApi, 'save').mockResolvedValue({ ...saved, ten_hien_thi: 'Lê Thu Hà' });
+  await openDetail('hoc_vien');
+  await fillValid();
+  await fireEvent.press(screen.getByRole('button', SAVE));
+  expect(await screen.findByText('Chào mừng Hà đến với GymBase!')).toBeTruthy();
 });
 
 test('after saving a learner profile the done screen welcomes the user to GymBase', async () => {

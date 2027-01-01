@@ -5,6 +5,7 @@
 *.yml text eol=lf
 *.mjs text eol=lf
 *.sh text eol=lf
+*.patch text eol=lf
 *.ps1 text eol=lf
 *.cs text eol=lf
 *.csproj text eol=lf

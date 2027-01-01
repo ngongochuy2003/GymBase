@@ -43,4 +43,11 @@ public class PagingTests
             """{"data":[7],"meta":{"page":2,"page_size":1,"total":3,"total_page":3,"ranger":{"from":2,"to":2}}}""",
             json);
     }
+
+    [Theory]
+    [InlineData(3, 20, 40)]
+    [InlineData(int.MaxValue, 100, int.MaxValue)]
+    [InlineData(int.MaxValue, 2, int.MaxValue)]
+    public void Skip_khong_tran_khi_page_rat_lon(int page, int pageSize, int expected) =>
+        Assert.Equal(expected, new PagingRequest { page = page, page_size = pageSize }.Normalize().Skip);
 }

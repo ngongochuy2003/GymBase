@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
+import { moMan } from '@/shared/navigation';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import type { TheCuaToi } from '../types';
@@ -40,7 +41,7 @@ export function AnhBiaCoTen({
 }) {
   return (
     <View className="h-44 w-full">
-      <AnhVuong uri={uri} ten={ten} className="size-full" />
+      <AnhVuong uri={uri} ten={ten} className="size-full" chuClassName="pb-16" />
       <LopToiDay />
       <View className="absolute inset-x-0 bottom-0 flex-row items-end gap-2 px-4 pb-3">
         <Text
@@ -76,7 +77,7 @@ export function TheLoTrinhCuaToi({
       accessibilityRole={chiXem ? undefined : 'button'}
       accessibilityLabel={loTrinh.ten}
       disabled={chiXem}
-      onPress={() => router.push({ pathname: '/chi-tiet-lo-trinh', params: { id: loTrinh.id } })}
+      onPress={() => moMan(router, { pathname: '/chi-tiet-lo-trinh', params: { id: loTrinh.id } })}
       className={cn(
         'overflow-hidden rounded-3xl border border-border bg-card',
         !chiXem && 'active:opacity-90',
@@ -133,7 +134,9 @@ export function TheLoTrinhCuaToi({
             <Text className="text-sm text-foreground">
               {dangChay ? `Tuần ${loTrinh.tuanHienTai}/${loTrinh.tongTuan}` : ' '}
             </Text>
-            <Text className="text-sm font-bold text-foreground">{loTrinh.tienDo}%</Text>
+            <Text className="text-sm font-bold text-foreground">
+              {`Thời gian đã qua: ${loTrinh.tienDo}%`}
+            </Text>
           </View>
           <ThanhTienDo phanTram={loTrinh.tienDo} className="flex-none" />
         </View>

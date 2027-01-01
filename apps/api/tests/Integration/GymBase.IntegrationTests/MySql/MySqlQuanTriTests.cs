@@ -14,11 +14,20 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace GymBase.IntegrationTests.MySql;
 
+/// <summary>Nhóm test so số đếm toàn bảng: xUnit chạy riêng, sau các nhóm chạy song song.</summary>
+[CollectionDefinition(Ten, DisableParallelization = true)]
+public sealed class MySqlDemToanBang
+{
+    public const string Ten = "MySqlDemToanBang";
+}
+
 /// <summary>
 /// API trang quản trị trên MySQL thật: các truy vấn thống kê, danh sách và cập nhật có điều kiện chỉ có ở repository EF nên phải
 /// chạy với database. Cần biến <c>GYMBASE_TEST_MYSQL</c> (xem <see cref="MySqlThat"/>).
 /// </summary>
+/// <remarks>Trang tổng quan đếm trên cả bảng nên lớp này không chạy song song với test khác (đang ghi cùng database).</remarks>
 [Trait("Category", "MySql")]
+[Collection(MySqlDemToanBang.Ten)]
 public sealed class MySqlQuanTriTests : IAsyncLifetime
 {
     private const string Web = "/api/v1/web";

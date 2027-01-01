@@ -57,8 +57,10 @@ export function ThanhPhanDoan<T extends string>({
           >
             {muc.icon ? <Icon name={muc.icon} size={20} color={dangChon ? colors.onPrimary : colors.text} /> : null}
             <Text
-              className={cn('text-sm font-medium', dangChon ? 'text-primary-foreground' : 'text-foreground')}
-              numberOfLines={1}
+              className={cn(
+                'shrink text-center text-sm font-medium',
+                dangChon ? 'text-primary-foreground' : 'text-foreground',
+              )}
             >
               {muc.nhan}
             </Text>

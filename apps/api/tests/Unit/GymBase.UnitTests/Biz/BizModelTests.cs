@@ -14,7 +14,7 @@ public class BizModelTests
     private static readonly string[] NewTables =
     [
         nameof(dang_nhap_ngoai), nameof(ho_so_nguoi_dung), nameof(ho_so_pt), nameof(chung_chi_pt), nameof(ket_ban), nameof(tep_tin),
-        nameof(bai_viet), nameof(tuong_tac_bai_viet), nameof(theo_doi), nameof(cuoc_tro_chuyen), nameof(thanh_vien_cuoc_tro_chuyen),
+        nameof(bai_viet), nameof(bai_viet_luu), nameof(tuong_tac_bai_viet), nameof(theo_doi), nameof(cuoc_tro_chuyen), nameof(thanh_vien_cuoc_tro_chuyen),
         nameof(tin_nhan), nameof(lo_trinh), nameof(lich_nhiem_vu), nameof(lo_trinh_thanh_vien), nameof(lo_trinh_nhap),
         nameof(nhat_ky_hoat_dong), nameof(lich_su_chinh_sua), nameof(chi_so_co_the), nameof(thiet_bi), nameof(thong_bao),
         nameof(bao_cao_vi_pham), nameof(chan_tai_khoan), nameof(goi_dich_vu), nameof(tai_khoan_goi),

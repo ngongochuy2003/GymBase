@@ -73,15 +73,6 @@ export function TheBuaAn({ keHoach }: { keHoach: KeHoachBuaAn }) {
                 </Text>
               </View>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tùy chọn bữa ăn"
-              hitSlop={8}
-              // TODO(ROUTE): menu `...` của thẻ bữa ăn chưa có thiết kế (luong-man-hinh.md, HV-04).
-              onPress={() => undefined}
-            >
-              <Icon name="more" size={22} color={colors.muted} />
-            </Pressable>
           </View>
           <View className="gap-0.5">
             {keHoach.moTa ? <Text className="text-base leading-6">{keHoach.moTa}</Text> : null}

@@ -1,8 +1,7 @@
-import { useState } from 'react';
+import { type ElementRef, useRef, useState } from 'react';
 import { Image, View } from 'react-native';
 import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
@@ -10,6 +9,7 @@ import { ApiError } from '@/core/api/api-error';
 import { cn } from '@/lib/utils';
 import { TextField } from '@/shared/components/ui';
 import { Icon } from '@/shared/icons';
+import { useHoiBoThayDoi } from '@/shared/hooks/use-hoi-bo-thay-doi';
 import { useTheme } from '@/shared/theme/theme';
 import {
   thanhKeHoachBuaAn,
@@ -27,6 +27,7 @@ import { NhanDuyet } from '../components/quan-ly/thanh-phan';
 import { TrangThaiTai } from '../components/trang-thai-tai';
 import { datThongBaoDanhGia } from '../data/danh-gia-check-in-store';
 import { useCheckIn, useGuiDanhGia } from '../hooks/use-check-in';
+import { useNhanTin } from '../hooks/use-nhan-tin';
 import type { NguoiLoTrinh } from '../types';
 import { gioVietNam } from '../utils/ngay';
 
@@ -81,22 +82,24 @@ function KetQuaHocVien({
   );
 }
 
-/** Học viên gửi gì: người gửi, ảnh và ghi chú. Bữa ăn có tối đa 3 ảnh; buổi tập có một ảnh. */
+/** Học viên gửi gì: người gửi, ảnh và ghi chú. Bữa ăn có tối đa 3 ảnh; buổi tập có một ảnh. `tuTao` thì xưng "bạn". */
 function KhoiHocVienGui({
   hocVien,
   anh,
   nhanAnh,
   ghiChu,
   gioGui,
+  tuTao,
 }: {
   hocVien: NguoiLoTrinh;
   anh: readonly string[];
   nhanAnh: string;
   ghiChu: string;
   gioGui: string;
+  tuTao: boolean;
 }) {
   return (
-    <KhungThe icon="image" tieuDe="Học viên gửi">
+    <KhungThe icon="image" tieuDe={tuTao ? 'Ảnh và ghi chú' : 'Học viên gửi'}>
       <View className="flex-row items-center gap-3">
         <AnhDaiDien uri={hocVien.anh} ten={hocVien.ten} className="size-10" />
         <View className="flex-1">
@@ -123,14 +126,16 @@ function KhoiHocVienGui({
         </View>
       ) : (
         <Text variant="muted" className="text-sm">
-          Học viên không gửi ảnh nào.
+          {tuTao ? 'Bạn không gửi ảnh nào.' : 'Học viên không gửi ảnh nào.'}
         </Text>
       )}
       <View className="rounded-2xl bg-secondary p-3">
         <Text variant="muted" className="text-xs">
-          Ghi chú của học viên
+          {tuTao ? 'Ghi chú của bạn' : 'Ghi chú của học viên'}
         </Text>
-        <Text className="leading-6">{ghiChu || 'Học viên không ghi chú gì.'}</Text>
+        <Text className="leading-6">
+          {ghiChu || (tuTao ? 'Bạn không ghi chú gì.' : 'Học viên không ghi chú gì.')}
+        </Text>
       </View>
     </KhungThe>
   );
@@ -151,12 +156,13 @@ export function DanhGiaCheckInScreen({
   /** Mở từ PT-05 thì quay về đó, không để banner cho PT-03. */
   tuDuyetNhanh?: boolean;
 }) {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const query = useCheckIn(checkInId, true);
   const gui = useGuiDanhGia(checkInId);
+  const nhanTin = useNhanTin();
   const checkIn = query.data;
+  const cuon = useRef<ElementRef<typeof ScrollView>>(null);
   const [nhanXet, setNhanXet] = useState('');
   const [loi, setLoi] = useState<string>();
   // Phiên bản PT đã mở xem, gửi kèm đánh giá: bản mới về sau đó thì server chặn và PT được báo.
@@ -166,15 +172,22 @@ export function DanhGiaCheckInScreen({
   }
 
   const duocDanhGia = Boolean(checkIn?.duoc_danh_gia);
+  // Lộ trình tự tạo: người xem chính là người báo, không có PT duyệt.
+  const tuTao = Boolean(checkIn?.tu_tao);
+  const moTaKetQua = tuTao ? 'Kết quả bạn đã báo' : 'Kết quả học viên báo';
+  const { thoat, thoatSauKhiLuu } = useHoiBoThayDoi(duocDanhGia && nhanXet.trim() !== '');
 
+  const dangGui = useRef(false);
   const danhGia = async (trangThai: DanhGiaDto['trang_thai']) => {
-    if (phienBanDaXem === undefined) return;
+    // `isPending` chỉ khóa nút sau lần vẽ lại nên bấm đôi vẫn lọt; gửi xong thì giữ khóa vì màn đang đóng.
+    if (phienBanDaXem === undefined || dangGui.current) return;
     const loiNhanXet = nhanXet.trim();
     if (trangThai === 'can_dieu_chinh' && !loiNhanXet) {
       setLoi('Vui lòng nhập nội dung cần học viên bổ sung.');
       return;
     }
     setLoi(undefined);
+    dangGui.current = true;
     try {
       await gui.mutateAsync({
         trang_thai: trangThai,
@@ -187,10 +200,11 @@ export function DanhGiaCheckInScreen({
         const moi = await query.refetch();
         setPhienBanDaXem(moi.data?.phien_ban);
       }
+      dangGui.current = false;
       return;
     }
     if (!tuDuyetNhanh) datThongBaoDanhGia(checkIn!.lo_trinh_id);
-    router.back();
+    thoatSauKhiLuu();
   };
 
   const hocVien = checkIn && thanhNguoi(checkIn.hoc_vien);
@@ -215,15 +229,20 @@ export function DanhGiaCheckInScreen({
       <DauManCheckIn
         tieuDe={duocDanhGia ? 'Đánh giá check-in' : 'Chi tiết check-in'}
         phuDe={hocVien ? `${hocVien.ten} • ${checkIn.ten_lo_trinh}` : ''}
-        onQuayLai={() => router.back()}
+        onQuayLai={thoat}
       />
       {checkIn && hocVien && trangThaiDuyet ? (
         <>
           <ScrollView
+            ref={cuon}
             className="flex-1"
             keyboardShouldPersistTaps="handled"
+            // Dòng báo lỗi hiện ở cuối, ngay trên thanh nút: cuộn hết để không bị che.
+            onContentSizeChange={() => {
+              if (loi) cuon.current?.scrollToEnd();
+            }}
             contentContainerClassName="w-full max-w-[680px] gap-4 self-center px-4"
-            contentContainerStyle={{ paddingBottom: 24 }}
+            contentContainerStyle={{ paddingBottom: 24 + (tuTao ? insets.bottom : 0) }}
           >
             {buaAn ? (
               <>
@@ -231,12 +250,13 @@ export function DanhGiaCheckInScreen({
                 <KetQuaHocVien
                   kieu={checkIn.ket_qua === 'da_an' ? 'thanh_cong' : 'loi'}
                   tieuDe={checkIn.ket_qua === 'da_an' ? 'Đã ăn' : 'Bỏ bữa'}
-                  moTa="Kết quả học viên báo"
+                  moTa={moTaKetQua}
                 />
                 <KhoiHocVienGui
                   hocVien={hocVien}
                   anh={anh}
-                  nhanAnh="Ảnh bữa ăn học viên gửi"
+                  tuTao={tuTao}
+                  nhanAnh={tuTao ? 'Ảnh bữa ăn đã gửi' : 'Ảnh bữa ăn học viên gửi'}
                   ghiChu={checkIn.ghi_chu ?? ''}
                   gioGui={gioVietNam(checkIn.gui_luc)}
                 />
@@ -246,11 +266,7 @@ export function DanhGiaCheckInScreen({
             {buoiTap && ketQuaBuoi ? (
               <>
                 <TheBuoiTap keHoach={buoiTap} />
-                <KetQuaHocVien
-                  kieu={ketQuaBuoi.kieu}
-                  tieuDe={ketQuaBuoi.nhan}
-                  moTa="Kết quả học viên báo"
-                />
+                <KetQuaHocVien kieu={ketQuaBuoi.kieu} tieuDe={ketQuaBuoi.nhan} moTa={moTaKetQua} />
                 <View className="gap-1">
                   <Text accessibilityRole="header" className="text-xl font-bold">
                     Bài tập
@@ -263,7 +279,8 @@ export function DanhGiaCheckInScreen({
                 <KhoiHocVienGui
                   hocVien={hocVien}
                   anh={anh}
-                  nhanAnh="Ảnh buổi tập học viên gửi"
+                  tuTao={tuTao}
+                  nhanAnh={tuTao ? 'Ảnh buổi tập đã gửi' : 'Ảnh buổi tập học viên gửi'}
                   ghiChu={checkIn.ghi_chu ?? ''}
                   gioGui={gioVietNam(checkIn.gui_luc)}
                 />
@@ -314,63 +331,66 @@ export function DanhGiaCheckInScreen({
                     }
                   />
                 ) : null}
-                <View className="flex-row items-center gap-2 rounded-xl bg-secondary p-3">
-                  <Icon name="lock" size={16} color={colors.muted} />
-                  <Text variant="muted" className="flex-1 text-sm">
-                    {checkIn.lo_trinh_da_dong
-                      ? 'Lộ trình đã đóng nên chỉ xem được.'
-                      : trangThaiDuyet === 'can_bo_sung'
-                        ? 'Đang chờ học viên bổ sung. Học viên gửi lại thì bạn đánh giá tiếp.'
-                        : trangThaiDuyet === 'da_duyet'
-                          ? 'Check-in này đã được duyệt. Học viên không sửa được nữa.'
-                          : 'Bạn chỉ xem được check-in này.'}
-                  </Text>
-                  <NhanDuyet trangThai={trangThaiDuyet} />
-                </View>
+                {!tuTao || checkIn.lo_trinh_da_dong ? (
+                  <View className="flex-row items-center gap-2 rounded-xl bg-secondary p-3">
+                    <Icon name="lock" size={16} color={colors.muted} />
+                    <Text variant="muted" className="flex-1 text-sm">
+                      {checkIn.lo_trinh_da_dong
+                        ? 'Lộ trình đã đóng nên chỉ xem được.'
+                        : trangThaiDuyet === 'can_bo_sung'
+                          ? 'Đang chờ học viên bổ sung. Học viên gửi lại thì bạn đánh giá tiếp.'
+                          : trangThaiDuyet === 'da_duyet'
+                            ? 'Check-in này đã được duyệt. Học viên không sửa được nữa.'
+                            : 'Bạn chỉ xem được check-in này.'}
+                    </Text>
+                    {tuTao ? null : <NhanDuyet trangThai={trangThaiDuyet} />}
+                  </View>
+                ) : null}
               </>
             )}
           </ScrollView>
 
-          <View
-            className="gap-2 border-t border-border bg-background px-4 pt-3"
-            style={{ paddingBottom: 12 + insets.bottom }}
-          >
-            {duocDanhGia ? (
-              <View className="flex-row gap-2">
-                <Button
-                  shape="pill"
-                  accessibilityLabel="Duyệt"
-                  disabled={gui.isPending || phienBanDaXem === undefined}
-                  onPress={() => void danhGia('dat')}
-                  className="min-h-0 flex-1 border-0 px-0 py-3.5"
-                >
-                  <Icon name="check" size={18} color={colors.onPrimary} />
-                  <Text>Duyệt</Text>
-                </Button>
-                <Button
-                  variant="outline"
-                  shape="pill"
-                  accessibilityLabel="Yêu cầu bổ sung"
-                  disabled={gui.isPending || phienBanDaXem === undefined}
-                  onPress={() => void danhGia('can_dieu_chinh')}
-                  className="min-h-0 flex-1 px-0 py-3.5"
-                >
-                  <Text>Yêu cầu bổ sung</Text>
-                </Button>
-              </View>
-            ) : null}
-            <Button
-              variant="outline"
-              shape="pill"
-              accessibilityLabel="Nhắn tin học viên"
-              // TODO(ROUTE): mở cuộc trò chuyện với học viên khi có màn tin nhắn (phần 15 của tài liệu thiết kế).
-              onPress={() => undefined}
-              className="min-h-0 px-0 py-3.5"
+          {tuTao ? null : (
+            <View
+              className="gap-2 border-t border-border bg-background px-4 pt-3"
+              style={{ paddingBottom: 12 + insets.bottom }}
             >
-              <Icon name="message" size={18} color={colors.text} />
-              <Text>Nhắn tin học viên</Text>
-            </Button>
-          </View>
+              {duocDanhGia ? (
+                <View className="flex-row gap-2">
+                  <Button
+                    shape="pill"
+                    accessibilityLabel="Duyệt"
+                    disabled={gui.isPending || phienBanDaXem === undefined}
+                    onPress={() => void danhGia('dat')}
+                    className="min-h-0 flex-1 border-0 px-0 py-3.5"
+                  >
+                    <Icon name="check" size={18} color={colors.onPrimary} />
+                    <Text>Duyệt</Text>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    shape="pill"
+                    accessibilityLabel="Yêu cầu bổ sung"
+                    disabled={gui.isPending || phienBanDaXem === undefined}
+                    onPress={() => void danhGia('can_dieu_chinh')}
+                    className="min-h-0 flex-1 px-3 py-3.5"
+                  >
+                    <Text className="shrink text-center">Yêu cầu bổ sung</Text>
+                  </Button>
+                </View>
+              ) : null}
+              <Button
+                variant="outline"
+                shape="pill"
+                accessibilityLabel="Nhắn tin học viên"
+                onPress={() => nhanTin.voiNguoi(checkIn.hoc_vien.tai_khoan_id)}
+                className="min-h-0 px-0 py-3.5"
+              >
+                <Icon name="message" size={18} color={colors.text} />
+                <Text>Nhắn tin học viên</Text>
+              </Button>
+            </View>
+          )}
         </>
       ) : (
         <TrangThaiTai

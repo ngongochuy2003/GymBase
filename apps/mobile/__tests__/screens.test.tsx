@@ -8,6 +8,7 @@ import { ScreenRenderer, registerSection, type ScreenConfig } from '@/shared/scr
 import { pickTabs } from '@/shared/navigation';
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ navigate: jest.fn(), back: jest.fn(), canGoBack: () => false }),
 }));
 
@@ -69,10 +70,10 @@ describe('ComposerScreen', () => {
     expect(screen.getByText('Bài viết mới')).toBeTruthy();
     expect(screen.queryByLabelText('Xóa ảnh')).toBeNull();
 
-    // Chọn chủ đề trong bottom sheet "Khác"
+    // Chủ đề không chọn sẵn (chọn sẵn thì server tự nối hashtag vào bài chữ); chọn trong bottom sheet "Khác"
     await fireEvent.press(screen.getByRole('button', { name: 'Khác' }));
     expect(screen.getByRole('button', { name: 'Tập luyện' }).props.accessibilityState.selected).toBe(
-      true,
+      false,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Meal prep' }));
 

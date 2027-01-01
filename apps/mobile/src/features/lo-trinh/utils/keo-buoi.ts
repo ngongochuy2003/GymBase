@@ -5,7 +5,7 @@ import { GIO_CUOI_LUOI, GIO_DAU_LUOI } from './lich-tuan';
 
 /** Chiều cao một hàng giờ (px), khớp `h-14`. */
 export const CAO_HANG = 56;
-/** Bề rộng cột giờ bên trái (px), khớp `w-12`. */
+/** Bề rộng cột giờ bên trái (px). */
 export const RONG_COT_GIO = 48;
 /** Kéo cách mép trên hoặc dưới vùng cuộn trong khoảng này thì lưới tự cuộn. */
 export const MEP_TU_CUON = 48;
@@ -24,16 +24,22 @@ export function coTheKeo(buoi: BuoiLichTapDto, trangThai: TrangThaiBuoi, homNay:
 
 /**
  * Ô lưới dưới điểm (`x`, `y`) tính từ góc trên trái vùng cuộn; ô là một ngày và một hàng giờ nên giờ luôn tròn `HH:00`.
- * `null` là ngoài lưới (ra ngoài vùng, hoặc vào cột giờ).
+ * `gioDau` là giờ của hàng đầu. `null` là ngoài lưới (ra ngoài vùng, hoặc vào cột giờ).
  */
-export function timODich(x: number, y: number, hinh: HinhLuoi, cacNgay: readonly string[]): ODich | null {
+export function timODich(
+  x: number,
+  y: number,
+  hinh: HinhLuoi,
+  cacNgay: readonly string[],
+  gioDau: number = GIO_DAU_LUOI,
+): ODich | null {
   if (x < RONG_COT_GIO || x >= hinh.rong || y < 0 || y >= hinh.cao) return null;
   const rongCot = (hinh.rong - RONG_COT_GIO) / cacNgay.length;
   const cot = Math.floor((x - RONG_COT_GIO) / rongCot);
   const ngay = cacNgay[cot];
   const hang = Math.floor((y + hinh.cuonY) / CAO_HANG);
-  const gio = GIO_DAU_LUOI + hang;
-  if (!ngay || gio < GIO_DAU_LUOI || gio >= GIO_CUOI_LUOI) return null;
+  const gio = gioDau + hang;
+  if (!ngay || gio < gioDau || gio >= GIO_CUOI_LUOI) return null;
   return { ngay, gio: `${String(gio).padStart(2, '0')}:00` };
 }
 

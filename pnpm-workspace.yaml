@@ -4,3 +4,5 @@ packages:
   - 'apps/*'
   - 'apps/web/*'
   - 'packages/*'
+patchedDependencies:
+  expo-callkit-telecom: patches/expo-callkit-telecom.patch

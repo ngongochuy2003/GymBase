@@ -1,5 +1,6 @@
-import { Share } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
+import type { FeedPostData } from '../types';
 
 export function buildPostLink(postId: string): string {
   try {
@@ -9,14 +10,13 @@ export function buildPostLink(postId: string): string {
   }
 }
 
-export async function copyPostLink(postId: string): Promise<'copied' | 'shared'> {
-  const url = buildPostLink(postId);
-  const clipboard = globalThis.navigator?.clipboard;
-  if (clipboard && typeof clipboard.writeText === 'function') {
-    await clipboard.writeText(url);
-    return 'copied';
-  }
+/** Nội dung chia sẻ một bài: tên tác giả, nội dung và liên kết. `cauMacDinh` dùng khi bài không có chữ. */
+export function noiDungChiaSe(post: FeedPostData | null | undefined, cauMacDinh: string): string {
+  if (!post) return cauMacDinh;
+  const cau = post.content ? `${post.author.name}: ${post.content}` : cauMacDinh;
+  return `${cau}\n${buildPostLink(post.id)}`;
+}
 
-  await Share.share({ message: url, url });
-  return 'shared';
+export async function copyPostLink(postId: string): Promise<void> {
+  await Clipboard.setStringAsync(buildPostLink(postId));
 }

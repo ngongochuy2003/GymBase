@@ -9,8 +9,9 @@ import WelcomeRoute from '@/app/(auth)/welcome';
 import LoginRoute from '@/app/(auth)/login';
 import RegisterRoute from '@/app/(auth)/register';
 import ProtectedLayout from '@/app/(protected)/_layout';
-import HomeRoute from '@/app/(protected)/home';
-import ProfileRoute from '@/app/(protected)/profile';
+import TabsLayout from '@/app/(protected)/(tabs)/_layout';
+import HomeRoute from '@/app/(protected)/(tabs)/home';
+import ProfileRoute from '@/app/(protected)/(tabs)/profile';
 import ProfileSetupRoute from '@/app/(protected)/profile-setup';
 import OnboardingRoute from '@/app/(protected)/onboarding';
 import NotFound from '@/app/+not-found';
@@ -49,8 +50,9 @@ const routes = {
   '(auth)/login': LoginRoute,
   '(auth)/register': RegisterRoute,
   '(protected)/_layout': ProtectedLayout,
-  '(protected)/home': HomeRoute,
-  '(protected)/profile': ProfileRoute,
+  '(protected)/(tabs)/_layout': TabsLayout,
+  '(protected)/(tabs)/home': HomeRoute,
+  '(protected)/(tabs)/profile': ProfileRoute,
   '(protected)/profile-setup/index': ProfileSetupRoute,
   '(protected)/onboarding': OnboardingRoute,
   '+not-found': NotFound,
@@ -66,7 +68,7 @@ async function openRegister() {
 
 async function fillForm(
   overrides: Partial<
-    Record<'name' | 'email' | 'phone' | 'password' | 'confirm' | 'referral', string>
+    Record<'name' | 'email' | 'phone' | 'password' | 'confirm', string>
   > = {},
 ) {
   const values = {
@@ -75,7 +77,6 @@ async function fillForm(
     phone: '0912 345 678',
     password: 'Mk-thu-nghiem-1',
     confirm: 'Mk-thu-nghiem-1',
-    referral: '',
     ...overrides,
   };
   await fireEvent.changeText(screen.getByLabelText('Họ và tên'), values.name);
@@ -83,9 +84,6 @@ async function fillForm(
   await fireEvent.changeText(screen.getByLabelText(/^Số điện thoại/), values.phone);
   await fireEvent.changeText(screen.getByLabelText('Mật khẩu'), values.password);
   await fireEvent.changeText(screen.getByLabelText('Xác nhận mật khẩu'), values.confirm);
-  if (values.referral) {
-    await fireEvent.changeText(screen.getByLabelText('Mã giới thiệu (nếu có)'), values.referral);
-  }
 }
 
 async function agreeAndSubmit() {
@@ -171,7 +169,7 @@ test('the terms and privacy links open the configured pages', async () => {
 test('registering creates the account without a session and opens login with the email filled in', async () => {
   const register = jest.spyOn(authApi, 'register').mockResolvedValue(created);
   await openRegister();
-  await fillForm({ email: '  Minh.Anh@GymBase.Local ', referral: 'KHOI123' });
+  await fillForm({ email: '  Minh.Anh@GymBase.Local ' });
 
   await agreeAndSubmit();
 
@@ -184,20 +182,8 @@ test('registering creates the account without a session and opens login with the
     so_dien_thoai: '0912 345 678',
     mat_khau: 'Mk-thu-nghiem-1',
     dong_y_dieu_khoan: true,
-    ma_gioi_thieu: 'KHOI123',
   });
   expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
-});
-
-test('an empty referral code is not sent', async () => {
-  const register = jest.spyOn(authApi, 'register').mockResolvedValue(created);
-  await openRegister();
-  await fillForm();
-
-  await agreeAndSubmit();
-
-  await waitFor(() => expect(register).toHaveBeenCalled());
-  expect(register.mock.calls[0]?.[0]).not.toHaveProperty('ma_gioi_thieu');
 });
 
 test('a blank phone number is not required and is not sent', async () => {

@@ -1,0 +1,155 @@
+diff --git a/android/src/main/java/expo/modules/callkittelecom/IncomingCallActivity.kt b/android/src/main/java/expo/modules/callkittelecom/IncomingCallActivity.kt
+index 6b69f43cd2db91eb05c07dad99e799f783b04ebf..d431e1d76c40e662191f0448aecc1510f6284351 100644
+--- a/android/src/main/java/expo/modules/callkittelecom/IncomingCallActivity.kt
++++ b/android/src/main/java/expo/modules/callkittelecom/IncomingCallActivity.kt
+@@ -13,6 +13,7 @@ import android.widget.ImageView
+ import android.widget.TextView
+ import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
+ import expo.modules.callkittelecom.managers.CallManager
++import expo.modules.callkittelecom.managers.CallNotificationManager
+ import expo.modules.callkittelecom.models.CallParticipant
+ import expo.modules.callkittelecom.models.CallSessionStatus
+ import expo.modules.callkittelecom.store.CallStore
+@@ -278,6 +279,11 @@ class IncomingCallActivity : Activity() {
+             finish()
+         } else if (!isAnswering && session.status != CallSessionStatus.RINGING) {
+             finish()
++        } else if (
++            !isAnswering && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
++        ) {
++            // GymBase: máy đang mở khóa thì thẻ nổi của chính cuộc gọi này đang che màn.
++            CallNotificationManager.hideIncomingBanner(this)
+         }
+     }
+ 
+diff --git a/android/src/main/java/expo/modules/callkittelecom/managers/CallNotificationManager.kt b/android/src/main/java/expo/modules/callkittelecom/managers/CallNotificationManager.kt
+index 946ec8aa5801dd0af33383150d06e95b32d78b5b..93fe9d06be8c4eb7bb09b950fe236f8658e7978f 100644
+--- a/android/src/main/java/expo/modules/callkittelecom/managers/CallNotificationManager.kt
++++ b/android/src/main/java/expo/modules/callkittelecom/managers/CallNotificationManager.kt
+@@ -1,5 +1,7 @@
+ package expo.modules.callkittelecom.managers
+ 
++import android.app.ActivityManager
++import android.app.KeyguardManager
+ import android.app.Notification
+ import android.app.NotificationChannel
+ import android.app.NotificationManager
+@@ -10,6 +12,7 @@ import android.content.pm.PackageManager
+ import android.media.AudioAttributes
+ import android.media.RingtoneManager
+ import android.net.Uri
++import android.provider.Settings
+ import androidx.core.app.NotificationCompat
+ import androidx.core.app.NotificationManagerCompat
+ import androidx.core.app.Person
+@@ -54,6 +57,9 @@ object CallNotificationManager {
+     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+     private var delayedCancelJob: Job? = null
+ 
++    /** GymBase: thông báo cuộc gọi đến đang hiện, để [hideIncomingBanner] đăng lại. */
++    private var incomingBuilder: NotificationCompat.Builder? = null
++
+     /** Initializes notification channels. Safe to call repeatedly. */
+     fun initialize(context: Context) {
+         if (isInitialized) return
+@@ -217,18 +223,23 @@ object CallNotificationManager {
+ 
+         val fullScreenIntent = buildIncomingCallFullScreenIntent(ctx, callId)
+ 
+-        val notification =
++        val builder =
+             buildBase(
+                     ctx,
+                     incomingChannelId,
+                     displayName,
+-                    ctx.getString(
+-                        if (hasVideo) {
+-                            R.string.expo_callkit_telecom_incoming_video_call
+-                        } else {
+-                            R.string.expo_callkit_telecom_incoming_call
+-                        }
+-                    ),
++                    // GymBase: ColorOS ép tên ở dòng đầu còn vài pixel, nên nhắc lại tên ở dòng nội dung.
++                    listOfNotNull(
++                            callerName,
++                            ctx.getString(
++                                if (hasVideo) {
++                                    R.string.expo_callkit_telecom_incoming_video_call
++                                } else {
++                                    R.string.expo_callkit_telecom_incoming_call
++                                }
++                            ),
++                        )
++                        .joinToString(" · "),
+                 )
+                 .setStyle(
+                     NotificationCompat.CallStyle.forIncomingCall(
+@@ -241,12 +252,48 @@ object CallNotificationManager {
+                 .setOngoing(true)
+                 .setAutoCancel(false)
+                 .setPriority(NotificationCompat.PRIORITY_MAX)
+-                .build()
++        incomingBuilder = builder
+ 
+         postNotification(ctx, callId, displayName, "incoming call")
+-        notify(ctx, notification)
++        notify(ctx, builder.build())
++        showOverOtherApps(ctx, callId)
++    }
++
++    /**
++     * GymBase: khi máy đang mở khóa, Android chỉ hiện full-screen intent thành thẻ nổi. Người dùng đã cho "Hiển thị trên ứng
++     * dụng khác" thì mở thẳng màn gọi đến. Máy đang khóa thì full-screen intent tự lo, app đang mở thì JS có màn gọi riêng.
++     */
++    private fun showOverOtherApps(ctx: Context, callId: UUID) {
++        val locked = ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked
++        if (locked || isAppInForeground() || !Settings.canDrawOverlays(ctx)) return
++        try {
++            ctx.startActivity(incomingCallIntent(ctx, callId))
++        } catch (e: Exception) {
++            CallKitTelecomLog.e(TAG) { "Failed to open incoming call UI: ${e.message}" }
++        }
++    }
++
++    /**
++     * GymBase: màn gọi đến đã hiện thì rút thẻ nổi đang che nó. Đăng lại thông báo ở chế độ im lặng: thẻ nổi đóng, thông báo
++     * vẫn ở trong khay và chuông đang kêu không bị ngắt.
++     */
++    fun hideIncomingBanner(context: Context) {
++        val quiet = incomingBuilder?.setSilent(true)?.setOnlyAlertOnce(true) ?: return
++        notify(context.applicationContext, quiet.build())
+     }
+ 
++    private fun isAppInForeground(): Boolean {
++        val state = ActivityManager.RunningAppProcessInfo()
++        ActivityManager.getMyMemoryState(state)
++        return state.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
++    }
++
++    private fun incomingCallIntent(context: Context, callId: UUID): Intent =
++        Intent(context, IncomingCallActivity::class.java).apply {
++            flags = Intent.FLAG_ACTIVITY_NEW_TASK
++            putExtra(IncomingCallActivity.EXTRA_CALL_ID, callId.toString())
++        }
++
+     /** Shows a dialing notification for outgoing calls with a hangup action. */
+     fun showDialingCall(context: Context, callId: UUID, callerName: String?) {
+         cancelDelayedCancel()
+@@ -416,16 +463,10 @@ object CallNotificationManager {
+ 
+     /** Builds a full-screen intent targeting IncomingCallActivity for lock screen display. */
+     private fun buildIncomingCallFullScreenIntent(context: Context, callId: UUID): PendingIntent {
+-        val intent =
+-            Intent(context, IncomingCallActivity::class.java).apply {
+-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+-                putExtra(IncomingCallActivity.EXTRA_CALL_ID, callId.toString())
+-            }
+-
+         return PendingIntent.getActivity(
+             context,
+             callId.hashCode() + 4,
+-            intent,
++            incomingCallIntent(context, callId),
+             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+         )
+     }

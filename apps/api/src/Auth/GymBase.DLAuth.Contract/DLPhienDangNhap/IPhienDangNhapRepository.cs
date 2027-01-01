@@ -28,4 +28,7 @@ public interface IPhienDangNhapRepository : IBaseRepository<phien_dang_nhap>
 
     /// <summary>Số tài khoản có đăng nhập hoặc làm mới token từ <paramref name="tu"/>.</summary>
     Task<int> DLCountTaiKhoanDungAsync(DateTime tu, CancellationToken cancellationToken);
+
+    /// <summary>Xóa hẳn mọi phiên (tên thiết bị là dữ liệu cá nhân), dùng khi xóa tài khoản.</summary>
+    Task DLDeleteAllOfUserAsync(Guid userId, CancellationToken cancellationToken);
 }

@@ -1,6 +1,6 @@
 import type { TaoLoTrinhDto } from '../api/lo-trinh-api';
 import type { BuaAnKeHoach, LichTapTheoTuan } from '../types';
-import { tenBua, xepTheoGio } from './bua-an';
+import { xepTheoGio } from './bua-an';
 import { buoiTapCuaTuan, tenThu } from './lich-tap';
 import { laLinkHopLe } from './link-huong-dan';
 
@@ -19,7 +19,7 @@ export function keHoachGuiDi(
   const anhId = (uri: string | undefined) => (uri ? anh.get(uri) : undefined);
   return {
     bua_an: xepTheoGio(buaAn.filter((b) => b.bat)).map((b) => ({
-      ten: tenBua(b),
+      ten: b.ten.trim(),
       gio: b.gio,
       mo_ta: chu(b.moTa),
       kcal: b.kcal,
@@ -65,6 +65,55 @@ export function loiLichTap(lichTap: LichTapTheoTuan, soTuan: number): string | u
         }
       }
     }
+  }
+  return undefined;
+}
+
+/** Bữa đang bật đầu tiên chưa có tên; `undefined` khi gửi được. */
+export function loiBuaAn(buaAn: readonly BuaAnKeHoach[]): string | undefined {
+  const thieuTen = xepTheoGio(buaAn).find((b) => b.bat && !b.ten.trim());
+  return thieuTen && `Bữa lúc ${thieuTen.gio}: vui lòng nhập tên bữa ăn.`;
+}
+
+/** Lỗi của kế hoạch kèm khối của form cần sửa. */
+export interface LoiKeHoach {
+  khoi: 'dinhDuong' | 'tapLuyen';
+  chu: string;
+}
+
+/** Có ít nhất một bữa đang bật, một buổi tập hoặc một mục theo dõi định kỳ. */
+export function coNoiDungKeHoach(
+  buaAn: readonly BuaAnKeHoach[],
+  lichTap: LichTapTheoTuan,
+  soTuan: number,
+  coTheoDoi: boolean,
+): boolean {
+  return (
+    coTheoDoi ||
+    buaAn.some((b) => b.bat) ||
+    Array.from({ length: soTuan }, (_, i) => i + 1).some(
+      (tuan) => buoiTapCuaTuan(lichTap, tuan).length > 0,
+    )
+  );
+}
+
+/** Lỗi đầu tiên của cả kế hoạch. `choTrong`: lộ trình vốn đã không còn nội dung thì sửa tên, ghi chú vẫn lưu được. */
+export function loiKeHoach(
+  buaAn: readonly BuaAnKeHoach[],
+  lichTap: LichTapTheoTuan,
+  soTuan: number,
+  coTheoDoi: boolean,
+  choTrong = false,
+): LoiKeHoach | undefined {
+  const loiBua = loiBuaAn(buaAn);
+  if (loiBua) return { khoi: 'dinhDuong', chu: loiBua };
+  const loiTap = loiLichTap(lichTap, soTuan);
+  if (loiTap) return { khoi: 'tapLuyen', chu: loiTap };
+  if (!choTrong && !coNoiDungKeHoach(buaAn, lichTap, soTuan, coTheoDoi)) {
+    return {
+      khoi: 'dinhDuong',
+      chu: 'Lộ trình đang trống. Vui lòng bật ít nhất một bữa ăn, một buổi tập hoặc một mục theo dõi định kỳ.',
+    };
   }
   return undefined;
 }

@@ -37,7 +37,7 @@ public sealed class TepTinService(
         if (mime == null || loai is not { } loaiFile || !rule.Loai.Contains(loaiFile))
         {
             throw new ValidationFailedException(
-                "loai_mime", $"Loại tệp '{request.LoaiMime}' không được phép cho mục đích '{rule.MucDich}'.", FileErrorCodes.TypeNotAllowed);
+                "loai_mime", FilePolicy.CauLoaiKhongNhan(mime, rule), FileErrorCodes.TypeNotAllowed);
         }
 
         var toiDa = _options.RequireModerationBeforePublish && loaiFile == LoaiFile.Video
@@ -49,7 +49,7 @@ public sealed class TepTinService(
                 "kich_thuoc_byte",
                 request.KichThuocByte <= 0
                     ? "Tệp tải lên rỗng."
-                    : $"Dung lượng tệp ({request.KichThuocByte} byte) vượt quá giới hạn ({toiDa} byte).",
+                    : FilePolicy.CauQuaDungLuong(loaiFile, toiDa),
                 FileErrorCodes.TooLarge);
         }
 
@@ -463,7 +463,7 @@ public sealed class TepTinService(
         await storage.DeleteAsync(FilePolicy.KeyCachLy(entity.s3_key), ct);
         await storage.DeleteAsync(entity.s3_key, ct);
         await storage.DeleteAsync(FilePolicy.KeyAnhXemTruoc(entity.s3_key), ct);
-        await tepTins.DLDeleteAsync(entity.Id, ct);
+        await tepTins.DLDeleteChuaGanAsync(entity.Id, ct);
     }
 
     private async Task KiemHanMucAsync(Guid nguoiDungId, LoaiFile loai, long kichThuoc, DateTime now, CancellationToken ct)

@@ -5,11 +5,6 @@
   },
   "inputs": [
     {
-      "id": "tenMigration",
-      "type": "promptString",
-      "description": "Tên migration (PascalCase, ví dụ ThemIsDangNhapLanDau)"
-    },
-    {
       "id": "ipLan",
       "type": "promptString",
       "description": "IP LAN của máy này (dòng IPv4 Address của card Wi-Fi trong ipconfig, ví dụ 192.168.1.45)"
@@ -17,40 +12,50 @@
   ],
   "tasks": [
     {
-      "label": "API: build",
-      "detail": "Build toàn bộ solution apps/api/GymBase.slnx",
-      "type": "process",
-      "command": "dotnet",
-      "args": [
-        "build",
-        "GymBase.slnx"
+      "label": "Dev: API + Mobile + Admin (LAN)",
+      "detail": "Build API rồi chạy song song GymBase.API (0.0.0.0:5020), Expo (8081) và web quản trị (5173)",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "API: build",
+        "_run API + Mobile + Admin"
       ],
-      "group": {
-        "kind": "build",
-        "isDefault": true
+      "problemMatcher": []
+    },
+    {
+      "label": "Dev: đổi IP LAN",
+      "detail": "Hỏi IP rồi ghi vào apps/mobile/.env, user-secret Storage:PublicServiceUrl (MinIO), LiveKit:Url và LIVEKIT_NODE_IP của deploy/development (tạo lại container livekit nếu đang chạy). Sau đó chạy lại API và Expo (xóa cache)",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "scripts/set-lan-ip.mjs",
+        "${input:ipLan}"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
       },
-      "problemMatcher": "$msCompile",
+      "problemMatcher": [],
       "presentation": {
-        "reveal": "silent",
+        "reveal": "always",
         "panel": "shared",
-        "clear": true
+        "clear": true,
+        "focus": true
       }
     },
     {
-      "label": "API: test",
-      "hide": true,
-      "detail": "Chạy toàn bộ test: Unit, Integration, Architecture",
+      "label": "DB: migrate (database update)",
+      "detail": "Áp mọi migration chưa chạy lên MySQL local (dotnet ef database update)",
       "type": "process",
       "command": "dotnet",
       "args": [
-        "test",
-        "GymBase.slnx"
+        "ef",
+        "database",
+        "update",
+        "--project",
+        "src/Data/GymBase.Persistence",
+        "--startup-project",
+        "src/Host/GymBase.API"
       ],
-      "group": {
-        "kind": "test",
-        "isDefault": true
-      },
-      "problemMatcher": "$msCompile",
+      "problemMatcher": [],
       "presentation": {
         "reveal": "always",
         "panel": "shared",
@@ -59,18 +64,7 @@
     },
     {
       "label": "API: chạy",
-      "hide": true,
-      "detail": "GymBase.API: web ở http://localhost:5020/api/v1/web/, mobile ở http://localhost:5020/api/v1/mob/",
-      "dependsOrder": "sequence",
-      "dependsOn": [
-        "API: build",
-        "_run API"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "API: chạy cho điện thoại thật (LAN)",
-      "detail": "GymBase.API nghe trên mọi địa chỉ mạng (0.0.0.0:5020): localhost, 10.0.2.2 (emulator) và http://<IP-máy-tính>:5020 đều vào được",
+      "detail": "GymBase.API nghe 0.0.0.0:5020: web, máy ảo và điện thoại thật cùng Wi-Fi đều gọi được",
       "dependsOrder": "sequence",
       "dependsOn": [
         "API: build",
@@ -80,7 +74,6 @@
     },
     {
       "label": "Mobile: chạy Expo",
-      "hide": true,
       "detail": "pnpm mobile — Metro ở http://localhost:8081. Trong terminal nhấn a (Android), w (web), r (reload)",
       "type": "shell",
       "command": "pnpm mobile",
@@ -104,50 +97,6 @@
         "panel": "dedicated",
         "group": "dev",
         "focus": true
-      }
-    },
-    {
-      "label": "Mobile: chạy Expo (xóa cache)",
-      "detail": "Như trên nhưng xóa cache Metro, dùng khi app hiển thị code cũ hoặc lỗi bundle lạ",
-      "type": "shell",
-      "command": "pnpm --filter @gymbase/mobile start -c",
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
-      "isBackground": true,
-      "problemMatcher": {
-        "owner": "gymbase-expo",
-        "pattern": {
-          "regexp": "^__never_matches__$"
-        },
-        "background": {
-          "activeBegin": true,
-          "beginsPattern": "Starting project at",
-          "endsPattern": "Waiting on http|Logs for your project will appear below"
-        }
-      },
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "group": "dev",
-        "focus": true
-      }
-    },
-    {
-      "label": "Mobile: kiểm tra (lint + typecheck + test)",
-      "hide": true,
-      "detail": "pnpm mobile:check",
-      "type": "shell",
-      "command": "pnpm mobile:check",
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
-      "problemMatcher": [],
-      "group": "test",
-      "presentation": {
-        "reveal": "always",
-        "panel": "shared",
-        "clear": true
       }
     },
     {
@@ -177,6 +126,57 @@
       }
     },
     {
+      "label": "Mobile: build Android",
+      "detail": "pnpm mobile:build:android — ra AAB ở apps/mobile/release (cần apps/mobile/.env.production, xem docs/onboarding/build-android.md)",
+      "type": "shell",
+      "command": "pnpm mobile:build:android",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "API: test",
+      "detail": "Chạy toàn bộ test: Unit, Integration, Architecture",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "test",
+        "GymBase.slnx"
+      ],
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": "$msCompile",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "Mobile: kiểm tra (lint + typecheck + test)",
+      "detail": "pnpm mobile:check",
+      "type": "shell",
+      "command": "pnpm mobile:check",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
       "label": "Web: kiểm tra (lint + typecheck + test)",
       "detail": "pnpm web:check",
       "type": "shell",
@@ -193,190 +193,35 @@
       }
     },
     {
-      "label": "DB: migrate (database update)",
-      "detail": "Áp mọi migration chưa chạy lên MySQL local (dotnet ef database update)",
+      "label": "API: build",
+      "detail": "Build toàn bộ solution apps/api/GymBase.slnx",
       "type": "process",
       "command": "dotnet",
       "args": [
-        "ef",
-        "database",
-        "update",
-        "--project",
-        "src/Data/GymBase.Persistence",
-        "--startup-project",
-        "src/Host/GymBase.API"
+        "build",
+        "GymBase.slnx"
       ],
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "shared",
-        "clear": true
-      }
-    },
-    {
-      "label": "DB: thêm migration mới",
-      "detail": "Hỏi tên rồi chạy dotnet ef migrations add <Ten>. Sau đó chạy DB: migrate",
-      "type": "process",
-      "command": "dotnet",
-      "args": [
-        "ef",
-        "migrations",
-        "add",
-        "${input:tenMigration}",
-        "--project",
-        "src/Data/GymBase.Persistence",
-        "--startup-project",
-        "src/Host/GymBase.API"
-      ],
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "shared",
-        "clear": true
-      }
-    },
-    {
-      "label": "DB: xóa và tạo lại",
-      "detail": "XÓA database local rồi áp lại toàn bộ migration. Mất hết dữ liệu local",
-      "dependsOrder": "sequence",
-      "dependsOn": [
-        "_db drop",
-        "DB: migrate (database update)"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "_db drop",
-      "hide": true,
-      "type": "process",
-      "command": "dotnet",
-      "args": [
-        "ef",
-        "database",
-        "drop",
-        "--force",
-        "--project",
-        "src/Data/GymBase.Persistence",
-        "--startup-project",
-        "src/Host/GymBase.API"
-      ],
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "shared",
-        "clear": true
-      }
-    },
-    {
-      "label": "Dev: đổi IP LAN",
-      "detail": "Hỏi IP rồi ghi vào apps/mobile/.env, user-secret Storage:PublicServiceUrl (MinIO), LiveKit:Url và LIVEKIT_NODE_IP của deploy/development (tạo lại container livekit nếu đang chạy). Sau đó chạy lại API và Expo (xóa cache)",
-      "type": "process",
-      "command": "node",
-      "args": [
-        "scripts/set-lan-ip.mjs",
-        "${input:ipLan}"
-      ],
-      "options": {
-        "cwd": "${workspaceFolder}"
+      "group": {
+        "kind": "build",
+        "isDefault": true
       },
-      "problemMatcher": [],
+      "problemMatcher": "$msCompile",
       "presentation": {
-        "reveal": "always",
+        "reveal": "silent",
         "panel": "shared",
-        "clear": true,
-        "focus": true
+        "clear": true
       }
     },
     {
-      "label": "Dev: API + Expo",
-      "detail": "Build API rồi chạy song song GymBase.API (5020) và Expo (8081)",
-      "dependsOrder": "sequence",
-      "dependsOn": [
-        "API: build",
-        "_run API + Expo"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "Dev: API + Expo (LAN)",
-      "detail": "Như Dev: API + Expo nhưng API nghe trên mọi địa chỉ mạng (0.0.0.0:5020), dùng cho điện thoại thật cùng Wi-Fi. Chỉ bật khi cần",
-      "dependsOrder": "sequence",
-      "dependsOn": [
-        "API: build",
-        "_run API (LAN) + Expo"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "Dev: API + Web admin",
-      "detail": "Build API rồi chạy song song GymBase.API (5020) và web quản trị (5173)",
-      "dependsOrder": "sequence",
-      "dependsOn": [
-        "API: build",
-        "_run API + Web admin"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "_run API + Web admin",
-      "hide": true,
-      "dependsOrder": "parallel",
-      "dependsOn": [
-        "_run API",
-        "Web: chạy admin"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "_run API + Expo",
-      "hide": true,
-      "dependsOrder": "parallel",
-      "dependsOn": [
-        "_run API",
-        "Mobile: chạy Expo"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "_run API (LAN) + Expo",
+      "label": "_run API + Mobile + Admin",
       "hide": true,
       "dependsOrder": "parallel",
       "dependsOn": [
         "_run API (LAN)",
-        "Mobile: chạy Expo"
+        "Mobile: chạy Expo",
+        "Web: chạy admin"
       ],
       "problemMatcher": []
-    },
-    {
-      "label": "_run API",
-      "hide": true,
-      "type": "process",
-      "command": "dotnet",
-      "args": [
-        "run",
-        "--no-build",
-        "--project",
-        "src/Host/GymBase.API",
-        "--launch-profile",
-        "http"
-      ],
-      "isBackground": true,
-      "problemMatcher": {
-        "owner": "gymbase-api",
-        "pattern": {
-          "regexp": "^__never_matches__$"
-        },
-        "background": {
-          "activeBegin": true,
-          "beginsPattern": "Using launch settings|Building",
-          "endsPattern": "Now listening on|Application started"
-        }
-      },
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "group": "dev"
-      }
     },
     {
       "label": "_run API (LAN)",

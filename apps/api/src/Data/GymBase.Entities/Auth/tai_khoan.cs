@@ -33,7 +33,7 @@ public sealed class tai_khoan : BaseAuditableEntity
     /// </summary>
     public bool is_dang_nhap_lan_dau { get; set; } = true;
 
-    /// <summary>Thời điểm người dùng đồng ý Điều khoản cộng đồng UGC (UTC). Null nếu chưa xác nhận.</summary>
+    /// <summary>Thời điểm người dùng đồng ý Điều khoản sử dụng lúc tạo tài khoản (UTC). Null với tài khoản tạo trước khi ghi nhận hoặc do Admin tạo.</summary>
     public DateTime? ngay_dong_y_dieu_khoan { get; set; }
 
     /// <summary>Lý do Admin khóa tài khoản; null khi đang hoạt động hoặc khóa mà không ghi lý do.</summary>
@@ -41,6 +41,12 @@ public sealed class tai_khoan : BaseAuditableEntity
 
     /// <summary>Lúc bị khóa (UTC); null khi đang hoạt động.</summary>
     public DateTime? ngay_khoa { get; set; }
+
+    /// <summary>
+    /// Lúc tài khoản bị xóa (UTC). Dòng được giữ để khóa ngoại của tin nhắn, nhật ký không gãy, nhưng mọi thông tin nhận dạng đã
+    /// bị xóa và không mở lại được.
+    /// </summary>
+    public DateTime? ngay_xoa { get; set; }
 
     /// <summary>
     /// Khóa bí mật TOTP đã mã hóa (đăng nhập hai lớp). Có giá trị nhưng <see cref="hai_lop_bat"/> còn false nghĩa là đang thiết

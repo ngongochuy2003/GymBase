@@ -94,7 +94,7 @@ public sealed class CuocGoiDoiChieuService(
         {
             phongs = await phongGoi.LayDanhSachPhongAsync(cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             var lan = tinhTrang.GhiLoi();
             logger.LogWarning(ex, "Không lấy được danh sách phòng của LiveKit ({Lan} lần liên tiếp).", lan);
@@ -131,7 +131,7 @@ public sealed class CuocGoiDoiChieuService(
                     await phongGoi.DongPhongAsync(phongId, cancellationToken);
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "Không đóng được phòng lệch {PhongId} của cuộc gọi đã kết thúc.", phongId);
             }
@@ -178,7 +178,7 @@ public sealed class CuocGoiDoiChieuService(
         {
             return (await phongGoi.LayNguoiTrongPhongAsync(cuocGoiId, cancellationToken)).Contains(taiKhoanId);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Không hỏi được LiveKit người trong phòng {PhongId}.", cuocGoiId);
             return null;

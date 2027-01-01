@@ -35,6 +35,12 @@ public sealed class InMemoryTaiKhoanRepository : InMemoryBaseRepository<tai_khoa
     public Task<IReadOnlyList<tai_khoan>> DLFindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<tai_khoan>>(ids.Select(Store.Find).OfType<tai_khoan>().ToList());
 
+    public Task<IReadOnlyList<Guid>> DLGetIdBiKhoaAsync(bool gomAdmin, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Guid>>(Store.All()
+            .Where(u => !u.dang_hoat_dong || (gomAdmin && u.vai_tro == GymBase.Base.Auth.AppRoles.Admin))
+            .Select(u => u.Id)
+            .ToList());
+
     public Task<IReadOnlyList<Guid>> DLGetIdDangHoatDongAsync(
         string vaiTro, Guid? sauId, int soLuong, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Guid>>(Store.All()

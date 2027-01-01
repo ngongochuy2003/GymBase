@@ -18,7 +18,8 @@ import { KhungThe } from '../components/khung-the';
 import { TrangThaiTai } from '../components/trang-thai-tai';
 import { useChonMotAnh } from '../hooks/use-chon-mot-anh';
 import { useFormCheckInBuoiTap, useLuuCheckIn, type FormCheckIn } from '../hooks/use-check-in';
-import { useHoiBoThayDoi } from '../hooks/use-hoi-bo-thay-doi';
+import { useGuiMotLan } from '@/shared/hooks/use-gui-mot-lan';
+import { useHoiBoThayDoi } from '@/shared/hooks/use-hoi-bo-thay-doi';
 import type { KeHoachBuoiTap, TrangThaiBuoiTap } from '../types';
 
 /** Độ dài tối đa của ghi chú gửi PT (N6, cùng giới hạn với check-in bữa ăn). */
@@ -105,35 +106,43 @@ function FormBuoiTap({
     xoa,
   } = useChonMotAnh(daGui?.anh[0]?.url, 'ảnh buổi tập');
 
-  // Đổi so với lúc mở form (mặc định "Đã tập", hoặc dữ liệu đã gửi khi sửa) thì thoát phải hỏi.
+  // Đổi so với lúc mở form (mặc định "Đã tập", hoặc dữ liệu đã gửi khi sửa) thì thoát phải hỏi. Giữ bản lúc mở vì URL ảnh
+  // được ký mới mỗi lần tải lại.
+  const [banDau] = useState({ trangThaiBuoi, baiTapXong, ghiChu, anh });
   const coThayDoi =
-    trangThaiBuoi !== ((daGui?.ket_qua as TrangThaiBuoiTap | undefined) ?? 'da_tap') ||
-    ghiChu !== (daGui?.ghi_chu ?? '') ||
-    [...baiTapXong].sort().join('|') !== [...(daGui?.bai_tap_xong_ids ?? [])].sort().join('|') ||
-    anh !== daGui?.anh[0]?.url;
+    trangThaiBuoi !== banDau.trangThaiBuoi ||
+    ghiChu !== banDau.ghiChu ||
+    [...baiTapXong].sort().join('|') !== [...banDau.baiTapXong].sort().join('|') ||
+    anh !== banDau.anh;
   const { thoat, thoatSauKhiLuu } = useHoiBoThayDoi(coThayDoi);
 
   const doiTick = (id: string) =>
     setBaiTapXong((truoc) => (truoc.includes(id) ? truoc.filter((b) => b !== id) : [...truoc, id]));
 
-  const gui = () => {
-    luu.mutate(
-      {
-        ketQua: trangThaiBuoi,
-        ghiChu,
-        anh: anh ? [anh] : [],
-        // Nghỉ tập thì không có bài nào được tính, dù đã lỡ tick trước khi đổi trạng thái.
-        baiTapXong: trangThaiBuoi === 'nghi_tap' ? [] : baiTapXong,
-        thongBao: {
-          choDuyet: 'Đã gửi check-in buổi tập. PT sẽ xem sớm.',
-          daDuyet: 'Đã lưu check-in buổi tập',
+  const guiMotLan = useGuiMotLan();
+  const gui = () =>
+    guiMotLan((moLai) =>
+      luu.mutate(
+        {
+          ketQua: trangThaiBuoi,
+          ghiChu,
+          anh: anh ? [anh] : [],
+          // Nghỉ tập thì không có bài nào được tính, dù đã lỡ tick trước khi đổi trạng thái.
+          baiTapXong: trangThaiBuoi === 'nghi_tap' ? [] : baiTapXong,
+          thongBao: {
+            choDuyet: 'Đã gửi check-in buổi tập. PT sẽ xem sớm.',
+            daDuyet: 'Đã lưu check-in buổi tập',
+          },
         },
-      },
-      { onSuccess: thoatSauKhiLuu },
+        { onSuccess: thoatSauKhiLuu, onError: moLai },
+      ),
     );
-  };
 
   const dangSua = Boolean(daGui);
+  // Lộ trình tự tạo không có PT: check-in chỉ là lưu cho mình.
+  const nhanGhiChu = du.tuTao ? 'Ghi chú' : 'Ghi chú gửi PT';
+  const nhanGuiLai = du.tuTao ? 'Lưu thay đổi' : 'Gửi lại cho PT';
+  const nhanGui = dangSua ? nhanGuiLai : 'Hoàn thành buổi tập';
   const soAnh = anh ? 1 : 0;
 
   return (
@@ -160,7 +169,8 @@ function FormBuoiTap({
         <Text accessibilityRole="header" className="text-xl font-bold">
           Trạng thái buổi tập
         </Text>
-        <View accessibilityRole="radiogroup" className="flex-row gap-2">
+        {/* Ô rộng theo chữ; máy hẹp hoặc cỡ chữ lớn thì xuống dòng thay vì ép chữ sát viền. */}
+        <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
           {LUA_CHON.map((lc) => {
             const dangChon = trangThaiBuoi === lc.gia;
             return (
@@ -171,7 +181,7 @@ function FormBuoiTap({
                 accessibilityLabel={lc.nhan}
                 onPress={() => setTrangThaiBuoi(lc.gia)}
                 className={cn(
-                  'flex-1 flex-row items-center justify-center gap-1.5 rounded-full border px-2 py-3',
+                  'grow flex-row items-center justify-center gap-1.5 rounded-full border px-3 py-3',
                   dangChon ? cn('border-transparent', lc.nenChon) : 'border-border bg-card',
                 )}
               >
@@ -190,12 +200,12 @@ function FormBuoiTap({
           })}
         </View>
 
-        <KhungThe icon="edit" tieuDe="Ghi chú gửi PT" tieuDePhu="(không bắt buộc)">
+        <KhungThe icon="edit" tieuDe={nhanGhiChu} tieuDePhu="(không bắt buộc)">
           <View>
             <TextField
               hideLabel
               multiline
-              label="Ghi chú gửi PT"
+              label={nhanGhiChu}
               placeholder="Ví dụ: Cảm giác ổn, tăng nhẹ mức tạ ở bài đầu."
               value={ghiChu}
               onChangeText={setGhiChu}
@@ -239,11 +249,11 @@ function FormBuoiTap({
           <Button
             shape="pill"
             disabled={luu.isPending}
-            accessibilityLabel={dangSua ? 'Gửi lại cho PT' : 'Hoàn thành buổi tập'}
+            accessibilityLabel={nhanGui}
             onPress={gui}
             className="min-h-[56px]"
           >
-            <Text>{dangSua ? 'Gửi lại cho PT' : 'Hoàn thành buổi tập'}</Text>
+            <Text>{nhanGui}</Text>
           </Button>
         )}
       </ScrollView>

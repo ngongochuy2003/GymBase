@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { ScrollView } from '@/components/ui/scroll';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/text';
 import { TextField } from '@/shared/components/ui';
+import { useHoiBoThayDoi } from '@/shared/hooks/use-hoi-bo-thay-doi';
 import { DauManCheckIn } from '../components/check-in-bua-an';
 import { ChonMotAnh } from '../components/chon-mot-anh';
 import { ChonGio } from '../components/form/chon-gio';
@@ -15,6 +15,7 @@ import { datBuaAn, layBanNhap, useBanNhapLoTrinh, xoaBua } from '../data/ban-nha
 import { layMotAnh } from '../hooks/use-chon-mot-anh';
 import type { BuaAnKeHoach } from '../types';
 import { tenBua } from '../utils/bua-an';
+import { chuSoSanh } from '../utils/so-sanh';
 
 /** Độ dài tối đa của mô tả món (cùng giới hạn N6 với các ghi chú khác). */
 const TOI_DA_KY_TU_MO_TA = 300;
@@ -23,16 +24,20 @@ const TOI_DA_KY_TU_TEN = 40;
 
 /**
  * PT-02a Chi tiết bữa ăn (màn con của PT-02): PT đặt giờ ăn, món ăn kèm ghi chú món ưu tiên, năng lượng nhập tay (N30) và
- * ảnh minh họa món. Sửa tới đâu ghi vào bản nháp của form tới đó nên quay lại PT-02 là đủ, không cần nút lưu. Bữa lặp
- * mỗi ngày: đây là kế hoạch bữa mà học viên thấy ở HV-04.
+ * ảnh minh họa món. Sửa tới đâu ghi vào bản nháp của form tới đó; quay lại mà không bấm "Xong" thì hỏi bỏ thay đổi.
+ * Bữa lặp mỗi ngày: đây là kế hoạch bữa mà học viên thấy ở HV-04.
  */
 // TODO(ROUTE): chưa có thực đơn khác nhau theo ngày; ảnh món chưa upload (shared/file), chỉ giữ đường dẫn cục bộ.
 export function DatBuaAnScreen({ buaId }: { buaId?: string }) {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { buaAn } = useBanNhapLoTrinh();
   const bua = buaAn.find((b) => b.id === buaId);
   const [loiAnh, setLoiAnh] = useState<string>();
+  // Sửa tới đâu ghi vào kho tới đó nên bỏ thay đổi là trả kho về bản lúc mở màn.
+  const [lucMo] = useState(buaAn);
+  const { thoat, thoatSauKhiLuu } = useHoiBoThayDoi(chuSoSanh(buaAn) !== chuSoSanh(lucMo), () =>
+    datBuaAn(lucMo),
+  );
 
   // Đọc bản nháp ngay lúc sửa (không dùng `buaAn` của lần vẽ này) vì chọn ảnh xong mới ghi, lúc đó state có thể đã cũ.
   const sua = (phan: Partial<BuaAnKeHoach>) =>
@@ -48,7 +53,7 @@ export function DatBuaAnScreen({ buaId }: { buaId?: string }) {
       <DauManCheckIn
         tieuDe="Chi tiết bữa ăn"
         phuDe={bua ? tenBua(bua) : 'Không tìm thấy bữa ăn'}
-        onQuayLai={() => router.back()}
+        onQuayLai={thoat}
       />
       {bua ? (
         <>
@@ -66,13 +71,15 @@ export function DatBuaAnScreen({ buaId }: { buaId?: string }) {
                   value={bua.ten}
                   onChangeText={(ten) => sua({ ten })}
                   maxLength={TOI_DA_KY_TU_TEN}
+                  hienTuDau
+                  error={bua.ten.trim() ? undefined : 'Vui lòng nhập tên bữa ăn.'}
                   containerClassName="h-11 px-3"
                 />
                 <View className="flex-row items-center gap-3">
                   <View className="flex-1">
                     <Text className="text-base">Giờ ăn</Text>
                     <Text variant="muted" className="text-sm">
-                      Học viên nhận nhắc check-in vào giờ này mỗi ngày.
+                      Nhắc check-in vào giờ này mỗi ngày.
                     </Text>
                   </View>
                   <ChonGio
@@ -83,7 +90,7 @@ export function DatBuaAnScreen({ buaId }: { buaId?: string }) {
                 </View>
                 <View className="flex-row items-center gap-3">
                   <Text className="flex-1 text-base">Năng lượng</Text>
-                  <View className="w-20">
+                  <View className="w-24">
                     <TextField
                       hideLabel
                       label="Năng lượng bữa ăn (kcal)"
@@ -121,8 +128,7 @@ export function DatBuaAnScreen({ buaId }: { buaId?: string }) {
                 </Text>
               </View>
               <Text variant="muted" className="text-sm leading-5">
-                Ghi cả món ưu tiên hoặc điều cần tránh. Học viên xem được nội dung này trước khi
-                check-in.
+                Ghi cả món ưu tiên hoặc điều cần tránh. Nội dung này hiện ra trước khi check-in.
               </Text>
               <Text className="text-base">
                 Ảnh món ăn
@@ -150,10 +156,13 @@ export function DatBuaAnScreen({ buaId }: { buaId?: string }) {
             cauHoi={`Xóa “${tenBua(bua)}”?`}
             hauQua="Món ăn, năng lượng và ảnh của bữa này sẽ bị xóa khỏi kế hoạch. Không hoàn tác được."
             onXoa={() => {
-              router.back();
+              thoatSauKhiLuu();
               xoaBua(bua.id);
             }}
-            onXong={() => router.back()}
+            // Thiếu tên thì ở lại: lỗi đã hiện dưới ô tên.
+            onXong={() => {
+              if (bua.ten.trim()) thoatSauKhiLuu();
+            }}
           />
         </>
       ) : (

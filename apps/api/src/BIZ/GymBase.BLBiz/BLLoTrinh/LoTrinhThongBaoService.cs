@@ -55,10 +55,14 @@ public sealed class LoTrinhThongBaoService(
 
     /// <summary>
     /// Báo thành viên đang tham gia (trừ người sửa) rằng lộ trình vừa được sửa. Mã chống trùng theo lộ trình và ngày nên sửa
-    /// nhiều lần trong ngày chỉ báo một lần.
+    /// nhiều lần trong ngày chỉ báo một lần. Chỉ đổi tên, ghi chú, ảnh bìa, mục tiêu (<paramref name="doiLich"/> là false) có mã
+    /// riêng, để không nuốt thông báo đổi lịch sau đó trong ngày.
     /// </summary>
-    public async Task BLBaoSuaAsync(lo_trinh loTrinh, IReadOnlyCollection<lo_trinh_thanh_vien> thanhVien, DateOnly ngay)
+    public async Task BLBaoSuaAsync(
+        lo_trinh loTrinh, IReadOnlyCollection<lo_trinh_thanh_vien> thanhVien, DateOnly ngay, bool doiLich)
     {
+        var noiDung = doiLich ? "Lịch mới áp dụng từ ngày mai." : "Thông tin lộ trình đã thay đổi, lịch giữ nguyên.";
+        var maViec = doiLich ? "sua_lo_trinh" : "sua_thong_tin_lo_trinh";
         foreach (var nguoi in thanhVien.Where(
             t => t.trang_thai == TrangThaiThanhVien.tham_gia && t.hoc_vien_id != loTrinh.nguoi_tao_id))
         {
@@ -66,10 +70,10 @@ public sealed class LoTrinhThongBaoService(
                 nguoi.hoc_vien_id,
                 nameof(LoaiThongBao.cap_nhat_lo_trinh),
                 $"\"{loTrinh.ten_lo_trinh}\" vừa được cập nhật",
-                "Lịch mới áp dụng từ ngày mai.",
+                noiDung,
                 LoaiDoiTuong,
                 loTrinh.Id,
-                string.Create(CultureInfo.InvariantCulture, $"sua_lo_trinh:{loTrinh.Id}:{ngay:yyyy-MM-dd}"))));
+                string.Create(CultureInfo.InvariantCulture, $"{maViec}:{loTrinh.Id}:{ngay:yyyy-MM-dd}"))));
         }
     }
 

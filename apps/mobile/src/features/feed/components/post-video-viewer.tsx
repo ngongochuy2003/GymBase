@@ -8,6 +8,8 @@ import { resolveMediaUrl } from '@/core/config/api-origin';
 import { palette } from '@/shared/theme/palette';
 import { RemoteImage } from '@/shared/ui-kit';
 import type { FeedPostData } from '../types';
+import { noiDungChiaSe } from '../utils/post-actions';
+import { NhanThoiGian } from './nhan-thoi-gian';
 
 const OVERLAY_WHITE = palette.light.onPrimary;
 const OVERLAY_ACTIVE = palette.dark.primary;
@@ -41,10 +43,8 @@ export interface PostVideoViewerProps {
   onShare?(): void;
   onToggleSave?(): void;
   onAuthorPress?(): void;
-  onInterested?(): void;
   onNotInterested?(): void;
   onReport?(): void;
-  onNotify?(message: string): void;
   /** Cho phép bổ sung thêm lựa chọn vào menu 3 chấm sau này. */
   extraMenuOptions?: VideoMenuOption[];
 }
@@ -78,7 +78,7 @@ export const PostVideoViewer = memo(function PostVideoViewer({
   isLiked = false,
   likeCount = 0,
   commentCount = 0,
-  shareCount = 0,
+  shareCount,
   isSaved = false,
   onClose,
   onLike,
@@ -86,10 +86,8 @@ export const PostVideoViewer = memo(function PostVideoViewer({
   onShare,
   onToggleSave,
   onAuthorPress,
-  onInterested,
   onNotInterested,
   onReport,
-  onNotify,
   extraMenuOptions = [],
 }: PostVideoViewerProps) {
   const [isPlaying, setIsPlaying] = useState(true);
@@ -234,95 +232,67 @@ export const PostVideoViewer = memo(function PostVideoViewer({
       onShare();
       return;
     }
-    void Share.share({
-      message: post?.content
-        ? `${post.author.name}: ${post.content}`
-        : 'Xem video này trên GymBase',
-    });
+    void Share.share({ message: noiDungChiaSe(post, 'Xem video này trên GymBase') });
   }, [onShare, post]);
 
-  const menuGroups: VideoMenuOption[][] = useMemo(
-    () => [
-      [
-        {
-          id: 'interested',
-          label: 'Quan tâm',
-          icon: 'add-circle-outline',
-          onPress: () => {
-            setShowMenu(false);
-            if (onInterested) onInterested();
-            else onNotify?.('Chúng tôi sẽ hiển thị nhiều video tương tự hơn');
-          },
-        },
-        {
-          id: 'not-interested',
-          label: 'Không quan tâm',
-          icon: 'remove-circle-outline',
-          onPress: () => {
-            setShowMenu(false);
-            if (onNotInterested) onNotInterested();
-            else onNotify?.('Đã ghi nhận không quan tâm video này');
-          },
-        },
-      ],
-      [
-        {
-          id: 'save',
-          label: isSaved ? 'Bỏ lưu thước phim' : 'Lưu thước phim',
-          icon: isSaved ? 'bookmark' : 'bookmark-outline',
-          onPress: () => {
-            setShowMenu(false);
-            if (onToggleSave) onToggleSave();
-            else onNotify?.(isSaved ? 'Đã bỏ lưu thước phim' : 'Đã lưu thước phim');
-          },
-        },
-        {
-          id: 'playback',
-          label: 'Kiểm soát hoạt động phát lại',
-          icon: 'play-circle-outline',
-          hasArrow: true,
-          onPress: () => {
-            setShowMenu(false);
-            // TODO(VIDEO_PLAYBACK): bổ sung tùy chọn tốc độ phát / chất lượng video.
-            onNotify?.('Tùy chọn tốc độ phát sẽ có ở phiên bản sau');
-          },
-        },
-        {
-          id: 'report',
-          label: 'Báo cáo thước phim',
-          icon: 'alert-circle-outline',
-          onPress: () => {
-            setShowMenu(false);
-            if (onReport) onReport();
-            else onNotify?.('Đã gửi báo cáo thước phim');
-          },
-        },
-        ...extraMenuOptions,
-      ],
-      [
-        {
-          id: 'more-options',
-          label: 'Lựa chọn khác',
-          icon: 'ellipsis-horizontal',
-          hasArrow: true,
-          onPress: () => {
-            setShowMenu(false);
-            handleShare();
-          },
-        },
-      ],
-    ],
-    [
-      extraMenuOptions,
-      handleShare,
-      isSaved,
-      onInterested,
-      onNotInterested,
-      onNotify,
-      onReport,
-      onToggleSave,
-    ],
-  );
+  const menuGroups: VideoMenuOption[][] = useMemo(() => {
+    const chon = (viec: () => void) => () => {
+      setShowMenu(false);
+      viec();
+    };
+    const phanHoi: VideoMenuOption[] = [
+      ...(onNotInterested
+        ? [
+            {
+              id: 'not-interested',
+              label: 'Không quan tâm',
+              icon: 'remove-circle-outline' as const,
+              onPress: chon(onNotInterested),
+            },
+          ]
+        : []),
+    ];
+    const thaoTac: VideoMenuOption[] = [
+      ...(onToggleSave
+        ? [
+            {
+              id: 'save',
+              label: isSaved ? 'Bỏ lưu thước phim' : 'Lưu thước phim',
+              icon: isSaved ? ('bookmark' as const) : ('bookmark-outline' as const),
+              onPress: chon(onToggleSave),
+            },
+          ]
+        : []),
+      ...(onReport
+        ? [
+            {
+              id: 'report',
+              label: 'Báo cáo thước phim',
+              icon: 'alert-circle-outline' as const,
+              onPress: chon(onReport),
+            },
+          ]
+        : []),
+      ...extraMenuOptions,
+    ];
+    const khac: VideoMenuOption[] = [
+      {
+        id: 'more-options',
+        label: 'Lựa chọn khác',
+        icon: 'ellipsis-horizontal',
+        hasArrow: true,
+        onPress: chon(handleShare),
+      },
+    ];
+    return [phanHoi, thaoTac, khac].filter((nhom) => nhom.length > 0);
+  }, [
+    extraMenuOptions,
+    handleShare,
+    isSaved,
+    onNotInterested,
+    onReport,
+    onToggleSave,
+  ]);
 
   const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
   const authorName = post?.author.name ?? 'GymBase';
@@ -418,7 +388,7 @@ export const PostVideoViewer = memo(function PostVideoViewer({
                 hitSlop={12}
                 className="h-10 w-10 items-center justify-center rounded-full"
               >
-                <Ionicons name="close" size={26} color={OVERLAY_WHITE} />
+                <Ionicons name="close" size={26} color={OVERLAY_WHITE} style={TEXT_SHADOW_STYLE} />
               </Pressable>
               <Text className="text-lg font-bold text-white" style={TEXT_SHADOW_STYLE}>
                 Video
@@ -437,6 +407,7 @@ export const PostVideoViewer = memo(function PostVideoViewer({
                 name="ellipsis-horizontal-circle-outline"
                 size={26}
                 color={OVERLAY_WHITE}
+                style={TEXT_SHADOW_STYLE}
               />
             </Pressable>
           </View>
@@ -479,14 +450,14 @@ export const PostVideoViewer = memo(function PostVideoViewer({
                         >
                           {authorName}
                         </Text>
-                        {post.timeLabel ? (
-                          <Text
+                        {post.publishedAt || post.timeLabel ? (
+                          <NhanThoiGian
+                            iso={post.publishedAt}
+                            duPhong={post.timeLabel}
                             className="text-[11px] text-white/90"
                             style={TEXT_SHADOW_STYLE}
                             numberOfLines={1}
-                          >
-                            {post.timeLabel}
-                          </Text>
+                          />
                         ) : null}
                       </Pressable>
                     </View>
@@ -522,6 +493,7 @@ export const PostVideoViewer = memo(function PostVideoViewer({
                     name={isLiked ? 'thumbs-up' : 'thumbs-up-outline'}
                     size={28}
                     color={isLiked ? OVERLAY_ACTIVE : OVERLAY_WHITE}
+                    style={TEXT_SHADOW_STYLE}
                   />
                   <Text className="text-xs font-semibold text-white" style={TEXT_SHADOW_STYLE}>
                     {formatCompactCount(likeCount)}
@@ -535,7 +507,12 @@ export const PostVideoViewer = memo(function PostVideoViewer({
                   onPress={onComment}
                   className="items-center gap-1"
                 >
-                  <Ionicons name="chatbubble-outline" size={27} color={OVERLAY_WHITE} />
+                  <Ionicons
+                    name="chatbubble-outline"
+                    size={27}
+                    color={OVERLAY_WHITE}
+                    style={TEXT_SHADOW_STYLE}
+                  />
                   <Text className="text-xs font-semibold text-white" style={TEXT_SHADOW_STYLE}>
                     {formatCompactCount(commentCount)}
                   </Text>
@@ -548,10 +525,17 @@ export const PostVideoViewer = memo(function PostVideoViewer({
                   onPress={handleShare}
                   className="items-center gap-1"
                 >
-                  <Ionicons name="arrow-redo-outline" size={28} color={OVERLAY_WHITE} />
-                  <Text className="text-xs font-semibold text-white" style={TEXT_SHADOW_STYLE}>
-                    {formatCompactCount(shareCount)}
-                  </Text>
+                  <Ionicons
+                    name="arrow-redo-outline"
+                    size={28}
+                    color={OVERLAY_WHITE}
+                    style={TEXT_SHADOW_STYLE}
+                  />
+                  {shareCount === undefined ? null : (
+                    <Text className="text-xs font-semibold text-white" style={TEXT_SHADOW_STYLE}>
+                      {formatCompactCount(shareCount)}
+                    </Text>
+                  )}
                 </Pressable>
 
                 <Pressable
@@ -565,6 +549,7 @@ export const PostVideoViewer = memo(function PostVideoViewer({
                     name={isSaved ? 'bookmark' : 'bookmark-outline'}
                     size={27}
                     color={isSaved ? OVERLAY_ACTIVE : OVERLAY_WHITE}
+                    style={TEXT_SHADOW_STYLE}
                   />
                   <Text className="text-[11px] font-semibold text-white" style={TEXT_SHADOW_STYLE}>
                     {isSaved ? 'Đã lưu' : 'Lưu'}
@@ -599,6 +584,7 @@ export const PostVideoViewer = memo(function PostVideoViewer({
                       name={isMuted ? 'volume-mute-outline' : 'volume-high-outline'}
                       size={22}
                       color={OVERLAY_WHITE}
+                      style={TEXT_SHADOW_STYLE}
                     />
                   </Pressable>
 
@@ -610,7 +596,12 @@ export const PostVideoViewer = memo(function PostVideoViewer({
                     hitSlop={8}
                     className="mr-2 p-1"
                   >
-                    <Ionicons name="expand-outline" size={21} color={OVERLAY_WHITE} />
+                    <Ionicons
+                      name="expand-outline"
+                      size={21}
+                      color={OVERLAY_WHITE}
+                      style={TEXT_SHADOW_STYLE}
+                    />
                   </Pressable>
                 </View>
               </Animated.View>
@@ -624,7 +615,12 @@ export const PostVideoViewer = memo(function PostVideoViewer({
                 hitSlop={8}
                 className="w-11 items-center justify-center py-1"
               >
-                <Ionicons name="ellipsis-horizontal" size={22} color={OVERLAY_WHITE} />
+                <Ionicons
+                  name="ellipsis-horizontal"
+                  size={22}
+                  color={OVERLAY_WHITE}
+                  style={TEXT_SHADOW_STYLE}
+                />
               </Pressable>
             </View>
 

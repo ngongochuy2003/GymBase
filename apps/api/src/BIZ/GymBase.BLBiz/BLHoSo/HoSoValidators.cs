@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentValidation;
 using GymBase.Base.Validation;
 using GymBase.Entities.Biz.Enums;
@@ -18,6 +19,7 @@ public sealed class HoSoLuuValidator : AppValidator<HoSoLuuDto>
     public const decimal CanNangLonNhat = 300;
     public const short KinhNghiemLonNhat = 60;
     public const int GioiThieuToiDa = 1000;
+    public const short NamCapNhoNhat = 1950;
     public const int TenHienThiToiDa = 100;
     public const int TuoiNhoNhat = 13;
     public const int TuoiLonNhat = 100;
@@ -59,6 +61,11 @@ public sealed class HoSoLuuValidator : AppValidator<HoSoLuuDto>
             .Must(v => DocCheDoHienThi(v) is not null).WithMessage("Chế độ hiển thị không hợp lệ.")
             .When(x => x.che_do_hien_thi is not null)
             .OverridePropertyName(nameof(HoSoLuuDto.che_do_hien_thi));
+
+        RuleFor(x => x.gioi_thieu!).Must(value => value.Trim().Length <= GioiThieuToiDa)
+            .WithMessage($"Giới thiệu tối đa {GioiThieuToiDa} ký tự.")
+            .When(x => x.gioi_thieu is not null)
+            .OverridePropertyName(nameof(HoSoLuuDto.gioi_thieu));
 
         When(x => DocLoaiNguoiDung(x.loai_nguoi_dung) is not null, () =>
         {
@@ -105,13 +112,11 @@ public sealed class HoSoLuuValidator : AppValidator<HoSoLuuDto>
                 .WithMessage("Vui lòng chọn ít nhất 1 chuyên môn.")
                 .Must(value => ChuanHoaChuyenMon(value).Count <= ChuyenMonToiDa)
                 .WithMessage($"Chọn tối đa {ChuyenMonToiDa} chuyên môn.");
+            RuleFor(x => x.chung_chi_thanh_tich).Must(danhSach => danhSach is null || danhSach.All(c => c is not null))
+                .WithMessage("Chứng chỉ không hợp lệ.");
             RuleFor(x => x.so_nam_kinh_nghiem).NotNull().WithMessage("Vui lòng nhập số năm kinh nghiệm.")
                 .Must(value => value >= 0 && value <= KinhNghiemLonNhat)
                 .WithMessage($"Số năm kinh nghiệm phải trong khoảng 0–{KinhNghiemLonNhat}.");
-            RuleFor(x => x.gioi_thieu!).Must(value => value.Trim().Length <= GioiThieuToiDa)
-                .WithMessage($"Giới thiệu tối đa {GioiThieuToiDa} ký tự.")
-                .When(x => x.gioi_thieu is not null)
-                .OverridePropertyName(nameof(HoSoLuuDto.gioi_thieu));
         });
     }
 
@@ -140,26 +145,27 @@ public sealed class HoSoLuuValidator : AppValidator<HoSoLuuDto>
     public static bool LaPt(HoSoLuuDto dto) => DocLoaiNguoiDung(dto.loai_nguoi_dung) is LoaiNguoiDung.pt or LoaiNguoiDung.ca_hai;
 
     public static HinhThucHuanLuyen? DocHinhThucHuanLuyen(string? giaTri) =>
-        Enum.TryParse<HinhThucHuanLuyen>(giaTri, ignoreCase: false, out var ketQua) && Enum.IsDefined(ketQua)
-            ? ketQua
-            : null;
+        EnumTheoTen.Doc<HinhThucHuanLuyen>(giaTri, ignoreCase: false, out var ketQua) ? ketQua : null;
 
     public static CheDoHienThi? DocCheDoHienThi(string? giaTri) =>
-        Enum.TryParse<CheDoHienThi>(giaTri, ignoreCase: false, out var ketQua) && Enum.IsDefined(ketQua)
-            ? ketQua
-            : null;
+        EnumTheoTen.Doc<CheDoHienThi>(giaTri, ignoreCase: false, out var ketQua) ? ketQua : null;
 
     /// <summary>Cắt khoảng trắng, bỏ mục rỗng và mục trùng; giữ thứ tự.</summary>
-    public static List<string> ChuanHoaChuyenMon(IEnumerable<string>? chuyenMon) =>
+    public static List<string> ChuanHoaChuyenMon(IEnumerable<string?>? chuyenMon) =>
         chuyenMon is null
             ? []
-            : chuyenMon.Select(ma => ma.Trim()).Where(ma => ma.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+            : chuyenMon.Select(ma => ma?.Trim() ?? string.Empty).Where(ma => ma.Length > 0).Distinct(StringComparer.Ordinal).ToList();
 
     private static bool CoSoDo(HoSoLuuDto dto) => LaHocVien(dto) || dto.chieu_cao_cm is not null || dto.can_nang_kg is not null;
 
     private static bool CoThongTinPt(HoSoLuuDto dto) =>
-        dto.chuyen_mon is { Count: > 0 } || dto.so_nam_kinh_nghiem is not null || !string.IsNullOrWhiteSpace(dto.gioi_thieu)
-        || dto.chung_chi_tep_tin_id is not null;
+        dto.chuyen_mon is { Count: > 0 } || dto.so_nam_kinh_nghiem is not null || dto.chung_chi_tep_tin_id is not null;
+
+    /// <summary>Năm cấp chứng chỉ, bỏ trống được.</summary>
+    public static bool NamCapHopLe(string? nam, int namHienTai) =>
+        string.IsNullOrWhiteSpace(nam)
+        || (short.TryParse(nam.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var so)
+            && so >= NamCapNhoNhat && so <= namHienTai);
 
     private static bool TuoiHopLe(DateOnly ngaySinh, DateOnly homNay)
     {

@@ -85,6 +85,23 @@ public sealed class BoSungV1IntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DanhSachDaChan_ChanRoiBoChan()
+    {
+        SeedHoSos();
+        var ptClient = Client(PtId);
+        var chanRes = await ptClient.PostAsync($"/api/v1/mob/ket-noi/chan/{HocVienId}", null);
+        Assert.Equal(HttpStatusCode.OK, chanRes.StatusCode);
+
+        var daChan = await ptClient.GetFromJsonAsync<JsonElement>("/api/v1/mob/ket-noi/chan");
+        var nguoi = Assert.Single(daChan.EnumerateArray());
+        Assert.Equal(HocVienId, nguoi.GetProperty("tai_khoan_id").GetGuid());
+
+        await ptClient.DeleteAsync($"/api/v1/mob/ket-noi/chan/{HocVienId}");
+        var sauBoChan = await ptClient.GetFromJsonAsync<JsonElement>("/api/v1/mob/ket-noi/chan");
+        Assert.Equal(0, sauBoChan.GetArrayLength());
+    }
+
+    [Fact]
     public async Task KetBan_ChapNhanTuTheoDoiHaiChieu_BoTheoDoiVanLaBan_VaThemVaoLoTrinh()
     {
         SeedHoSos();

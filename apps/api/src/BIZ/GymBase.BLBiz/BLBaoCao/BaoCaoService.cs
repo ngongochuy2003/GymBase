@@ -1,5 +1,7 @@
+using GymBase.Base.Crud;
 using GymBase.Base.Exceptions;
 using GymBase.BLBiz.BaiViet;
+using GymBase.Base.Validation;
 using GymBase.DLBiz.Contract.DLBaoCao;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
@@ -16,11 +18,12 @@ public sealed class BaoCaoService(
     BaoCaoDoiTuongService doiTuongs,
     BaiVietQuanTriService baiVietQuanTri,
     INhatKyQuanTri nhatKy,
+    IGiaoDich giaoDich,
     TimeProvider timeProvider)
 {
     public async Task<BaoCaoDto> BLTaoBaoCaoAsync(Guid nguoiBaoCaoId, TaoBaoCaoRequestDto request, CancellationToken ct = default)
     {
-        if (!Enum.TryParse<LoaiDoiTuongBaoCao>(request.LoaiDoiTuong?.Trim(), true, out var loai))
+        if (!EnumTheoTen.Doc<LoaiDoiTuongBaoCao>(request.LoaiDoiTuong, ignoreCase: true, out var loai))
         {
             throw new ValidationFailedException("loai_doi_tuong", "Loại đối tượng báo cáo không hợp lệ.");
         }
@@ -35,16 +38,12 @@ public sealed class BaoCaoService(
             throw new BusinessRuleException("Bạn không thể tự báo cáo chính tài khoản của mình.", "REPORT_SELF_NOT_ALLOWED");
         }
 
-        if (!Enum.TryParse<LyDoBaoCao>(request.LyDo?.Trim(), true, out var lyDo))
+        if (!EnumTheoTen.Doc<LyDoBaoCao>(request.LyDo, ignoreCase: true, out var lyDo))
         {
             throw new ValidationFailedException("ly_do", "Lý do báo cáo không hợp lệ.");
         }
 
-        var daCo = await baoCaos.DLExistsOpenReportAsync(nguoiBaoCaoId, loai, request.DoiTuongId, ct);
-        if (daCo)
-        {
-            throw new BusinessRuleException("Bạn đã gửi báo cáo cho nội dung này và hệ thống đang xử lý.", "REPORT_ALREADY_OPEN");
-        }
+        var banChup = await doiTuongs.BLKiemTraVaChupAsync(nguoiBaoCaoId, loai, request.DoiTuongId, ct);
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var entity = new bao_cao_vi_pham
@@ -56,10 +55,23 @@ public sealed class BaoCaoService(
             ly_do = lyDo,
             mo_ta = string.IsNullOrWhiteSpace(request.MoTa) ? null : request.MoTa.Trim()[..Math.Min(request.MoTa.Trim().Length, 1000)],
             trang_thai = TrangThaiBaoCao.moi,
-            muc_do_nghiem_trong = request.MucDoNghiemTrong || lyDo == LyDoBaoCao.noi_dung_xau,
+            muc_do_nghiem_trong = request.MucDoNghiemTrong || lyDo is LyDoBaoCao.an_toan_tre_em or LyDoBaoCao.tinh_duc
+                or LyDoBaoCao.nguy_hiem or LyDoBaoCao.suc_khoe_sai_lech or LyDoBaoCao.noi_dung_xau,
             ngay_tao = now,
+            ban_chup = banChup,
         };
-        await baoCaos.DLInsertAsync(entity, ct);
+        await giaoDich.ExecuteKhoaTaiKhoanAsync(
+            [nguoiBaoCaoId],
+            async token =>
+            {
+                if (await baoCaos.DLExistsOpenReportAsync(nguoiBaoCaoId, loai, request.DoiTuongId, token))
+                {
+                    throw new BusinessRuleException("Bạn đã gửi báo cáo cho nội dung này và hệ thống đang xử lý.", "REPORT_ALREADY_OPEN");
+                }
+
+                await baoCaos.DLInsertAsync(entity, token);
+            },
+            ct);
 
         return ToDto(entity);
     }
@@ -67,8 +79,8 @@ public sealed class BaoCaoService(
     public async Task<DanhSachBaoCaoAdminDto> BLLayDanhSachAdminAsync(
         string? trangThai, string? loaiDoiTuong, bool? chiNghiemTrong, int page, int pageSize, CancellationToken ct = default)
     {
-        TrangThaiBaoCao? tt = Enum.TryParse<TrangThaiBaoCao>(trangThai?.Trim(), true, out var parsedTt) ? parsedTt : null;
-        LoaiDoiTuongBaoCao? loai = Enum.TryParse<LoaiDoiTuongBaoCao>(loaiDoiTuong?.Trim(), true, out var parsedLoai) ? parsedLoai : null;
+        TrangThaiBaoCao? tt = EnumTheoTen.Doc<TrangThaiBaoCao>(trangThai, ignoreCase: true, out var parsedTt) ? parsedTt : null;
+        LoaiDoiTuongBaoCao? loai = EnumTheoTen.Doc<LoaiDoiTuongBaoCao>(loaiDoiTuong, ignoreCase: true, out var parsedLoai) ? parsedLoai : null;
 
         var p = Math.Max(1, page);
         var ps = Math.Clamp(pageSize, 1, 100);
@@ -82,7 +94,7 @@ public sealed class BaoCaoService(
         var entity = await baoCaos.DLGetByIdAsync(baoCaoId, ct)
             ?? throw new NotFoundException("Không tìm thấy báo cáo vi phạm.");
 
-        if (!Enum.TryParse<TrangThaiBaoCao>(request.TrangThai?.Trim(), true, out var trangThaiMoi)
+        if (!EnumTheoTen.Doc<TrangThaiBaoCao>(request.TrangThai, ignoreCase: true, out var trangThaiMoi)
             || trangThaiMoi == TrangThaiBaoCao.moi)
         {
             throw new ValidationFailedException("trang_thai", "Trạng thái xử lý phải là: dang_xu_ly, da_giai_quyet hoặc bo_qua.");
@@ -100,15 +112,37 @@ public sealed class BaoCaoService(
         entity.nguoi_xu_ly_id = adminId;
         entity.ghi_chu_xu_ly = request.GhiChuXuLy?.Trim();
         entity.ngay_xu_ly = now;
+        entity.bien_phap = await XacDinhBienPhapAsync(entity, request.AnKhanCap, ct);
         await baoCaos.DLUpdateAsync(entity, ct);
         await nhatKy.BLGhiAsync(
             new MucNhatKy(
                 "bao_cao_vi_pham", baoCaoId, "xu_ly_bao_cao",
                 new { trang_thai = trangThaiTruoc.ToString() },
-                new { trang_thai = trangThaiMoi.ToString(), ghi_chu = entity.ghi_chu_xu_ly, an_noi_dung = request.AnKhanCap }),
+                new { trang_thai = trangThaiMoi.ToString(), ghi_chu = entity.ghi_chu_xu_ly, an_noi_dung = request.AnKhanCap, bien_phap = entity.bien_phap?.ToString() }),
             ct);
 
         return ToDto(entity);
+    }
+
+    /// <summary>
+    /// Ghi theo việc đã thực sự làm: ẩn từ báo cáo này (kể cả lần xử lý trước) và tài khoản vi phạm đang bị khóa lúc đóng.
+    /// </summary>
+    private async Task<BienPhapXuLy?> XacDinhBienPhapAsync(bao_cao_vi_pham baoCao, bool anLanNay, CancellationToken ct)
+    {
+        var daAn = anLanNay || baoCao.bien_phap is BienPhapXuLy.an_noi_dung or BienPhapXuLy.an_va_khoa;
+        if (baoCao.trang_thai != TrangThaiBaoCao.da_giai_quyet)
+        {
+            return daAn ? BienPhapXuLy.an_noi_dung : null;
+        }
+
+        var daKhoa = await doiTuongs.BLDangBiKhoaAsync(baoCao, ct);
+        return (daAn, daKhoa) switch
+        {
+            (true, true) => BienPhapXuLy.an_va_khoa,
+            (true, false) => BienPhapXuLy.an_noi_dung,
+            (false, true) => BienPhapXuLy.khoa_tai_khoan,
+            _ => BienPhapXuLy.khac,
+        };
     }
 
     /// <summary>Chỉ bài viết và bình luận ẩn được từ đây; tệp xử lý ở kiểm duyệt, tài khoản thì khóa ở màn tài khoản.</summary>

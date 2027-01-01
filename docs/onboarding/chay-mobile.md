@@ -1,6 +1,6 @@
 # Chạy app mobile với backend
 
-> **Ngày viết:** 13/11/2026 · **Trạng thái:** đã triển khai · **Đối chiếu code:** 932eb05 · **Cập nhật:** 13/12/2026
+> **Ngày viết:** 13/11/2026 · **Trạng thái:** đã triển khai · **Đối chiếu code:** 932eb05 · **Cập nhật:** 27/12/2026
 
 Hướng dẫn từ máy mới đến lúc đăng nhập được trong app. Chi tiết về API (route, lỗi thường gặp) ở
 [cach-chay-api.md](../api/cach-chay-api.md); tổng quan mobile ở [apps/mobile/README.md](../../apps/mobile/README.md).
@@ -108,12 +108,11 @@ EXPO_PUBLIC_API_URL=http://10.0.2.2:5020
 | --- | --- |
 | Android Emulator | `http://10.0.2.2:5020` |
 | Trình duyệt (Expo web), iOS Simulator | `http://localhost:5020` |
-| Điện thoại thật | `http://<IP-máy-tính>:5020`, API phải nghe trên mọi địa chỉ mạng: chạy task **`Dev: API + Expo (LAN)`** (xem mục "Điện thoại thật" của cach-chay-api.md) |
+| Điện thoại thật | `http://<IP-máy-tính>:5020`, API phải nghe trên mọi địa chỉ mạng: chạy task **`Dev: API + Mobile + Admin (LAN)`** (xem mục "Điện thoại thật" của cach-chay-api.md) |
 
 - `EXPO_PUBLIC_TERMS_URL` và `EXPO_PUBLIC_PRIVACY_URL` (không bắt buộc) là liên kết Điều khoản và Chính sách bảo mật ở màn đăng ký;
   để trống thì dùng URL giữ chỗ.
-- Biến `EXPO_PUBLIC_*` được nhúng lúc build. Đổi `.env` xong phải chạy lại Expo với cache sạch (`pnpm --filter @gymbase/mobile start -c`, hoặc task
-  `Mobile: chạy Expo (xóa cache)`), nếu không app vẫn dùng giá trị cũ.
+- Biến `EXPO_PUBLIC_*` được nhúng lúc build. Đổi `.env` xong phải chạy lại Expo với cache sạch (`pnpm --filter @gymbase/mobile start -c`), nếu không app vẫn dùng giá trị cũ.
 
 ### Đổi mạng (IP máy tính thay đổi)
 
@@ -124,8 +123,8 @@ Sau đó chạy lại API và Expo với cache sạch. Task đặt địa chỉ 
 
 ## 3. Chạy
 
-Cách nhanh nhất trong VS Code: mở thư mục gốc repo, **Tasks: Run Task**, chọn **`Dev: API + Expo`**. Task build API rồi chạy
-song song API (cổng 5020) và Expo (cổng 8081).
+Cách nhanh nhất trong VS Code: mở thư mục gốc repo, **Tasks: Run Task**, chọn **`Dev: API + Mobile + Admin (LAN)`**. Task build API rồi chạy
+song song API (cổng 5020), Expo (cổng 8081) và web quản trị (cổng 5173).
 
 Hoặc chạy bằng hai terminal:
 
@@ -196,7 +195,7 @@ dotnet user-secrets set "Google:ClientIds:0" "<web-client-id>.apps.googleusercon
 EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=<web-client-id>.apps.googleusercontent.com
 ```
 
-Sau khi sửa `.env`, build lại hoặc chạy Metro với `-c`. Từ đó mở app dev build (không phải Expo Go), chạy API (task `Dev: API + Expo`)
+Sau khi sửa `.env`, build lại hoặc chạy Metro với `-c`. Từ đó mở app dev build (không phải Expo Go), chạy API (task `Dev: API + Mobile + Admin (LAN)`)
 và bấm **Đăng nhập với Google**: lần đầu app hiện màn onboarding, sau khi bấm một nút thì các lần sau vào thẳng app. Google báo `DEVELOPER_ERROR`
 thường do package name hoặc SHA-1 của client ID Android không khớp bản build.
 
@@ -214,7 +213,7 @@ npx expo prebuild --platform android      # áp config plugin LiveKit, WebRTC, e
 pnpm mobile:android                       # build và cài dev client lên máy hoặc emulator
 ```
 
-- **Backend:** đặt `LiveKit:Url` là địa chỉ máy thật tới được (ví dụ `ws://192.168.1.13:7880`), cùng `LiveKit:ApiKey`, `LiveKit:ApiSecret` (mục 1, "MinIO và LiveKit"). API phải nghe trên `0.0.0.0` (task `Dev: API + Expo (LAN)`) để nhận webhook từ LiveKit. Để nhận chuông khi tắt app, xem phần [Khóa FCM cho backend](#khóa-fcm-cho-backend-tùy-chọn) ở mục 1. Nếu chưa bật FCM, app chỉ đổ chuông khi đang mở (qua SignalR).
+- **Backend:** đặt `LiveKit:Url` là địa chỉ máy thật tới được (ví dụ `ws://192.168.1.13:7880`), cùng `LiveKit:ApiKey`, `LiveKit:ApiSecret` (mục 1, "MinIO và LiveKit"). API phải nghe trên `0.0.0.0` (task `Dev: API + Mobile + Admin (LAN)`) để nhận webhook từ LiveKit. Để nhận chuông khi tắt app, xem phần [Khóa FCM cho backend](#khóa-fcm-cho-backend-tùy-chọn) ở mục 1. Nếu chưa bật FCM, app chỉ đổ chuông khi đang mở (qua SignalR).
 - **Thử:** hai máy, hai tài khoản đã là bạn bè và đã nhắn tin được. Mở khung chat, bấm biểu tượng điện thoại hoặc camera ở đầu màn. Máy kia thấy màn gọi đến của hệ điều hành, kể cả khi đã vuốt tắt app. Cho phép micro, camera khi được hỏi.
 - **Emulator:** gọi thoại thử được (micro ảo); video cần camera ảo. Âm thanh, chuông khi tắt app và đổi mạng nên thử trên máy thật.
 - iOS: chưa làm (cần VoIP push và Apple Developer).

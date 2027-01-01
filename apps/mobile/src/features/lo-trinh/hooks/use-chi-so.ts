@@ -57,6 +57,10 @@ export function useGhiChiSo(loTrinhId: string, du: NhiemVuChiSoDto) {
     },
     onSuccess: (_, { thongBao }) => datThongBaoCheckIn(thongBao),
     // Kể cả lỗi (khung đã đóng, lộ trình đã đóng) thì trạng thái trên server có thể đã khác.
-    onSettled: () => void client.invalidateQueries({ queryKey: ['lo-trinh'] }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ['lo-trinh'] });
+      // Số vừa ghi cũng là cân nặng ở hồ sơ.
+      void client.invalidateQueries({ queryKey: ['ho-so-cong-khai'] });
+    },
   });
 }

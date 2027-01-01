@@ -19,9 +19,10 @@ public sealed class ValidationFailedException : BusinessException
 }
 
 /// <summary>401 <see cref="ErrorCodes.Unauthorized"/>: chưa đăng nhập, token hết hạn, sai thông tin đăng nhập.</summary>
-public sealed class UnauthorizedException(
-    string detail = UnauthorizedException.DefaultDetail, string code = ErrorCodes.Unauthorized)
-    : BusinessException(BusinessErrorKind.Unauthorized, code, detail, null)
+public class UnauthorizedException(
+    string detail = UnauthorizedException.DefaultDetail, string code = ErrorCodes.Unauthorized,
+    IReadOnlyDictionary<string, string[]>? errors = null)
+    : BusinessException(BusinessErrorKind.Unauthorized, code, detail, errors)
 {
     public const string DefaultDetail = "Bạn chưa đăng nhập hoặc phiên làm việc đã hết hạn.";
 }

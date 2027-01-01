@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { loTrinhApi, thanhNguoi, type LocLichSu, type TienDoDto } from '../api/lo-trinh-api';
 import type { QuyenXemAnh, TienDoLoTrinh } from '../types';
+import { khuTrung } from '../utils/khu-trung';
 import { gioVietNam } from '../utils/ngay';
 
 function thanhTienDo(dto: TienDoDto): TienDoLoTrinh {
@@ -64,7 +65,10 @@ export function useLichSu(loTrinhId: string | undefined, loc: LocLichSu = {}) {
     enabled: Boolean(loTrinhId),
   });
   return {
-    dong: query.data?.pages.flatMap((t) => t.data) ?? [],
+    dong: khuTrung(
+      query.data?.pages.flatMap((t) => t.data) ?? [],
+      (d) => `${d.lich_nhiem_vu_id}-${d.hoc_vien.tai_khoan_id}`,
+    ),
     /** `undefined` khi chưa tải được. */
     soLuong: query.data?.pages.at(-1)?.so_luong,
     coDuLieu: Boolean(query.data),

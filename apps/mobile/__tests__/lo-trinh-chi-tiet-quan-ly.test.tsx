@@ -10,6 +10,7 @@ import { HopThoaiDongLoTrinh } from '@/features/lo-trinh/components/quan-ly/hop-
 import {
   moTaTienDoNhiemVu,
   soNguoiDuocBaoKhiDong,
+  thanhVienConTrongNhom,
   trangThaiNhiemVuNhom,
 } from '@/features/lo-trinh/utils/nhiem-vu-nhom';
 import { homNayVietNam } from '@/features/lo-trinh/utils/ngay';
@@ -21,6 +22,7 @@ import { gaLapChiTietLoTrinh } from '../test-helpers/gia-lap-chi-tiet-lo-trinh';
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
 }));
 
@@ -99,7 +101,7 @@ async function moManHinh(id: string) {
 describe('PT-03 lộ trình đơn', () => {
   test('vừa lưu bản sửa thì hiện toast kế hoạch áp dụng từ ngày mai rồi tự ẩn', async () => {
     await moManHinh('ql-1');
-    await act(() => datThongBaoSuaKeHoach('ql-1'));
+    await act(() => datThongBaoSuaKeHoach('ql-1', true));
 
     expect(screen.getByText('Đã lưu kế hoạch. Thay đổi áp dụng từ ngày mai.')).toBeTruthy();
     await act(async () => {
@@ -384,4 +386,9 @@ describe('PT-01 nối sang PT-03', () => {
       params: { id: lo.id },
     });
   });
+});
+
+test('nhóm chỉ đếm người còn trong nhóm, như thẻ ở danh sách', () => {
+  const nhom = [TV('a'), TV('b', 'cho_chap_nhan'), TV('c', 'cham_dut'), TV('d', 'tu_choi'), TV('e', 'da_huy')];
+  expect(thanhVienConTrongNhom(nhom).map((t) => t.id)).toEqual(['a', 'b']);
 });

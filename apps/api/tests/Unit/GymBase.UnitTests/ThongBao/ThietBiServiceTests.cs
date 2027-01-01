@@ -120,4 +120,14 @@ public sealed class ThietBiServiceTests
 
         Assert.Contains(truong, ex.Errors!.Keys);
     }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("99")]
+    public async Task Register_nen_tang_bang_so_bi_tu_choi(string nenTang)
+    {
+        var loi = await Assert.ThrowsAsync<ValidationFailedException>(() => Service().BLDangKyAsync(_tk, Dto(nenTang: nenTang)));
+
+        Assert.Equal(["nen_tang"], loi.Errors!.Keys);
+    }
 }

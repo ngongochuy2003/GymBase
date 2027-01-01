@@ -18,11 +18,17 @@ public sealed class LoTrinhTaoValidator : AppValidator<LoTrinhTaoDto>
     private const int CanNangToiThieu = 20;
     private const int CanNangToiDa = 300;
 
+    // Mã trong danh mục muc_tieu_tap_luyen quyết định chiều của cân nặng; mã khác thì tăng hay giảm đều được.
+    private const string MucTieuGiamMo = "giam_mo";
+    private const string MucTieuTangCo = "tang_co";
+
     public LoTrinhTaoValidator(TimeProvider timeProvider)
     {
         LoTrinhNoiDungRules.ApDung(this);
         RuleFor(x => x.so_tuan).InclusiveBetween(SoTuanNhoNhat, SoTuanLonNhat)
             .WithMessage($"Số tuần từ {SoTuanNhoNhat} đến {SoTuanLonNhat}.");
+        RuleFor(x => x.ma_lo_trinh_client).Must(ma => ma is null || ma.Value.Version == 7)
+            .WithMessage("Mã lộ trình phải là UUID v7.");
 
         // Chặn trên để ngày kết thúc không tràn kiểu DateOnly.
         RuleFor(x => x.ngay_bat_dau)
@@ -44,11 +50,21 @@ public sealed class LoTrinhTaoValidator : AppValidator<LoTrinhTaoDto>
         RuleFor(x => x.gia_tri_muc_tieu).InclusiveBetween(CanNangToiThieu, CanNangToiDa)
             .When(x => x.gia_tri_muc_tieu is not null).WithMessage($"Cân nặng từ {CanNangToiThieu} đến {CanNangToiDa} kg.");
 
+        RuleFor(x => x.gia_tri_muc_tieu).Must((x, dich) => dich < x.gia_tri_bat_dau)
+            .When(x => x.muc_tieu == MucTieuGiamMo && x is { gia_tri_bat_dau: not null, gia_tri_muc_tieu: not null })
+            .WithMessage("Mục tiêu giảm mỡ cần cân nặng mục tiêu thấp hơn cân nặng hiện tại.");
+        RuleFor(x => x.gia_tri_muc_tieu).Must((x, dich) => dich > x.gia_tri_bat_dau)
+            .When(x => x.muc_tieu == MucTieuTangCo && x is { gia_tri_bat_dau: not null, gia_tri_muc_tieu: not null })
+            .WithMessage("Mục tiêu tăng cơ cần cân nặng mục tiêu cao hơn cân nặng hiện tại.");
+
+        RuleFor(x => x).Must(LoTrinhNoiDungRules.CoNoiDung)
+            .OverridePropertyName(nameof(LoTrinhTaoDto.bua_an)).WithMessage(LoTrinhNoiDungRules.ThieuNoiDung);
+
         RuleFor(x => x.hoc_vien_ids).NotEmpty().WithMessage("Chọn ít nhất một học viên.")
             .Must(ids => ids.Count <= ThanhVienToiDa).WithMessage($"Tối đa {ThanhVienToiDa} học viên.")
             .Must(ids => ids.Distinct().Count() == ids.Count).WithMessage("Danh sách học viên bị trùng.");
 
-        RuleFor(x => x).Must(x => x.lich_tap is null || x.lich_tap.All(t => t.tuan >= 1 && t.tuan <= x.so_tuan))
+        RuleFor(x => x).Must(x => x.lich_tap is null || x.lich_tap.All(t => t is null || (t.tuan >= 1 && t.tuan <= x.so_tuan)))
             .OverridePropertyName(nameof(LoTrinhTaoDto.lich_tap)).WithMessage("Tuần tập nằm ngoài lộ trình.");
     }
 }
@@ -71,55 +87,77 @@ public static class LoTrinhNoiDungRules
     public const int BuaAnToiDa = 6;
     private const int BaiTapToiDa = 30;
 
+    internal const string ThieuNoiDung = "Thêm ít nhất một bữa ăn, một buổi tập hoặc một mục theo dõi định kỳ.";
+
     public static void ApDung<T>(AbstractValidator<T> v)
         where T : INoiDungLoTrinhDto
     {
-        v.RuleFor(x => x.ten_lo_trinh).NotEmpty().WithMessage("Nhập tên lộ trình.").MaximumLength(100);
+        v.RuleFor(x => x.ten_lo_trinh).NotEmpty().WithMessage("Nhập tên lộ trình.")
+            .MaximumLength(100).WithMessage("Tên lộ trình tối đa 100 ký tự.");
         v.RuleFor(x => x.muc_tieu).NotEmpty().WithMessage("Chọn mục tiêu.");
-        v.RuleFor(x => x.mo_ta).MaximumLength(300);
-        v.RuleFor(x => x.can_nang_moi_tuan).InclusiveBetween(1, 3);
+        v.RuleFor(x => x.mo_ta).MaximumLength(300).WithMessage("Mô tả lộ trình tối đa 300 ký tự.");
+        v.RuleFor(x => x.can_nang_moi_tuan).InclusiveBetween(1, 3).WithMessage("Ghi cân nặng từ 1 đến 3 lần mỗi tuần.");
         v.RuleFor(x => x.anh_moi_may_tuan).Must(chuKy => chuKy is null or 1 or 2 or 4).WithMessage("Chu kỳ chụp ảnh là 1, 2 hoặc 4 tuần.");
 
-        v.RuleFor(x => x.bua_an).NotNull().Must(bua => bua.Count <= BuaAnToiDa).WithMessage($"Tối đa {BuaAnToiDa} bữa.");
-        v.RuleForEach(x => x.bua_an).ChildRules(bua =>
+        v.RuleFor(x => x.bua_an).NotNull().WithMessage("Thiếu danh sách bữa ăn.")
+            .Must(bua => bua.Count <= BuaAnToiDa).WithMessage($"Tối đa {BuaAnToiDa} bữa.");
+        v.RuleForEach(x => x.bua_an).NotNull().WithMessage("Bữa ăn không hợp lệ.").ChildRules(bua =>
         {
-            bua.RuleFor(b => b.ten).NotEmpty().MaximumLength(40);
+            bua.RuleFor(b => b.ten).NotEmpty().WithMessage("Nhập tên bữa ăn.")
+                .MaximumLength(40).WithMessage("Tên bữa ăn tối đa 40 ký tự.");
             bua.RuleFor(b => b.gio).Must(LaGio).WithMessage("Giờ dạng HH:mm.");
-            bua.RuleFor(b => b.mo_ta).MaximumLength(300);
-            bua.RuleFor(b => b.kcal).InclusiveBetween(0, 9999);
+            bua.RuleFor(b => b.mo_ta).MaximumLength(300).WithMessage("Mô tả bữa ăn tối đa 300 ký tự.");
+            bua.RuleFor(b => b.kcal).InclusiveBetween(0, 9999).WithMessage("Năng lượng bữa ăn từ 0 đến 9999 kcal.");
         });
 
-        v.RuleFor(x => x.lich_tap).NotNull()
-            .Must(tuan => tuan.Select(t => t.tuan).Distinct().Count() == tuan.Count).WithMessage("Lịch tập bị trùng tuần.");
-        v.RuleForEach(x => x.lich_tap).ChildRules(tuan =>
+        v.RuleFor(x => x.lich_tap).NotNull().WithMessage("Thiếu lịch tập.")
+            .Must(tuan => KhongTrung(tuan, t => t.tuan)).WithMessage("Lịch tập bị trùng tuần.");
+        v.RuleForEach(x => x.lich_tap).NotNull().WithMessage("Tuần tập không hợp lệ.").ChildRules(tuan =>
         {
-            tuan.RuleFor(t => t.buoi).NotNull()
-                .Must(buoi => buoi.Select(b => b.thu).Distinct().Count() == buoi.Count).WithMessage("Mỗi thứ chỉ một buổi tập.");
-            tuan.RuleForEach(t => t.buoi).ChildRules(buoi =>
+            tuan.RuleFor(t => t.buoi).NotNull().WithMessage("Thiếu danh sách buổi tập của tuần.")
+                .Must(buoi => KhongTrung(buoi, b => b.thu)).WithMessage("Mỗi thứ chỉ một buổi tập.");
+            tuan.RuleForEach(t => t.buoi).NotNull().WithMessage("Buổi tập không hợp lệ.").ChildRules(buoi =>
             {
-                buoi.RuleFor(b => b.thu).InclusiveBetween(1, 7);
-                buoi.RuleFor(b => b.ten).NotEmpty().MaximumLength(60);
+                buoi.RuleFor(b => b.thu).InclusiveBetween(1, 7).WithMessage("Thứ của buổi tập không hợp lệ.");
+                buoi.RuleFor(b => b.ten).NotEmpty().WithMessage("Nhập tên buổi tập.")
+                    .MaximumLength(60).WithMessage("Tên buổi tập tối đa 60 ký tự.");
                 buoi.RuleFor(b => b.gio).Must(LaGio).WithMessage("Giờ dạng HH:mm.");
-                buoi.RuleFor(b => b.nhom_co).MaximumLength(100);
+                buoi.RuleFor(b => b.nhom_co).MaximumLength(100).WithMessage("Nhóm cơ tối đa 100 ký tự.");
                 buoi.RuleFor(b => b.thoi_luong_phut).NotNull().WithMessage("Nhập thời lượng buổi tập.")
                     .InclusiveBetween(1, 600).WithMessage("Thời lượng buổi tập từ 1 đến 600 phút.");
                 buoi.RuleFor(b => b.bai_tap)
                     .Must(bai => bai is { Count: > 0 }).WithMessage("Thêm ít nhất một bài tập cho buổi tập.")
                     .Must(bai => bai is null || bai.Count <= BaiTapToiDa)
                     .WithMessage($"Tối đa {BaiTapToiDa} bài tập mỗi buổi.");
-                buoi.RuleForEach(b => b.bai_tap).ChildRules(bai =>
+                buoi.RuleForEach(b => b.bai_tap).NotNull().WithMessage("Bài tập không hợp lệ.").ChildRules(bai =>
                 {
-                    bai.RuleFor(b => b.ten).NotEmpty().WithMessage("Nhập tên bài tập.").MaximumLength(100);
-                    bai.RuleFor(b => b.so_set).InclusiveBetween(1, 99);
-                    bai.RuleFor(b => b.so_lan).MaximumLength(40);
-                    bai.RuleFor(b => b.link).MaximumLength(500).Must(LaLinkHttps).WithMessage("Link phải bắt đầu bằng https.");
+                    bai.RuleFor(b => b.ten).NotEmpty().WithMessage("Nhập tên bài tập.")
+                        .MaximumLength(100).WithMessage("Tên bài tập tối đa 100 ký tự.");
+                    bai.RuleFor(b => b.so_set).InclusiveBetween(1, 99).WithMessage("Số set từ 1 đến 99.");
+                    bai.RuleFor(b => b.so_lan).MaximumLength(40).WithMessage("Số lần mỗi set tối đa 40 ký tự.");
+                    bai.RuleFor(b => b.link).MaximumLength(500).WithMessage("Link tối đa 500 ký tự.")
+                        .Must(LaLinkHttps).WithMessage("Link phải bắt đầu bằng https.");
                 });
             });
         });
     }
 
+    /// <summary>Có ít nhất một bữa ăn, buổi tập hoặc mục theo dõi định kỳ.</summary>
+    internal static bool CoNoiDung(INoiDungLoTrinhDto dto) =>
+        dto.bua_an is { Count: > 0 }
+        || dto.lich_tap?.Any(tuan => tuan?.buoi is { Count: > 0 }) == true
+        || dto.can_nang_moi_tuan is not null
+        || dto.anh_moi_may_tuan is not null;
+
     /// <summary>Đọc giờ <c>HH:mm</c> đã qua validator.</summary>
     internal static TimeOnly DocGio(string gio) => TimeOnly.ParseExact(gio, "HH:mm", CultureInfo.InvariantCulture);
+
+    // Danh sách null và phần tử null có câu lỗi riêng nên bỏ qua ở đây.
+    private static bool KhongTrung<T>(IEnumerable<T?>? danhSach, Func<T, int> khoa) where T : class
+    {
+        var cacKhoa = (danhSach ?? []).OfType<T>().Select(khoa).ToList();
+        return cacKhoa.Distinct().Count() == cacKhoa.Count;
+    }
 
     private static bool LaGio(string? gio) =>
         TimeOnly.TryParseExact(gio, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);

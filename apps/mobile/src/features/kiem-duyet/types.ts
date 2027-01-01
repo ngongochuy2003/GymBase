@@ -27,7 +27,17 @@ export interface KhieuNaiKetQuaDto {
 export type LoaiDoiTuongBaoCao =
   'bai_viet' | 'tuong_tac_bai_viet' | 'tai_khoan' | 'tin_nhan' | 'tep_tin';
 
-export type LyDoBaoCao = 'spam' | 'gia_mao' | 'quay_roi' | 'noi_dung_xau' | 'khac';
+export type LyDoBaoCao =
+  | 'an_toan_tre_em'
+  | 'tinh_duc'
+  | 'quay_roi'
+  | 'nguy_hiem'
+  | 'suc_khoe_sai_lech'
+  | 'lua_dao'
+  | 'rieng_tu'
+  | 'ban_quyen'
+  | 'quan_he_pt'
+  | 'khac';
 
 export interface TaoBaoCaoRequest {
   loai_doi_tuong: LoaiDoiTuongBaoCao;

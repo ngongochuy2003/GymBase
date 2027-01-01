@@ -1,27 +1,33 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
-import { ActivityIndicator, Alert, Image, Modal, Pressable, Switch, View } from 'react-native';
+import { type Href, Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { ActivityIndicator, Alert, Image, Keyboard, Modal, Pressable, View } from 'react-native';
+import { moMan } from '@/shared/navigation';
+import { CongTac } from '@/shared/components/cong-tac';
 import { KeyboardAvoider } from '@/shared/components/keyboard-avoider';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { ScrollView } from '@/components/ui/scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toApiError } from '@/core/api/api-error';
 import { SelectField, type SelectOption } from '@/shared/components/select-field';
-import { Button, LoadingState } from '@/shared/components/ui';
+import { Button, ErrorState, LoadingState } from '@/shared/components/ui';
 import { UploadError, uploadMultipartFile } from '@/shared/file/file-uploader';
 import type { FilePurpose } from '@/shared/file/file.types';
 import { useFileUrl } from '@/shared/components/user-avatar';
 import { useDanhMuc } from '@/shared/hooks/use-danh-muc';
+import { useHoiBoThayDoi } from '@/shared/hooks/use-hoi-bo-thay-doi';
 import { useTheme } from '@/shared/theme/theme';
+import { baoToast } from '@/shared/ui-kit';
 import {
   type ChungChiThanhTichItem,
   type HoSo,
   type HoSoLuuInput,
+  laChuaCoHoSo,
   profileApi,
 } from '../api/profile-api';
+import { useCuonToiO } from '../hooks/use-cuon-toi-o';
 import {
   formatNgaySinhInput,
   parseNgaySinh,
@@ -30,15 +36,54 @@ import {
   TUOI_LON_NHAT,
   TUOI_NHO_NHAT,
 } from '../schemas/personal-info-schema';
-import { parseLienKet, serializeLienKet, TEN_CHUYEN_MON_MAC_DINH } from '../utils/ho-so-helpers';
+import { LUAT_CAN_NANG, LUAT_CHIEU_CAO, loiSo, parseSo } from '../schemas/profile-detail-schema';
+import {
+  chuanHoaWebsite,
+  loiNamCap,
+  MUC_CHUNG_CHI,
+  parseLienKet,
+  serializeLienKet,
+  TEN_CHUYEN_MON_MAC_DINH,
+  useTepXem,
+} from '../utils/ho-so-helpers';
 
+/** Các ô có thể báo lỗi, theo thứ tự từ trên xuống; tên trùng trường của API để gắn được lỗi server trả về. */
+const O_CO_LOI = [
+  'ten_hien_thi',
+  'ten_nguoi_dung',
+  'gioi_thieu',
+  'chuyen_mon',
+  'muc_tieu_tap_luyen',
+  'trinh_do_tap',
+  'ngay_sinh',
+  'chieu_cao_cm',
+  'can_nang_kg',
+  'lien_ket',
+] as const;
+type OCoLoi = (typeof O_CO_LOI)[number];
+type LoiForm = Partial<Record<OCoLoi, string>>;
+
+const KHOI_CHUNG_CHI = 'khoi_chung_chi';
+const DAU_CHU = { start: 0, end: 0 };
+
+// TODO(HO_SO): thêm lại "Bạn bè" (`ban_be`) khi server nhận chế độ này; hiện server trả 400 nên cả hồ sơ không lưu được.
 const CHE_DO_OPTIONS: { key: 'cong_khai' | 'ban_be' | 'rieng_tu'; label: string }[] = [
   { key: 'cong_khai', label: 'Công khai' },
-  { key: 'ban_be', label: 'Bạn bè' },
   { key: 'rieng_tu', label: 'Riêng tư' },
 ];
 
 const KINH_NGHIEM_SO_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20];
+
+/** Số từ API sang chữ trong ô nhập, dùng dấu phẩy thập phân và giữ đủ chữ số. */
+const soSangO = (so: number | null | undefined) => (so == null ? '' : String(so).replace('.', ','));
+
+function LoiO({ chu, className = '' }: { chu?: string; className?: string }) {
+  return chu ? (
+    <Text accessibilityRole="alert" className={`text-xs text-destructive ${className}`}>
+      {chu}
+    </Text>
+  ) : null;
+}
 
 function isoSangDdMmYyyy(iso?: string | null): string {
   if (!iso) return '';
@@ -112,8 +157,8 @@ function TheChungChiSua({
   onOptions: () => void;
 }) {
   const { colors } = useTheme();
-  const remoteUrl = useFileUrl(localUri ? undefined : item.tep_tin_id);
-  const previewUri = localUri ?? remoteUrl;
+  const { url: remoteUrl, laAnh } = useTepXem(localUri ? undefined : item.tep_tin_id);
+  const previewUri = localUri ?? (laAnh ? remoteUrl : undefined);
 
   return (
     <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-background p-3">
@@ -125,16 +170,22 @@ function TheChungChiSua({
         />
       ) : (
         <View className="h-14 w-20 items-center justify-center rounded-xl bg-secondary">
-          <Ionicons name="ribbon-outline" size={24} color={colors.primary} />
+          <Ionicons
+            name={laAnh ? 'ribbon-outline' : 'document-text-outline'}
+            size={24}
+            color={colors.primary}
+          />
         </View>
       )}
       <View className="flex-1 gap-0.5">
         <Text className="text-sm font-bold text-foreground" numberOfLines={1}>
           {item.ten}
         </Text>
-        <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-          Cấp bởi: {item.noi_cap}
-        </Text>
+        {item.noi_cap ? (
+          <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+            Cấp bởi: {item.noi_cap}
+          </Text>
+        ) : null}
         {item.nam ? <Text className="text-xs text-muted-foreground">{item.nam}</Text> : null}
       </View>
       <Pressable
@@ -163,7 +214,7 @@ function AnhChungChiModalPreview({
   onRemove: () => void;
 }) {
   const { colors } = useTheme();
-  const remoteUrl = useFileUrl(localUri ? undefined : tepTinId);
+  const { url: remoteUrl, laAnh } = useTepXem(localUri ? undefined : tepTinId);
   const previewUri = localUri ?? remoteUrl;
 
   if (!tepTinId && !localUri) {
@@ -186,7 +237,9 @@ function AnhChungChiModalPreview({
   return (
     <View className="gap-2">
       <View className="relative h-40 w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-secondary">
-        {previewUri ? (
+        {!laAnh ? (
+          <Ionicons name="document-text-outline" size={40} color={colors.primary} />
+        ) : previewUri ? (
           <Image source={{ uri: previewUri }} resizeMode="contain" className="h-full w-full" />
         ) : (
           <ActivityIndicator size="small" color={colors.primary} />
@@ -196,7 +249,7 @@ function AnhChungChiModalPreview({
           onPress={onRemove}
           className="absolute right-2 top-2 h-7 w-7 items-center justify-center rounded-full bg-black/65"
         >
-          <Ionicons name="close" size={16} color={colors.onPrimary} />
+          <Ionicons name="close" size={16} color="white" />
         </Pressable>
       </View>
 
@@ -230,6 +283,9 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
   const router = useRouter();
   const { colors } = useTheme();
   const queryClient = useQueryClient();
+  const { muc } = useLocalSearchParams<{ muc?: string }>();
+  const { cuonRef, ghiViTri, cuonToi } = useCuonToiO();
+  const daToiMuc = useRef(false);
 
   const [avatarFileId, setAvatarFileId] = useState<string | null>(
     hoSo.anh_dai_dien_tep_tin_id ?? null,
@@ -274,23 +330,19 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
   const [trinhDoTap, setTrinhDoTap] = useState(hoSo.trinh_do_tap ?? '');
 
   const [ngaySinh, setNgaySinh] = useState(() => isoSangDdMmYyyy(hoSo.ngay_sinh));
-  const [loiNgaySinh, setLoiNgaySinh] = useState<string | null>(null);
   const [moChonNgaySinh, setMoChonNgaySinh] = useState(false);
   const namHienTai = new Date().getFullYear();
   const [pickerNgay, setPickerNgay] = useState(15);
   const [pickerThang, setPickerThang] = useState(6);
   const [pickerNam, setPickerNam] = useState(namHienTai - 25);
-  const [chieuCao, setChieuCao] = useState(
-    hoSo.chi_so_co_the?.chieu_cao_cm != null ? String(hoSo.chi_so_co_the.chieu_cao_cm) : '',
-  );
-  const [canNang, setCanNang] = useState(
-    hoSo.chi_so_co_the?.can_nang_kg != null ? String(hoSo.chi_so_co_the.can_nang_kg) : '',
-  );
+  const [chieuCao, setChieuCao] = useState(() => soSangO(hoSo.chi_so_co_the?.chieu_cao_cm));
+  const [canNang, setCanNang] = useState(() => soSangO(hoSo.chi_so_co_the?.can_nang_kg));
 
   const lienKetBanDau = useMemo(() => parseLienKet(hoSo.lien_ket), [hoSo.lien_ket]);
   const [instagram, setInstagram] = useState(lienKetBanDau.instagram);
   const [tiktok, setTiktok] = useState(lienKetBanDau.tiktok);
   const [website, setWebsite] = useState(lienKetBanDau.website);
+  const [dangGoWebsite, setDangGoWebsite] = useState(false);
 
   const [chungChiList, setChungChiList] = useState<ChungChiThanhTichItem[]>(
     hoSo.chung_chi_thanh_tich ?? [],
@@ -306,10 +358,28 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
   const [moChonCheDo, setMoChonCheDo] = useState(false);
   const [choPhepKetBan, setChoPhepKetBan] = useState(hoSo.cho_phep_ket_ban ?? true);
   const [choPhepTheoDoi, setChoPhepTheoDoi] = useState(hoSo.cho_phep_theo_doi ?? true);
+  const [congKhaiChiSo, setCongKhaiChiSo] = useState(hoSo.cong_khai_chi_so ?? false);
 
   const [dirty, setDirty] = useState(false);
-  const [moXacNhanThoat, setMoXacNhanThoat] = useState(false);
+  const { thoat, thoatSauKhiLuu } = useHoiBoThayDoi(dirty);
+  const [loi, setLoi] = useState<LoiForm>({});
   const [loiLuu, setLoiLuu] = useState<string | null>(null);
+
+  const datLoi = (o: OCoLoi, chu: string | null) =>
+    setLoi((cu) => ({ ...cu, [o]: chu ?? undefined }));
+  /** Đánh dấu form đã đổi; sửa ô nào thì bỏ câu lỗi của ô đó. */
+  const daSua = (o?: OCoLoi) => {
+    setDirty(true);
+    if (o) datLoi(o, null);
+  };
+  /** Hiện lỗi dưới từng ô rồi cuộn tới ô lỗi đầu tiên; đóng bàn phím để không che dòng lỗi. */
+  const baoLoi = (moi: LoiForm) => {
+    setLoi(moi);
+    const dau = O_CO_LOI.find((o) => moi[o]);
+    if (!dau) return;
+    Keyboard.dismiss();
+    cuonToi(dau);
+  };
 
   const danhMucCha = useDanhMuc(['khu_vuc', 'chuyen_mon_pt', 'muc_tieu_tap_luyen', 'trinh_do_tap']);
   const danhMucPhuong = useDanhMuc(['khu_vuc'], {
@@ -352,8 +422,10 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
   const laPt = loaiNguoiDung === 'pt' || loaiNguoiDung === 'ca_hai';
   const laHocVien = loaiNguoiDung === 'hoc_vien' || loaiNguoiDung === 'ca_hai';
 
-  const quayVeHoSo = () => {
-    router.replace('/profile');
+  /** Mở thẳng màn này thì không có màn trước để quay về. */
+  const roiMan = (quayVe: () => void) => {
+    if (router.canGoBack()) quayVe();
+    else router.replace('/profile');
   };
 
   const luuMutation = useMutation({
@@ -361,22 +433,19 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['ho-so-chinh-chu'] });
       await queryClient.invalidateQueries({ queryKey: ['ho-so-cong-khai'] });
-      setDirty(false);
-      setLoiLuu(null);
-      quayVeHoSo();
+      baoToast('Đã lưu hồ sơ.');
+      roiMan(thoatSauKhiLuu);
     },
     onError: (err) => {
-      setLoiLuu(toApiError(err).message);
+      const { message, fieldErrors } = toApiError(err);
+      const loiO: LoiForm = {};
+      for (const o of O_CO_LOI) if (fieldErrors[o]?.[0]) loiO[o] = fieldErrors[o][0];
+      baoLoi(loiO);
+      // Lỗi ở trường không có ô để hiện thì nói ngay trên nút Lưu.
+      const loiKhac = Object.entries(fieldErrors).find(([o]) => !(o in loiO))?.[1][0];
+      if (loiKhac || Object.keys(loiO).length === 0) setLoiLuu(loiKhac ?? message);
     },
   });
-
-  const handleQuayLai = () => {
-    if (!dirty) {
-      quayVeHoSo();
-      return;
-    }
-    setMoXacNhanThoat(true);
-  };
 
   const handleChonAnh = async (loai: 'avatar' | 'cover') => {
     setUploadingMedia(loai);
@@ -404,8 +473,27 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
     }
   };
 
+  const handleChonAnhChungChi = async (id: string) => {
+    setUploadingChungChi(true);
+    try {
+      const uploaded = await chonVaTaiAnh('post', { allowsEditing: false });
+      if (!uploaded) return;
+      // Trong lúc tải người dùng có thể đã gõ thêm, đóng hộp hoặc mở chứng chỉ khác.
+      setChungChiModal((cu) =>
+        cu?.id === id ? { ...cu, tep_tin_id: uploaded.file_id, localUri: uploaded.uri } : cu,
+      );
+    } catch (err) {
+      Alert.alert(
+        'Tải ảnh thất bại',
+        err instanceof UploadError ? err.message : 'Vui lòng thử lại.',
+      );
+    } finally {
+      setUploadingChungChi(false);
+    }
+  };
+
   const toggleChuyenMon = (ma: string) => {
-    setDirty(true);
+    daSua('chuyen_mon');
     if (chuyenMon.includes(ma)) {
       setChuyenMon(chuyenMon.filter((x) => x !== ma));
       return;
@@ -439,6 +527,12 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
       return;
     }
 
+    const loiNam = loiNamCap(chungChiModal.nam, namHienTai);
+    if (loiNam) {
+      Alert.alert('Năm cấp chưa đúng', loiNam);
+      return;
+    }
+
     const item: ChungChiThanhTichItem = {
       id: chungChiModal.id,
       ten: chungChiModal.ten.trim(),
@@ -461,38 +555,33 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
 
   const handleLuu = () => {
     setLoiLuu(null);
-    if (!tenHienThi.trim()) {
-      setLoiLuu('Vui lòng nhập họ và tên hiển thị.');
-      return;
-    }
-    if (laPt && chuyenMon.length === 0) {
-      setLoiLuu('Vui lòng chọn ít nhất 1 chuyên môn PT.');
-      return;
-    }
-
-    const loiDob = kiemTraNgaySinhText(ngaySinh);
-    if (loiDob) {
-      setLoiNgaySinh(loiDob);
-      setLoiLuu(loiDob);
-      return;
-    }
-
-    const chieuCaoNum = chieuCao.trim() ? Number(chieuCao.trim()) : undefined;
-    const canNangNum = canNang.trim() ? Number(canNang.trim()) : undefined;
-    if ((chieuCaoNum !== undefined) !== (canNangNum !== undefined)) {
-      setLoiLuu('Vui lòng nhập đầy đủ cả chiều cao và cân nặng, hoặc để trống cả hai.');
-      return;
-    }
+    // Server bắt buộc số đo với học viên; PT để trống được nhưng đã nhập thì phải đủ cả hai.
+    const coSoDo = laHocVien || chieuCao.trim() !== '' || canNang.trim() !== '';
+    const websiteGui = chuanHoaWebsite(website);
+    const loiMoi: LoiForm = {
+      ten_hien_thi: tenHienThi.trim() ? undefined : 'Vui lòng nhập họ và tên hiển thị.',
+      // Để trống thì server giữ tên cũ, nên không báo "Đã lưu" như thể đã xóa.
+      ten_nguoi_dung:
+        hoSo.ten_nguoi_dung && !tenNguoiDung.trim() ? 'Vui lòng nhập tên người dùng.' : undefined,
+      chuyen_mon:
+        laPt && chuyenMon.length === 0 ? 'Vui lòng chọn ít nhất 1 chuyên môn PT.' : undefined,
+      muc_tieu_tap_luyen:
+        laHocVien && !mucTieuTapLuyen ? 'Vui lòng chọn mục tiêu tập luyện.' : undefined,
+      trinh_do_tap: laHocVien && !trinhDoTap ? 'Vui lòng chọn trình độ tập.' : undefined,
+      ngay_sinh: kiemTraNgaySinhText(ngaySinh) ?? undefined,
+      chieu_cao_cm: coSoDo ? loiSo(chieuCao, LUAT_CHIEU_CAO) : undefined,
+      can_nang_kg: coSoDo ? loiSo(canNang, LUAT_CAN_NANG) : undefined,
+      lien_ket: websiteGui === null ? 'Website chưa đúng, ví dụ https://gymbase.vn.' : undefined,
+    };
+    baoLoi(loiMoi);
+    if (websiteGui === null || O_CO_LOI.some((o) => loiMoi[o])) return;
 
     const hinhThucHuanLuyen: 'online' | 'offline' | 'ca_hai' =
       dayOnline && dayOffline ? 'ca_hai' : dayOnline ? 'online' : 'offline';
 
     const khuVucMoi = maPhuong || maTinh || hoSo.khu_vuc_hoat_dong || undefined;
-    const lienKetJson = serializeLienKet({ instagram, tiktok, website });
+    const lienKetJson = serializeLienKet({ instagram, tiktok, website: websiteGui });
     const ngaySinhIso = ngaySinh.trim() ? toIsoNgaySinh(ngaySinh.trim()) : undefined;
-
-    const mucTieuGui = mucTieuTapLuyen || hoSo.muc_tieu_tap_luyen || mucTieuOptions[0]?.ma;
-    const trinhDoGui = trinhDoTap || hoSo.trinh_do_tap || trinhDoOptions[0]?.ma;
 
     const payload: HoSoLuuInput = {
       loai_nguoi_dung: loaiNguoiDung,
@@ -505,16 +594,16 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
       anh_dai_dien_tep_tin_id: avatarFileId ?? undefined,
       anh_bia_tep_tin_id: coverFileId ?? undefined,
       lien_ket: lienKetJson ?? '',
-      cong_khai_chi_so: hoSo.cong_khai_chi_so ?? false,
+      cong_khai_chi_so: congKhaiChiSo,
       cho_phep_ket_ban: choPhepKetBan,
       cho_phep_theo_doi: choPhepTheoDoi,
       che_do_hien_thi: cheDoHienThi,
-      chieu_cao_cm: chieuCaoNum,
-      can_nang_kg: canNangNum,
+      chieu_cao_cm: coSoDo ? parseSo(chieuCao) : undefined,
+      can_nang_kg: coSoDo ? parseSo(canNang) : undefined,
       ...(laHocVien
         ? {
-            muc_tieu_tap_luyen: mucTieuGui,
-            trinh_do_tap: trinhDoGui,
+            muc_tieu_tap_luyen: mucTieuTapLuyen,
+            trinh_do_tap: trinhDoTap,
           }
         : {}),
       ...(laPt
@@ -537,13 +626,13 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
   const cheDoLabel = CHE_DO_OPTIONS.find((x) => x.key === cheDoHienThi)?.label ?? 'Công khai';
 
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom', 'left', 'right']}>
+    <>
       {/* Header giống Figma */}
       <View className="flex-row items-center justify-between px-4 py-3">
         <Pressable
           hitSlop={8}
           accessibilityLabel="Quay lại"
-          onPress={handleQuayLai}
+          onPress={() => roiMan(thoat)}
           className="h-9 w-9 items-center justify-center rounded-full"
         >
           <Ionicons name="chevron-back" size={24} color={colors.text} />
@@ -553,13 +642,11 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
       </View>
 
       <KeyboardAvoider className="flex-1">
-        <ScrollView contentContainerClassName="gap-4 px-4 pb-10">
-          {loiLuu ? (
-            <View className="rounded-xl border border-destructive bg-card p-3">
-              <Text className="text-sm text-destructive">{loiLuu}</Text>
-            </View>
-          ) : null}
-
+        <ScrollView
+          ref={cuonRef}
+          keyboardShouldPersistTaps="handled"
+          contentContainerClassName="gap-4 px-4 pb-10"
+        >
           {/* Ảnh bìa + Avatar */}
           <View>
             <View className="relative h-32 w-full items-center justify-center overflow-hidden rounded-2xl bg-secondary">
@@ -578,11 +665,11 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                 className="absolute bottom-2.5 right-2.5 z-20 flex-row items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5"
               >
                 {uploadingMedia === 'cover' ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                  <ActivityIndicator size="small" color="white" />
                 ) : (
-                  <Ionicons name="camera-outline" size={14} color={colors.onPrimary} />
+                  <Ionicons name="camera-outline" size={14} color="white" />
                 )}
-                <Text className="text-xs font-semibold text-primary-foreground">Đổi ảnh bìa</Text>
+                <Text className="text-xs font-semibold text-white">Đổi ảnh bìa</Text>
               </Pressable>
             </View>
 
@@ -590,19 +677,22 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
               <Pressable
                 disabled={uploadingMedia !== null}
                 onPress={() => void handleChonAnh('avatar')}
-                className="relative h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-background bg-card"
+                className="relative h-20 w-20"
               >
-                {uploadingMedia === 'avatar' ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : avatarDisplayUri ? (
-                  <Image
-                    source={{ uri: avatarDisplayUri }}
-                    resizeMode="cover"
-                    className="h-full w-full"
-                  />
-                ) : (
-                  <Text className="text-2xl font-bold text-card-foreground">{chuCaiDau}</Text>
-                )}
+                {/* Biểu tượng máy ảnh nằm ngoài khung cắt tròn, không thì mất góc. */}
+                <View className="h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-background bg-card">
+                  {uploadingMedia === 'avatar' ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : avatarDisplayUri ? (
+                    <Image
+                      source={{ uri: avatarDisplayUri }}
+                      resizeMode="cover"
+                      className="h-full w-full"
+                    />
+                  ) : (
+                    <Text className="text-2xl font-bold text-card-foreground">{chuCaiDau}</Text>
+                  )}
+                </View>
                 <View className="absolute bottom-0 right-0 h-6 w-6 items-center justify-center rounded-full border border-border bg-card">
                   <Ionicons name="camera-outline" size={13} color={colors.text} />
                 </View>
@@ -611,10 +701,13 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
           </View>
 
           {/* Thông tin cơ bản */}
-          <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+          <View
+            onLayout={ghiViTri('khoi_co_ban')}
+            className="gap-3 rounded-2xl border border-border bg-card p-4"
+          >
             <Text className="text-base font-bold text-card-foreground">Thông tin cơ bản</Text>
 
-            <View className="gap-1">
+            <View onLayout={ghiViTri('ten_hien_thi', 'khoi_co_ban')} className="gap-1">
               <Text className="text-xs font-semibold text-foreground">
                 Họ và tên <Text className="text-destructive">*</Text>
               </Text>
@@ -622,15 +715,16 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                 value={tenHienThi}
                 onChangeText={(v) => {
                   setTenHienThi(v);
-                  setDirty(true);
+                  daSua('ten_hien_thi');
                 }}
                 placeholder="Nhập họ và tên"
                 placeholderTextColor={colors.muted}
                 className="rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground"
               />
+              <LoiO chu={loi.ten_hien_thi} />
             </View>
 
-            <View className="gap-1">
+            <View onLayout={ghiViTri('ten_nguoi_dung', 'khoi_co_ban')} className="gap-1">
               <Text className="text-xs font-semibold text-foreground">
                 Tên người dùng <Text className="text-destructive">*</Text>
               </Text>
@@ -640,7 +734,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                   value={tenNguoiDung}
                   onChangeText={(v) => {
                     setTenNguoiDung(v.replace(/^@+/, ''));
-                    setDirty(true);
+                    daSua('ten_nguoi_dung');
                   }}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -649,9 +743,10 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                   className="flex-1 py-2.5 pl-1 text-sm text-foreground"
                 />
               </View>
+              <LoiO chu={loi.ten_nguoi_dung} />
             </View>
 
-            <View className="gap-1">
+            <View onLayout={ghiViTri('gioi_thieu', 'khoi_co_ban')} className="gap-1">
               <Text className="text-xs font-semibold text-foreground">
                 Giới thiệu <Text className="text-destructive">*</Text>
               </Text>
@@ -659,7 +754,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                 value={gioiThieu}
                 onChangeText={(v) => {
                   setGioiThieu(v.slice(0, 160));
-                  setDirty(true);
+                  daSua('gioi_thieu');
                 }}
                 multiline
                 maxLength={160}
@@ -670,11 +765,15 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
               <Text className="text-right text-[11px] text-muted-foreground">
                 {gioiThieu.length}/160
               </Text>
+              <LoiO chu={loi.gioi_thieu} />
             </View>
           </View>
 
           {/* Vai trò & chuyên môn */}
-          <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+          <View
+            onLayout={ghiViTri('khoi_vai_tro')}
+            className="gap-3 rounded-2xl border border-border bg-card p-4"
+          >
             <Text className="text-base font-bold text-card-foreground">Vai trò & chuyên môn</Text>
 
             <View className="gap-1.5">
@@ -687,7 +786,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                       setDirty(true);
                     }
                   }}
-                  className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5 ${
+                  className={`flex-auto flex-row items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 ${
                     laPt ? 'bg-primary' : 'border border-border bg-background'
                   }`}
                 >
@@ -697,7 +796,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                     color={laPt ? colors.onPrimary : colors.muted}
                   />
                   <Text
-                    className={`text-xs font-semibold ${
+                    className={`shrink text-center text-xs font-semibold ${
                       laPt ? 'text-primary-foreground' : 'text-foreground'
                     }`}
                   >
@@ -712,7 +811,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                       setDirty(true);
                     }
                   }}
-                  className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5 ${
+                  className={`flex-auto flex-row items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 ${
                     !laPt ? 'bg-primary' : 'border border-border bg-background'
                   }`}
                 >
@@ -722,7 +821,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                     color={!laPt ? colors.onPrimary : colors.muted}
                   />
                   <Text
-                    className={`text-xs font-semibold ${
+                    className={`shrink text-center text-xs font-semibold ${
                       !laPt ? 'text-primary-foreground' : 'text-foreground'
                     }`}
                   >
@@ -733,7 +832,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
             </View>
 
             {laPt ? (
-              <View className="gap-1.5">
+              <View onLayout={ghiViTri('chuyen_mon', 'khoi_vai_tro')} className="gap-1.5">
                 <Text className="text-xs font-medium text-muted-foreground">
                   Chuyên môn (tối đa 3)
                 </Text>
@@ -761,6 +860,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                   </View>
                   <Ionicons name="chevron-down" size={18} color={colors.muted} />
                 </Pressable>
+                <LoiO chu={loi.chuyen_mon} />
               </View>
             ) : null}
           </View>
@@ -822,11 +922,11 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                       label="Tỉnh/Thành phố"
                       hideLabel
                       searchable
-                      singleLine
                       triggerClassName="min-h-[42px] px-3"
                       valueClassName="text-[13px]"
                       value={maTinh}
                       options={tinhOptions}
+                      loading={danhMucCha.isPending}
                       onChange={(val) => {
                         setMaTinh(val);
                         setMaPhuong(null);
@@ -840,11 +940,11 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                       label="Phường/Xã"
                       hideLabel
                       searchable
-                      singleLine
                       triggerClassName="min-h-[42px] px-3"
                       valueClassName="text-[13px]"
                       value={maPhuong}
                       options={phuongOptions}
+                      loading={danhMucPhuong.isPending}
                       onChange={(val) => {
                         setMaPhuong(val);
                         setDirty(true);
@@ -860,42 +960,56 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
 
           {/* Thông tin tập luyện (dành cho Học viên) */}
           {laHocVien ? (
-            <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+            <View
+              onLayout={ghiViTri('khoi_tap_luyen')}
+              className="gap-3 rounded-2xl border border-border bg-card p-4"
+            >
               <Text className="text-base font-bold text-card-foreground">
                 Thông tin tập luyện (Học viên)
               </Text>
-              <SelectField
-                label="Mục tiêu tập luyện"
-                value={mucTieuTapLuyen || null}
-                options={mucTieuOptions}
-                onChange={(val) => {
-                  setMucTieuTapLuyen(val);
-                  setDirty(true);
-                }}
-                placeholder="Chọn mục tiêu tập luyện"
-              />
-              <SelectField
-                label="Trình độ tập"
-                value={trinhDoTap || null}
-                options={trinhDoOptions}
-                onChange={(val) => {
-                  setTrinhDoTap(val);
-                  setDirty(true);
-                }}
-                placeholder="Chọn trình độ tập"
-              />
+              <View onLayout={ghiViTri('muc_tieu_tap_luyen', 'khoi_tap_luyen')}>
+                <SelectField
+                  label="Mục tiêu tập luyện"
+                  value={mucTieuTapLuyen || null}
+                  options={mucTieuOptions}
+                  loading={danhMucCha.isPending}
+                  onChange={(val) => {
+                    setMucTieuTapLuyen(val);
+                    daSua('muc_tieu_tap_luyen');
+                  }}
+                  placeholder="Chọn mục tiêu tập luyện"
+                  error={loi.muc_tieu_tap_luyen}
+                />
+              </View>
+              <View onLayout={ghiViTri('trinh_do_tap', 'khoi_tap_luyen')}>
+                <SelectField
+                  label="Trình độ tập"
+                  value={trinhDoTap || null}
+                  options={trinhDoOptions}
+                  loading={danhMucCha.isPending}
+                  onChange={(val) => {
+                    setTrinhDoTap(val);
+                    daSua('trinh_do_tap');
+                  }}
+                  placeholder="Chọn trình độ tập"
+                  error={loi.trinh_do_tap}
+                />
+              </View>
             </View>
           ) : null}
 
           {/* Thông tin cá nhân (tùy chọn) */}
-          <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+          <View
+            onLayout={ghiViTri('khoi_ca_nhan')}
+            className="gap-3 rounded-2xl border border-border bg-card p-4"
+          >
             <Text className="text-base font-bold text-card-foreground">
               Thông tin cá nhân (tùy chọn)
             </Text>
 
-            <View className="gap-1">
+            <View onLayout={ghiViTri('ngay_sinh', 'khoi_ca_nhan')} className="gap-1">
               <View className="flex-row items-center justify-between gap-3">
-                <View className="w-28 flex-row items-center gap-2">
+                <View className="min-w-28 flex-row items-center gap-2">
                   <Ionicons name="calendar-outline" size={16} color={colors.muted} />
                   <Text className="text-sm text-foreground">Ngày sinh</Text>
                 </View>
@@ -905,16 +1019,12 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                     onChangeText={(v) => {
                       const formatted = formatNgaySinhInput(v);
                       setNgaySinh(formatted);
-                      setDirty(true);
-                      if (formatted.length === 0) {
-                        setLoiNgaySinh(null);
-                      } else if (formatted.length === 10) {
-                        setLoiNgaySinh(kiemTraNgaySinhText(formatted));
-                      } else {
-                        setLoiNgaySinh(null);
+                      daSua('ngay_sinh');
+                      if (formatted.length === 10) {
+                        datLoi('ngay_sinh', kiemTraNgaySinhText(formatted));
                       }
                     }}
-                    onBlur={() => setLoiNgaySinh(kiemTraNgaySinhText(ngaySinh))}
+                    onBlur={() => datLoi('ngay_sinh', kiemTraNgaySinhText(ngaySinh))}
                     keyboardType="number-pad"
                     maxLength={10}
                     placeholder="dd/MM/yyyy"
@@ -938,60 +1048,67 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                   </Pressable>
                 </View>
               </View>
-              {loiNgaySinh ? (
-                <Text className="pl-[124px] text-xs text-destructive">{loiNgaySinh}</Text>
-              ) : null}
+              <LoiO chu={loi.ngay_sinh} className="pl-[124px]" />
             </View>
 
-            <View className="flex-row items-center justify-between gap-3">
-              <View className="w-28 flex-row items-center gap-2">
-                <Ionicons name="resize-outline" size={16} color={colors.muted} />
-                <Text className="text-sm text-foreground">Chiều cao</Text>
+            <View onLayout={ghiViTri('chieu_cao_cm', 'khoi_ca_nhan')} className="gap-1">
+              <View className="flex-row items-center justify-between gap-3">
+                <View className="min-w-28 flex-row items-center gap-2">
+                  <Ionicons name="resize-outline" size={16} color={colors.muted} />
+                  <Text className="text-sm text-foreground">Chiều cao</Text>
+                </View>
+                <View className="flex-1 flex-row items-center rounded-xl border border-border bg-background px-3">
+                  <TextInput
+                    value={chieuCao}
+                    onChangeText={(v) => {
+                      setChieuCao(v);
+                      daSua('chieu_cao_cm');
+                    }}
+                    keyboardType="decimal-pad"
+                    placeholder="175"
+                    placeholderTextColor={colors.muted}
+                    className="flex-1 py-2 text-sm text-foreground"
+                  />
+                  <Text className="text-xs text-muted-foreground">cm</Text>
+                </View>
               </View>
-              <View className="flex-1 flex-row items-center rounded-xl border border-border bg-background px-3">
-                <TextInput
-                  value={chieuCao}
-                  onChangeText={(v) => {
-                    setChieuCao(v);
-                    setDirty(true);
-                  }}
-                  keyboardType="decimal-pad"
-                  placeholder="175"
-                  placeholderTextColor={colors.muted}
-                  className="flex-1 py-2 text-sm text-foreground"
-                />
-                <Text className="text-xs text-muted-foreground">cm</Text>
-              </View>
+              <LoiO chu={loi.chieu_cao_cm} className="pl-[124px]" />
             </View>
 
-            <View className="flex-row items-center justify-between gap-3">
-              <View className="w-28 flex-row items-center gap-2">
-                <Ionicons name="speedometer-outline" size={16} color={colors.muted} />
-                <Text className="text-sm text-foreground">Cân nặng</Text>
+            <View onLayout={ghiViTri('can_nang_kg', 'khoi_ca_nhan')} className="gap-1">
+              <View className="flex-row items-center justify-between gap-3">
+                <View className="min-w-28 flex-row items-center gap-2">
+                  <Ionicons name="speedometer-outline" size={16} color={colors.muted} />
+                  <Text className="text-sm text-foreground">Cân nặng</Text>
+                </View>
+                <View className="flex-1 flex-row items-center rounded-xl border border-border bg-background px-3">
+                  <TextInput
+                    value={canNang}
+                    onChangeText={(v) => {
+                      setCanNang(v);
+                      daSua('can_nang_kg');
+                    }}
+                    keyboardType="decimal-pad"
+                    placeholder="68"
+                    placeholderTextColor={colors.muted}
+                    className="flex-1 py-2 text-sm text-foreground"
+                  />
+                  <Text className="text-xs text-muted-foreground">kg</Text>
+                </View>
               </View>
-              <View className="flex-1 flex-row items-center rounded-xl border border-border bg-background px-3">
-                <TextInput
-                  value={canNang}
-                  onChangeText={(v) => {
-                    setCanNang(v);
-                    setDirty(true);
-                  }}
-                  keyboardType="decimal-pad"
-                  placeholder="68"
-                  placeholderTextColor={colors.muted}
-                  className="flex-1 py-2 text-sm text-foreground"
-                />
-                <Text className="text-xs text-muted-foreground">kg</Text>
-              </View>
+              <LoiO chu={loi.can_nang_kg} className="pl-[124px]" />
             </View>
           </View>
 
           {/* Liên kết & liên hệ */}
-          <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+          <View
+            onLayout={ghiViTri('khoi_lien_ket')}
+            className="gap-3 rounded-2xl border border-border bg-card p-4"
+          >
             <Text className="text-base font-bold text-card-foreground">Liên kết & liên hệ</Text>
 
             <View className="flex-row items-center gap-3">
-              <View className="w-28 flex-row items-center gap-2">
+              <View className="min-w-28 flex-row items-center gap-2">
                 <Ionicons name="logo-instagram" size={16} color={colors.muted} />
                 <Text className="text-sm text-foreground">Instagram</Text>
               </View>
@@ -1009,7 +1126,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
             </View>
 
             <View className="flex-row items-center gap-3">
-              <View className="w-28 flex-row items-center gap-2">
+              <View className="min-w-28 flex-row items-center gap-2">
                 <Ionicons name="logo-tiktok" size={16} color={colors.muted} />
                 <Text className="text-sm text-foreground">TikTok</Text>
               </View>
@@ -1026,28 +1143,45 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
               />
             </View>
 
-            <View className="flex-row items-center gap-3">
-              <View className="w-28 flex-row items-center gap-2">
-                <Ionicons name="globe-outline" size={16} color={colors.muted} />
-                <Text className="text-sm text-foreground">Website</Text>
+            <View onLayout={ghiViTri('lien_ket', 'khoi_lien_ket')} className="gap-1">
+              <View className="flex-row items-center gap-3">
+                <View className="min-w-28 flex-row items-center gap-2">
+                  <Ionicons name="globe-outline" size={16} color={colors.muted} />
+                  <Text className="text-sm text-foreground">Website</Text>
+                </View>
+                <TextInput
+                  value={website}
+                  onChangeText={(v) => {
+                    setWebsite(v);
+                    daSua('lien_ket');
+                  }}
+                  // Địa chỉ dài hơn ô thì khi không gõ hiện phần đầu. Android mặc định cuộn tới cuối chữ.
+                  selection={dangGoWebsite ? undefined : DAU_CHU}
+                  onFocus={() => setDangGoWebsite(true)}
+                  onBlur={() => setDangGoWebsite(false)}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  placeholder="https://..."
+                  placeholderTextColor={colors.muted}
+                  className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+                />
               </View>
-              <TextInput
-                value={website}
-                onChangeText={(v) => {
-                  setWebsite(v);
-                  setDirty(true);
-                }}
-                autoCapitalize="none"
-                placeholder="https://..."
-                placeholderTextColor={colors.muted}
-                className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
-              />
+              <LoiO chu={loi.lien_ket} className="pl-[124px]" />
             </View>
           </View>
 
           {/* Chứng chỉ & thành tích (dành cho PT) */}
           {laPt ? (
-            <View className="gap-3 rounded-2xl border border-border bg-card p-4">
+            <View
+              onLayout={(e) => {
+                ghiViTri(KHOI_CHUNG_CHI)(e);
+                if (muc !== MUC_CHUNG_CHI || daToiMuc.current) return;
+                daToiMuc.current = true;
+                cuonToi(KHOI_CHUNG_CHI, false);
+              }}
+              className="gap-3 rounded-2xl border border-border bg-card p-4"
+            >
               <Text className="text-base font-bold text-card-foreground">
                 Chứng chỉ & thành tích
               </Text>
@@ -1099,54 +1233,78 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
             </Pressable>
 
             <View className="flex-row items-center justify-between border-b border-border pb-3">
-              <View className="flex-row items-center gap-2.5">
+              <View className="flex-1 flex-row items-center gap-2.5">
                 <Ionicons name="person-add-outline" size={18} color={colors.text} />
-                <Text className="text-sm text-foreground">Cho phép nhận lời mời kết bạn</Text>
+                <Text className="flex-1 text-sm text-foreground">
+                  Cho phép nhận lời mời kết bạn
+                </Text>
               </View>
-              <Switch
-                value={choPhepKetBan}
-                onValueChange={(v) => {
+              <CongTac
+                nhan="Cho phép nhận lời mời kết bạn"
+                bat={choPhepKetBan}
+                onDoi={(v) => {
                   setChoPhepKetBan(v);
                   setDirty(true);
                 }}
               />
             </View>
 
-            <View className="flex-row items-center justify-between">
-              <View className="flex-row items-center gap-2.5">
+            <View className="flex-row items-center justify-between border-b border-border pb-3">
+              <View className="flex-1 flex-row items-center gap-2.5">
                 <Ionicons name="radio-outline" size={18} color={colors.text} />
-                <Text className="text-sm text-foreground">Cho phép người khác theo dõi</Text>
+                <Text className="flex-1 text-sm text-foreground">Cho phép người khác theo dõi</Text>
               </View>
-              <Switch
-                value={choPhepTheoDoi}
-                onValueChange={(v) => {
+              <CongTac
+                nhan="Cho phép người khác theo dõi"
+                bat={choPhepTheoDoi}
+                onDoi={(v) => {
                   setChoPhepTheoDoi(v);
+                  setDirty(true);
+                }}
+              />
+            </View>
+
+            <View className="flex-row items-center justify-between">
+              <View className="flex-1 flex-row items-center gap-2.5">
+                <Ionicons name="body-outline" size={18} color={colors.text} />
+                <Text className="flex-1 text-sm text-foreground">
+                  Công khai chiều cao, cân nặng và tiến độ
+                </Text>
+              </View>
+              <CongTac
+                nhan="Công khai chiều cao, cân nặng và tiến độ"
+                bat={congKhaiChiSo}
+                onDoi={(v) => {
+                  setCongKhaiChiSo(v);
                   setDirty(true);
                 }}
               />
             </View>
           </View>
 
-          {/* Xóa trang cá nhân */}
-          {/* TODO(XOA_TAI_KHOAN): nối API xóa tài khoản/trang cá nhân khi backend hoàn thiện. */}
-          <Pressable
-            onPress={() =>
-              Alert.alert(
-                'Xóa trang cá nhân',
-                'Vui lòng liên hệ quản trị viên hoặc sử dụng cài đặt tài khoản để yêu cầu xóa hồ sơ vĩnh viễn.',
-              )
-            }
-            className="flex-row items-center justify-center gap-2 rounded-2xl border border-destructive/40 bg-card py-3"
-          >
-            <Ionicons name="trash-outline" size={18} color={colors.error} />
-            <Text className="text-sm font-semibold text-destructive">Xóa trang cá nhân</Text>
-          </Pressable>
+          {loiLuu ? (
+            <View className="rounded-xl border border-destructive bg-card p-3">
+              <Text accessibilityRole="alert" className="text-sm text-destructive">
+                {loiLuu}
+              </Text>
+            </View>
+          ) : null}
 
           <Button
             label={luuMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
             onPress={handleLuu}
             disabled={luuMutation.isPending || uploadingMedia !== null}
           />
+
+          {/* Để dưới và cách xa nút Lưu cho khỏi bấm nhầm. */}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => moMan(router, '/xoa-tai-khoan' as Href)}
+            className="mt-12 flex-row items-center justify-center gap-2 rounded-2xl border border-destructive/40 bg-card py-3"
+          >
+            <Ionicons name="trash-outline" size={18} color={colors.error} />
+            <Text className="text-sm font-semibold text-destructive">Xóa tài khoản</Text>
+          </Pressable>
         </ScrollView>
       </KeyboardAvoider>
 
@@ -1334,6 +1492,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                       value={chungChiModal.nam}
                       onChangeText={(v) => setChungChiModal({ ...chungChiModal, nam: v })}
                       keyboardType="number-pad"
+                      maxLength={4}
                       placeholder="VD: 2023"
                       placeholderTextColor={colors.muted}
                       className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground"
@@ -1351,26 +1510,7 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                         localUri: undefined,
                       })
                     }
-                    onPick={async () => {
-                      setUploadingChungChi(true);
-                      try {
-                        const uploaded = await chonVaTaiAnh('post', { allowsEditing: false });
-                        if (uploaded) {
-                          setChungChiModal({
-                            ...chungChiModal,
-                            tep_tin_id: uploaded.file_id,
-                            localUri: uploaded.uri,
-                          });
-                        }
-                      } catch (err) {
-                        Alert.alert(
-                          'Tải ảnh thất bại',
-                          err instanceof UploadError ? err.message : 'Vui lòng thử lại.',
-                        );
-                      } finally {
-                        setUploadingChungChi(false);
-                      }
-                    }}
+                    onPick={() => void handleChonAnhChungChi(chungChiModal.id)}
                   />
 
                   <View className="mt-2 flex-row gap-2">
@@ -1476,12 +1616,11 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
                   const formatted = `${String(safeDay).padStart(2, '0')}/${String(pickerThang).padStart(2, '0')}/${pickerNam}`;
                   const loi = kiemTraNgaySinhText(formatted);
                   if (loi) {
-                    setLoiNgaySinh(loi);
+                    datLoi('ngay_sinh', loi);
                     return;
                   }
                   setNgaySinh(formatted);
-                  setLoiNgaySinh(null);
-                  setDirty(true);
+                  daSua('ngay_sinh');
                   setMoChonNgaySinh(false);
                 }}
               >
@@ -1565,62 +1704,45 @@ function ChinhSuaHoSoForm({ hoSo }: { hoSo: HoSo }) {
           </Pressable>
         </Pressable>
       </Modal>
-
-      {/* Modal xác nhận bỏ thay đổi khi nhấn quay lại */}
-      <Modal
-        visible={moXacNhanThoat}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setMoXacNhanThoat(false)}
-      >
-        <Pressable
-          onPress={() => setMoXacNhanThoat(false)}
-          className="flex-1 items-center justify-center bg-black/45 px-6"
-        >
-          <Pressable className="w-full max-w-sm gap-3 rounded-2xl border border-border bg-card p-5">
-            <Text className="text-base font-bold text-card-foreground">Bỏ thay đổi chưa lưu?</Text>
-            <Text className="text-sm leading-5 text-muted-foreground">
-              Bạn có muốn bỏ những thay đổi đã thêm và quay lại trang hồ sơ cá nhân không?
-            </Text>
-            <View className="mt-1 flex-row gap-2.5">
-              <Pressable
-                onPress={() => setMoXacNhanThoat(false)}
-                className="flex-1 items-center rounded-xl border border-border bg-background py-2.5"
-              >
-                <Text className="text-sm font-semibold text-foreground">Hủy</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  setMoXacNhanThoat(false);
-                  quayVeHoSo();
-                }}
-                className="flex-1 items-center rounded-xl bg-destructive py-2.5"
-              >
-                <Text className="text-sm font-semibold text-destructive-foreground">Đồng ý</Text>
-              </Pressable>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
-    </SafeAreaView>
+    </>
   );
 }
 
 export function ChinhSuaHoSoScreen() {
-  const { data: hoSo, isLoading } = useQuery({
+  const {
+    data: hoSo,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['ho-so-chinh-chu'],
     queryFn: () => profileApi.get(),
   });
 
-  if (isLoading || !hoSo) {
-    return (
-      <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom', 'left', 'right']}>
-        <View className="flex-1 p-6">
-          <LoadingState />
-        </View>
-      </SafeAreaView>
-    );
+  // Chưa thiết lập hồ sơ thì chưa có gì để sửa: chuyển sang bước thiết lập.
+  if (laChuaCoHoSo(error)) {
+    return <Redirect href="/profile-setup" />;
   }
 
-  return <ChinhSuaHoSoForm hoSo={hoSo} />;
+  // Một khung chung cho cả lúc tải và lúc sửa: khung dựng lại thì chừa thanh trạng thái chậm một nhịp, làm trang nhảy xuống.
+  return (
+    <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom', 'left', 'right']}>
+      {hoSo ? (
+        <ChinhSuaHoSoForm hoSo={hoSo} />
+      ) : (
+        <View className="flex-1 p-6">
+          {isError ? (
+            <ErrorState
+              message="Không tải được hồ sơ của bạn."
+              onRetry={() => {
+                void refetch();
+              }}
+            />
+          ) : (
+            <LoadingState />
+          )}
+        </View>
+      )}
+    </SafeAreaView>
+  );
 }

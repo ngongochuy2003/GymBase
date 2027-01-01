@@ -1,5 +1,6 @@
 import { Component, useState, type PropsWithChildren, type ErrorInfo } from 'react';
 import {
+  MutationCache,
   QueryCache,
   QueryClient,
   QueryClientProvider,
@@ -12,18 +13,23 @@ import { Text } from '@/components/ui/font-text';
 import { useEffect } from 'react';
 import { SessionProvider, useSession } from '@/core/auth/session';
 import { ApiError } from '@/core/api/api-error';
+import { donPhienTrongBoNho } from '@/shared/don-phien';
 import { ThemeProvider } from '@/shared/theme/theme';
+
+/**
+ * Chức năng cần hồ sơ mà tài khoản chưa có (PROFILE_REQUIRED): đưa người dùng tới bước thiết lập hồ sơ. Không xử lý
+ * PROFILE_NOT_FOUND ở đây: server cũng trả mã đó khi NGƯỜI KIA chưa có hồ sơ (kết bạn, theo dõi, nhắn tin).
+ */
+function moThietLapHoSo(error: unknown) {
+  if (error instanceof ApiError && error.code === 'PROFILE_REQUIRED') {
+    router.navigate('/profile-setup');
+  }
+}
 
 export function createQueryClient() {
   return new QueryClient({
-    // Chức năng cần hồ sơ mà tài khoản chưa có (PROFILE_REQUIRED): đưa người dùng tới bước thiết lập hồ sơ.
-    queryCache: new QueryCache({
-      onError: (error) => {
-        if (error instanceof ApiError && error.code === 'PROFILE_REQUIRED') {
-          router.navigate('/profile-setup');
-        }
-      },
-    }),
+    queryCache: new QueryCache({ onError: moThietLapHoSo }),
+    mutationCache: new MutationCache({ onError: moThietLapHoSo }),
     defaultOptions: {
       queries: {
         staleTime: 30_000,
@@ -41,7 +47,9 @@ function ClearSessionCache() {
   const { status } = useSession();
   const client = useQueryClient();
   useEffect(() => {
-    if (status === 'guest') client.clear();
+    if (status !== 'guest') return;
+    client.clear();
+    donPhienTrongBoNho();
   }, [status, client]);
   return null;
 }

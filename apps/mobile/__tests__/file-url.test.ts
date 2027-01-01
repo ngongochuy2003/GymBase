@@ -27,6 +27,7 @@ describe('layUrlTep', () => {
     expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledWith('/files/urls', { file_ids: ['a', 'b'] });
     expect(a.url).toBe('http://s/a.jpg');
+    expect(a.mime).toBe('image/jpeg');
     expect(b.url).toBe('http://s/b.jpg');
     expect(a2.url).toBe('http://s/a.jpg');
     expect(a.hetHanMs).toBeGreaterThan(Date.now());

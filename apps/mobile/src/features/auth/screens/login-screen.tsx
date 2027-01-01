@@ -5,12 +5,12 @@ import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { ApiError } from '@/core/api/api-error';
+import { ApiError, maKhangCaoCua } from '@/core/api/api-error';
 import { useSession } from '@/core/auth/session';
 import { Screen, TextField } from '@/shared/components/ui';
 import { AuthHeader } from '../components/auth-header';
-import { GoogleSignInButton } from '../components/google-sign-in-button';
-import { OrDivider } from '../components/or-divider';
+import { KhoiDangNhapGoogle } from '../components/google-sign-in-button';
+import { LegalNotice } from '../components/legal-notice';
 import { loginSchema, type LoginForm } from '../schemas/login-schema';
 
 const CONNECTION_CODES = ['NETWORK', 'TIMEOUT'];
@@ -41,12 +41,22 @@ export function LoginScreen() {
     defaultValues: { email: registeredEmail ?? '', password: '' },
   });
 
+  /** Sửa ô nhập thì câu lỗi của lần đăng nhập trước không còn đúng nữa. */
+  const doiO = (ghi: (text: string) => void) => (text: string) => {
+    setFailure(null);
+    ghi(text);
+  };
+
   const submit = handleSubmit(async ({ email, password }) => {
     setFailure(null);
     try {
       const result = await signIn(email, password);
       router.replace(result.user.is_dang_nhap_lan_dau ? '/onboarding' : '/home');
     } catch (error) {
+      if (maKhangCaoCua(error)) {
+        router.push('/tai-khoan-bi-khoa');
+        return;
+      }
       const apiError = error instanceof ApiError ? error : null;
       const wrongPassword = apiError?.code === INVALID_CREDENTIALS;
       const attempts = wrongPassword ? wrongPasswords + 1 : wrongPasswords;
@@ -92,7 +102,7 @@ export function LoginScreen() {
               autoCapitalize="none"
               autoCorrect={false}
               value={field.value}
-              onChangeText={field.onChange}
+              onChangeText={doiO(field.onChange)}
               onBlur={field.onBlur}
               error={fieldState.error?.message}
               returnKeyType="next"
@@ -112,7 +122,7 @@ export function LoginScreen() {
               autoComplete="current-password"
               autoCapitalize="none"
               value={field.value}
-              onChangeText={field.onChange}
+              onChangeText={doiO(field.onChange)}
               onBlur={field.onBlur}
               error={fieldState.error?.message}
               returnKeyType="go"
@@ -141,8 +151,8 @@ export function LoginScreen() {
           <Text>Đăng nhập</Text>
         </Button>
       </View>
-      <OrDivider />
-      <GoogleSignInButton />
+      <KhoiDangNhapGoogle />
+      <LegalNotice />
     </Screen>
   );
 }

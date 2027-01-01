@@ -8,6 +8,7 @@ public sealed class BaiVietCreateValidator : AppValidator<BaiVietCreateDto>
 {
     public const int MaxMediaCount = 10;
     public const int MaxContentLength = 5000;
+    internal const string ThieuNoiDung = "Bài viết phải có nội dung văn bản hoặc ít nhất một ảnh/video.";
 
     private static readonly HashSet<string> ValidVisibilities = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -35,7 +36,7 @@ public sealed class BaiVietCreateValidator : AppValidator<BaiVietCreateDto>
 
         RuleFor(x => x)
             .Must(HasContentOrMedia)
-            .WithMessage("Bài viết phải có nội dung văn bản hoặc ít nhất một ảnh/video.")
+            .WithMessage(ThieuNoiDung)
             .OverridePropertyName(nameof(BaiVietCreateDto.noi_dung));
 
         RuleFor(x => x.che_do_hien_thi)
@@ -58,6 +59,11 @@ public sealed class BaiVietCreateValidator : AppValidator<BaiVietCreateDto>
             .WithMessage($"Chỉ được đính kèm tối đa {MaxMediaCount} ảnh/video.")
             .OverridePropertyName(nameof(BaiVietCreateDto.file_ids));
 
+        RuleFor(x => x.ma_bai_client)
+            .Must(ma => ma is null || ma.Value.Version == 7)
+            .WithMessage("Mã bài viết phải là UUID v7.")
+            .WithName("Mã bài viết");
+
         RuleFor(x => x.hinh_anh_urls)
             .Must(list => list is null || list.All(u =>
                 string.IsNullOrWhiteSpace(u) || u.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
@@ -68,7 +74,7 @@ public sealed class BaiVietCreateValidator : AppValidator<BaiVietCreateDto>
 
     private static bool HasContentOrMedia(BaiVietCreateDto dto)
     {
-        var hasText = !string.IsNullOrWhiteSpace(dto.noi_dung);
+        var hasText = ChuNhap.CoChu(dto.noi_dung);
         var hasMedia = (dto.hinh_anh_urls is { Count: > 0 } && dto.hinh_anh_urls.Any(u => !string.IsNullOrWhiteSpace(u)))
                        || dto.file_ids is { Count: > 0 };
         return hasText || hasMedia;
@@ -120,8 +126,13 @@ public sealed class BinhLuanCreateValidator : AppValidator<BinhLuanCreateDto>
     public BinhLuanCreateValidator()
     {
         RuleFor(x => x.noi_dung)
-            .NotEmpty()
+            .Must(ChuNhap.CoChu).WithMessage("Nhập nội dung bình luận.")
             .MaximumLength(2000)
             .WithName("Nội dung bình luận");
+
+        RuleFor(x => x.ma_binh_luan_client)
+            .Must(ma => ma is null || ma.Value.Version == 7)
+            .WithMessage("Mã bình luận phải là UUID v7.")
+            .WithName("Mã bình luận");
     }
 }

@@ -93,6 +93,24 @@ public sealed class BaiVietQuanTriRepository(AppDbContext db) : IBaiVietQuanTriR
         };
     }
 
+    public async Task<bool> DLExistsNoiDungCoTheThayAsync(
+        LoaiDoiTuongBaoCao loai, Guid id, Guid nguoiXemId, CancellationToken cancellationToken)
+    {
+        var baiKin = db.Set<bai_viet>()
+            .Where(b => b.che_do_hien_thi == CheDoHienThi.rieng_tu || b.trang_thai == TrangThaiBaiViet.nhap);
+        return loai switch
+        {
+            LoaiDoiTuongBaoCao.bai_viet => !await baiKin.AnyAsync(b => b.Id == id, cancellationToken),
+            LoaiDoiTuongBaoCao.tuong_tac_bai_viet => !await db.Set<tuong_tac_bai_viet>()
+                .AnyAsync(t => t.Id == id && baiKin.Any(b => b.Id == t.bai_viet_id), cancellationToken),
+            LoaiDoiTuongBaoCao.tin_nhan => await db.Set<tin_nhan>()
+                .AnyAsync(t => t.Id == id && db.Set<thanh_vien_cuoc_tro_chuyen>().Any(tv =>
+                    tv.cuoc_tro_chuyen_id == t.cuoc_tro_chuyen_id && tv.tai_khoan_id == nguoiXemId
+                    && t.thu_tu > tv.thu_tu_vao), cancellationToken),
+            _ => true,
+        };
+    }
+
     private async Task<IReadOnlyList<NoiDungBiBaoCao>> DocBaiVietAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
     {
         var baiViets = await db.Set<bai_viet>().AsNoTracking().Where(b => ids.Contains(b.Id)).ToListAsync(cancellationToken);

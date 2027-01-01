@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { Icon } from '../icons';
 import { useThemeColors } from '../theme/theme';
-import { theme } from '../theme/tokens';
 import { RemoteImage } from './remote-image';
 
 export interface HeaderAction {
@@ -36,11 +35,14 @@ export function AppHeader({
 }: AppHeaderProps) {
   const { colors } = useThemeColors();
   return (
-    <View style={[styles.header, style]}>
-      <View style={styles.brand}>
-        <Text style={[styles.brandText, { color: colors.primary }]}>GymBase</Text>
+    <View
+      className="h-[38px] flex-row items-center justify-between px-[16px] py-[4px]"
+      style={style}
+    >
+      <View className="flex-row items-center gap-[8px]">
+        <Text className="text-[21.5px] font-bold text-primary">GymBase</Text>
       </View>
-      <View style={styles.actions}>
+      <View className="flex-row items-center gap-[18px]">
         {rightActions.map((action) =>
           renderAction ? (
             renderAction(action)
@@ -54,7 +56,10 @@ export function AppHeader({
             >
               <Icon name={action.icon} size={24} color={colors.text} />
               {action.badge ? (
-                <View testID={`badge-${action.id}`} style={[styles.badge, { borderColor: colors.background }]} />
+                <View
+                  testID={`badge-${action.id}`}
+                  className="absolute right-[1px] top-0 h-[8px] w-[8px] rounded-full border-[1.5px] border-background bg-like"
+                />
               ) : null}
             </Pressable>
           ),
@@ -64,45 +69,12 @@ export function AppHeader({
             accessibilityRole="button"
             accessibilityLabel="Ảnh đại diện"
             onPress={onAvatarPress}
-            style={styles.avatarWrapper}
+            className="h-[34px] w-[34px] overflow-hidden rounded-full"
           >
-            <RemoteImage uri={avatarUri} circle style={styles.avatar} />
+            <RemoteImage uri={avatarUri} circle className="h-[34px] w-[34px] rounded-full" />
           </Pressable>
         ) : null}
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  header: {
-    height: 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 4,
-  },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
-  logo: { fontSize: 26, fontWeight: '700', color: theme.colors.primary, fontStyle: 'italic' },
-  brandText: {
-    fontSize: 21.5,
-    fontWeight: '700',
-    color: theme.colors.primary,
-  },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
-  badge: {
-    position: 'absolute',
-    top: 0,
-    right: 1,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#E5484D',
-    borderWidth: 1.5,
-    borderColor: theme.colors.background,
-  },
-  avatarWrapper: { width: 34, height: 34, borderRadius: 17, overflow: 'hidden' },
-  avatar: { width: 34, height: 34, borderRadius: 17 },
-});

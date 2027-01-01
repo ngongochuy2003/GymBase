@@ -1,3 +1,4 @@
+import { Alert, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useQuery } from '@tanstack/react-query';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
@@ -7,8 +8,9 @@ import AuthLayout from '@/app/(auth)/_layout';
 import WelcomeRoute from '@/app/(auth)/welcome';
 import LoginRoute from '@/app/(auth)/login';
 import ProtectedLayout from '@/app/(protected)/_layout';
-import HomeRoute from '@/app/(protected)/home';
-import ProfileRoute from '@/app/(protected)/profile';
+import TabsLayout from '@/app/(protected)/(tabs)/_layout';
+import HomeRoute from '@/app/(protected)/(tabs)/home';
+import ProfileRoute from '@/app/(protected)/(tabs)/profile';
 import ProfileSetupRoute from '@/app/(protected)/profile-setup';
 import NotFound from '@/app/+not-found';
 import { ApiError } from '@/core/api/api-error';
@@ -51,8 +53,9 @@ const routes = {
   '(auth)/welcome': WelcomeRoute,
   '(auth)/login': LoginRoute,
   '(protected)/_layout': ProtectedLayout,
-  '(protected)/home': HomeRoute,
-  '(protected)/profile': ProfileRoute,
+  '(protected)/(tabs)/_layout': TabsLayout,
+  '(protected)/(tabs)/home': HomeRoute,
+  '(protected)/(tabs)/profile': ProfileRoute,
   '(protected)/profile-setup/index': ProfileSetupRoute,
   '+not-found': NotFound,
 };
@@ -73,6 +76,15 @@ async function fillAndSubmit(email: string, password: string) {
   await fireEvent.press(screen.getByRole('button', { name: 'Đăng nhập' }));
 }
 
+/** Bấm "Đăng xuất" ở màn Menu rồi đồng ý trong hộp xác nhận. */
+async function dangXuat() {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, nut) => {
+    nut?.find((n) => n.style === 'destructive')?.onPress?.();
+  });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Đăng xuất' }));
+  expect(alert).toHaveBeenCalled();
+}
+
 afterEach(() => {
   jest.restoreAllMocks();
 });
@@ -87,6 +99,8 @@ test('guest deep link goes to the welcome screen, not the protected page or not-
 });
 
 test('welcome offers register, sign in and Google, and Sign in opens the login form', async () => {
+  // Nút Google chỉ có trên Android; jest mặc định là iOS.
+  jest.replaceProperty(Platform, 'OS', 'android');
   await renderRouter(routes, { initialUrl: '/' });
   expect(await screen.findByRole('button', { name: 'Đăng ký tài khoản' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Đăng nhập với Google' })).toBeTruthy();
@@ -108,6 +122,21 @@ test('login shows a field error for each invalid field and does not call the API
   await fireEvent.press(screen.getByRole('button', { name: 'Đăng nhập' }));
   expect(await screen.findByText('Email chưa đúng định dạng, ví dụ ban@email.com.')).toBeTruthy();
   expect(login).not.toHaveBeenCalled();
+});
+
+test('typing again after a failed sign in clears the old server message', async () => {
+  jest
+    .spyOn(authApi, 'login')
+    .mockRejectedValue(
+      new ApiError('Email hoặc mật khẩu không đúng.', 401, 'INVALID_CREDENTIALS'),
+    );
+  await openLogin();
+  await fillAndSubmit('minh.anh@gymbase.local', 'MatKhau@123');
+  expect(await screen.findByText('Email hoặc mật khẩu không đúng.')).toBeTruthy();
+
+  await fireEvent.changeText(screen.getByLabelText('Mật khẩu'), 'MatKhau@456');
+
+  expect(screen.queryByText('Email hoặc mật khẩu không đúng.')).toBeNull();
 });
 
 test('wrong credentials show the server message and stay on login', async () => {
@@ -186,9 +215,8 @@ test('signing out revokes the session, clears the tokens and returns to the welc
   jest.spyOn(authApi, 'me').mockResolvedValue(user);
   const logout = jest.spyOn(authApi, 'logout').mockResolvedValue(undefined);
   await renderRouter(routes, { initialUrl: '/profile' });
-  expect(await screen.findByText('minh.anh@gymbase.local')).toBeTruthy();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Đăng xuất' }));
+  await dangXuat();
 
   await waitFor(() => expect(screen).toHavePathname('/welcome'));
   expect(logout).toHaveBeenCalled();
@@ -203,22 +231,23 @@ test('signing out still works when the server cannot be reached', async () => {
     .spyOn(authApi, 'logout')
     .mockRejectedValue(new ApiError('Không thể kết nối.', undefined, 'NETWORK'));
   await renderRouter(routes, { initialUrl: '/profile' });
-  await screen.findByText('minh.anh@gymbase.local');
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Đăng xuất' }));
+  await dangXuat();
 
   await waitFor(() => expect(screen).toHavePathname('/welcome'));
   expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('gymbase.session.tokens');
 });
 
-test('the theme can be switched from the profile tab', async () => {
+test('the theme can be switched from the menu tab', async () => {
   jest.mocked(SecureStore.getItemAsync).mockResolvedValue(storedTokens);
   jest.spyOn(authApi, 'me').mockResolvedValue(user);
   await renderRouter(routes, { initialUrl: '/profile' });
 
-  await fireEvent.press(await screen.findByRole('button', { name: 'Chuyển sang giao diện tối' }));
+  await fireEvent(await screen.findByRole('switch', { name: 'Chế độ tối' }), 'valueChange', true);
 
-  expect(await screen.findByText('Hiện tại: Tối')).toBeTruthy();
+  await waitFor(() =>
+    expect(screen.getByRole('switch', { name: 'Chế độ tối' }).props.value).toBe(true),
+  );
 });
 
 test('a PROFILE_REQUIRED error sends the signed-in user to the role picker', async () => {
@@ -227,7 +256,7 @@ test('a PROFILE_REQUIRED error sends the signed-in user to the role picker', asy
 
   // Màn "Trang chủ" được thay bằng một màn có query trả PROFILE_REQUIRED.
   await renderRouter(
-    { ...routes, '(protected)/home': NeedsProfile },
+    { ...routes, '(protected)/(tabs)/home': NeedsProfile },
     { initialUrl: '/home' },
   );
 

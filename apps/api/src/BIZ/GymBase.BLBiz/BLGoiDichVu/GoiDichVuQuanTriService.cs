@@ -96,7 +96,7 @@ public sealed class GoiDichVuQuanTriService(
     public async Task BLGanAsync(Guid goiId, GanGoiDto dto, CancellationToken cancellationToken)
     {
         var goi = await LayGoiAsync(goiId, cancellationToken);
-        if ((await taiKhoans.BLLayTomTatAsync([dto.tai_khoan_id], cancellationToken)).Count == 0)
+        if (!(await taiKhoans.BLLayTomTatAsync([dto.tai_khoan_id], cancellationToken)).TryGetValue(dto.tai_khoan_id, out var taiKhoan) || taiKhoan.DaXoa)
         {
             throw new NotFoundException("Không tìm thấy tài khoản.");
         }

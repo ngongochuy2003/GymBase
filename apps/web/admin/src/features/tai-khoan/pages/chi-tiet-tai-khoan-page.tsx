@@ -12,6 +12,15 @@ import { ThongTinDangNhap } from '../components/thong-tin-dang-nhap';
 import { useTaiKhoan } from '../hooks/use-tai-khoan';
 import type { TaiKhoan } from '../types';
 
+function ThongBaoDaXoa({ ngayXoa }: { ngayXoa: string }) {
+  return (
+    <div className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive-strong">
+      <p className="font-semibold">Tài khoản đã xóa từ {formatDateTime(ngayXoa)}</p>
+      <p>Thông tin cá nhân và nội dung đã được gỡ. Không thao tác tiếp được trên tài khoản này.</p>
+    </div>
+  );
+}
+
 function ThongBaoKhoa({ taiKhoan }: { taiKhoan: TaiKhoan }) {
   if (taiKhoan.dang_hoat_dong) return null;
   return (
@@ -22,6 +31,46 @@ function ThongBaoKhoa({ taiKhoan }: { taiKhoan: TaiKhoan }) {
       </p>
       <p>{taiKhoan.ly_do_khoa ?? 'Không ghi lý do.'}</p>
     </div>
+  );
+}
+
+/** Admin không xóa được tài khoản Admin (backend cũng chặn). */
+function ThaoTac({
+  taiKhoan,
+  laChinhMinh,
+  onAction,
+}: {
+  taiKhoan: TaiKhoan;
+  laChinhMinh: boolean;
+  onAction(action: TaiKhoanAction): void;
+}) {
+  return (
+    <>
+      {!taiKhoan.dang_hoat_dong && <Badge variant="destructive">Đã khóa</Badge>}
+      <Button variant="outline" onClick={() => onAction('sua')}>
+        Sửa
+      </Button>
+      <Button variant="outline" onClick={() => onAction('dat-lai-mat-khau')}>
+        Đặt lại mật khẩu
+      </Button>
+      {taiKhoan.dang_hoat_dong ? (
+        <Button
+          variant="destructive"
+          disabled={laChinhMinh}
+          title={laChinhMinh ? 'Không thể khóa chính mình' : undefined}
+          onClick={() => onAction('khoa')}
+        >
+          Khóa
+        </Button>
+      ) : (
+        <Button onClick={() => onAction('mo-khoa')}>Mở khóa</Button>
+      )}
+      {taiKhoan.vai_tro !== 'Admin' && (
+        <Button variant="destructive" onClick={() => onAction('xoa')}>
+          Xóa tài khoản
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -49,30 +98,18 @@ export function ChiTietTaiKhoanPage() {
         title={taiKhoan.ho_ten}
         description={taiKhoan.email ?? undefined}
         actions={
-          <>
-            {!taiKhoan.dang_hoat_dong && <Badge variant="destructive">Đã khóa</Badge>}
-            <Button variant="outline" onClick={() => setAction('sua')}>
-              Sửa
-            </Button>
-            <Button variant="outline" onClick={() => setAction('dat-lai-mat-khau')}>
-              Đặt lại mật khẩu
-            </Button>
-            {taiKhoan.dang_hoat_dong ? (
-              <Button
-                variant="destructive"
-                disabled={laChinhMinh}
-                title={laChinhMinh ? 'Không thể khóa chính mình' : undefined}
-                onClick={() => setAction('khoa')}
-              >
-                Khóa
-              </Button>
-            ) : (
-              <Button onClick={() => setAction('mo-khoa')}>Mở khóa</Button>
-            )}
-          </>
+          taiKhoan.ngay_xoa ? (
+            <Badge variant="neutral">Đã xóa</Badge>
+          ) : (
+            <ThaoTac taiKhoan={taiKhoan} laChinhMinh={laChinhMinh} onAction={setAction} />
+          )
         }
       />
-      <ThongBaoKhoa taiKhoan={taiKhoan} />
+      {taiKhoan.ngay_xoa ? (
+        <ThongBaoDaXoa ngayXoa={taiKhoan.ngay_xoa} />
+      ) : (
+        <ThongBaoKhoa taiKhoan={taiKhoan} />
+      )}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-4">
           <ThongTinDangNhap taiKhoan={taiKhoan} laChinhMinh={laChinhMinh} />

@@ -238,7 +238,13 @@ export function ChonHocVien({
 
   return (
     <>
-      <View className={cn(LOP_O, vien)}>
+      {/* Cả ô bấm được; trình đọc màn hình dùng nút bên trong. */}
+      <Pressable
+        testID="o-chon-hoc-vien"
+        accessible={false}
+        onPress={() => setMo(true)}
+        className={cn(LOP_O, vien)}
+      >
         <View className="flex-1 flex-row flex-wrap gap-1.5">
           {daChon.length === 0 ? (
             <Pressable
@@ -266,7 +272,7 @@ export function ChonHocVien({
         >
           <Icon name="chevron-down" size={18} color={colors.muted} />
         </Pressable>
-      </View>
+      </Pressable>
 
       {mo ? <BangChon toi={toi} daChon={daChon} onDoi={onDoi} onDong={() => setMo(false)} /> : null}
     </>

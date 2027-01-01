@@ -1,3 +1,4 @@
+import { ApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import { ghiNhoThongTinAnh, resolveMediaUrl, type ImageMeta } from '@/shared/file';
 
@@ -143,6 +144,10 @@ export type HoSoCongKhai = {
   so_bai_viet?: number;
   tien_do?: TienDoHoSo | null;
 };
+
+/** Tài khoản đã đăng ký nhưng chưa thiết lập hồ sơ (bấm "Bỏ qua" ở onboarding): API trả 404 kèm mã này. */
+export const laChuaCoHoSo = (error: unknown) =>
+  error instanceof ApiError && error.code === 'PROFILE_NOT_FOUND';
 
 /** Endpoint `/api/v1/mob/ho-so`: một lần lưu ghi cả hồ sơ lẫn chỉ số cơ thể trong một transaction. */
 export const profileApi = {

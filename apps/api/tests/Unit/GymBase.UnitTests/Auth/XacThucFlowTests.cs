@@ -94,6 +94,7 @@ public class XacThucFlowTests
         var verifier = new MatKhauVerifier(hasher);
         var nhatKy = new FakeNhatKyQuanTri();
         var giaoDich = new NoOpGiaoDich();
+        var maKhangCao = new MaKhangCao(new FakeBaoMatBiMat(), _clock);
         var haiLop = new HaiLopService(
             users, verifier, new FakeBaoMatBiMat(), _throttle, current, _clock, nhatKy, giaoDich,
             new KhoiTaoHaiLopValidator(), new BatHaiLopValidator(), new TatHaiLopValidator());
@@ -102,8 +103,8 @@ public class XacThucFlowTests
             new DangNhapService(
                 users, hasher, verifier, issuer, haiLop, _throttle, _clock, new DangNhapValidator(), new DangKyValidator(),
                 new DangNhapGoogleValidator(), new FakeGoogleIdTokenVerifier(),
-                new InMemoryDangNhapNgoaiRepository(new InMemoryStore<dang_nhap_ngoai>())),
-            new PhienService(users, sessions, cache, issuer, current, _clock, new LamMoiTokenValidator()),
+                new InMemoryDangNhapNgoaiRepository(new InMemoryStore<dang_nhap_ngoai>()), maKhangCao),
+            new PhienService(users, sessions, cache, issuer, current, _clock, new LamMoiTokenValidator(), maKhangCao),
             new MatKhauService(
                 users, sessions, cache, hasher, verifier, current, _clock, new DoiMatKhauValidator(), new DatLaiMatKhauValidator(),
                 nhatKy, giaoDich),
@@ -158,12 +159,15 @@ public class XacThucFlowTests
     }
 
     [Fact]
-    public async Task Disabled_user_gets_the_same_error()
+    public async Task Disabled_user_learns_about_the_lock_only_with_the_right_password()
     {
         _user.dang_hoat_dong = false;
         _userStore.TryReplace(_user);
 
-        await AssertLoginRejected();
+        await AssertLoginRejected(password: "sai-mat-khau-khac");
+        var error = await Assert.ThrowsAsync<TaiKhoanBiKhoaException>(() => Login());
+        Assert.Equal(AuthErrorCodes.AccountLocked, error.Code);
+        Assert.NotEmpty(error.Errors!["ma_khang_cao"]);
     }
 
     [Fact]
@@ -334,7 +338,7 @@ public class XacThucFlowTests
         user.dang_hoat_dong = false;
         _userStore.TryReplace(user);
 
-        await Assert.ThrowsAsync<UnauthorizedException>(() => Refresh(login.refresh_token));
+        await Assert.ThrowsAsync<TaiKhoanBiKhoaException>(() => Refresh(login.refresh_token));
     }
 
     [Fact]
@@ -429,5 +433,16 @@ public class XacThucFlowTests
         await service.BLDangNhapAsync(new DangNhapDto { email = Email, mat_khau = Password }, CancellationToken.None);
 
         Assert.NotEqual(before, _userStore.Find(_user.Id)!.mat_khau_hash);
+    }
+
+    [Fact]
+    public async Task Change_password_to_the_same_password_is_rejected()
+    {
+        var service = Service(new FakeCurrentUser(UserName, _user.Id));
+
+        var error = await Assert.ThrowsAsync<ValidationFailedException>(() => service.BLDoiMatKhauAsync(
+            new DoiMatKhauDto { mat_khau_cu = Password, mat_khau_moi = Password }, CancellationToken.None));
+
+        Assert.Equal(["mat_khau_moi"], error.Errors!.Keys);
     }
 }

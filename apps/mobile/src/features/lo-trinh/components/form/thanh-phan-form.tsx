@@ -1,5 +1,5 @@
 import type { PropsWithChildren } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/shared/icons';
@@ -10,11 +10,17 @@ export function KhoiForm({
   icon,
   tieuDe,
   moTa,
+  onLayout,
   children,
-}: PropsWithChildren<{ icon: string; tieuDe: string; moTa: string }>) {
+}: PropsWithChildren<{
+  icon: string;
+  tieuDe: string;
+  moTa: string;
+  onLayout?(e: LayoutChangeEvent): void;
+}>) {
   const { colors } = useTheme();
   return (
-    <View className="gap-4 rounded-3xl border border-border bg-card p-4">
+    <View className="gap-4 rounded-3xl border border-border bg-card p-4" onLayout={onLayout}>
       <View className="flex-row items-center gap-3">
         <View className="h-11 w-11 items-center justify-center rounded-2xl bg-secondary">
           <Icon name={icon} size={24} color={colors.primary} />
@@ -34,10 +40,16 @@ export function HangForm({
   nhan,
   batBuoc = false,
   loi,
+  onLayout,
   children,
-}: PropsWithChildren<{ nhan: string; batBuoc?: boolean; loi?: string }>) {
+}: PropsWithChildren<{
+  nhan: string;
+  batBuoc?: boolean;
+  loi?: string;
+  onLayout?(e: LayoutChangeEvent): void;
+}>) {
   return (
-    <View className="gap-1.5">
+    <View className="gap-1.5" onLayout={onLayout}>
       <Text className="text-base text-foreground">
         {nhan}
         {batBuoc ? <Text className="text-destructive"> *</Text> : null}

@@ -114,8 +114,10 @@ function SlideTitle({
     opacity: progress.value,
     transform: [{ translateY: (1 - progress.value) * 12 }],
   }));
-  // Chữ bắt đầu ở 70% chiều cao hero, nhưng không để 4 dòng tràn xuống dưới đường sóng (hero thấp thì chữ lên cao hơn).
-  const textHeight = children.split('\n').length * TITLE_STYLE.lineHeight;
+  // Chưa đo thì tính theo số dòng viết sẵn; cỡ chữ máy lớn làm dòng cao hơn và ngắt thêm dòng nên đo lại sau khi dựng.
+  const [chieuCaoDo, setChieuCaoDo] = useState<number>();
+  // Chữ bắt đầu ở 70% chiều cao hero, nhưng không để chữ tràn xuống dưới đường sóng (hero thấp thì chữ lên cao hơn).
+  const textHeight = chieuCaoDo ?? children.split('\n').length * TITLE_STYLE.lineHeight;
   const topPadding = Math.max(
     0,
     Math.min(
@@ -125,6 +127,9 @@ function SlideTitle({
   );
   return (
     <Animated.Text
+      onTextLayout={(e) =>
+        setChieuCaoDo(e.nativeEvent.lines.reduce((tong, dong) => tong + dong.height, 0))
+      }
       style={[TITLE_STYLE, TITLE_SHADOW, { paddingTop: Math.round(topPadding) }, style]}
     >
       {children}
@@ -199,7 +204,7 @@ export function WelcomeHero() {
   return (
     <Appear delay={60} style={{ flex: 1, minHeight: 160, marginTop: -12, marginBottom: 8 }}>
       {/* Tràn hết chiều ngang (bù lề 24 của Screen); đầu ảnh mờ dần vào nền trang, chân ảnh cắt cong. */}
-      <View onLayout={onLayout} className="-mx-6 flex-1 overflow-hidden">
+      <View testID="khung-hero" onLayout={onLayout} className="-mx-6 flex-1 overflow-hidden">
         <ScrollView
           ref={scroller}
           horizontal

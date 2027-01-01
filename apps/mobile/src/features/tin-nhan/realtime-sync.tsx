@@ -11,11 +11,13 @@ import {
   apTinNhanThayDoi,
   apCamXucThayDoi,
   dongBoSauKhiNoiLai,
+  layHoiThoaiDangMo,
   xoaMocTaiBu,
 } from './logic/dong-bo-cache';
 import { cuocGoiKeys, layBoDieuKhienCuocGoi } from '@/features/cuoc-goi';
 import { datHuyHieuTab } from '@/shared/navigation';
-import { useTongChuaDoc, xoaTinDangGui } from './hooks/use-tin-nhan';
+import { dangKyHoiThoaiDangMo } from '@/shared/notifications';
+import { useTongChuaDoc } from './hooks/use-tin-nhan';
 import type { SuKienCuocGoiDen, SuKienCuocGoiThayDoi } from '@/features/cuoc-goi';
 import type { SuKienCamXucThayDoi, SuKienDaDoc, SuKienHoiThoaiThayDoi, SuKienTinNhanThayDoi, TinNhan } from './types';
 
@@ -33,6 +35,9 @@ export function TinNhanRealtimeSync() {
   }, [soChuaDoc]);
   useEffect(() => () => datHuyHieuTab('messages', 0), []);
 
+  // Đang đọc hội thoại nào thì tin mới của nó không hiện banner đè lên.
+  useEffect(() => dangKyHoiThoaiDangMo(layHoiThoaiDangMo), []);
+
   useEffect(() => {
     const ketNoi = taoKetNoiRealtime({
       url: `${resolveApiOrigin()}/hubs/realtime`,
@@ -43,7 +48,11 @@ export function TinNhanRealtimeSync() {
         TinNhanThayDoi: (d) => apTinNhanThayDoi(client, d as SuKienTinNhanThayDoi),
         CamXucThayDoi: (d) => apCamXucThayDoi(client, d as SuKienCamXucThayDoi),
         DaDoc: (d) => apDaDoc(client, d as SuKienDaDoc),
-        HoiThoaiThayDoi: (d) => apHoiThoaiThayDoi(client, d as SuKienHoiThoaiThayDoi),
+        HoiThoaiThayDoi: (d) => {
+          apHoiThoaiThayDoi(client, d as SuKienHoiThoaiThayDoi);
+          // Server phát sự kiện này cả khi có người chấp nhận kết bạn.
+          void client.invalidateQueries({ queryKey: ['ket-noi'] });
+        },
         // Cuộc gọi: chuông thật do hệ điều hành hiện (bộ điều khiển kiểm tra server rồi nhờ hệ thống hiện).
         // Làm mới luôn "nhóm đang gọi" (nút Tham gia trong khung chat nhóm).
         CuocGoiDen: (d) => {
@@ -70,8 +79,6 @@ export function TinNhanRealtimeSync() {
     return () => {
       dangKy.remove();
       ketNoi.dung();
-      // Layout đã đăng nhập gỡ ra (đăng xuất): tin chưa gửi không được sang phiên sau.
-      xoaTinDangGui();
       xoaMocTaiBu();
     };
   }, [client]);

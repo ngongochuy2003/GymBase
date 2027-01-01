@@ -178,7 +178,7 @@ function taoAdapter(daLap: { identifier: string; luc?: number }[] = []) {
 describe('dongBoNhacGioAsync', () => {
   const suKien = [tap('a', '2026-11-25', '17:30')];
 
-  it('đặt lịch hai mốc: trigger theo ngày giờ, kênh bằng loại, kèm mốc giờ để so sánh lần sau', async () => {
+  it('đặt lịch hai mốc: trigger theo ngày giờ, kênh theo loại, kèm mốc giờ để so sánh lần sau', async () => {
     const { adapter, mock } = taoAdapter();
 
     const ketQua = await dongBoNhacGioAsync(suKien, { adapter, now: NOW });
@@ -197,7 +197,7 @@ describe('dongBoNhacGioAsync', () => {
         trigger: expect.objectContaining({
           type: 'date',
           date: luc(25, 17, 30),
-          channelId: 'nhac_tap',
+          channelId: 'nhac_tap_v2',
         }),
       }),
     );
@@ -230,6 +230,19 @@ describe('dongBoNhacGioAsync', () => {
     expect(lap.get('nhac_tap:a:2026-11-25:dung_luc')?.content.data?.luc).toBe(
       luc(25, 18, 0).getTime(),
     );
+  });
+
+  it('nhắc đặt từ bản trước vào kênh đã bị xóa thì đặt lại vào kênh mới', async () => {
+    const { adapter, mock, lap } = taoAdapter();
+    await dongBoNhacGioAsync(suKien, { adapter, now: NOW });
+    // Nhắc của bản trước không ghi kênh.
+    for (const nhac of lap.values()) delete nhac.content.data?.kenh;
+    mock.scheduleNotificationAsync.mockClear();
+
+    const ketQua = await dongBoNhacGioAsync(suKien, { adapter, now: NOW });
+
+    expect(ketQua.doi).toBe(2);
+    expect(mock.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
   });
 
   it('sự kiện bị hủy hoặc đã hoàn thành thì hủy cả hai mốc', async () => {
@@ -283,7 +296,7 @@ describe('dongBoNhacGioAsync', () => {
 });
 
 describe('datNhacThuAsync', () => {
-  it('đặt một nhắc tập sau số giây cho trước, trên kênh nhac_tap', async () => {
+  it('đặt một nhắc tập sau số giây cho trước, trên kênh nhắc tập', async () => {
     const { adapter, mock } = taoAdapter();
 
     const id = await datNhacThuAsync(30, { adapter, now: NOW });
@@ -294,7 +307,7 @@ describe('datNhacThuAsync', () => {
         identifier: id,
         trigger: expect.objectContaining({
           type: 'date',
-          channelId: 'nhac_tap',
+          channelId: 'nhac_tap_v2',
           date: new Date(NOW.getTime() + 30_000),
         }),
       }),

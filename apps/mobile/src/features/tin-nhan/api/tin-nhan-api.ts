@@ -7,17 +7,39 @@ import type {
   ThanhVienNhom,
   TinNhan,
 } from '../types';
+import { SO_HOI_THOAI_MOT_TRANG } from '../logic/dong-bo-tin';
 
 export const tinNhanApi = {
-  async layDanhSachHoiThoai(nhom?: NhomHoiThoai): Promise<CuocTroChuyen[]> {
+  /** Một trang hộp thư, mới cập nhật trước; `sau` là hội thoại cuối của trang trước. */
+  async layDanhSachHoiThoai(nhom?: NhomHoiThoai, sau?: CuocTroChuyen): Promise<CuocTroChuyen[]> {
     const { data } = await getMobClient().get<CuocTroChuyen[]>('/tin-nhan/hoi-thoai', {
-      params: { nhom },
+      params: { nhom, limit: SO_HOI_THOAI_MOT_TRANG, truoc_ngay: sau?.ngay_cap_nhat, truoc_id: sau?.id },
     });
-    return data;
+    // Trang rỗng thay cho thân trống: phân trang đọc độ dài của từng trang.
+    return data ?? [];
   },
 
   async layHoiThoai(id: string): Promise<CuocTroChuyen> {
     const { data } = await getMobClient().get<CuocTroChuyen>(`/tin-nhan/hoi-thoai/${id}`);
+    return data;
+  },
+
+  /** Nhóm chat của một lộ trình nhóm; 404 khi lộ trình chưa có nhóm. */
+  async layNhomChatCuaLoTrinh(loTrinhId: string): Promise<CuocTroChuyen> {
+    const { data } = await getMobClient().get<CuocTroChuyen>(
+      `/tin-nhan/hoi-thoai/lo-trinh/${loTrinhId}`,
+    );
+    return data;
+  },
+
+  /** Tên và ảnh của một người, lấy từ hồ sơ công khai. */
+  async layNguoiSapNhan(
+    taiKhoanId: string,
+  ): Promise<{ ten_hien_thi: string; anh_dai_dien_tep_tin_id: string | null }> {
+    const { data } = await getMobClient().get<{
+      ten_hien_thi: string;
+      anh_dai_dien_tep_tin_id: string | null;
+    }>(`/ho-so/${taiKhoanId}`);
     return data;
   },
 

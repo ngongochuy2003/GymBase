@@ -9,13 +9,18 @@ import type {
 
 const TEN_LOAI: Partial<Record<LoaiNhiemVu, string>> = { buoi_tap: 'Buổi tập' };
 
+/** Tên buổi tập kèm chữ "Buổi tập"; tên đã mở đầu bằng chữ đó (tên mặc định của app) thì không lặp lại. */
+export const nhanBuoiTap = (ten: string) =>
+  /^buổi tập(\s|$)/i.test(ten.normalize('NFC')) ? ten : `Buổi tập ${ten}`;
+
 /** Dòng phụ dưới tên nhiệm vụ. */
 function moTaNhiemVu(dto: NhiemVuDto): string {
   switch (dto.loai) {
     case 'bua_an':
       return dto.kcal ? `≈ ${dto.kcal} kcal` : (dto.mo_ta ?? '');
     case 'buoi_tap':
-      return dto.tieu_de;
+      // Buổi để tên mặc định thì dòng chính đã ghi "Buổi tập", không lặp lại.
+      return dto.tieu_de.normalize('NFC') === TEN_LOAI.buoi_tap ? '' : dto.tieu_de;
     case 'can_nang':
       return 'Cập nhật định kỳ';
     case 'anh_co_the':
@@ -60,14 +65,16 @@ const MOC: Partial<Record<NhiemVuDto['trang_thai'], MocNhiemVuNhom>> = {
 };
 
 /** Một dòng "Công việc hôm nay" của cả lộ trình (PT-03). */
-function thanhNhiemVuNhom(dto: NhiemVuDto): NhiemVuNhom {
+function thanhNhiemVuNhom(dto: NhiemVuDto, tuTao: boolean): NhiemVuNhom {
   const moc = MOC[dto.trang_thai] ?? 'cho_check_in';
   return {
     id: dto.id,
     loai: dto.loai,
     tieuDe: TEN_LOAI[dto.loai] ?? dto.tieu_de,
     moTa:
-      dto.loai === 'bua_an' && moc === 'cho_check_in' ? 'Chờ học viên check-in' : moTaNhiemVu(dto),
+      dto.loai === 'bua_an' && moc === 'cho_check_in' && !tuTao
+        ? 'Chờ học viên check-in'
+        : moTaNhiemVu(dto),
     gio: dto.gio,
     moc,
     daCheckIn: dto.da_lam_ids ?? [],
@@ -76,8 +83,8 @@ function thanhNhiemVuNhom(dto: NhiemVuDto): NhiemVuNhom {
 }
 
 /** Công việc hôm nay của lộ trình; việc đã qua khung mà không ai phải làm thì bỏ, không báo quá hạn (adr.md, N68). */
-export function thanhCongViecNhom(dtos: readonly NhiemVuDto[]): NhiemVuNhom[] {
+export function thanhCongViecNhom(dtos: readonly NhiemVuDto[], tuTao = false): NhiemVuNhom[] {
   return dtos
     .filter((dto) => dto.trang_thai !== 'bo_lo' || dto.thanh_vien_ids?.length !== 0)
-    .map(thanhNhiemVuNhom);
+    .map((dto) => thanhNhiemVuNhom(dto, tuTao));
 }

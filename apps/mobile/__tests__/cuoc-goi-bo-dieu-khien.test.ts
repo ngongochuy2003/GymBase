@@ -51,13 +51,14 @@ function dung() {
       async (_thongTin: { maCuocGoi: string; ten: string; coVideo: boolean }): Promise<void> =>
         undefined,
     ),
+    nghe: jest.fn(async (_ma: string): Promise<boolean> => true),
     daKetNoi: jest.fn(async (_ma: string): Promise<void> => undefined),
     ketThuc: jest.fn(async (_ma: string, _lyDo: LyDoKetThucHeThong): Promise<void> => undefined),
   } satisfies HeThongCuocGoi;
   const phong = {
     ngatBatThuong: undefined as (() => void) | undefined,
     noi: jest.fn(
-      async (_p: { url: string; token: string }, _o: { coVideo: boolean }): Promise<void> =>
+      async (_p: { url: string; token: string }, _o: { mic: boolean; camera: boolean }): Promise<void> =>
         undefined,
     ),
     ngat: jest.fn(async (): Promise<void> => undefined),
@@ -98,7 +99,7 @@ describe('bộ điều khiển cuộc gọi: gọi đi', () => {
     });
     expect(phong.noi).toHaveBeenCalledWith(
       { url: 'ws://livekit', token: 'tok' },
-      { coVideo: false },
+      { mic: true, camera: false },
     );
     expect(heThong.batDauDi).toHaveBeenCalledWith({ maCuocGoi: ID, ten: 'Bình', coVideo: false });
     expect(bo.layTrangThai()).toMatchObject({
@@ -116,7 +117,7 @@ describe('bộ điều khiển cuộc gọi: gọi đi', () => {
     await bo.batDau({ cuocTroChuyenId: 'ct-1', tenDoiPhuong: 'Bình', loai: 'video' });
 
     expect(quyen).toHaveBeenCalledWith({ video: true });
-    expect(phong.noi).toHaveBeenCalledWith(expect.anything(), { coVideo: true });
+    expect(phong.noi).toHaveBeenCalledWith(expect.anything(), { mic: true, camera: true });
     expect(bo.layTrangThai()).toMatchObject({ loai: 'video', camera: true });
   });
 
@@ -162,6 +163,19 @@ describe('bộ điều khiển cuộc gọi: gọi đi', () => {
     expect(bo.layTrangThai()).toMatchObject({ pha: 'khong', loi: 'khong_goi_duoc' });
   });
 
+  it('server từ chối cuộc gọi thì giữ lý do để báo người dùng, lỗi mạng thì không có lý do', async () => {
+    const { api, bo } = dung();
+    const quaNhieu = 'Bạn gọi quá nhiều lần. Vui lòng thử lại sau ít phút.';
+    api.batDau.mockRejectedValueOnce(Object.assign(new Error(quaNhieu), { status: 429 }));
+    await bo.batDau({ cuocTroChuyenId: 'ct-1', tenDoiPhuong: 'Bình', loai: 'thoai' });
+    expect(bo.layTrangThai()).toMatchObject({ loi: 'khong_goi_duoc', lyDoLoi: quaNhieu });
+
+    api.batDau.mockRejectedValueOnce(new Error('Network Error'));
+    await bo.batDau({ cuocTroChuyenId: 'ct-1', tenDoiPhuong: 'Bình', loai: 'thoai' });
+    expect(bo.layTrangThai().loi).toBe('khong_goi_duoc');
+    expect(bo.layTrangThai().lyDoLoi).toBeUndefined();
+  });
+
   it('không vào được phòng thì hủy cuộc gọi trên server', async () => {
     const { api, phong, heThong, bo } = dung();
     phong.noi.mockRejectedValueOnce(new Error('ws'));
@@ -193,6 +207,91 @@ describe('bộ điều khiển cuộc gọi: gọi đi', () => {
     expect(phong.ngat).toHaveBeenCalled();
     expect(heThong.ketThuc).toHaveBeenCalledWith(ID, 'toi');
     expect(bo.layTrangThai()).toMatchObject({ pha: 'ket_thuc', ketQua: 'huy' });
+  });
+
+  it('hủy ngay lúc server chưa trả mã cuộc gọi: về rảnh liền, có mã thì hủy trên server, không vào phòng', async () => {
+    const { api, heThong, phong, bo } = dung();
+    let traMa: (c: CuocGoi) => void = () => undefined;
+    api.batDau.mockImplementationOnce(() => new Promise((xong) => (traMa = xong)));
+    const goi = bo.batDau({ cuocTroChuyenId: 'ct-1', tenDoiPhuong: 'Bình', loai: 'thoai' });
+    await Promise.resolve();
+
+    await bo.ketThuc();
+    expect(bo.layTrangThai().pha).toBe('khong');
+
+    traMa(cuocGoi());
+    await goi;
+    expect(api.ketThuc).toHaveBeenCalledWith(ID);
+    expect(phong.noi).not.toHaveBeenCalled();
+    expect(heThong.batDauDi).not.toHaveBeenCalled();
+    expect(bo.layTrangThai().pha).toBe('khong');
+    expect(bo.layTrangThai().loi).toBeUndefined();
+  });
+
+  it('hủy rồi gọi lại ngay, server gộp vào cùng cuộc: lần đầu trả lời muộn không kết thúc cuộc đang gọi', async () => {
+    const { api, bo } = dung();
+    let xong = () => {};
+    api.batDau.mockReturnValueOnce(
+      new Promise((giai) => {
+        xong = () => giai(cuocGoi());
+      }),
+    );
+    const yeuCau = { cuocTroChuyenId: 'ct-1', tenDoiPhuong: 'Bình', loai: 'thoai' } as const;
+    const lanDau = bo.batDau(yeuCau);
+    await new Promise((giai) => setImmediate(() => giai(undefined)));
+    await bo.ketThuc();
+    await bo.batDau(yeuCau);
+    xong();
+    await lanDau;
+
+    expect(api.ketThuc).not.toHaveBeenCalled();
+    expect(bo.layTrangThai()).toMatchObject({ pha: 'dang_goi_di', maCuocGoi: ID });
+  });
+
+  it('hủy lúc đang hỏi quyền micro thì không tạo cuộc gọi', async () => {
+    const { api, quyen, bo } = dung();
+    let choQuyen: (co: boolean) => void = () => undefined;
+    quyen.mockImplementationOnce(() => new Promise((xong) => (choQuyen = xong)));
+    const goi = bo.batDau({ cuocTroChuyenId: 'ct-1', tenDoiPhuong: 'Bình', loai: 'thoai' });
+
+    await bo.ketThuc();
+    choQuyen(true);
+    await goi;
+
+    expect(api.batDau).not.toHaveBeenCalled();
+    expect(bo.layTrangThai().pha).toBe('khong');
+  });
+
+  it('hủy lúc đang đăng ký với hệ thống thì không vào phòng nữa', async () => {
+    const { heThong, phong, bo } = dung();
+    let xongDangKy: () => void = () => undefined;
+    heThong.batDauDi.mockImplementationOnce(() => new Promise<void>((xong) => (xongDangKy = xong)));
+    const goi = bo.batDau({ cuocTroChuyenId: 'ct-1', tenDoiPhuong: 'Bình', loai: 'thoai' });
+    await new Promise<void>((r) => setImmediate(() => r()));
+
+    await bo.ketThuc();
+    xongDangKy();
+    await goi;
+
+    expect(phong.noi).not.toHaveBeenCalled();
+    expect(heThong.ketThuc).toHaveBeenLastCalledWith(ID, 'toi');
+    expect(bo.layTrangThai()).toMatchObject({ pha: 'ket_thuc', ketQua: 'huy' });
+  });
+
+  it('hủy lúc đang vào phòng: ngắt phòng, không báo "không gọi được"', async () => {
+    const { phong, bo } = dung();
+    let loiVaoPhong: (loi: Error) => void = () => undefined;
+    phong.noi.mockImplementationOnce(() => new Promise<void>((_, loi) => (loiVaoPhong = loi)));
+    const goi = bo.batDau({ cuocTroChuyenId: 'ct-1', tenDoiPhuong: 'Bình', loai: 'thoai' });
+    await new Promise<void>((r) => setImmediate(() => r()));
+
+    await bo.ketThuc();
+    loiVaoPhong(new Error('đã ngắt'));
+    await goi;
+
+    expect(phong.ngat).toHaveBeenCalled();
+    expect(bo.layTrangThai()).toMatchObject({ pha: 'ket_thuc', ketQua: 'huy' });
+    expect(bo.layTrangThai().loi).toBeUndefined();
   });
 
   it('người nhận từ chối: bên gọi thấy kết thúc rồi về rảnh sau một lúc', async () => {
@@ -302,6 +401,25 @@ describe('bộ điều khiển cuộc gọi: gọi đến', () => {
     expect(bo.layTrangThai().pha).toBe('khong');
   });
 
+  it('bấm nghe trong lúc đang hỏi server cuộc còn đổ chuông không: không tự ngắt cuộc vừa nghe', async () => {
+    const { api, heThong, bo } = dung();
+    let traLoi = () => {};
+    api.xem.mockReturnValueOnce(
+      new Promise((giai) => {
+        traLoi = () => giai(cuocGoi({ la_nguoi_goi: false, trang_thai: 'dang_goi', phong: null }));
+      }),
+    );
+    const thongTin = { maCuocGoi: ID, ten: 'An', coVideo: false, idNguoiGoi: 'a' };
+
+    const baoDen = bo.heThongDaBaoDen(thongTin);
+    await bo.nguoiDungBamNghe(thongTin);
+    traLoi();
+    await baoDen;
+
+    expect(heThong.ketThuc).not.toHaveBeenCalled();
+    expect(bo.layTrangThai().pha).toBe('dang_noi');
+  });
+
   it('bấm nghe: gọi API kèm mã thiết bị, vào phòng, đang nói', async () => {
     const { api, phong, bo } = dung();
     await bo.xuLyCuocGoiDen(den({ loai: 'video' }));
@@ -311,7 +429,7 @@ describe('bộ điều khiển cuộc gọi: gọi đến', () => {
     expect(api.nghe).toHaveBeenCalledWith(ID, 'may-1');
     expect(phong.noi).toHaveBeenCalledWith(
       { url: 'ws://livekit', token: 'tok' },
-      { coVideo: true },
+      { mic: true, camera: true },
     );
     expect(bo.layTrangThai()).toMatchObject({ pha: 'dang_noi', camera: true });
   });
@@ -327,7 +445,7 @@ describe('bộ điều khiển cuộc gọi: gọi đến', () => {
 
   it('máy khác đã nghe trước (409): kết thúc chuông ở máy này, hàm ném lại để hệ thống báo lỗi', async () => {
     const { api, heThong, bo } = dung();
-    api.nghe.mockRejectedValueOnce({ response: { status: 409 } });
+    api.nghe.mockRejectedValueOnce({ status: 409 });
     await bo.xuLyCuocGoiDen(den());
 
     await expect(
@@ -335,6 +453,136 @@ describe('bộ điều khiển cuộc gọi: gọi đến', () => {
     ).rejects.toBeDefined();
 
     expect(heThong.ketThuc).toHaveBeenCalledWith(ID, 'nguoiKhac');
+    expect(bo.layTrangThai().pha).toBe('khong');
+    expect(bo.layTrangThai().loi).toBeUndefined();
+  });
+
+  it('bấm nghe mà mất mạng: về rảnh và báo không gọi được; chuông lại cùng cuộc thì vẫn nghe được', async () => {
+    const { api, heThong, bo } = dung();
+    api.nghe.mockRejectedValueOnce(new Error('Network Error'));
+    const thongTin = { maCuocGoi: ID, ten: 'An', coVideo: false, idNguoiGoi: 'a' };
+    await bo.xuLyCuocGoiDen(den());
+    await bo.nghe();
+    await expect(bo.nguoiDungBamNghe(thongTin)).rejects.toBeDefined();
+    expect(bo.layTrangThai()).toMatchObject({ pha: 'khong', loi: 'khong_goi_duoc' });
+
+    await bo.heThongDaBaoDen(thongTin);
+    await bo.nghe();
+
+    expect(heThong.nghe).toHaveBeenCalledTimes(2);
+  });
+
+  it('kết thúc trong lúc đang vào phòng sau khi bấm nghe: không ở lại phòng, báo server rời cuộc', async () => {
+    const { api, phong, bo } = dung();
+    let xong = () => {};
+    api.nghe.mockReturnValueOnce(
+      new Promise((giai) => {
+        xong = () => giai(cuocGoi({ la_nguoi_goi: false, trang_thai: 'dang_goi' }));
+      }),
+    );
+    await bo.xuLyCuocGoiDen(den());
+    const dangNghe = bo.nguoiDungBamNghe({
+      maCuocGoi: ID,
+      ten: 'An',
+      coVideo: false,
+      idNguoiGoi: 'a',
+    });
+    await new Promise((giai) => setImmediate(() => giai(undefined)));
+    await bo.ketThuc();
+    api.ketThuc.mockClear();
+    xong();
+
+    await expect(dangNghe).rejects.toBeDefined();
+    expect(api.ketThuc).toHaveBeenCalledWith(ID);
+    expect(phong.noi).not.toHaveBeenCalled();
+    expect(bo.layTrangThai().pha).not.toBe('dang_noi');
+  });
+
+  it('nghe trước khi hệ thống đăng ký xong phiên: phiên tới sau được trả lời luôn, không vào phòng lần hai', async () => {
+    const { api, heThong, bo } = dung();
+    heThong.nghe.mockResolvedValueOnce(false);
+    const thongTin = { maCuocGoi: ID, ten: 'An', coVideo: false, idNguoiGoi: 'a' };
+    await bo.xuLyCuocGoiDen(den());
+    await bo.nghe();
+
+    await bo.heThongDaBaoDen(thongTin);
+    await bo.nguoiDungBamNghe(thongTin);
+
+    expect(heThong.nghe).toHaveBeenCalledTimes(2);
+    expect(api.nghe).toHaveBeenCalledTimes(1);
+    expect(bo.layTrangThai().pha).toBe('dang_noi');
+  });
+
+  it('chuông của cuộc vừa từ chối tới muộn thì tắt, không đổ lại', async () => {
+    const { heThong, bo } = dung();
+    await bo.xuLyCuocGoiDen(den());
+    await bo.tuChoi();
+    heThong.ketThuc.mockClear();
+
+    await bo.xuLyCuocGoiDen(den());
+    await bo.heThongDaBaoDen({ maCuocGoi: ID, ten: 'An', coVideo: false, idNguoiGoi: 'a' });
+
+    expect(heThong.ketThuc).toHaveBeenCalledWith(ID, 'toi');
+    expect(bo.layTrangThai().pha).toBe('khong');
+  });
+
+  it('chuông hệ thống tới lúc mạng chưa nối: vẫn đổ chuông', async () => {
+    const { api, heThong, bo } = dung();
+    api.xem.mockRejectedValueOnce(new Error('Network Error'));
+
+    await bo.heThongDaBaoDen({ maCuocGoi: ID, ten: 'An', coVideo: false, idNguoiGoi: 'a' });
+
+    expect(heThong.ketThuc).not.toHaveBeenCalled();
+    expect(bo.layTrangThai().pha).toBe('do_chuong_den');
+  });
+
+  it('chuông hệ thống hết giờ trong lúc mất mạng: màn gọi đến tự đóng', async () => {
+    const { api, bo } = dung();
+    await bo.xuLyCuocGoiDen(den());
+    api.xem.mockRejectedValueOnce(new Error('Network Error'));
+
+    await bo.chuongHeThongDaTat(ID);
+
+    expect(bo.layTrangThai().pha).toBe('khong');
+  });
+
+  it('nghe bằng nút trong app: nhờ hệ thống trả lời một lần, không tự vào phòng trước khi hệ thống báo lại', async () => {
+    const { api, heThong, bo } = dung();
+    await bo.xuLyCuocGoiDen(den());
+
+    await Promise.all([bo.nghe(), bo.nghe()]);
+
+    expect(heThong.nghe).toHaveBeenCalledTimes(1);
+    expect(heThong.nghe).toHaveBeenCalledWith(ID);
+    expect(api.nghe).not.toHaveBeenCalled();
+  });
+
+  it('nghe bằng nút trong app khi hệ thống không có phiên: tự vào phòng', async () => {
+    const { api, heThong, bo } = dung();
+    heThong.nghe.mockResolvedValueOnce(false);
+    await bo.xuLyCuocGoiDen(den({ loai: 'video' }));
+
+    await bo.nghe();
+
+    expect(api.nghe).toHaveBeenCalledWith(ID, 'may-1');
+    expect(bo.layTrangThai()).toMatchObject({ pha: 'dang_noi', camera: true, tenDoiPhuong: 'An' });
+  });
+
+  it('nút nghe không làm gì khi không có cuộc gọi đến', async () => {
+    const { heThong, bo } = dung();
+
+    await bo.nghe();
+
+    expect(heThong.nghe).not.toHaveBeenCalled();
+  });
+
+  it('từ chối đóng màn gọi đến ngay, không chờ server', async () => {
+    const { api, bo } = dung();
+    await bo.xuLyCuocGoiDen(den());
+    api.tuChoi.mockReturnValueOnce(new Promise(() => undefined));
+
+    void bo.tuChoi();
+
     expect(bo.layTrangThai().pha).toBe('khong');
   });
 
@@ -452,6 +700,48 @@ describe('bộ điều khiển cuộc gọi: trong cuộc', () => {
     expect(bo.layTrangThai()).toMatchObject({ mic: false, camera: false });
   });
 
+  it('tắt mic lúc đang nối: vào phòng xong mic vẫn tắt', async () => {
+    const { phong, bo } = dung();
+    let xong = () => {};
+    phong.noi.mockReturnValueOnce(
+      new Promise((giai) => {
+        xong = () => giai(undefined);
+      }),
+    );
+    const goi = bo.batDau({ cuocTroChuyenId: 'ct-1', tenDoiPhuong: 'Bình', loai: 'thoai' });
+    await new Promise((giai) => setImmediate(() => giai(undefined)));
+    await bo.datMic(false);
+    phong.datMic.mockClear();
+    xong();
+    await goi;
+
+    expect(phong.datMic).toHaveBeenLastCalledWith(false);
+  });
+
+  it('bấm Kết thúc lúc server không trả lời: rời phòng ngay', async () => {
+    const { api, phong, bo } = dung();
+    await bo.batDau({ cuocTroChuyenId: 'ct-1', tenDoiPhuong: 'Bình', loai: 'thoai' });
+    api.ketThuc.mockReturnValueOnce(new Promise(() => undefined));
+
+    void bo.ketThuc();
+
+    expect(phong.ngat).toHaveBeenCalled();
+    expect(bo.layTrangThai().pha).toBe('ket_thuc');
+  });
+
+  it('vừa cúp máy (còn hiện kết quả) thì nhận và gọi được cuộc mới', async () => {
+    const { api, bo } = dung();
+    await bo.batDau({ cuocTroChuyenId: 'ct-1', tenDoiPhuong: 'Bình', loai: 'thoai' });
+    await bo.ketThuc();
+    expect(bo.layTrangThai().pha).toBe('ket_thuc');
+
+    await bo.heThongDaBaoDen({ maCuocGoi: 'cg-2', ten: 'Bình', coVideo: false, idNguoiGoi: 'b' });
+
+    expect(api.tuChoi).not.toHaveBeenCalled();
+    expect(bo.layTrangThai()).toMatchObject({ pha: 'do_chuong_den', maCuocGoi: 'cg-2' });
+    expect(bo.layTrangThai().ketQua).toBeUndefined();
+  });
+
   it('cuộc thoại không bật camera được', async () => {
     const { phong, bo } = dung();
     await bo.batDau({ cuocTroChuyenId: 'ct-1', tenDoiPhuong: 'Bình', loai: 'thoai' });
@@ -509,7 +799,7 @@ describe('bộ điều khiển cuộc gọi: gọi nhóm', () => {
     expect(quyen).toHaveBeenCalledWith({ video: true });
     expect(api.nghe).toHaveBeenCalledWith(ID, 'may-1');
     expect(heThong.batDauDi).toHaveBeenCalledWith({ maCuocGoi: ID, ten: 'Nhóm A', coVideo: true });
-    expect(phong.noi).toHaveBeenCalledWith(expect.anything(), { coVideo: true });
+    expect(phong.noi).toHaveBeenCalledWith(expect.anything(), { mic: true, camera: true });
     expect(heThong.daKetNoi).toHaveBeenCalledWith(ID);
     expect(bo.layTrangThai()).toMatchObject({
       pha: 'dang_noi',
@@ -517,6 +807,25 @@ describe('bộ điều khiển cuộc gọi: gọi nhóm', () => {
       tenDoiPhuong: 'Nhóm A',
       camera: true,
     });
+  });
+
+  it('Tham gia rồi kết thúc lúc đang đăng ký với hệ thống: không vào phòng', async () => {
+    const { heThong, phong, bo } = dung();
+    let xong = () => {};
+    heThong.batDauDi.mockReturnValueOnce(
+      new Promise((giai) => {
+        xong = () => giai(undefined);
+      }),
+    );
+    const thamGia = bo.thamGia({ maCuocGoi: ID, cuocTroChuyenId: 'ct-1', ten: 'Nhóm', loai: 'thoai' });
+    await new Promise((giai) => setImmediate(() => giai(undefined)));
+    await bo.ketThuc();
+    xong();
+    await thamGia;
+
+    expect(phong.noi).not.toHaveBeenCalled();
+    expect(heThong.ketThuc).toHaveBeenLastCalledWith(ID, 'toi');
+    expect(bo.layTrangThai().pha).not.toBe('dang_noi');
   });
 
   it('Tham gia khi nhóm đủ người: về rảnh kèm lỗi day_nguoi', async () => {

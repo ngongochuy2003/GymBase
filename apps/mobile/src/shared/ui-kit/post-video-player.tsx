@@ -1,22 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
-  StyleSheet,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
+import { useFocusEffect } from 'expo-router';
 import { useVideoPlayer, VideoView, type VideoPlayer, type VideoThumbnail } from 'expo-video';
+import { cssInterop } from 'nativewind';
 import { Icon } from '@/shared/icons';
-import { useThemeColors } from '@/shared/theme/theme';
-import { theme } from '@/shared/theme/tokens';
 import { resolveMediaUrl } from '@/core/config/api-origin';
+
+// Thành phần của bên thứ ba không tự nhận `className`.
+cssInterop(ExpoImage, { className: 'style' });
 
 export interface PostVideoPlayerProps {
   uri: string;
   style?: StyleProp<ViewStyle>;
-  aspectRatio?: number;
+  /** null: không ép tỷ lệ, kích thước theo `style`. */
+  aspectRatio?: number | null;
   autoPlay?: boolean;
   loop?: boolean;
   onPress?(): void;
@@ -25,6 +28,10 @@ export interface PostVideoPlayerProps {
   accessibilityLabel?: string;
   /** Ảnh bìa do server tạo; có thì dùng, không thì tự lấy khung hình đầu trên máy. */
   poster?: string;
+  /** false: ẩn nút phát và nút tiếng, khi nơi dùng tự vẽ nút riêng đè lên. */
+  controls?: boolean;
+  /** Kích thước khung hình đo được trên máy; chỉ gọi khi không có `poster`. */
+  onKichThuoc?(rong: number, cao: number): void;
 }
 
 /**
@@ -68,13 +75,16 @@ export function PostVideoPlayer({
   onLongPress,
   accessibilityLabel = 'Video bài viết',
   poster,
+  controls = true,
+  onKichThuoc,
 }: PostVideoPlayerProps) {
   const [isPlaying, setIsPlaying] = useState(autoPlay);
   const [isMuted, setIsMuted] = useState(true);
   const [showControls, setShowControls] = useState(true);
   const [daPhat, setDaPhat] = useState(autoPlay);
+  /** Hết video mà không lặp: máy phát đứng ở cuối, `play` không chạy lại nếu chưa tua về đầu. */
+  const daHet = useRef(false);
   const hideControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { colors, isDark } = useThemeColors();
 
   const resolvedUri = useMemo(() => resolveMediaUrl(uri) ?? uri, [uri]);
 
@@ -98,15 +108,44 @@ export function PostVideoPlayer({
       if (playing) setDaPhat(true);
     });
 
+    const hetListener = player.addListener?.('playToEnd', () => {
+      daHet.current = true;
+    });
+
     const muteListener = player.addListener?.('mutedChange', ({ muted }: { muted: boolean }) => {
       setIsMuted(muted);
     });
 
     return () => {
       playListener?.remove?.();
+      hetListener?.remove?.();
       muteListener?.remove?.();
     };
   }, [player]);
+
+  useEffect(
+    () => () => {
+      if (hideControlsTimer.current) clearTimeout(hideControlsTimer.current);
+    },
+    [],
+  );
+
+  // Màn khác che lên thì Android hủy bề mặt vẽ, quay lại chỉ còn khung đen: dừng phát và hiện lại ảnh bìa.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        try {
+          player?.pause();
+        } catch {
+          // Máy phát đã được giải phóng cùng màn.
+        }
+        setIsPlaying(false);
+        setDaPhat(false);
+        setShowControls(true);
+      },
+      [player],
+    ),
+  );
 
   const resetHideTimer = useCallback(() => {
     setShowControls(true);
@@ -126,6 +165,10 @@ export function PostVideoPlayer({
         setIsPlaying(false);
         setShowControls(true);
       } else {
+        if (daHet.current) {
+          daHet.current = false;
+          player.replay();
+        }
         player.play();
         setIsPlaying(true);
         resetHideTimer();
@@ -149,6 +192,10 @@ export function PostVideoPlayer({
 
   // Có ảnh bìa từ server thì khỏi tạo khung hình trên máy.
   const anhBiaMay = useAnhBiaVideo(poster ? null : player);
+  const { width: rong, height: cao } = anhBiaMay ?? {};
+  useEffect(() => {
+    if (rong && cao) onKichThuoc?.(rong, cao);
+  }, [rong, cao, onKichThuoc]);
   const anhBia = poster ? { uri: resolveMediaUrl(poster) ?? poster } : anhBiaMay;
 
   return (
@@ -156,17 +203,13 @@ export function PostVideoPlayer({
       testID="post-video-player-container"
       accessibilityRole="none"
       accessibilityLabel={accessibilityLabel}
-      style={[
-        styles.container,
-        { backgroundColor: isDark ? colors.background : colors.surface },
-        aspectRatio ? { aspectRatio } : undefined,
-        !isDark && { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-        style,
-      ]}
+      className="relative w-full overflow-hidden rounded-[16px] border-hairline border-border bg-card dark:border-0 dark:bg-background"
+      style={[aspectRatio ? { aspectRatio } : undefined, style]}
     >
       <VideoView
         player={player}
-        style={styles.video}
+        // VideoView trên web báo lỗi nếu nhận `className` qua cssInterop, nên đặt bằng `style`.
+        style={{ width: '100%', height: '100%' }}
         contentFit="cover"
         nativeControls={false}
       />
@@ -177,7 +220,7 @@ export function PostVideoPlayer({
           source={anhBia}
           contentFit="cover"
           pointerEvents="none"
-          style={StyleSheet.absoluteFill}
+          className="absolute inset-0"
         />
       ) : null}
 
@@ -192,40 +235,40 @@ export function PostVideoPlayer({
             togglePlay();
           }
         }}
-        style={styles.touchArea}
+        className="absolute inset-0 items-center justify-center"
       >
         {/* Nút Play/Pause ở chính giữa */}
-        {(!isPlaying || showControls) && (
+        {controls && (!isPlaying || showControls) && (
           <Pressable
             testID="post-video-toggle-play"
             accessibilityRole="button"
             accessibilityLabel={isPlaying ? 'Tạm dừng video' : 'Phát video'}
             onPress={togglePlay}
             hitSlop={8}
-            style={styles.centerButton}
+            className="h-[48px] w-[48px] items-center justify-center rounded-full bg-black/60"
           >
             <Icon
               name={isPlaying ? 'pause' : 'play'}
               size={24}
-              color={theme.colors.onPrimary}
+              color="white"
             />
           </Pressable>
         )}
 
         {/* Nút bật/tắt tiếng ở góc dưới */}
-        {showControls && (
+        {controls && showControls && (
           <Pressable
             testID="post-video-toggle-mute"
             accessibilityRole="button"
             accessibilityLabel={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
             onPress={toggleMute}
             hitSlop={8}
-            style={styles.muteButton}
+            className="absolute bottom-[8px] right-[8px] h-[32px] w-[32px] items-center justify-center rounded-full bg-black/60"
           >
             <Icon
               name={isMuted ? 'volume-mute' : 'volume-high'}
               size={16}
-              color={theme.colors.onPrimary}
+              color="white"
             />
           </Pressable>
         )}
@@ -233,45 +276,3 @@ export function PostVideoPlayer({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-    backgroundColor: theme.colors.surfaceMuted,
-    borderRadius: theme.radius.image,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  video: {
-    width: '100%',
-    height: '100%',
-  },
-  touchArea: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  centerButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: theme.colors.overlay,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  muteButton: {
-    position: 'absolute',
-    bottom: theme.spacing.sm,
-    right: theme.spacing.sm,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: theme.colors.overlay,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

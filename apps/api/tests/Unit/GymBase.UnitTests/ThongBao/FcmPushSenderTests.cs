@@ -138,6 +138,10 @@ public sealed class FcmPushSenderTests
         var notification = message.GetProperty("notification");
         Assert.Equal("Bạn có tin nhắn mới", notification.GetProperty("title").GetString());
         Assert.False(notification.TryGetProperty("body", out _));
+        // Tag riêng của dòng hộp thư: app dùng để gỡ thẻ khỏi khay khi đã đọc.
+        Assert.Equal(
+            $"thong_bao:{ThongBaoId}",
+            message.GetProperty("android").GetProperty("notification").GetProperty("tag").GetString());
 
         var data = message.GetProperty("data");
         Assert.Equal(ThongBaoId.ToString(), data.GetProperty("thong_bao_id").GetString());
@@ -158,7 +162,7 @@ public sealed class FcmPushSenderTests
         Assert.Equal("HIGH", android.GetProperty("priority").GetString());
         Assert.Equal("600s", android.GetProperty("ttl").GetString());
         var notification = android.GetProperty("notification");
-        Assert.Equal("nhac_tap", notification.GetProperty("channel_id").GetString());
+        Assert.Equal("nhac_tap_v2", notification.GetProperty("channel_id").GetString());
         Assert.Equal("PUBLIC", notification.GetProperty("visibility").GetString());
     }
 
@@ -247,6 +251,29 @@ public sealed class FcmPushSenderTests
         Assert.Equal(KetQuaDay.LoiCauHinh, (await hong.GuiAsync(Tin())).Ket);
         Assert.Null(handlerHong.Request);
         Assert.Equal(KetQuaDay.LoiTam, (await mang.GuiAsync(Tin())).Ket);
+    }
+
+    [Fact]
+    public async Task AccessTokenTimeout_IsTransient()
+    {
+        var (sender, handler) = Tao(
+            _ => Task.FromResult(Json(HttpStatusCode.OK, "{}")),
+            new FakeTokens(() => throw new TaskCanceledException("oauth2 hết giờ", new TimeoutException())));
+
+        Assert.Equal(KetQuaDay.LoiTam, (await sender.GuiAsync(Tin())).Ket);
+        Assert.Null(handler.Request);
+    }
+
+    [Fact]
+    public async Task CancellationByTheCaller_WhileGettingTheAccessToken_IsNotSwallowed()
+    {
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        var (sender, _) = Tao(
+            _ => Task.FromResult(Json(HttpStatusCode.OK, "{}")),
+            new FakeTokens(() => throw new OperationCanceledException(cts.Token)));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sender.GuiAsync(Tin(), cts.Token));
     }
 
     [Fact]

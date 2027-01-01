@@ -37,7 +37,7 @@ export function KhungThe({
           ) : null}
         </Text>
         {chuPhu ? (
-          <Text variant="muted" className="text-sm">
+          <Text variant="muted" className="max-w-[40%] text-right text-sm">
             {chuPhu}
           </Text>
         ) : null}

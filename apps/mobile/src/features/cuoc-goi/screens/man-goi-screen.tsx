@@ -1,58 +1,28 @@
 import { useEffect, useState } from 'react';
-import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
-import { useColorScheme } from 'nativewind';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/font-text';
 import { laNhomChat, useHoiThoai, useThanhVienNhom } from '@/features/tin-nhan';
-import { palette } from '@/shared/theme/palette';
+import { AvatarCuocGoi } from '../components/avatar-cuoc-goi';
 import { LuoiNguoiGoi } from '../components/luoi-nguoi-goi';
+import { NutTron } from '../components/nut-tron';
 import { VideoCuocGoi } from '../components/video-cuoc-goi';
 import { dinhDangDongHo, nhanTrangThaiMan } from '../logic/hien-thi';
 import { layBoDieuKhienCuocGoi, useCuocGoi } from '../runtime';
 import type { PhongLiveKit } from '../services/phong-livekit';
 
-function NutTron({
-  icon,
-  nhan,
-  onPress,
-  dangBat = true,
-  nguyHiem = false,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  nhan: string;
-  onPress: () => void;
-  /** Nút bật tắt: `false` là đang tắt (mic tắt, camera tắt) nên đổi sang nền đậm hơn. */
-  dangBat?: boolean;
-  nguyHiem?: boolean;
-}) {
-  const mau = palette[useColorScheme().colorScheme === 'dark' ? 'dark' : 'light'];
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={nhan}
-      onPress={onPress}
-      className={`h-16 w-16 items-center justify-center rounded-full ${
-        nguyHiem ? 'bg-destructive' : dangBat ? 'bg-secondary' : 'bg-primary'
-      }`}
-    >
-      <Ionicons
-        name={icon}
-        size={26}
-        color={nguyHiem ? mau.onPrimary : dangBat ? mau.text : mau.onPrimary}
-      />
-    </Pressable>
-  );
-}
-
 /**
- * Màn đang gọi (thoại và video): tên, trạng thái hoặc đồng hồ, bật tắt mic và camera, kết thúc. Màn gọi đến là của hệ điều hành
- * (CallKit, Core-Telecom); người dùng bấm nghe ở đó thì app mở vào màn này khi đã vào phòng.
+ * Màn đang gọi (thoại và video): tên, trạng thái hoặc đồng hồ, bật tắt mic và camera, kết thúc. Người dùng bấm nghe ở
+ * màn gọi đến (của hệ điều hành hoặc `ManGoiDen`) thì app mở vào màn này.
  */
 export function ManGoiScreen() {
   useKeepAwake();
-  const trangThai = useCuocGoi();
+  const hienTai = useCuocGoi();
+  // Cuộc gọi xong thì trạng thái về rỗng ngay khi màn còn đang trượt đóng: giữ nội dung cuối để không nháy "? Cuộc gọi".
+  const [cuoi, datCuoi] = useState(hienTai);
+  if (hienTai.pha !== 'khong' && hienTai !== cuoi) datCuoi(hienTai);
+  const trangThai = hienTai.pha === 'khong' ? cuoi : hienTai;
   const bo = layBoDieuKhienCuocGoi();
   const [bayGio, datBayGio] = useState(() => Date.now());
 
@@ -92,11 +62,7 @@ export function ManGoiScreen() {
           </View>
         ) : (
           <View className="items-center gap-2 px-6 pt-10">
-            <View className="h-24 w-24 items-center justify-center rounded-full bg-secondary">
-              <Text className="text-3xl font-bold text-secondary-foreground">
-                {tenCuoc?.trim().charAt(0).toUpperCase() || '?'}
-              </Text>
-            </View>
+            <AvatarCuocGoi ten={tenCuoc} />
             <Text className="text-xl font-bold text-foreground" numberOfLines={1}>
               {tenCuoc ?? 'Cuộc gọi'}
             </Text>
@@ -114,21 +80,21 @@ export function ManGoiScreen() {
             <NutTron
               icon={trangThai.mic ? 'mic' : 'mic-off'}
               nhan={trangThai.mic ? 'Tắt micro' : 'Bật micro'}
-              dangBat={trangThai.mic}
+              sacThai={trangThai.mic ? 'thuong' : 'chinh'}
               onPress={() => void bo.datMic(!trangThai.mic)}
             />
             {trangThai.loai === 'video' ? (
               <NutTron
                 icon={trangThai.camera ? 'videocam' : 'videocam-off'}
                 nhan={trangThai.camera ? 'Tắt camera' : 'Bật camera'}
-                dangBat={trangThai.camera}
+                sacThai={trangThai.camera ? 'thuong' : 'chinh'}
                 onPress={() => void bo.datCamera(!trangThai.camera)}
               />
             ) : null}
             <NutTron
               icon="call"
               nhan={trangThai.pha === 'dang_goi_di' ? 'Hủy cuộc gọi' : 'Kết thúc cuộc gọi'}
-              nguyHiem
+              sacThai="nguyHiem"
               onPress={() => void bo.ketThuc()}
             />
           </View>

@@ -1,6 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { CheckInBuoiTapScreen } from '@/features/lo-trinh/screens/check-in-buoi-tap-screen';
 import { ChiTietCheckInBuoiTapScreen } from '@/features/lo-trinh/screens/chi-tiet-check-in-buoi-tap-screen';
+import { bamDoi } from '../test-helpers/bam-doi';
 import { checkInGia, choTai, gaLapCheckIn, veMan } from '../test-helpers/gia-lap-check-in';
 
 // Animation chạy trên luồng UI của native; trong test dùng bản giả (xem reanimated-mock.js).
@@ -10,6 +11,8 @@ jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
+  // Màn luôn được coi là đang mở.
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: mockPush, back: mockBack, canGoBack: () => true }),
 }));
 
@@ -82,6 +85,27 @@ describe('CheckInBuoiTapScreen (HV-06)', () => {
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
+  test('bấm đôi nút gửi: chỉ gửi một lần, báo thành công và thoát', async () => {
+    const { post } = gaLapCheckIn();
+    await veForm();
+    const nut = screen.getByLabelText('Hoàn thành buổi tập');
+    await bamDoi(nut);
+    await choTai();
+
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  test('gửi lỗi thì bấm gửi lại được', async () => {
+    const { post } = gaLapCheckIn();
+    await veForm();
+    post.mockRejectedValueOnce(new Error('mạng'));
+    await bam('Hoàn thành buổi tập');
+    await bam('Hoàn thành buổi tập');
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
   test('chọn Nghỉ tập thì không tính bài nào dù đã tick', async () => {
     const { post } = gaLapCheckIn();
     await veForm();
@@ -106,6 +130,14 @@ describe('CheckInBuoiTapScreen (HV-06)', () => {
       '/check-in/ci',
       expect.objectContaining({ ket_qua: 'tap_mot_phan', bai_tap_xong_ids: ['bt-1'] }),
     );
+  });
+
+  test('lộ trình tự tạo: ghi chú và nút lưu không nhắc PT', async () => {
+    gaLapCheckIn(checkInGia({ loai: 'buoi_tap', tu_tao: true }), true);
+    await veMan(<CheckInBuoiTapScreen checkInId="ci" />);
+    expect(screen.queryByText(/PT/)).toBeNull();
+    expect(screen.getByLabelText('Ghi chú')).toBeTruthy();
+    expect(screen.getByLabelText('Lưu thay đổi')).toBeTruthy();
   });
 
   test('buổi tập không có trong kế hoạch thì báo không tìm thấy', async () => {

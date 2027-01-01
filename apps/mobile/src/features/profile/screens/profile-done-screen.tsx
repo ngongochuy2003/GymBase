@@ -1,18 +1,20 @@
 import { View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
 import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSession } from '@/core/auth/session';
 import { SuccessBadge } from '@/features/auth';
 import { Button, FixedScreen } from '@/shared/components/ui';
 import { Rise } from '@/shared/motion';
 import { useTheme } from '@/shared/theme/theme';
+import type { HoSo } from '../api/profile-api';
 import { coKhoiPt } from '../schemas/profile-detail-schema';
 import { parseVaiTro } from '../types/vai-tro';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-/** Gợi ý ở màn chào mừng học viên: chỉ nêu chức năng đã có, phần chưa làm ghi rõ là sắp ra mắt. */
+/** Gợi ý ở màn chào mừng học viên: chỉ nêu chức năng đã có. */
 const GOI_Y: readonly { icon: IconName; title: string; description: string }[] = [
   {
     icon: 'newspaper-outline',
@@ -27,7 +29,7 @@ const GOI_Y: readonly { icon: IconName; title: string; description: string }[] =
   {
     icon: 'sparkles-outline',
     title: 'Lộ trình và tin nhắn',
-    description: 'Sắp ra mắt. GymBase sẽ báo ngay khi sẵn sàng.',
+    description: 'Theo dõi kế hoạch tập, ăn và trò chuyện với PT.',
   },
 ];
 
@@ -46,7 +48,8 @@ export function ProfileDoneScreen() {
   const { loai } = useLocalSearchParams<{ loai?: string }>();
   const vaiTro = parseVaiTro(loai);
   const laPt = coKhoiPt(vaiTro);
-  const ten = tenGoi(user?.ho_ten);
+  const hoSo = useQueryClient().getQueryData<HoSo>(['ho-so-chinh-chu']);
+  const ten = tenGoi(hoSo?.ten_hien_thi ?? user?.ho_ten);
   const tieuDe = laPt
     ? 'Đã gửi hồ sơ PT!'
     : ten

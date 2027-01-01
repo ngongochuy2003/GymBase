@@ -17,6 +17,8 @@ import type { PropsWithChildren } from 'react';
 const mockReplace = jest.fn();
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
+  // Màn luôn được coi là đang mở.
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: jest.fn(), replace: mockReplace, back: mockBack }),
 }));
 jest.mock('expo-image-picker', () => ({

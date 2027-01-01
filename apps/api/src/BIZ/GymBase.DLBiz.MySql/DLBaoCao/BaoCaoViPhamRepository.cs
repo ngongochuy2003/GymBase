@@ -24,6 +24,17 @@ public sealed class BaoCaoViPhamRepository(AppDbContext db) : BaseRepository<bao
                  && (b.trang_thai == TrangThaiBaoCao.moi || b.trang_thai == TrangThaiBaoCao.dang_xu_ly),
             ct);
 
+    public async Task<IReadOnlySet<Guid>> DLFindReportedIdsAsync(
+        Guid nguoiBaoCaoId, LoaiDoiTuongBaoCao loaiDoiTuong, IReadOnlyCollection<Guid> doiTuongIds, CancellationToken ct = default) =>
+        doiTuongIds.Count == 0
+            ? new HashSet<Guid>()
+            : (await Set.AsNoTracking()
+                .Where(b => b.nguoi_bao_cao_id == nguoiBaoCaoId
+                            && b.loai_doi_tuong == loaiDoiTuong
+                            && doiTuongIds.Contains(b.doi_tuong_id))
+                .Select(b => b.doi_tuong_id)
+                .ToListAsync(ct)).ToHashSet();
+
     public async Task<(IReadOnlyList<bao_cao_vi_pham> Items, int Total)> DLFindForAdminAsync(
         TrangThaiBaoCao? trangThai, LoaiDoiTuongBaoCao? loaiDoiTuong, bool? chiNghiemTrong, int page, int pageSize, CancellationToken ct = default)
     {
@@ -47,7 +58,7 @@ public sealed class BaoCaoViPhamRepository(AppDbContext db) : BaseRepository<bao
         var items = await query
             .OrderByDescending(b => b.muc_do_nghiem_trong)
             .ThenBy(b => b.ngay_tao)
-            .Skip((Math.Max(1, page) - 1) * Math.Clamp(pageSize, 1, 100))
+            .Skip(PagingRequest.TinhSkip(Math.Max(1, page), Math.Clamp(pageSize, 1, 100)))
             .Take(Math.Clamp(pageSize, 1, 100))
             .ToListAsync(ct);
 

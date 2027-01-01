@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { AuthHeader } from '@/features/auth';
+import { moMan } from '@/shared/navigation';
 import { Screen } from '@/shared/components/ui';
 import { useTheme } from '@/shared/theme/theme';
 import { cn } from '@/lib/utils';
@@ -88,7 +89,7 @@ export function ProfileSetupScreen() {
         disabled={selected === null}
         onPress={() => {
           // TODO(PROFILE-PT): hiện cả 3 vai trò dùng chung form học viên; sau này rẽ nhánh theo `loai`.
-          if (selected) router.push(`/profile-setup/ca-nhan?loai=${selected}`);
+          if (selected) moMan(router, `/profile-setup/ca-nhan?loai=${selected}`);
         }}
       >
         <Text>Tiếp tục</Text>

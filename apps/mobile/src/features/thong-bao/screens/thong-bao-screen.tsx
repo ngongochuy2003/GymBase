@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { FlatList } from '@/components/ui/scroll';
 import { useRouter } from 'expo-router';
@@ -9,6 +9,7 @@ import { toApiError } from '@/core/api/api-error';
 import { useOptionalSession } from '@/core/auth/session';
 import { traCuuDieuHuongLoTrinh } from '@/features/lo-trinh';
 import { Icon } from '@/shared/icons';
+import { moMan } from '@/shared/navigation';
 import {
   duongDanCuaThongBaoAsync,
   useDanhDauDaDoc,
@@ -18,6 +19,7 @@ import {
 } from '@/shared/notifications';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/ui';
 import { useTheme } from '@/shared/theme/theme';
+import { baoToast } from '@/shared/ui-kit';
 import { DongThongBao } from '../components/dong-thong-bao';
 import { KhuVucThu } from '../components/khu-vuc-thu';
 
@@ -34,25 +36,45 @@ export function ThongBaoScreen() {
 
   const handleBack = useCallback(() => {
     if (router.canGoBack()) router.back();
-    else router.navigate('/home');
+    else moMan(router, '/home');
   }, [router]);
 
   const nguoiDungId = useOptionalSession()?.user?.id;
+  // Tra màn cần mở có thể mất vài giây; bấm thêm trong lúc đó thì bỏ qua để không mở chồng nhiều màn.
+  const [dangMoId, setDangMoId] = useState<string | null>(null);
+  const dangMo = useRef(false);
   const handlePress = useCallback(
     async (thongBao: ThongBaoDto) => {
+      if (dangMo.current) return;
       if (!thongBao.da_doc) danhDauDaDoc(thongBao.id);
       // Thông báo từ quản trị không gắn với màn nào; dòng trong hộp thư chỉ hiện hai dòng nên mở đủ nội dung tại chỗ.
       if (thongBao.loai_thong_bao === 'he_thong') {
         Alert.alert(thongBao.tieu_de, thongBao.noi_dung ?? undefined);
         return;
       }
-      router.push(await duongDanCuaThongBaoAsync(thongBao, traCuuDieuHuongLoTrinh(nguoiDungId)));
+      dangMo.current = true;
+      setDangMoId(thongBao.id);
+      try {
+        moMan(
+          router,
+          await duongDanCuaThongBaoAsync(thongBao, traCuuDieuHuongLoTrinh(nguoiDungId)),
+        );
+      } finally {
+        dangMo.current = false;
+        setDangMoId(null);
+      }
     },
     [danhDauDaDoc, router, nguoiDungId],
   );
 
   const handleEndReached = useCallback(() => {
     if (hopThu.hasNextPage && !hopThu.isFetchingNextPage) void hopThu.fetchNextPage();
+  }, [hopThu]);
+
+  // Đang có danh sách thì tải lại lỗi vẫn giữ danh sách, chỉ báo một câu.
+  const handleRefresh = useCallback(async () => {
+    const { error } = await hopThu.refetch();
+    if (error) baoToast(toApiError(error).message);
   }, [hopThu]);
 
   return (
@@ -82,7 +104,7 @@ export function ThongBaoScreen() {
 
       {hopThu.isPending ? (
         <LoadingState />
-      ) : hopThu.isError ? (
+      ) : hopThu.isLoadingError ? (
         <View className="p-4">
           <ErrorState
             message={toApiError(hopThu.error).message}
@@ -91,14 +113,22 @@ export function ThongBaoScreen() {
         </View>
       ) : (
         <FlatList
+          testID="hop-thu"
           className="flex-1"
+          contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
           data={hopThu.thongBaos}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <DongThongBao thongBao={item} onPress={handlePress} />}
+          renderItem={({ item }) => (
+            <DongThongBao
+              thongBao={item}
+              dangMo={item.id === dangMoId}
+              onPress={(t) => void handlePress(t)}
+            />
+          )}
           onEndReached={handleEndReached}
           onEndReachedThreshold={0.4}
           refreshing={hopThu.isRefetching && !hopThu.isFetchingNextPage}
-          onRefresh={() => void hopThu.refetch()}
+          onRefresh={() => void handleRefresh()}
           ListEmptyComponent={
             <View className="p-4">
               <EmptyState message="Chưa có thông báo nào." />

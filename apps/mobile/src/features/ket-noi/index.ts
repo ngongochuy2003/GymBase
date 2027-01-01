@@ -3,6 +3,7 @@ export { DongKetNoi } from './components/dong-ket-noi';
 export { NutQuanHe } from './components/nut-quan-he';
 export {
   ketNoiKeys,
+  useDanhSachDaChan,
   useDanhSachKetNoi,
   useKetNoiActions,
   useTongQuanKetNoi,
@@ -10,6 +11,7 @@ export {
 } from './hooks/use-ket-noi';
 export { DanhSachKetNoiScreen } from './screens/danh-sach-ket-noi-screen';
 export type {
+  NguoiDaChan,
   NguoiKetNoi,
   TabKetNoi,
   TongQuanKetNoi,

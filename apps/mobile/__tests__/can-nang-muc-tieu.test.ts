@@ -16,8 +16,9 @@ describe('mucTieuCoCanNang', () => {
 
 describe('chuanHoaCanNangDangNhap', () => {
   it('nhận dấu phẩy, bỏ ký tự lạ và chỉ giữ một dấu thập phân', () => {
-    expect(chuanHoaCanNangDangNhap('72,5')).toBe('72.5');
-    expect(chuanHoaCanNangDangNhap('7a2.5.1')).toBe('72.51');
+    expect(chuanHoaCanNangDangNhap('72,5')).toBe('72,5');
+    expect(chuanHoaCanNangDangNhap('72.5')).toBe('72,5');
+    expect(chuanHoaCanNangDangNhap('7a2.5.1')).toBe('72,51');
     expect(chuanHoaCanNangDangNhap('1234567')).toBe('12345');
   });
 });
@@ -25,6 +26,8 @@ describe('chuanHoaCanNangDangNhap', () => {
 describe('docCanNang và loiCanNang', () => {
   it('đọc số trong khoảng 20 đến 300', () => {
     expect(docCanNang('65')).toBe(65);
+    expect(docCanNang('68,5')).toBe(68.5);
+    expect(docCanNang('68.5')).toBe(68.5);
     expect(docCanNang('10')).toBeUndefined();
     expect(docCanNang('500')).toBeUndefined();
     expect(docCanNang('')).toBeUndefined();

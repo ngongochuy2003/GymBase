@@ -8,4 +8,7 @@ public sealed class TaiKhoanTrangThaiService(ITaiKhoanRepository taiKhoans) : IT
 {
     public async Task<bool> BLKiemTraHoatDongAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
         await taiKhoans.DLGetByIdAsync(taiKhoanId, cancellationToken) is { dang_hoat_dong: true };
+
+    public Task<IReadOnlyList<Guid>> BLLayIdCanAnAsync(bool gomAdmin, CancellationToken cancellationToken) =>
+        taiKhoans.DLGetIdBiKhoaAsync(gomAdmin, cancellationToken);
 }

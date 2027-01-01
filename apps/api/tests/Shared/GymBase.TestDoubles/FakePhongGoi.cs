@@ -23,6 +23,12 @@ public sealed class FakePhongGoi : IPhongGoi
     /// <summary>Bật lên thì mọi hàm hỏi LiveKit (danh sách phòng, người trong phòng) ném lỗi, như LiveKit đã chết.</summary>
     public bool LiveKitChet { get; set; }
 
+    /// <summary>
+    /// Chạy ở đầu mọi hàm gọi HTTP tới LiveKit, nhận token hủy của người gọi. Ném <see cref="TaskCanceledException"/> là giả lập
+    /// HttpClient hết giờ.
+    /// </summary>
+    public Action<CancellationToken>? KhiGoiHttp { get; set; }
+
     /// <summary>Chạy mỗi khi cấp token (giả lập việc xảy ra giữa chừng lúc cấp phòng).</summary>
     public Action? KhiCapToken { get; set; }
 
@@ -45,6 +51,7 @@ public sealed class FakePhongGoi : IPhongGoi
 
     public Task DongPhongAsync(Guid phongId, CancellationToken ct = default)
     {
+        KhiGoiHttp?.Invoke(ct);
         _daDong.Enqueue(phongId);
         _phong.TryRemove(phongId, out _);
         return Task.CompletedTask;
@@ -52,19 +59,20 @@ public sealed class FakePhongGoi : IPhongGoi
 
     public Task<IReadOnlyCollection<Guid>> LayDanhSachPhongAsync(CancellationToken ct = default)
     {
-        KiemTraSong();
+        KiemTraSong(ct);
         return Task.FromResult<IReadOnlyCollection<Guid>>([.. _phong.Keys]);
     }
 
     public Task<IReadOnlyCollection<Guid>> LayNguoiTrongPhongAsync(Guid phongId, CancellationToken ct = default)
     {
-        KiemTraSong();
+        KiemTraSong(ct);
         return Task.FromResult<IReadOnlyCollection<Guid>>(
             _phong.TryGetValue(phongId, out var nguoi) ? [.. nguoi] : []);
     }
 
     public Task DuoiKhoiPhongAsync(Guid phongId, Guid taiKhoanId, CancellationToken ct = default)
     {
+        KhiGoiHttp?.Invoke(ct);
         _daDuoi.Enqueue((phongId, taiKhoanId));
         if (_phong.TryGetValue(phongId, out var nguoi))
         {
@@ -74,8 +82,9 @@ public sealed class FakePhongGoi : IPhongGoi
         return Task.CompletedTask;
     }
 
-    private void KiemTraSong()
+    private void KiemTraSong(CancellationToken ct)
     {
+        KhiGoiHttp?.Invoke(ct);
         if (LiveKitChet)
         {
             throw new HttpRequestException("LiveKit không trả lời.");

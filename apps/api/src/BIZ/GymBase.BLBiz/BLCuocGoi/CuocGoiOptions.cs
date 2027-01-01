@@ -58,8 +58,8 @@ public sealed class CuocGoiOptions
     public int NguoiToiDaGoiVideoNhom { get; set; } = 8;
 
     /// <summary>
-    /// Request bắt đầu gọi chờ gửi chuông FCM tối đa chừng này giây (gọi nhóm gửi tới nhiều người); hết giờ thì bỏ phần chưa gửi
-    /// thay vì giữ người gọi chờ.
+    /// Request bắt đầu gọi chờ gửi chuông FCM tối đa chừng này giây (gọi nhóm gửi tới nhiều người); hết giờ thì phần chưa gửi
+    /// được gửi lại ở nền thay vì giữ người gọi chờ.
     /// </summary>
     [Range(1, int.MaxValue)]
     public int ChoPhatChuongToiDaGiay { get; set; } = 5;

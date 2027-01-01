@@ -16,6 +16,14 @@ public static class AuthErrorCodes
     /// <summary>422: Admin tự khóa hoặc tự đổi vai trò của chính mình (tránh mất quyền quản trị).</summary>
     public const string UserSelfLockout = "USER_SELF_LOCKOUT";
 
+    public const string UserAdminDelete = "USER_ADMIN_DELETE";
+
+    /// <summary>401: đúng thông tin đăng nhập nhưng tài khoản bị khóa.</summary>
+    public const string AccountLocked = "AUTH_ACCOUNT_LOCKED";
+
+    /// <summary>422: đã có kháng cáo đang chờ, hoặc tài khoản không còn bị khóa.</summary>
+    public const string AppealNotAllowed = "AUTH_APPEAL_NOT_ALLOWED";
+
     /// <summary>409: đăng nhập Google mà email đã thuộc một tài khoản có mật khẩu (không tự liên kết theo email, ADR-0001).</summary>
     public const string EmailUsedPassword = "AUTH_EMAIL_USED_PASSWORD";
 

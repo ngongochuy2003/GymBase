@@ -8,6 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { Icon } from '@/shared/icons';
+import { useGuiMotLan } from '@/shared/hooks/use-gui-mot-lan';
+import { useHoiBoThayDoi } from '@/shared/hooks/use-hoi-bo-thay-doi';
 import { useTheme } from '@/shared/theme/theme';
 import { DauManCheckIn, GiaiThichPt } from '../components/check-in-bua-an';
 import { ChonMotAnh } from '../components/chon-mot-anh';
@@ -17,6 +19,7 @@ import { KhungThe } from '../components/khung-the';
 import { TrangThaiTai } from '../components/trang-thai-tai';
 import type { NhiemVuChiSoDto } from '../api/lo-trinh-api';
 import type { QuyenXemAnh } from '../types';
+import { useCanNangHoSo } from '../hooks/use-can-nang-ho-so';
 import { useChonMotAnh } from '../hooks/use-chon-mot-anh';
 import { useGhiChiSo, useNhiemVuChiSo } from '../hooks/use-chi-so';
 import { gioVietNam } from '../utils/ngay';
@@ -30,6 +33,8 @@ import {
 
 /** Mỗi lần bấm − hoặc + đổi bấy nhiêu kg. */
 const BUOC_KG = 0.1;
+/** Mốc để bấm − và + khi chưa biết cân nặng nào; không điền sẵn vào ô. */
+const GOC_KHI_TRONG = 60;
 /** Chỉ cho gõ tối đa 3 chữ số và 1 chữ số thập phân, dấu phẩy hoặc dấu chấm. */
 const DANG_HOP_LE = /^\d{0,3}([.,]\d?)?$/;
 
@@ -73,8 +78,8 @@ export function GhiCanNangScreen({
 }
 
 function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto }) {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const luuChiSo = useGhiChiSo(loTrinhId, du);
   const homNay = du.hom_nay;
   const lanTruoc =
@@ -84,46 +89,63 @@ function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto
   const mucTieu = du.can_nang_muc_tieu
     ? { tu: du.can_nang_muc_tieu.bat_dau, den: du.can_nang_muc_tieu.muc_tieu, donVi: 'kg' }
     : undefined;
-  const goc = homNay?.can_nang_kg ?? lanTruoc?.kg ?? mucTieu?.tu ?? 60;
-  const [nhap, setNhap] = useState(soThapPhan(goc));
+  const daBiet = homNay?.can_nang_kg ?? lanTruoc?.kg ?? mucTieu?.tu;
+  const canNangHoSo = useCanNangHoSo(daBiet === undefined);
+  const dienSan = daBiet ?? canNangHoSo;
+  const goc = dienSan ?? GOC_KHI_TRONG;
+  const chuDienSan = dienSan === undefined ? '' : soThapPhan(dienSan);
+  // `null` là chưa sửa: ô theo số điền sẵn, kể cả khi hồ sơ tải xong sau.
+  const [daNhap, setDaNhap] = useState<string | null>(null);
+  const nhap = daNhap ?? chuDienSan;
   const [loi, setLoi] = useState<string>();
-  const { anh, loi: loiAnh, chup, thuVien, xoa } = useChonMotAnh(homNay?.anh?.url, 'ảnh cân nặng');
+  // URL ảnh đã lưu được ký mới mỗi lần tải lại nên so với bản lúc mở form.
+  const [lucMo] = useState({
+    anh: homNay?.anh?.url,
+    quyenXem: homNay?.che_do_xem_anh ?? ('rieng_tu' as QuyenXemAnh),
+  });
+  const { anh, loi: loiAnh, chup, thuVien, xoa } = useChonMotAnh(lucMo.anh, 'ảnh cân nặng');
 
-  const [quyenXem, setQuyenXem] = useState<QuyenXemAnh>(homNay?.che_do_xem_anh ?? 'rieng_tu');
+  const [quyenXem, setQuyenXem] = useState<QuyenXemAnh>(lucMo.quyenXem);
+  const { thoat, thoatSauKhiLuu } = useHoiBoThayDoi(
+    nhap !== chuDienSan || anh !== lucMo.anh || quyenXem !== lucMo.quyenXem,
+  );
 
   const kg = docCanNang(nhap);
 
   const doiChu = (chu: string) => {
     if (!DANG_HOP_LE.test(chu)) return;
-    setNhap(chu);
+    setDaNhap(chu);
     setLoi(undefined);
   };
   const chinh = (buoc: number) => {
-    setNhap(chinhCanNang(nhap, buoc, goc));
+    setDaNhap(chinhCanNang(nhap, buoc, goc));
     setLoi(undefined);
   };
 
+  const guiMotLan = useGuiMotLan();
   const luu = () => {
     if (kg === null) {
       setLoi(`Vui lòng nhập cân nặng từ ${CAN_NANG_TOI_THIEU} đến ${CAN_NANG_TOI_DA} kg.`);
       return;
     }
-    luuChiSo.mutate(
-      {
-        can_nang_kg: kg,
-        anh,
-        // Chế độ xem chỉ có nghĩa khi có ảnh.
-        ...(anh ? { che_do_xem_anh: quyenXem } : {}),
-        thongBao: `Đã ghi cân nặng ${soThapPhan(kg)} kg`,
-      },
-      { onSuccess: () => router.back() },
+    guiMotLan((moLai) =>
+      luuChiSo.mutate(
+        {
+          can_nang_kg: kg,
+          anh,
+          // Chế độ xem chỉ có nghĩa khi có ảnh.
+          ...(anh ? { che_do_xem_anh: quyenXem } : {}),
+          thongBao: `Đã ghi cân nặng ${soThapPhan(kg)} kg`,
+        },
+        { onSuccess: thoatSauKhiLuu, onError: moLai },
+      ),
     );
   };
 
   /** Dòng so với lần cân trước; chưa có lần nào thì báo đây là lần đầu. */
   const dongSoSanh = (() => {
-    if (kg === null) return null;
     if (!lanTruoc) return 'Đây là lần cân đầu tiên của lộ trình.';
+    if (kg === null) return null;
     const lech = Math.round((kg - lanTruoc.kg) * 10) / 10;
     const sau = `so với lần cân trước (${soThapPhan(lanTruoc.kg)} kg, Tuần ${lanTruoc.tuan})`;
     if (lech === 0) return `Không đổi ${sau}`;
@@ -135,8 +157,8 @@ function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto
     if (kg === null || !mucTieu) return null;
     const tang = mucTieu.den >= mucTieu.tu;
     const daDat = tang ? kg >= mucTieu.den : kg <= mucTieu.den;
-    if (daDat) return `Bạn đã đạt mục tiêu ${mucTieu.den} ${mucTieu.donVi}`;
-    return `Còn ${soThapPhan(Math.abs(mucTieu.den - kg))} ${mucTieu.donVi} tới mục tiêu ${mucTieu.den} ${mucTieu.donVi}`;
+    if (daDat) return `Bạn đã đạt mục tiêu ${soThapPhan(mucTieu.den)} ${mucTieu.donVi}`;
+    return `Còn ${soThapPhan(Math.abs(mucTieu.den - kg))} ${mucTieu.donVi} tới mục tiêu ${soThapPhan(mucTieu.den)} ${mucTieu.donVi}`;
   })();
 
   return (
@@ -144,7 +166,7 @@ function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto
       <DauManCheckIn
         tieuDe="Ghi cân nặng"
         phuDe={`Lộ trình: ${du.ten_lo_trinh}`}
-        onQuayLai={() => router.back()}
+        onQuayLai={thoat}
       />
       <ScrollView
         className="flex-1"
@@ -176,6 +198,8 @@ function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto
               <TextInput
                 accessibilityLabel="Cân nặng (kg)"
                 value={nhap}
+                placeholder="0,0"
+                placeholderTextColor={colors.muted}
                 onChangeText={doiChu}
                 keyboardType="decimal-pad"
                 selectTextOnFocus
@@ -231,7 +255,7 @@ function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto
           ) : null}
         </KhungThe>
 
-        {anh ? <ChonQuyenXemAnh gia={quyenXem} onDoi={setQuyenXem} /> : null}
+        {anh && !du.tu_tao ? <ChonQuyenXemAnh gia={quyenXem} onDoi={setQuyenXem} /> : null}
 
         {luuChiSo.error ? (
           <Text accessibilityRole="alert" className="text-center text-sm text-destructive">
@@ -250,9 +274,11 @@ function FormCanNang({ loTrinhId, du }: { loTrinhId: string; du: NhiemVuChiSoDto
         </Button>
 
         <GiaiThichPt
-          tieuDe="PT xem trong tiến độ"
+          tieuDe={du.tu_tao ? 'Lưu vào tiến độ của bạn' : 'PT xem trong tiến độ'}
           // TODO(ROUTE): dòng giải thích hồ sơ và công khai chỉ số chưa có trong bản thiết kế HV-08a.
-          noiDung="Cân nặng được ghi thẳng vào tiến độ của bạn, không cần PT duyệt. Ảnh cân nặng chỉ PT xem khi bạn chọn Cho PT xem. Lần ghi này cũng cập nhật cân nặng ở hồ sơ; nếu bạn bật công khai chỉ số, cân nặng này hiện theo hồ sơ."
+          noiDung={`Cân nặng được ghi thẳng vào tiến độ của bạn${
+            du.tu_tao ? '' : ', không cần PT duyệt. Ảnh cân nặng chỉ PT xem khi bạn chọn Cho PT xem'
+          }. Lần ghi này cũng cập nhật cân nặng ở hồ sơ; nếu bạn bật công khai chỉ số, cân nặng này hiện theo hồ sơ.`}
         />
       </ScrollView>
     </KeyboardAvoider>

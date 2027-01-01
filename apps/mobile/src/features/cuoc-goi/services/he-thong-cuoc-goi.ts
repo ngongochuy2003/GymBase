@@ -35,6 +35,8 @@ export function taoHeThongCuocGoi(thu: Thu | null, layBo: () => BoDieuKhienCuocG
   // phiên do chính app kết thúc: sự kiện kết thúc của nó không phải do người dùng bấm trên màn hệ thống
   const daKetThucTuApp = new Set<string>();
   const daBamTrenHeThong = new Set<string>();
+  // Đã bấm nghe lúc app còn tắt: thư viện phát lại ngay khi đăng ký, trước khi biết phiên đó là cuộc nào.
+  const ngheChoPhien = new Map<string, string>();
 
   const nhoPhien = (osId: string, thongTin: ThongTinCuocDen) => {
     theoMa.set(thongTin.maCuocGoi, osId);
@@ -47,6 +49,7 @@ export function taoHeThongCuocGoi(thu: Thu | null, layBo: () => BoDieuKhienCuocG
     phienGoiDi.delete(osId);
     daKetThucTuApp.delete(osId);
     daBamTrenHeThong.delete(osId);
+    ngheChoPhien.delete(osId);
   };
 
   const heThong: HeThongCuocGoi = {
@@ -68,6 +71,12 @@ export function taoHeThongCuocGoi(thu: Thu | null, layBo: () => BoDieuKhienCuocG
       nhoPhien(osId, { maCuocGoi, ten, coVideo, idNguoiGoi: '' });
       phienGoiDi.add(osId);
     },
+    async nghe(maCuocGoi) {
+      const osId = theoMa.get(maCuocGoi);
+      if (!thu || !osId) return false;
+      await thu.answerCall(osId);
+      return true;
+    },
     async daKetNoi(maCuocGoi) {
       const osId = theoMa.get(maCuocGoi);
       if (thu && osId && phienGoiDi.has(osId)) await thu.reportOutgoingCallConnected(osId);
@@ -86,6 +95,16 @@ export function taoHeThongCuocGoi(thu: Thu | null, layBo: () => BoDieuKhienCuocG
     },
   };
 
+  const nghePhien = async (osId: string, requestId: string, thongTin: ThongTinCuocDen) => {
+    if (!thu) return;
+    try {
+      await layBo().nguoiDungBamNghe(thongTin);
+      await thu.fulfillIncomingCallConnected(requestId);
+    } catch {
+      await thu.failIncomingCallConnected(osId, requestId).catch(() => undefined);
+    }
+  };
+
   const khiCoPhien = (phien: import('expo-callkit-telecom').CallSession) => {
     const goc = phien.incomingCallEvent;
     if (phien.origin !== 'incoming' || !goc) return;
@@ -97,6 +116,10 @@ export function taoHeThongCuocGoi(thu: Thu | null, layBo: () => BoDieuKhienCuocG
     };
     nhoPhien(phien.id, thongTin);
     void layBo().heThongDaBaoDen(thongTin);
+    const requestId = ngheChoPhien.get(phien.id);
+    if (!requestId) return;
+    ngheChoPhien.delete(phien.id);
+    void nghePhien(phien.id, requestId, thongTin);
   };
 
   const batDau = (): (() => void) => {
@@ -105,15 +128,8 @@ export function taoHeThongCuocGoi(thu: Thu | null, layBo: () => BoDieuKhienCuocG
       thu.addCallSessionAddedListener(({ session }) => khiCoPhien(session)),
       thu.addCallAnsweredListener(({ id, requestId }) => {
         const thongTin = theoPhien.get(id);
-        if (!thongTin) return;
-        void (async () => {
-          try {
-            await layBo().nguoiDungBamNghe(thongTin);
-            await thu.fulfillIncomingCallConnected(requestId);
-          } catch {
-            await thu.failIncomingCallConnected(id, requestId).catch(() => undefined);
-          }
-        })();
+        if (thongTin) void nghePhien(id, requestId, thongTin);
+        else ngheChoPhien.set(id, requestId);
       }),
       thu.addCallEndedListener(({ id }) => {
         const ma = theoPhien.get(id)?.maCuocGoi;
@@ -124,8 +140,9 @@ export function taoHeThongCuocGoi(thu: Thu | null, layBo: () => BoDieuKhienCuocG
       thu.addCallSessionRemovedListener(({ id }) => {
         // Phiên biến mất mà người dùng không bấm gì (push callEnded xử lý native): hỏi server cuộc gọi ra sao.
         const bamTay = daBamTrenHeThong.has(id) || daKetThucTuApp.has(id);
+        const ma = theoPhien.get(id)?.maCuocGoi;
         quenPhien(id);
-        if (!bamTay) void layBo().doiChieu();
+        if (!bamTay && ma) void layBo().chuongHeThongDaTat(ma);
       }),
       thu.addSetMutedActionListener(({ isMuted }) => void layBo().datMic(!isMuted)),
     ];

@@ -53,6 +53,38 @@ public sealed class TepTinRepository(AppDbContext db) : BaseRepository<tep_tin>(
             .Take(soLuong)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<tep_tin>> DLFindCuaTaiKhoanDaXoaAsync(int soLuong, CancellationToken ct = default) =>
+        await Set
+            .AsNoTracking()
+            .Where(t => t.trang_thai != TrangThaiTepTin.da_xoa
+                && Db.Set<ho_so_nguoi_dung>().Any(h => h.tai_khoan_id == t.nguoi_tai_len_id && h.ngay_xoa != null))
+            .OrderBy(t => t.ngay_tao)
+            .Take(soLuong)
+            .ToListAsync(ct);
+
+    public Task<bool> DLDeleteChuaGanAsync(Guid id, CancellationToken ct = default) =>
+        Db.ChayTrongGiaoDichAsync(
+            async token =>
+            {
+                var chuaGan = Set.Where(t => t.Id == id && t.trang_thai != TrangThaiTepTin.da_lien_ket);
+                await Db.Set<ket_qua_kiem_duyet>()
+                    .Where(k => chuaGan.Any(t => t.Id == k.tep_tin_id))
+                    .ExecuteDeleteAsync(token);
+                await Db.Set<kiem_duyet_job>()
+                    .Where(j => chuaGan.Any(t => t.Id == j.tep_tin_id))
+                    .ExecuteDeleteAsync(token);
+                return await chuaGan.ExecuteDeleteAsync(token) > 0;
+            },
+            ct);
+
+    public Task DLDeleteNoiDungAsync(Guid id, CancellationToken ct = default) =>
+        Set.Where(t => t.Id == id)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(t => t.trang_thai, TrangThaiTepTin.da_xoa)
+                    .SetProperty(t => t.ten_tep_goc, string.Empty)
+                    .SetProperty(t => t.blurhash, (string?)null),
+                ct);
+
     public async Task<IReadOnlyList<tep_tin>> DLFindByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default) =>
         ids.Count == 0 ? [] : await Set.AsNoTracking().Where(t => ids.Contains(t.Id)).ToListAsync(ct);
 

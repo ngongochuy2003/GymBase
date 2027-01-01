@@ -1,3 +1,4 @@
+using GymBase.BLBiz.BLNguoiDung;
 using System.Security.Cryptography;
 using System.Text;
 using GymBase.Base.Auth;
@@ -53,20 +54,21 @@ public sealed class CuocGoiDoiChieuTests
         {
             var hoiThoai = new InMemoryCuocTroChuyenRepository(HoiThoaiStore, ThanhVienHoiThoaiStore);
             var tinNhan = new InMemoryTinNhanRepository(TinNhanStore, ThanhVienHoiThoaiStore);
+            var loTrinhs = new InMemoryLoTrinhRepository(
+                new InMemoryStore<lo_trinh>(), new InMemoryStore<lich_nhiem_vu>(), new InMemoryStore<lo_trinh_thanh_vien>(), new InMemoryStore<nhat_ky_hoat_dong>(),
+                new InMemoryStore<lo_trinh_nhap>(), new GiaLapSuCo());
             var repo = new InMemoryCuocGoiRepository(CuocGoiStore, CuocGoiThanhVienStore);
             var cauHinh = Options.Create(new CuocGoiOptions());
             Service = new CuocGoiService(
                 repo,
                 hoiThoai,
-                new InMemoryLoTrinhRepository(
-                    new InMemoryStore<lo_trinh>(), new InMemoryStore<lich_nhiem_vu>(), new InMemoryStore<lo_trinh_thanh_vien>(), new InMemoryStore<nhat_ky_hoat_dong>(),
-                    new InMemoryStore<lo_trinh_nhap>(), new GiaLapSuCo()),
+                loTrinhs,
                 new InMemoryChanTaiKhoanRepository(new InMemoryChanTaiKhoanStore()),
                 Phong,
                 new FakeChuongGoi(),
                 new FakeRealtimePublisher(),
-                new InMemoryHoSoNguoiDungRepository(new InMemoryHoSoNguoiDungStore(), new InMemoryChiSoCoTheStore()),
-                new TinNhanCuocGoiService(hoiThoai, tinNhan, new FakeRealtimePublisher(), NullLogger<TinNhanCuocGoiService>.Instance),
+                new TenNguoiDungService(new InMemoryHoSoNguoiDungRepository(new InMemoryHoSoNguoiDungStore(), new InMemoryChiSoCoTheStore()), new FakeTaiKhoanHoTen()),
+                new TinNhanCuocGoiService(hoiThoai, tinNhan, loTrinhs, new FakeRealtimePublisher(), new ThongBaoTaoGhiLai(), NullLogger<TinNhanCuocGoiService>.Instance),
                 new NoOpGiaoDich(),
                 User,
                 Time,
@@ -118,6 +120,8 @@ public sealed class CuocGoiDoiChieuTests
         public string KyWebhook(byte[] than, string? khoa = null) => Ky(than, khoa ?? BiMat, Time.Now.UtcDateTime);
     }
 
+    /// <summary>HttpClient hết giờ: ném hủy dù token của người gọi chưa bị hủy.</summary>
+    private static void HetGio(CancellationToken ct) => throw new TaskCanceledException("HttpClient hết giờ.", new TimeoutException());
 
     private static string B64(byte[] d) => Convert.ToBase64String(d).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
@@ -196,6 +200,18 @@ public sealed class CuocGoiDoiChieuTests
         var truoc = f.Phong.DaDuoi.Count;
         await f.Gui("participant_joined", Guid.CreateVersion7(), la);
         Assert.Equal(truoc, f.Phong.DaDuoi.Count);
+    }
+
+    [Fact]
+    public async Task Webhook_LiveKitHetGioKhiDuoiNguoiLaThiKhongNemLoi()
+    {
+        var f = new Fixture();
+        var (_, _, id) = await f.DangNoiAsync();
+        f.Phong.KhiGoiHttp = HetGio;
+
+        await f.Gui("participant_joined", id, Guid.CreateVersion7());
+
+        Assert.Equal(TrangThaiCuocGoi.dang_goi, f.Cuoc(id).trang_thai);
     }
 
     [Fact]
@@ -310,6 +326,21 @@ public sealed class CuocGoiDoiChieuTests
         Assert.Equal(1, await f.DoiChieu.BLXuLyMatKetNoiAsync(CancellationToken.None));
     }
 
+    [Fact]
+    public async Task MatKetNoi_LiveKitHetGioThiGiuMocVaThuLaiLuotSau()
+    {
+        var f = new Fixture();
+        var (_, b, id) = await f.DangNoiAsync();
+        await f.Gui("participant_left", id, b);
+        f.Time.Now = f.Time.Now.AddSeconds(31);
+        f.Phong.KhiGoiHttp = HetGio;
+
+        Assert.Equal(0, await f.DoiChieu.BLXuLyMatKetNoiAsync(CancellationToken.None));
+
+        Assert.Equal(TrangThaiCuocGoi.dang_goi, f.Cuoc(id).trang_thai);
+        Assert.NotNull(f.ThanhVien(id, b).mat_ket_noi_luc);
+    }
+
     // Đối chiếu phòng
 
     [Fact]
@@ -376,6 +407,64 @@ public sealed class CuocGoiDoiChieuTests
     }
 
     [Fact]
+    public async Task DoiChieu_HetGioKhiDongPhongLechThiVanDongPhongConLai()
+    {
+        var f = new Fixture();
+        var cuoc1 = await f.DangNoiAsync();
+        var cuoc2 = await f.DangNoiAsync();
+        foreach (var (a, _, id) in new[] { cuoc1, cuoc2 })
+        {
+            f.User.UserId = a;
+            await f.Service.BLKetThucAsync(id, CancellationToken.None);
+            f.Phong.DungPhong(id, a);
+        }
+
+        var truoc = f.Phong.DaDong.Count;
+        var lan = 0;
+        f.Phong.KhiGoiHttp = ct =>
+        {
+            // Lần 1 là lấy danh sách phòng, lần 2 là đóng phòng lệch đầu tiên.
+            if (++lan == 2)
+            {
+                HetGio(ct);
+            }
+        };
+
+        await f.DoiChieu.BLDoiChieuPhongAsync(CancellationToken.None);
+
+        Assert.Equal(truoc + 1, f.Phong.DaDong.Count);
+    }
+
+    [Fact]
+    public async Task LiveKitHetGio_TinhLaLoiVaDongCuocGoiSauNhieuLanLienTiep()
+    {
+        var f = new Fixture();
+        var (_, _, id) = await f.DangNoiAsync();
+        f.Phong.KhiGoiHttp = HetGio;
+
+        Assert.Equal(0, await f.DoiChieu.BLDoiChieuPhongAsync(CancellationToken.None));
+        Assert.Equal(0, await f.DoiChieu.BLDoiChieuPhongAsync(CancellationToken.None));
+        Assert.Equal(1, await f.DoiChieu.BLDoiChieuPhongAsync(CancellationToken.None));
+
+        Assert.Equal(KetQuaCuocGoi.loi, f.Cuoc(id).ket_qua);
+    }
+
+    [Fact]
+    public async Task DoiChieu_TatHostGiuaChungThiNemHuy()
+    {
+        var f = new Fixture();
+        await f.DangNoiAsync();
+        using var cts = new CancellationTokenSource();
+        f.Phong.KhiGoiHttp = ct =>
+        {
+            cts.Cancel();
+            ct.ThrowIfCancellationRequested();
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => f.DoiChieu.BLDoiChieuPhongAsync(cts.Token));
+    }
+
+    [Fact]
     public async Task LiveKitChet_PhucHoiGiuaChungThiDemLaiTuDau()
     {
         var f = new Fixture();
@@ -406,6 +495,18 @@ public sealed class CuocGoiDoiChieuTests
         Assert.Equal(TrangThaiCuocGoi.ket_thuc, f.Cuoc(id).trang_thai);
         Assert.Contains((id, b), f.Phong.DaDuoi);
         Assert.Contains(id, f.Phong.DaDong);
+    }
+
+    [Fact]
+    public async Task Chan_LiveKitHetGioVanDongCuocGoi()
+    {
+        var f = new Fixture();
+        var (a, b, id) = await f.DangNoiAsync();
+        f.Phong.KhiGoiHttp = HetGio;
+
+        await f.Service.BLDongKhiChanAsync(a, b, CancellationToken.None);
+
+        Assert.Equal(TrangThaiCuocGoi.ket_thuc, f.Cuoc(id).trang_thai);
     }
 
     [Fact]

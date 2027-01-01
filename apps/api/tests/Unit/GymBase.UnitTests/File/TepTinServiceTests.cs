@@ -141,6 +141,21 @@ public class TepTinServiceTests
         Assert.Equal(code, ex.Code);
     }
 
+    [Theory]
+    [InlineData("post", "image/gif", 100, "Chưa hỗ trợ ảnh GIF.")]
+    [InlineData("post", "application/zip", 100, "Chưa hỗ trợ loại tệp này.")]
+    [InlineData("avatar", "video/mp4", 100, "Chỉ chọn được ảnh.")]
+    [InlineData("post", "audio/mp4", 100, "Chỉ chọn được ảnh hoặc video.")]
+    [InlineData("chung_chi_pt", "image/jpeg", 100, "Chỉ chọn được tệp PDF.")]
+    [InlineData("avatar", "image/jpeg", 1_000_000_000_000, "Ảnh tối đa 10 MB.")]
+    [InlineData("post", "video/mp4", 1_000_000_000_000, "Video tối đa 100 MB.")]
+    public async Task XinUpload_cau_loi_noi_bang_chu_nguoi_dung_hieu(string muc, string mime, long size, string cau)
+    {
+        var ex = await Assert.ThrowsAsync<ValidationFailedException>(() => Service().BLXinUploadAsync(_userId, Xin(muc, mime, size), default));
+
+        Assert.Equal([cau], ex.Errors!.Values.Single());
+    }
+
     [Fact]
     public async Task XinUpload_VideoUpTo100MB_IsAllowedForPost()
     {

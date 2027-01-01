@@ -19,6 +19,7 @@ import type {
   TheCuaToi,
 } from '../types';
 import { gioVietNam, nhanNgayGan } from '../utils/ngay';
+import { nhanBuoiTap } from '../utils/nhiem-vu';
 import type { FormNhap } from '../utils/nhap';
 
 export type ThanhVienDto = {
@@ -396,6 +397,8 @@ export type NhiemVuChiSoDto = {
   hom_nay: ChiSoDto | null;
   lan_truoc: ChiSoDto | null;
   can_nang_muc_tieu: { bat_dau: number; muc_tieu: number } | null;
+  /** Lộ trình tự tạo, không có PT; server cũ không trả. */
+  tu_tao?: boolean;
 };
 
 /** Body của `PUT` cùng đường dẫn; `anh_tep_tin_id` là file upload với mục đích `progress`. */
@@ -408,6 +411,8 @@ export type GhiChiSoDto = {
 
 /** Body của `POST /api/v1/mob/lo-trinh`. */
 export type TaoLoTrinhDto = {
+  /** Mã của một lần soạn: gửi lại cùng mã thì server trả lộ trình đã tạo, không tạo và mời lần nữa. */
+  ma_lo_trinh_client?: string;
   anh_bia_tep_tin_id?: string;
   ten_lo_trinh: string;
   muc_tieu: string;
@@ -775,11 +780,10 @@ export function thanhTheQuanLy(dto: TheQuanLyDto): LoTrinhQuanLy {
 
 /** Ví dụ "Buổi tập Upper A (hôm nay, 17:30)"; quá hạn thì "Check-in Bữa sáng (hôm qua, 07:00)". */
 function thanhNhiemVuThe(dto: NhiemVuTheDto): LoTrinhQuanLy['nhiemVuTiepTheo'] {
-  const buoiTap = dto.loai === 'buoi_tap';
-  const ten = buoiTap ? `${dto.qua_han ? 'buổi tập' : 'Buổi tập'} ${dto.tieu_de}` : dto.tieu_de;
+  const ten = dto.loai === 'buoi_tap' ? nhanBuoiTap(dto.tieu_de) : dto.tieu_de;
   return {
     loai: dto.loai,
-    chiTiet: `${dto.qua_han ? 'Check-in ' : ''}${ten} (${nhanNgayGan(dto.ngay)}, ${dto.gio})`,
+    chiTiet: `${dto.qua_han ? `Check-in ${ten.replace(/^Buổi tập/, 'buổi tập')}` : ten} (${nhanNgayGan(dto.ngay)}, ${dto.gio})`,
     quaHan: dto.qua_han,
   };
 }

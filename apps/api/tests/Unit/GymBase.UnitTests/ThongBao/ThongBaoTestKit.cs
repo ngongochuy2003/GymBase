@@ -52,6 +52,8 @@ internal sealed class FakePushSender : IPushSender
 
 internal sealed class ThongBaoKit
 {
+    public ThongBaoKit() => HangDoi = new HangDoiGuiLaiChuong(Time);
+
     public static readonly DateTime Now = new(2026, 11, 24, 12, 0, 0, DateTimeKind.Utc);
 
     public MutableTimeProvider Time { get; } = new(Now);
@@ -59,6 +61,7 @@ internal sealed class ThongBaoKit
     public InMemoryThietBiRepository ThietBis { get; } = new(new InMemoryStore<thiet_bi>());
     public InMemoryCaiDatThongBaoRepository CaiDats { get; } = new(new InMemoryStore<cai_dat_thong_bao>());
     public FakePushSender Sender { get; } = new();
+    public HangDoiGuiLaiChuong HangDoi { get; }
     public ThongBaoOptions Options { get; } = new();
 
     public async Task<thiet_bi> ThemThietBiAsync(Guid taiKhoanId, string? token, bool hoatDong = true, string ma = "")

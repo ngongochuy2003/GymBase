@@ -6,6 +6,7 @@ import { TimPtScreen } from '@/features/tim-pt';
 import { ThemeProvider } from '@/shared/theme/theme';
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), navigate: jest.fn() }),
 }));
 
@@ -128,7 +129,9 @@ describe('GymBase V1 bổ sung UI', () => {
       </Wrapper>,
     );
 
-    expect(screen.getByText('Bạn bè (0)')).toBeTruthy();
+    // Chưa tải xong thì chưa ghi số.
+    expect(screen.getByText('Bạn bè')).toBeTruthy();
+    expect(await screen.findByText('Bạn bè (0)')).toBeTruthy();
     expect(screen.getByLabelText('Tìm kiếm')).toBeTruthy();
     expect(screen.getByText('Tất cả')).toBeTruthy();
     expect(screen.getByText('PT (0)')).toBeTruthy();

@@ -1,17 +1,20 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { isVideoUrl, kiemTraVideoKhiChon } from '@/shared/file';
+import { LOI_LAY_TEP, layTepTuMay } from '@/shared/file/lay-tep-tu-may';
+import { NOI_DUNG_TOI_DA } from '../config/composer-config';
 import type { ComposerPayload, MediaItem } from '../types';
 
 export const MAX_MEDIA = 10;
 
 export interface ComposerStateOptions {
+  initialText?: string;
   initialMedia?: MediaItem[];
   initialTopicIds?: string[];
   initialVisibilityId: string;
   maxMedia?: number;
   onPermissionDenied?(message: string): void;
-  /** Có tệp bị loại ngay lúc chọn (video quá lớn); `message` nói rõ lý do. */
+  /** Có tệp bị loại ngay lúc chọn (video quá dài hoặc quá lớn); `message` nói rõ lý do. */
   onMediaRejected?(message: string): void;
 }
 
@@ -20,6 +23,7 @@ export interface ComposerStateOptions {
  * Khi thêm ảnh/video sẽ yêu cầu cấp quyền truy cập thư viện ảnh của thiết bị.
  */
 export function useComposerState({
+  initialText = '',
   initialMedia = [],
   initialTopicIds = [],
   initialVisibilityId,
@@ -27,7 +31,7 @@ export function useComposerState({
   onPermissionDenied,
   onMediaRejected,
 }: ComposerStateOptions) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText);
   const [media, setMedia] = useState<MediaItem[]>(initialMedia);
   const [topicIds, setTopicIds] = useState<string[]>(initialTopicIds);
   const [visibilityId, setVisibilityId] = useState(initialVisibilityId);
@@ -46,23 +50,29 @@ export function useComposerState({
     }
 
     const remaining = maxMedia - media.length;
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images', 'videos'],
-      allowsMultipleSelection: true,
-      selectionLimit: remaining,
-      quality: 1,
-    });
+    const result = await layTepTuMay(() =>
+      ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images', 'videos'],
+        allowsMultipleSelection: true,
+        selectionLimit: remaining,
+        quality: 1,
+      }),
+    );
+    if (!result) {
+      onMediaRejected?.(LOI_LAY_TEP);
+      return;
+    }
 
     if (result.canceled || !result.assets || result.assets.length === 0) {
       return;
     }
 
-    // Video quá lớn bị loại ngay lúc chọn, khỏi chờ tới lúc bấm Đăng mới biết.
+    // Video quá dài hoặc quá lớn bị loại ngay lúc chọn, khỏi chờ tới lúc bấm Đăng mới biết.
     let rejectedMessage: string | null = null;
     const accepted = result.assets.filter((asset) => {
       const isVideo =
         asset.type === 'video' || isVideoUrl(asset.uri) || asset.mimeType?.startsWith('video/');
-      const message = isVideo ? kiemTraVideoKhiChon(asset.fileSize) : null;
+      const message = isVideo ? kiemTraVideoKhiChon(asset.fileSize, asset.duration) : null;
       if (message) rejectedMessage = message;
       return !message;
     });
@@ -93,7 +103,10 @@ export function useComposerState({
     [],
   );
 
-  const appendText = useCallback((value: string) => setText((prev) => prev + value), []);
+  const appendText = useCallback(
+    (value: string) => setText((prev) => (prev + value).slice(0, NOI_DUNG_TOI_DA)),
+    [],
+  );
 
   const payload = useMemo<ComposerPayload>(
     () => ({
@@ -107,6 +120,14 @@ export function useComposerState({
   );
 
   const canSubmit = payload.content.length > 0 || payload.mediaUris.length > 0;
+
+  /** Điền lại cả bài, dùng cho bài đăng hỏng được giữ lại. */
+  const dienLai = useCallback((bai: ComposerPayload) => {
+    setText(bai.content);
+    setMedia(bai.mediaItems ?? []);
+    setTopicIds(bai.topicIds);
+    setVisibilityId(bai.visibilityId);
+  }, []);
 
   const reset = useCallback(() => {
     setText('');
@@ -128,6 +149,7 @@ export function useComposerState({
     setVisibilityId,
     payload,
     canSubmit,
+    dienLai,
     reset,
   };
 }

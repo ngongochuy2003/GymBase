@@ -31,7 +31,7 @@ public sealed class NhiemVuService(
     {
         var taiKhoanId = currentUser.UserId ?? throw new UnauthorizedException();
         var bayGio = timeProvider.GetUtcNow();
-        var dau = DocNgay(tuNgay) ?? LichNhiemVuCalculator.BLNgayVietNam(bayGio.UtcDateTime);
+        var dau = ThamSoQuery.DocNgay(tuNgay, "tu_ngay") ?? LichNhiemVuCalculator.BLNgayVietNam(bayGio.UtcDateTime);
         var so = soNgay ?? 1;
         if (so is < 1 or > SoNgayToiDa)
         {
@@ -138,16 +138,4 @@ public sealed class NhiemVuService(
     }
 
     private static string Gio(TimeOnly gio) => gio.ToString("HH:mm", CultureInfo.InvariantCulture);
-
-    private static DateOnly? DocNgay(string? giaTri)
-    {
-        if (string.IsNullOrWhiteSpace(giaTri))
-        {
-            return null;
-        }
-
-        return DateOnly.TryParseExact(giaTri, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var ngay)
-            ? ngay
-            : throw new ValidationFailedException("tu_ngay", "Ngày dạng yyyy-MM-dd.");
-    }
 }

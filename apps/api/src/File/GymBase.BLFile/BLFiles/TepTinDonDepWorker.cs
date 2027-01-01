@@ -21,7 +21,9 @@ public sealed class TepTinDonDepWorker(
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<TepTinDonDepService>().BLDonTepMoCoiAsync(stoppingToken);
+                var donDep = scope.ServiceProvider.GetRequiredService<TepTinDonDepService>();
+                await donDep.BLDonTepMoCoiAsync(stoppingToken);
+                await donDep.BLDonTepTaiKhoanDaXoaAsync(stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

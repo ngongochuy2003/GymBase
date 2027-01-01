@@ -66,7 +66,7 @@ public abstract class InMemoryBaseRepository<TEntity>(InMemoryStore<TEntity> sto
         return Task.FromResult(current is not null && Store.TryReplace(entity));
     }
 
-    public Task<bool> DLDeleteAsync(Guid id, CancellationToken cancellationToken) =>
+    public virtual Task<bool> DLDeleteAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(Store.TryRemove(id));
 
 }

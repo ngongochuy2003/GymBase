@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
@@ -15,8 +15,10 @@ const CHIEU_CAO = 150;
 /** Chừa phía trên khung vẽ cho ô giá trị của điểm đang chọn và nhãn vạch trên cùng. */
 const LE_TREN = 44;
 const CHIEU_CAO_NHAN_TUAN = 36;
-/** Bề rộng cột nhãn trục dọc. */
-const LE_TRAI = 40;
+/** Bề rộng cột nhãn trục dọc; như chiều cao nhãn tuần, lớn theo cỡ chữ máy. */
+const LE_TRAI = 46;
+/** Khoảng từ nhãn trục dọc tới khung vẽ. */
+const CACH_TRUC = 8;
 const CHAM_THUONG = 3.5;
 const CHAM_CHON = 6;
 const VUNG_CHAM = 40;
@@ -57,6 +59,9 @@ function soChuSoVach(buoc: number): number {
  */
 export function BieuDoCanNang({ diem, donVi }: { diem: readonly DiemCanNang[]; donVi: string }) {
   const { colors } = useTheme();
+  const tiLeChu = Math.max(1, useWindowDimensions().fontScale);
+  const leTrai = CACH_TRUC + (LE_TRAI - CACH_TRUC) * tiLeChu;
+  const caoNhanTuan = CHIEU_CAO_NHAN_TUAN * tiLeChu;
   const cuon = useRef<ComponentRef<typeof ScrollView>>(null);
   const [rongKhung, setRongKhung] = useState(0);
   const [chon, setChon] = useState(diem.length - 1);
@@ -105,13 +110,14 @@ export function BieuDoCanNang({ diem, donVi }: { diem: readonly DiemCanNang[]; d
         ({donVi})
       </Text>
       <View className="flex-row">
-        <View style={{ width: LE_TRAI, height: cao + CHIEU_CAO_NHAN_TUAN }}>
+        <View style={{ width: leTrai, height: cao + caoNhanTuan }}>
           {moc.map((v) => (
             <Text
               key={v}
               variant="muted"
+              numberOfLines={1}
               className="absolute text-right text-xs"
-              style={{ left: 0, width: LE_TRAI - 8, top: yCua(v) - 8 }}
+              style={{ left: 0, width: leTrai - CACH_TRUC, top: yCua(v) - 8 * tiLeChu }}
             >
               {v.toFixed(soChuSo).replace('.', ',')}
             </Text>
@@ -126,7 +132,7 @@ export function BieuDoCanNang({ diem, donVi }: { diem: readonly DiemCanNang[]; d
           onContentSizeChange={(rongTong) => cuonToiCuoi(rongTong)}
         >
           {rongKhung > 0 ? (
-            <View style={{ width: rongNoiDung, height: cao + CHIEU_CAO_NHAN_TUAN }}>
+            <View style={{ width: rongNoiDung, height: cao + caoNhanTuan }}>
               <View className="absolute" style={{ left: 0, top: 0 }} pointerEvents="none">
                 <Svg width={rongNoiDung} height={cao}>
                   {moc.map((v) => (

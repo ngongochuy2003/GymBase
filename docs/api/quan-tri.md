@@ -1,6 +1,6 @@
 # API quản trị
 
-> **Ngày viết:** 27/12/2026 · **Trạng thái:** đã làm, trang web quản trị ([web-base.md](../onboarding/web-base.md)) dùng toàn bộ.
+> **Ngày viết:** 27/12/2026 · **Cập nhật:** 29/12/2026 · **Trạng thái:** đã làm, trang web quản trị ([web-base.md](../onboarding/web-base.md)) dùng toàn bộ.
 
 Mọi endpoint dưới đây nằm ở `/api/v1/web`, chỉ vai trò `Admin` gọi được; người khác nhận 403.
 
@@ -10,7 +10,10 @@ Mọi endpoint dưới đây nằm ở `/api/v1/web`, chỉ vai trò `Admin` g�
 | --- | --- | --- |
 | Tổng quan | `GET /tong-quan?so_ngay=30` | Số liệu của trang tổng quan, 7 đến 90 ngày |
 | | `GET /tong-quan/viec-cho` | Số PT chờ duyệt, tệp cần xem, báo cáo chưa xử lý (số trên menu) |
-| Tài khoản | `GET, POST /users`, `PUT /users/{id}` | Danh sách, tạo, sửa. Không có `DELETE` (405): khóa thay cho xóa |
+| Tài khoản | `GET, POST /users`, `PUT /users/{id}` | Danh sách, tạo, sửa. Không có `DELETE` (405): ngừng dùng thì khóa |
+| | `POST /users/{id}/xoa` | Xóa theo yêu cầu của người dùng: gỡ dữ liệu cá nhân, không khôi phục được; không áp dụng cho Admin (422 `USER_ADMIN_DELETE`) |
+| | `GET /khang-cao?trang_thai=cho_duyet` | Yêu cầu mở khóa do người bị khóa gửi từ app, mới nhất trước |
+| | `POST /khang-cao/{id}/duyet`, `.../tu-choi` `{ phan_hoi }` | Duyệt là mở khóa; từ chối bắt buộc có lý do, người bị khóa đọc được. Mở khóa ở màn tài khoản cũng đóng yêu cầu đang chờ |
 | | `GET /users/{id}/ho-so` | Hồ sơ trên app, gói, thiết bị, số bài viết, số lần bị báo cáo |
 | | `POST /users/{id}/khoa`, `/mo-khoa` | Khóa kèm lý do và thu hồi mọi phiên; mở khóa |
 | | `POST /users/{id}/reset-password` | Đặt lại mật khẩu, thu hồi mọi phiên |

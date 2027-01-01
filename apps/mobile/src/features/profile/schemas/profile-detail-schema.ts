@@ -22,23 +22,30 @@ export function parseSo(text: string): number {
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-function addNumberRules(
-  ctx: z.RefinementCtx,
-  path: string,
+type LuatSo = { tenTruong: string; donVi: string; min: number; max: number; nguyen?: boolean };
+
+export const LUAT_CHIEU_CAO: LuatSo = { tenTruong: 'chiều cao', donVi: 'cm', ...CHIEU_CAO };
+export const LUAT_CAN_NANG: LuatSo = { tenTruong: 'cân nặng', donVi: 'kg', ...CAN_NANG };
+
+/** Câu lỗi của một ô số bắt buộc; `undefined` khi hợp lệ. */
+export function loiSo(
   text: string,
-  rule: { tenTruong: string; donVi: string; min: number; max: number; nguyen?: boolean },
-) {
-  const fail = (message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
-  const { tenTruong, donVi, min, max, nguyen } = rule;
-  if (text.trim() === '') return fail(`Vui lòng nhập ${tenTruong}.`);
+  { tenTruong, donVi, min, max, nguyen }: LuatSo,
+): string | undefined {
+  if (text.trim() === '') return `Vui lòng nhập ${tenTruong}.`;
   const value = parseSo(text);
-  if (!Number.isFinite(value)) return fail(`${capitalize(tenTruong)} phải là số.`);
-  if (nguyen && !Number.isInteger(value))
-    return fail(`${capitalize(tenTruong)} phải là số nguyên.`);
+  if (!Number.isFinite(value)) return `${capitalize(tenTruong)} phải là số.`;
+  if (nguyen && !Number.isInteger(value)) return `${capitalize(tenTruong)} phải là số nguyên.`;
   if (value < min || value > max) {
     const range = donVi ? `${min}–${max} ${donVi}` : `${min}–${max}`;
-    return fail(`${capitalize(tenTruong)} phải trong khoảng ${range}.`);
+    return `${capitalize(tenTruong)} phải trong khoảng ${range}.`;
   }
+  return undefined;
+}
+
+function addNumberRules(ctx: z.RefinementCtx, path: string, text: string, rule: LuatSo) {
+  const message = loiSo(text, rule);
+  if (message) ctx.addIssue({ code: 'custom', path: [path], message });
 }
 
 /**
@@ -65,16 +72,8 @@ export function createProfileDetailSchema(vaiTro: VaiTro) {
         if (!form.muc_tieu_tap_luyen)
           fail('muc_tieu_tap_luyen', 'Vui lòng chọn mục tiêu tập luyện.');
         if (!form.trinh_do_tap) fail('trinh_do_tap', 'Vui lòng chọn trình độ tập.');
-        addNumberRules(ctx, 'chieu_cao_cm', form.chieu_cao_cm, {
-          tenTruong: 'chiều cao',
-          donVi: 'cm',
-          ...CHIEU_CAO,
-        });
-        addNumberRules(ctx, 'can_nang_kg', form.can_nang_kg, {
-          tenTruong: 'cân nặng',
-          donVi: 'kg',
-          ...CAN_NANG,
-        });
+        addNumberRules(ctx, 'chieu_cao_cm', form.chieu_cao_cm, LUAT_CHIEU_CAO);
+        addNumberRules(ctx, 'can_nang_kg', form.can_nang_kg, LUAT_CAN_NANG);
       }
       if (coKhoiPt(vaiTro)) {
         if (form.chuyen_mon.length === 0) fail('chuyen_mon', 'Vui lòng chọn ít nhất 1 chuyên môn.');

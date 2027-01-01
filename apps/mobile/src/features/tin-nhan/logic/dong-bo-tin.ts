@@ -101,3 +101,5 @@ export function tenNguoiGui(thanhViens: readonly ThanhVienNhom[] | undefined, id
   const ten = thanhViens?.find((t) => t.tai_khoan_id === id)?.ten_hien_thi;
   return ten || TEN_THANH_VIEN_CU;
 }
+
+export const SO_HOI_THOAI_MOT_TRANG = 50;

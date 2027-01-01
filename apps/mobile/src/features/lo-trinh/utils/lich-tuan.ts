@@ -4,6 +4,11 @@ import { congNgay, docNgayIso } from './ngay';
 export const GIO_DAU_LUOI = 5;
 export const GIO_CUOI_LUOI = 24;
 
+/** Hàng giờ đầu của lưới khi hiện `cacBuoi`: 05:00, sớm hơn nếu có buổi bắt đầu trước đó. */
+export function gioDauLuoi(cacBuoi: readonly { gio_bat_dau: string }[]): number {
+  return Math.min(GIO_DAU_LUOI, ...cacBuoi.map((b) => Number(b.gio_bat_dau.slice(0, 2))));
+}
+
 /** Bảy ngày của tuần chứa `ngay` (`yyyy-MM-dd`), từ thứ Hai đến Chủ nhật. */
 export function tuanCuaNgay(ngay: string): string[] {
   const lechThuHai = (docNgayIso(ngay).getDay() + 6) % 7;
@@ -18,13 +23,14 @@ export type BuoiXep<T> = { buoi: T; batDau: number; ketThuc: number; lan: number
 
 /**
  * Xếp các buổi của một ngày thành khối theo thời gian thật: buổi 17:30–18:30 là một khối liền qua hai hàng giờ. Các buổi trùng
- * giờ nhau đứng cạnh nhau, chia đều bề rộng cột theo số làn của cụm trùng đó (như Google Calendar). Phần nằm ngoài 05:00–24:00
- * bị cắt, buổi nằm hẳn ngoài thì bỏ.
+ * giờ nhau đứng cạnh nhau, chia đều bề rộng cột theo số làn của cụm trùng đó (như Google Calendar). Phần nằm ngoài khung
+ * `gioDau`–24:00 bị cắt, buổi nằm hẳn ngoài thì bỏ.
  */
 export function xepBuoiTrongNgay<T extends { gio_bat_dau: string; gio_ket_thuc: string }>(
   cacBuoi: readonly T[],
+  gioDau: number = GIO_DAU_LUOI,
 ): BuoiXep<T>[] {
-  const dau = GIO_DAU_LUOI * 60;
+  const dau = gioDau * 60;
   const cuoi = GIO_CUOI_LUOI * 60;
   const khoi = cacBuoi
     .map((buoi) => ({

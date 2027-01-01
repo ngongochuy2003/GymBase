@@ -3,6 +3,11 @@ import type { VisibilityOption } from '../components/visibility-selector';
 import type { ToolbarAction } from '../components/toolbar-actions';
 import { pickTabs } from '@/shared/navigation';
 
+/** Số ký tự tối đa của một bài, khớp `BaiVietValidators` của backend. */
+export const NOI_DUNG_TOI_DA = 5000;
+/** Còn gần tới giới hạn chừng này thì mới hiện bộ đếm. */
+export const NGUONG_HIEN_BO_DEM = NOI_DUNG_TOI_DA * 0.9;
+
 export const topics: TopicItem[] = [
   { id: 'workout', label: 'Tập luyện', icon: 'dumbbell' },
   { id: 'meal-prep', label: 'Meal prep', icon: 'meal' },

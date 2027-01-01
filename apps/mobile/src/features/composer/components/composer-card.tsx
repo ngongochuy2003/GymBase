@@ -1,8 +1,7 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { Icon } from '@/shared/icons';
 import { useThemeColors } from '@/shared/theme/theme';
-import { theme } from '@/shared/theme/tokens';
 import { RemoteImage, Surface } from '@/shared/ui-kit';
 import type { MediaItem } from '../types';
 import { MediaGrid, type MediaGridProps } from './media-grid';
@@ -40,19 +39,23 @@ export function ComposerCard({
   const { colors } = useThemeColors();
   return (
     <Surface>
-      <View style={styles.head}>
-        <RemoteImage uri={author.avatarUri} circle style={styles.avatar} />
-        <View style={{ gap: 2 }}>
-          <Text style={[styles.name, { color: colors.text }]}>{author.name}</Text>
+      <View className="flex-row items-center gap-[12px]">
+        <RemoteImage
+          uri={author.avatarUri}
+          circle
+          className="h-[48px] w-[48px] overflow-hidden rounded-full"
+        />
+        <View className="gap-[2px]">
+          <Text className="text-[16px] font-bold text-foreground">{author.name}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Quyền xem: ${visibility.label}`}
             onPress={onVisibilityPress}
-            style={styles.visibility}
+            className="flex-row items-center gap-[6px]"
           >
-            <Icon name={visibility.icon} size={theme.iconSize.sm} color={colors.muted} />
-            <Text style={[styles.visibilityText, { color: colors.muted }]}>{visibility.label}</Text>
-            <Icon name="chevron-down" size={theme.iconSize.sm} color={colors.muted} />
+            <Icon name={visibility.icon} size={18} color={colors.muted} />
+            <Text className="text-[14px] text-muted-foreground">{visibility.label}</Text>
+            <Icon name="chevron-down" size={18} color={colors.muted} />
           </Pressable>
         </View>
       </View>
@@ -63,7 +66,8 @@ export function ComposerCard({
         placeholderTextColor={colors.muted}
         value={text}
         onChangeText={onTextChange}
-        style={[styles.input, { color: colors.text }]}
+        textAlignVertical="top"
+        className="min-h-[96px] py-[8px] text-[18px] text-foreground"
       />
       <MediaGrid
         items={media}
@@ -76,22 +80,3 @@ export function ComposerCard({
     </Surface>
   );
 }
-
-const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
-  avatar: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden' },
-  name: {
-    fontSize: theme.font.size.md,
-    fontWeight: theme.font.weight.bold,
-    color: theme.colors.text,
-  },
-  visibility: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  visibilityText: { fontSize: theme.font.size.sm, color: theme.colors.muted },
-  input: {
-    minHeight: 96,
-    fontSize: theme.font.size.lg,
-    color: theme.colors.text,
-    textAlignVertical: 'top',
-    paddingVertical: theme.spacing.sm,
-  },
-});

@@ -36,9 +36,9 @@ public interface ILoTrinhThanhVienRepository
 
     /// <summary>
     /// Chuyển mọi lời mời chờ hoặc thành viên đang <c>tham_gia</c> giữa hai tài khoản sang <c>cham_dut</c>
-    /// (áp dụng khi chặn tài khoản).
+    /// (áp dụng khi chặn tài khoản). Trả Id các lộ trình vừa mất người.
     /// </summary>
-    Task DLChamDutGiuaHaiTaiKhoanAsync(
+    Task<IReadOnlyList<Guid>> DLChamDutGiuaHaiTaiKhoanAsync(
         Guid taiKhoanA,
         Guid taiKhoanB,
         DateTime utcNow,

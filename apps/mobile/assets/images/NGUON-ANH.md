@@ -24,5 +24,5 @@ thương hiệu của Google cho nút đăng nhập (giữ nguyên màu, không 
 ## Biểu tượng ứng dụng
 
 `logo-mark.svg` là chữ G của logo, dò lại từ ảnh raster chủ dự án cung cấp thành đường Bézier (độ khớp với ảnh gốc khoảng 0,93; các cạnh chéo được làm thẳng).
-Từ SVG này dựng ra `icon.png` (1024, nền kem `#F7F5F3`), `adaptive-icon.png` và `adaptive-icon-monochrome.png` (1024, nền trong suốt, chữ G chiếm 50% khung để nằm trong vùng an toàn của Android) và `favicon.png` (64). Khai báo ở `app.json`.
+Từ SVG này dựng ra `icon.png` (1024, nền kem `#F7F5F3`), `adaptive-icon.png` và `adaptive-icon-monochrome.png` (1024, nền trong suốt, chữ G chiếm 50% khung để nằm trong vùng an toàn của Android) và `favicon.png` (64). `notification-icon.png` (96, trắng trên nền trong suốt) là chữ G của bản `monochrome` cắt sát lề, dùng ở thanh trạng thái. Màn chờ lúc mở app dùng `adaptive-icon.png`, chế độ tối dùng `splash-icon-dark.png` (cùng hình, màu primary của chế độ tối); nền là màu `background` của `palette.json`. Khai báo ở `app.json`.
 <!-- TODO(ASSET): thay bằng vector gốc của nhà thiết kế khi có; bản dò này chỉ chính xác ở mức ảnh raster ban đầu (266x266). -->

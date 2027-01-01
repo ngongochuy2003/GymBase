@@ -1,23 +1,39 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
+import { toApiError } from '@/core/api/api-error';
 import { uploadMultipartFile } from '@/shared/file/file-uploader';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { donThongBaoHoiThoaiAsync } from '@/shared/notifications';
+import { dangKyDonPhien } from '@/shared/don-phien';
+import { baoToast } from '@/shared/ui-kit';
+import { useFocusEffect } from 'expo-router';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { tinNhanApi } from '../api/tin-nhan-api';
-import { gopTin } from '../logic/dong-bo-tin';
+import { gopTin, laNhomChat, SO_HOI_THOAI_MOT_TRANG } from '../logic/dong-bo-tin';
 import {
   apCamXucThayDoi,
   apDaXem,
   apTatThongBao,
   apTinDaGui,
+  boHoiThoaiDangMo,
   datHoiThoaiDangMo,
   SO_TIN_MOT_TRANG,
   taiBuHoiThoai,
   tinNhanKeys,
 } from '../logic/dong-bo-cache';
 import { taoKhoDangGui } from '../logic/kho-dang-gui';
-import type { NhomHoiThoai, TepGui, TinDangGui, TinNhan } from '../types';
+import { xoaNhapTin } from '../logic/nhap-tin';
+import type { CuocTroChuyen, NhomHoiThoai, TepGui, TinDangGui, TinNhan } from '../types';
 
 export { tinNhanKeys };
+
+const baoLoi = (loi: unknown) => baoToast(toApiError(loi).message);
 
 /** Mỗi hội thoại gộp tối đa một lần báo "đã xem" trong khoảng này. */
 export const GIAN_CACH_DA_XEM_MS = 2_000;
@@ -54,23 +70,87 @@ const khoDangGui = taoKhoDangGui({
   },
 });
 
-/** Xóa tin chưa gửi khi đăng xuất, để phiên sau không gửi nhầm. */
+/** Xóa tin chưa gửi và chữ đang gõ dở khi đăng xuất, để phiên sau không gửi nhầm. */
 export function xoaTinDangGui() {
   khoDangGui.xoaTatCa();
+  xoaNhapTin();
 }
+dangKyDonPhien(xoaTinDangGui);
 
 export function useDanhSachHoiThoai(nhom: NhomHoiThoai) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: tinNhanKeys.hoiThoais(nhom),
-    queryFn: () => tinNhanApi.layDanhSachHoiThoai(nhom),
+    queryFn: ({ pageParam }) => tinNhanApi.layDanhSachHoiThoai(nhom, pageParam),
+    initialPageParam: undefined as CuocTroChuyen | undefined,
+    getNextPageParam: (trang) => (trang.length < SO_HOI_THOAI_MOT_TRANG ? undefined : trang[trang.length - 1]),
+    select: gopTrang,
   });
 }
 
+/** Gộp các trang; bỏ bản trùng khi một hội thoại đổi chỗ giữa hai lần tải. */
+function gopTrang(data: { pages: CuocTroChuyen[][] }): CuocTroChuyen[] {
+  return [...new Map(data.pages.flat().map((h) => [h.id, h])).values()];
+}
+
+/** Hội thoại đã có trong một danh sách bất kỳ ở cache. */
+function timTrongDanhSach(
+  client: QueryClient,
+  dung: (h: CuocTroChuyen) => boolean,
+): CuocTroChuyen | undefined {
+  return client
+    .getQueriesData<InfiniteData<CuocTroChuyen[]>>({ queryKey: tinNhanKeys.hoiThoaiAll() })
+    .flatMap(([, data]) => data?.pages.flat() ?? [])
+    .find(dung);
+}
+
 export function useHoiThoai(id?: string) {
+  const client = useQueryClient();
   return useQuery({
     queryKey: tinNhanKeys.hoiThoai(id ?? ''),
     queryFn: () => tinNhanApi.layHoiThoai(id!),
     enabled: Boolean(id),
+    // Hiện ngay tên, ảnh từ danh sách (kể cả lúc mất mạng) rồi vẫn đọc lại từ server.
+    initialData: () => timTrongDanhSach(client, (h) => h.id === id),
+    initialDataUpdatedAt: 0,
+  });
+}
+
+/**
+ * Hội thoại 1-1 đã có với một người, `null` khi chưa từng nhắn. Chỉ tìm chứ không mở: mở trên server sẽ sinh hội thoại
+ * rỗng dù người dùng mới bấm "Nhắn tin" mà chưa gửi gì.
+ */
+export function useHoiThoaiVoiNguoi(taiKhoanId?: string) {
+  const client = useQueryClient();
+  const dung = (h: CuocTroChuyen) => !laNhomChat(h) && h.doi_phuong_id === taiKhoanId;
+  return useQuery({
+    queryKey: tinNhanKeys.voiNguoi(taiKhoanId ?? ''),
+    queryFn: async () => {
+      let sau: CuocTroChuyen | undefined;
+      for (;;) {
+        // Không lọc nhóm: gồm cả tin nhắn chờ và hội thoại đã bị từ chối.
+        const trang = await tinNhanApi.layDanhSachHoiThoai(undefined, sau);
+        const thay = trang.find(dung);
+        if (thay) {
+          client.setQueryData<CuocTroChuyen>(tinNhanKeys.hoiThoai(thay.id), (cu) => cu ?? thay);
+          return thay;
+        }
+        if (trang.length < SO_HOI_THOAI_MOT_TRANG) return null;
+        sau = trang[trang.length - 1];
+      }
+    },
+    enabled: Boolean(taiKhoanId),
+    initialData: () => (taiKhoanId ? timTrongDanhSach(client, dung) : undefined),
+    // Đã có hội thoại thì id không đổi nữa; chưa có thì lần sau hỏi lại.
+    staleTime: (query) => (query.state.data ? Infinity : 0),
+  });
+}
+
+/** Tên và ảnh của người sắp nhắn khi chưa có hội thoại nào với họ. */
+export function useNguoiSapNhan(taiKhoanId?: string) {
+  return useQuery({
+    queryKey: [...tinNhanKeys.all, 'nguoi-sap-nhan', taiKhoanId],
+    queryFn: () => tinNhanApi.layNguoiSapNhan(taiKhoanId!),
+    enabled: Boolean(taiKhoanId),
   });
 }
 
@@ -116,7 +196,10 @@ export function useDatChuong() {
   return useMutation({
     mutationFn: ({ id, tat }: { id: string; tat: boolean }) => tinNhanApi.datTatThongBao(id, tat),
     onMutate: ({ id, tat }) => apTatThongBao(client, id, tat),
-    onError: (_loi, { id, tat }) => apTatThongBao(client, id, !tat),
+    onError: (loi, { id, tat }) => {
+      apTatThongBao(client, id, !tat);
+      baoLoi(loi);
+    },
     onSettled: (_d, _e, { id }) => lamMoiHoiThoai(client, id),
   });
 }
@@ -152,6 +235,8 @@ export function useTaiTinCu(cuocTroChuyenId?: string) {
       const trang = await tinNhanApi.layTinNhan(cuocTroChuyenId, SO_TIN_MOT_TRANG, cuNhat);
       client.setQueryData(key, gopTin(client.getQueryData<TinNhan[]>(key) ?? hienCo, trang));
       if (trang.length < SO_TIN_MOT_TRANG) setConTinCu(false);
+    } catch (loi) {
+      baoLoi(loi);
     } finally {
       setDangTai(false);
     }
@@ -159,12 +244,27 @@ export function useTaiTinCu(cuocTroChuyenId?: string) {
   return { taiTinCu, dangTai, conTinCu };
 }
 
-/** Tin của tôi chưa được server xác nhận trong `khoa` (id hội thoại, hoặc `moi:<người nhận>` khi chưa có hội thoại). */
-export function useTinDangGui(khoa: string): readonly TinDangGui[] {
-  return useSyncExternalStore(
+/**
+ * Tin của tôi chưa được server xác nhận trong `khoa` (id hội thoại, hoặc `moi:<người nhận>` khi chưa có hội thoại). Tin đã có
+ * trong `daCo` (danh sách tải từ server) thì bỏ khỏi hàng đợi: phản hồi của lệnh gửi về chậm hoặc mất, nhưng server đã nhận.
+ */
+export function useTinDangGui(khoa: string, daCo: readonly TinNhan[]): readonly TinDangGui[] {
+  const ds = useSyncExternalStore(
     khoDangGui.nghe,
     () => khoDangGui.lay(khoa),
     () => khoDangGui.lay(khoa),
+  );
+  const daNhan = useMemo(() => {
+    if (ds.length === 0) return [];
+    const maDaCo = new Set(daCo.map((t) => t.ma_tin_nhan_client));
+    return ds.map((t) => t.ma_tin_nhan_client).filter((ma) => maDaCo.has(ma));
+  }, [ds, daCo]);
+  useEffect(() => {
+    daNhan.forEach((ma) => khoDangGui.bo(khoa, ma));
+  }, [khoa, daNhan]);
+  return useMemo(
+    () => (daNhan.length ? ds.filter((t) => !daNhan.includes(t.ma_tin_nhan_client)) : ds),
+    [ds, daNhan],
   );
 }
 
@@ -176,6 +276,15 @@ export function useIdHoiThoaiMoi(khoa: string): string | undefined {
     () => khoDangGui.idCuaKhoa(khoa),
   );
 }
+
+/** Nối hàng đợi của "người nhận" và của id hội thoại khi đã biết cả hai, để tin gửi lỗi không khuất ở khóa kia. */
+export function useNoiKhoaDangGui(id?: string, doiPhuongId?: string | null) {
+  useEffect(() => {
+    if (id && doiPhuongId) khoDangGui.noiKhoa(khoaMoi(doiPhuongId), id);
+  }, [id, doiPhuongId]);
+}
+
+export const khoaMoi = (nguoiNhanId: string) => `moi:${nguoiNhanId}`;
 
 export function taoMaTinNhanClient(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -220,27 +329,51 @@ export function useGuiTinNhan(khoa: string) {
 export function useTuDongDaDoc(cuocTroChuyenId: string | undefined, thuTuTinDenCuoi: number) {
   const client = useQueryClient();
   const lanCuoi = useRef(0);
+  const [dangThay, setDangThay] = useState(false);
+  // Tới lượt báo mà app đang ở nền: nhớ lại để báo khi người dùng quay lại.
+  const boLo = useRef(false);
+  const [lanQuayLai, setLanQuayLai] = useState(0);
   const { mutate } = useMutation({
     mutationFn: (id: string) => tinNhanApi.danhDauDaDoc(id),
   });
 
-  useEffect(() => {
-    if (!cuocTroChuyenId) return;
-    datHoiThoaiDangMo(cuocTroChuyenId);
-    return () => datHoiThoaiDangMo(null);
-  }, [cuocTroChuyenId]);
+  // Theo lúc màn được nhìn thấy: màn khác mở đè lên thì hội thoại không còn là "đang mở".
+  useFocusEffect(
+    useCallback(() => {
+      if (!cuocTroChuyenId) return;
+      datHoiThoaiDangMo(cuocTroChuyenId);
+      setDangThay(true);
+      return () => {
+        boHoiThoaiDangMo(cuocTroChuyenId);
+        setDangThay(false);
+      };
+    }, [cuocTroChuyenId]),
+  );
 
   useEffect(() => {
-    if (!cuocTroChuyenId || !thuTuTinDenCuoi) return;
+    const dangKy = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' || !boLo.current) return;
+      setLanQuayLai((lan) => lan + 1);
+    });
+    return () => dangKy.remove();
+  }, []);
+
+  useEffect(() => {
+    boLo.current = false;
+    if (!cuocTroChuyenId || !thuTuTinDenCuoi || !dangThay) return;
     const cho = Math.max(0, GIAN_CACH_DA_XEM_MS - (Date.now() - lanCuoi.current));
     const hen = setTimeout(() => {
-      if (AppState.currentState !== 'active') return;
+      if (AppState.currentState !== 'active') {
+        boLo.current = true;
+        return;
+      }
       lanCuoi.current = Date.now();
       apDaXem(client, cuocTroChuyenId);
       mutate(cuocTroChuyenId);
+      void donThongBaoHoiThoaiAsync(cuocTroChuyenId);
     }, cho);
     return () => clearTimeout(hen);
-  }, [client, cuocTroChuyenId, thuTuTinDenCuoi, mutate]);
+  }, [client, cuocTroChuyenId, thuTuTinDenCuoi, dangThay, lanQuayLai, mutate]);
 }
 
 export function useTinNhanActions() {
@@ -252,10 +385,12 @@ export function useTinNhanActions() {
     chapNhan: useMutation({
       mutationFn: (id: string) => tinNhanApi.chapNhanHoiThoai(id),
       onSuccess: lamMoiDanhSach,
+      onError: baoLoi,
     }),
     tuChoi: useMutation({
       mutationFn: (id: string) => tinNhanApi.tuChoiHoiThoai(id),
       onSuccess: lamMoiDanhSach,
+      onError: baoLoi,
     }),
     thaCamXuc: useMutation({
       mutationFn: ({ tinNhanId, camXuc }: { tinNhanId: string; camXuc: string | null }) =>

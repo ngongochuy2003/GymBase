@@ -2,6 +2,8 @@ using GymBase.Base.Exceptions;
 using GymBase.BLFile.BLFiles;
 using GymBase.BLFile.BLProcessing;
 using GymBase.BLFile.BLStorage;
+using GymBase.Base.Paging;
+using GymBase.Base.Validation;
 using GymBase.DLFile.Contract;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
@@ -99,13 +101,13 @@ public sealed class KiemDuyetService(
 
         TrangThaiKiemDuyet[] trangThais = string.IsNullOrWhiteSpace(query.TrangThai)
             ? [TrangThaiKiemDuyet.can_xem_xet]
-            : Enum.TryParse<TrangThaiKiemDuyet>(query.TrangThai.Trim(), true, out var tt)
+            : EnumTheoTen.Doc<TrangThaiKiemDuyet>(query.TrangThai, ignoreCase: true, out var tt)
                 ? [tt]
                 : [TrangThaiKiemDuyet.can_xem_xet];
 
         CheDoTruyCap? cheDo = string.IsNullOrWhiteSpace(query.PhamVi)
             ? null
-            : Enum.TryParse<CheDoTruyCap>(query.PhamVi.Trim(), true, out var cd)
+            : EnumTheoTen.Doc<CheDoTruyCap>(query.PhamVi, ignoreCase: true, out var cd)
                 ? cd
                 : null;
 
@@ -139,7 +141,7 @@ public sealed class KiemDuyetService(
             .ToList();
 
         var total = daSapXep.Count;
-        var trangHienTai = daSapXep.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        var trangHienTai = daSapXep.Skip(PagingRequest.TinhSkip(page, pageSize)).Take(pageSize).ToList();
         var nguoiTaiLens = await taiKhoans.BLLayTomTatAsync(
             trangHienTai.Select(x => x.Tep.nguoi_tai_len_id).Distinct().ToList(), ct);
         var items = trangHienTai

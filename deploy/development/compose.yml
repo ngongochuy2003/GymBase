@@ -17,7 +17,7 @@ services:
     restart: unless-stopped
     # Migration tạo trigger (sổ cái bien_dong_so_buoi); MySQL 8.4 bật binary log mặc định thì từ chối với user không có
     # quyền SUPER ("log_bin_trust_function_creators"). Dev không cần binary log nên tắt (production thì bật).
-    command: ["--skip-log-bin"]
+    command: ["--skip-log-bin", "--innodb-ft-enable-stopword=0"]
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       MYSQL_USER: ${MYSQL_USER}

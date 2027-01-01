@@ -11,4 +11,7 @@ public sealed class DangNhapNgoaiRepository(AppDbContext db) : BaseRepository<da
 {
     public Task<dang_nhap_ngoai?> DLFindByMaNgoaiAsync(NhaCungCap nhaCungCap, string maNgoai, CancellationToken cancellationToken) =>
         Set.FirstOrDefaultAsync(e => e.nha_cung_cap == nhaCungCap && e.ma_ngoai == maNgoai, cancellationToken);
+
+    public Task DLDeleteOfUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        Set.Where(e => e.tai_khoan_id == userId).ExecuteDeleteAsync(cancellationToken);
 }

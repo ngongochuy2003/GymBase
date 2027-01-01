@@ -20,6 +20,7 @@ jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
+  useFocusEffect: (chay: () => void) => jest.requireActual('react').useEffect(chay, [chay]),
   router: { navigate: jest.fn() },
   useRouter: () => ({
     push: mockPush,
@@ -499,6 +500,25 @@ describe('PT-01 danh sách thật', () => {
 
     expect(await screen.findByText('Trang 2')).toBeTruthy();
     expect(screen.queryByLabelText('Xem thêm lộ trình')).toBeNull();
+  });
+});
+
+describe('PT-01 tải dần', () => {
+  test('lộ trình nằm ở cả hai trang vì danh sách vừa đổi thì chỉ hiện một lần', async () => {
+    gaLapGet({
+      quanLy: ({ page }) =>
+        Number(page) === 1
+          ? trangQuanLy([the('a', 'Lộ trình A')], null, 1, 2)
+          : trangQuanLy([the('a', 'Lộ trình A'), the('b', 'Lộ trình B')], null, 2, 2),
+    });
+    await ve(<LoTrinhScreen />);
+    await fireEvent.press(screen.getByRole('tab', { name: /Lộ trình tôi quản lý/ }));
+    await screen.findByText('Lộ trình A');
+
+    await fireEvent.press(screen.getByLabelText('Xem thêm lộ trình'));
+
+    expect(await screen.findByText('Lộ trình B')).toBeTruthy();
+    expect(screen.getAllByText('Lộ trình A')).toHaveLength(1);
   });
 });
 

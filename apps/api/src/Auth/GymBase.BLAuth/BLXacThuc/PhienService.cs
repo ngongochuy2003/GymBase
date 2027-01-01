@@ -15,7 +15,8 @@ public sealed class PhienService(
     PhienIssuer sessionIssuer,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
-    IValidator<LamMoiTokenDto> refreshValidator)
+    IValidator<LamMoiTokenDto> refreshValidator,
+    MaKhangCao maKhangCao)
 {
     /// <summary>Trong khoảng này, token vừa thay thế gửi lại được coi là do mất mạng, không phải bị đánh cắp.</summary>
     private static readonly TimeSpan RotationGrace = TimeSpan.FromSeconds(30);
@@ -34,6 +35,13 @@ public sealed class PhienService(
 
         if (session.ngay_thu_hoi is not null || now >= session.ngay_het_han || now >= session.ngay_het_han_toi_da)
         {
+            // Phiên bị thu hồi vì khóa tài khoản: báo đúng lý do để app mở màn kháng cáo.
+            if (session.token_hash == presentedHash
+                && await users.DLGetByIdAsync(session.tai_khoan_id, cancellationToken) is { dang_hoat_dong: false, ngay_xoa: null } biKhoa)
+            {
+                throw maKhangCao.LoiBiKhoa(biKhoa.Id);
+            }
+
             throw new UnauthorizedException();
         }
 
@@ -50,7 +58,7 @@ public sealed class PhienService(
         {
             await sessions.DLRevokeAsync(session.Id, now, cancellationToken);
             sessionCache.Invalidate(session.Id);
-            throw new UnauthorizedException();
+            throw user is { dang_hoat_dong: false, ngay_xoa: null } ? maKhangCao.LoiBiKhoa(user.Id) : new UnauthorizedException();
         }
 
         var refreshToken = PhienIssuer.NewRefreshToken();

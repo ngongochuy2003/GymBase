@@ -1,6 +1,7 @@
 import type { AxiosInstance } from 'axios';
+import { toApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
-import type { FeedPostData, ReportReasonId } from '../types';
+import type { FeedPostData } from '../types';
 import { ghiNhoThongTinAnh, resolveMediaUrl } from '@/shared/file';
 
 export { resolveMediaUrl };
@@ -11,10 +12,15 @@ export interface TacGiaBaiVietDto {
   anh_dai_dien_url: string | null;
 }
 
-/** Thông tin đi kèm ảnh, cùng vị trí với `hinh_anh_urls`; nội dung ngoài không có cả hai. */
+/** Trạng thái tệp ở server khi ảnh, video còn chờ kiểm duyệt. */
+const CHO_KIEM_DUYET = 'cho_kiem_duyet';
+
+/** Thông tin đi kèm ảnh, cùng vị trí với `hinh_anh_urls`; nội dung ngoài không có `file_id` và `blurhash`. */
 export interface BaiVietAnhMetaDto {
   file_id: string | null;
   blurhash: string | null;
+  /** Server cũ không trả: coi như đã duyệt. */
+  trang_thai_kiem_duyet?: string | null;
 }
 
 export interface BaiVietDto {
@@ -31,6 +37,7 @@ export interface BaiVietDto {
   so_luot_thich: number;
   so_binh_luan: number;
   da_thich: boolean;
+  da_luu?: boolean;
   ngay_dang: string | null;
   ngay_tao: string;
   ngay_chinh_sua: string | null;
@@ -66,6 +73,8 @@ export interface BinhLuanDto {
 export interface BinhLuanCreateDto {
   noi_dung: string;
   tuong_tac_cha_id?: string | null;
+  /** UUID v7 của lần viết này: gửi lại cùng mã thì server trả bình luận đã nhận, không tạo cái thứ hai. */
+  ma_binh_luan_client?: string;
 }
 
 export function formatRelativeTimeVi(isoDate: string | null | undefined, now = new Date()): string {
@@ -111,6 +120,10 @@ export function mapBaiVietDtoToFeedPost(dto: BaiVietDto, now?: Date): FeedPostDa
     }
   });
   const images = resolvedUrls.filter((url): url is string => Boolean(url));
+  const pendingUris = resolvedUrls.filter(
+    (url, index): url is string =>
+      Boolean(url) && dto.hinh_anh_meta?.[index]?.trang_thai_kiem_duyet === CHO_KIEM_DUYET,
+  );
   const authorId = dto.tac_gia_id || dto.tac_gia?.id;
 
   return {
@@ -122,9 +135,12 @@ export function mapBaiVietDtoToFeedPost(dto: BaiVietDto, now?: Date): FeedPostDa
       avatarUri: resolveMediaUrl(dto.tac_gia?.anh_dai_dien_url),
     },
     timeLabel: formatRelativeTimeVi(dto.ngay_dang ?? dto.ngay_tao, now),
+    publishedAt: dto.ngay_dang ?? dto.ngay_tao,
+    visibility: dto.che_do_hien_thi,
     content: dto.noi_dung ?? '',
     imageUri: images[0],
     imageUris: images,
+    pendingUris,
     topicId: dto.chu_de ?? undefined,
     counts: {
       like: dto.so_luot_thich ?? 0,
@@ -132,73 +148,78 @@ export function mapBaiVietDtoToFeedPost(dto: BaiVietDto, now?: Date): FeedPostDa
     },
     initialActive: {
       like: Boolean(dto.da_thich),
+      save: Boolean(dto.da_luu),
     },
   };
 }
 
+/** Giá trị `tab` của danh sách bài đã lưu: cùng cách tải với bảng tin, khác đường dẫn. */
+export const TAB_DA_LUU = 'da-luu';
+
 export interface FeedPageResult {
   posts: FeedPostData[];
-  page: number;
-  pageSize: number;
-  total: number;
-  totalPages: number;
+  /** Gửi lại để lấy đoạn sau; null là đã hết. */
+  cursor: string | null;
   hasNextPage: boolean;
 }
 
 export interface FeedRepository {
-  getFeedPosts(tab: string, page?: number, pageSize?: number): Promise<FeedPostData[]>;
-  getPaginatedFeed(tab: string, page?: number, pageSize?: number): Promise<FeedPageResult>;
+  getFeedPosts(tab: string, pageSize?: number): Promise<FeedPostData[]>;
+  getPaginatedFeed(tab: string, cursor?: string | null, pageSize?: number): Promise<FeedPageResult>;
+  /** `null` khi bài không còn hoặc không được xem (404); lỗi khác thì ném. */
   getPostById(postId: string): Promise<FeedPostData | null>;
   toggleLike(postId: string): Promise<KetQuaThichBaiVietDto>;
+  setSaved(postId: string, luu: boolean): Promise<void>;
   getComments(postId: string): Promise<BinhLuanDto[]>;
   addComment(postId: string, dto: BinhLuanCreateDto): Promise<BinhLuanDto>;
   deletePost(postId: string): Promise<void>;
-  reportPost(postId: string, reason: ReportReasonId, description?: string): Promise<void>;
 }
 
 export function createFeedRepository(client: AxiosInstance = getMobClient()): FeedRepository {
-  async function getPaginatedFeed(tab: string, page = 1, pageSize = 10): Promise<FeedPageResult> {
-    const response = await client.get<PagingResultDto<BaiVietDto>>('/baiviet/feed', {
-      params: { tab, page, page_size: pageSize },
+  async function getPaginatedFeed(
+    tab: string,
+    cursor: string | null = null,
+    pageSize = 10,
+  ): Promise<FeedPageResult> {
+    const response = await client.get<{
+      data?: BaiVietDto[];
+      meta?: { has_more?: boolean; cursor?: string | null };
+    }>(tab === TAB_DA_LUU ? '/baiviet/da-luu' : '/baiviet/feed', {
+      params: {
+        ...(tab === TAB_DA_LUU ? {} : { tab }),
+        page_size: pageSize,
+        ...(cursor ? { cursor } : {}),
+      },
     });
-    const items = response.data?.data ?? [];
-    const meta = response.data?.meta;
-    const currentPage = meta?.page ?? page;
-    const currentPageSize = meta?.page_size ?? pageSize;
-    const total = meta?.total ?? items.length;
-    const totalPages =
-      meta?.total_pages && meta.total_pages > 0
-        ? meta.total_pages
-        : Math.max(1, Math.ceil(total / (currentPageSize || 1)));
-    const hasNextPage = currentPage < totalPages;
+    const tiep = response.data?.meta?.cursor ?? null;
 
     return {
-      posts: items.map((dto) => mapBaiVietDtoToFeedPost(dto)),
-      page: currentPage,
-      pageSize: currentPageSize,
-      total,
-      totalPages,
-      hasNextPage,
+      posts: (response.data?.data ?? []).map((dto) => mapBaiVietDtoToFeedPost(dto)),
+      cursor: tiep,
+      hasNextPage: tiep !== null,
     };
   }
 
   return {
     getPaginatedFeed,
-    async getFeedPosts(tab: string, page = 1, pageSize = 20): Promise<FeedPostData[]> {
-      const res = await getPaginatedFeed(tab, page, pageSize);
+    async getFeedPosts(tab: string, pageSize = 20): Promise<FeedPostData[]> {
+      const res = await getPaginatedFeed(tab, null, pageSize);
       return res.posts;
     },
 
     async getPostById(postId: string): Promise<FeedPostData | null> {
       try {
         const response = await client.get<BaiVietDto>(`/baiviet/${postId}`);
-        if (response.data) {
-          return mapBaiVietDtoToFeedPost(response.data);
-        }
-        return null;
-      } catch {
-        return null;
+        return response.data ? mapBaiVietDtoToFeedPost(response.data) : null;
+      } catch (loi) {
+        if (toApiError(loi).status === 404) return null;
+        throw loi;
       }
+    },
+
+    async setSaved(postId: string, luu: boolean): Promise<void> {
+      if (luu) await client.post(`/baiviet/${postId}/luu`);
+      else await client.delete(`/baiviet/${postId}/luu`);
     },
 
     async toggleLike(postId: string): Promise<KetQuaThichBaiVietDto> {
@@ -207,12 +228,8 @@ export function createFeedRepository(client: AxiosInstance = getMobClient()): Fe
     },
 
     async getComments(postId: string): Promise<BinhLuanDto[]> {
-      try {
-        const response = await client.get<BinhLuanDto[]>(`/baiviet/${postId}/binh-luan`);
-        return response.data ?? [];
-      } catch {
-        return [];
-      }
+      const response = await client.get<BinhLuanDto[]>(`/baiviet/${postId}/binh-luan`);
+      return response.data ?? [];
     },
 
     async addComment(postId: string, dto: BinhLuanCreateDto): Promise<BinhLuanDto> {
@@ -222,15 +239,6 @@ export function createFeedRepository(client: AxiosInstance = getMobClient()): Fe
 
     async deletePost(postId: string): Promise<void> {
       await client.delete(`/baiviet/${postId}`);
-    },
-
-    async reportPost(postId: string, reason: ReportReasonId, description?: string): Promise<void> {
-      await client.post('/bao-cao', {
-        loai_doi_tuong: 'bai_viet',
-        doi_tuong_id: postId,
-        ly_do: reason,
-        mo_ta: description?.trim() || null,
-      });
     },
   };
 }

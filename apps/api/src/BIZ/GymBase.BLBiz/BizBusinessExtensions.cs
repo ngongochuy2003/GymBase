@@ -5,6 +5,8 @@ using GymBase.BLBiz.BLCheckIn;
 using GymBase.BLBiz.BLChiSo;
 using GymBase.BLBiz.BLCuocGoi;
 using GymBase.BLBiz.BLGoiDichVu;
+using GymBase.BLBiz.BLXoaTaiKhoan;
+using GymBase.ModuleContracts.TaiKhoan;
 using GymBase.BLBiz.BLKiemDuyet;
 using GymBase.BLBiz.BLLichTap;
 using GymBase.BLBiz.BLLoTrinh;
@@ -17,6 +19,7 @@ using GymBase.BLBiz.BLNhatKyQuanTri;
 using GymBase.BLBiz.BLPt;
 using GymBase.BLBiz.BLQuyenHan;
 using GymBase.BLBiz.BLTienDo;
+using GymBase.BLBiz.BLTimKiem;
 using GymBase.BLBiz.BLTongQuan;
 using GymBase.BLBiz.BLTruyCap;
 using GymBase.BLBiz.BLXacMinhPt;
@@ -61,6 +64,7 @@ public static class BizBusinessExtensions
         services.AddScoped<CuocGoiDoiChieuService>();
         services.AddScoped<LiveKitWebhookService>();
         AddPhongGoi(services, configuration);
+        services.AddScoped<HoiThoaiDoiService>();
         services.AddScoped<NhomChatService>();
         services.AddScoped<INhomChatLoTrinh>(provider => provider.GetRequiredService<NhomChatService>());
         services.AddScoped<NhomChatDongBoService>();
@@ -72,6 +76,7 @@ public static class BizBusinessExtensions
         services.AddScoped<LoTrinhThongBaoService>();
         services.AddScoped<NguoiLoTrinhService>();
         services.AddScoped<LoiMoiService>();
+        services.AddScoped<DongLoTrinhTrongService>();
         services.AddScoped<DongLoTrinhService>();
         services.AddScoped<LoTrinhNhacGioService>();
         services.AddScoped<SuaLoTrinhService>();
@@ -87,7 +92,9 @@ public static class BizBusinessExtensions
         services.AddScoped<IFileTruyCapPolicy, ChiSoFileTruyCapPolicy>();
         services.AddScoped<TienDoService>();
         services.AddScoped<BaoCaoService>();
+        services.AddScoped<TimKiemService>();
         services.AddScoped<IKiemDuyetHoanTatHandler, KiemDuyetHoanTatHandler>();
+        services.AddScoped<IDuLieuTaiKhoan, XoaDuLieuTaiKhoanService>();
         AddQuanTri(services);
         return services;
     }
@@ -96,6 +103,7 @@ public static class BizBusinessExtensions
     private static void AddQuanTri(IServiceCollection services)
     {
         services.AddScoped<NguoiDungNganService>();
+        services.AddScoped<TenNguoiDungService>();
         services.AddScoped<NhatKyQuanTriService>();
         services.AddScoped<INhatKyQuanTri>(sp => sp.GetRequiredService<NhatKyQuanTriService>());
         services.AddScoped<XacMinhPtService>();

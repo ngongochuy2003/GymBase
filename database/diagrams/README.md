@@ -16,7 +16,7 @@ Nguồn thiết kế: `Tài liệu dự án/GymBase_V1_Thiet_ke_Database_21_bang
 | [00-tong-quan.md](00-tong-quan.md) | Sơ đồ tổng: các nhóm bảng và mọi khóa ngoại | Tất cả 26 bảng |
 | [01-tai-khoan-ho-so.md](01-tai-khoan-ho-so.md) | Tài khoản, phiên đăng nhập, đăng nhập Google, log hệ thống, hồ sơ, luồng đăng ký và chọn nhóm | `tai_khoan`, `phien_dang_nhap`, `dang_nhap_ngoai`, `system_log`, `ho_so_nguoi_dung` |
 | [02-tep-tin.md](02-tep-tin.md) | File trên S3, vòng đời, luồng upload | `tep_tin` |
-| [03-mang-xa-hoi.md](03-mang-xa-hoi.md) | Bài viết, thích và bình luận, theo dõi | `bai_viet`, `tuong_tac_bai_viet`, `theo_doi` |
+| [03-mang-xa-hoi.md](03-mang-xa-hoi.md) | Bài viết, thích và bình luận, theo dõi | `bai_viet`, `bai_viet_luu`, `tuong_tac_bai_viet`, `theo_doi` |
 | [04-ket-noi-pt.md](04-ket-noi-pt.md) | Đã bỏ | |
 | [05-nhan-tin.md](05-nhan-tin.md) | Chat 1–1 | `cuoc_tro_chuyen`, `thanh_vien_cuoc_tro_chuyen`, `tin_nhan` |
 | [06-huan-luyen.md](06-huan-luyen.md) | Lộ trình, check-in, lịch sử chỉnh sửa, chỉ số cơ thể | `lo_trinh`, `lich_nhiem_vu`, `lo_trinh_thanh_vien`, `lo_trinh_nhap`, `nhat_ky_hoat_dong`, `lich_su_chinh_sua`, `chi_so_co_the`, `goi_dich_vu`, `tai_khoan_goi` |

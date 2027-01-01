@@ -59,7 +59,8 @@ export function MediaGrid({ items, onRemove, onEdit, renderItem }: MediaGridProp
             ) : isVideo ? (
               <PostVideoPlayer
                 uri={item.uri}
-                aspectRatio={undefined}
+                aspectRatio={null}
+                controls={false}
                 autoPlay={false}
                 loop={false}
                 style={{ width: '100%', height: '100%' }}
@@ -77,9 +78,9 @@ export function MediaGrid({ items, onRemove, onEdit, renderItem }: MediaGridProp
               <Ionicons
                 name={isVideo ? 'videocam-outline' : 'image-outline'}
                 size={13}
-                color={colors.onPrimary}
+                color="white"
               />
-              <Text className="text-[11px] font-semibold text-primary-foreground">
+              <Text className="text-[11px] font-semibold text-white">
                 {isVideo ? dinhDangThoiLuong(item.durationMs) : `${index + 1}/${items.length}`}
               </Text>
             </View>
@@ -94,7 +95,7 @@ export function MediaGrid({ items, onRemove, onEdit, renderItem }: MediaGridProp
                 className="absolute inset-0 items-center justify-center"
               >
                 <View className="h-11 w-11 items-center justify-center rounded-full bg-black/55">
-                  <Ionicons name="play" size={20} color={colors.onPrimary} />
+                  <Ionicons name="play" size={20} color="white" />
                 </View>
               </Pressable>
             ) : null}
@@ -111,15 +112,17 @@ export function MediaGrid({ items, onRemove, onEdit, renderItem }: MediaGridProp
             </Pressable>
 
             {/* Nút Chỉnh sửa góc dưới trái */}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Chỉnh sửa media"
-              onPress={() => onEdit?.(item)}
-              className="absolute bottom-2 left-2 z-10 flex-row items-center gap-1 rounded-full bg-black/60 px-2.5 py-1"
-            >
-              <Ionicons name="pencil-outline" size={12} color={colors.onPrimary} />
-              <Text className="text-[11px] font-medium text-primary-foreground">Chỉnh sửa</Text>
-            </Pressable>
+            {onEdit ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Chỉnh sửa media"
+                onPress={() => onEdit(item)}
+                className="absolute bottom-2 left-2 z-10 flex-row items-center gap-1 rounded-full bg-black/60 px-2.5 py-1"
+              >
+                <Ionicons name="pencil-outline" size={12} color="white" />
+                <Text className="text-[11px] font-medium text-white">Chỉnh sửa</Text>
+              </Pressable>
+            ) : null}
           </View>
         );
       })}
@@ -136,7 +139,7 @@ export function MediaGrid({ items, onRemove, onEdit, renderItem }: MediaGridProp
           <View className="flex-1 justify-center bg-black/90">
             <SafeAreaView className="flex-1 justify-between">
               <View className="flex-row items-center justify-between px-4 py-3">
-                <Text className="text-base font-bold text-primary-foreground">Xem trước video</Text>
+                <Text className="text-base font-bold text-white">Xem trước video</Text>
                 <Pressable
                   testID="close-video-preview"
                   accessibilityRole="button"
@@ -145,14 +148,14 @@ export function MediaGrid({ items, onRemove, onEdit, renderItem }: MediaGridProp
                   hitSlop={12}
                   className="h-9 w-9 items-center justify-center rounded-full bg-black/60"
                 >
-                  <Ionicons name="close" size={22} color={colors.onPrimary} />
+                  <Ionicons name="close" size={22} color="white" />
                 </Pressable>
               </View>
 
               <View className="flex-1 items-center justify-center px-4 pb-6">
                 <PostVideoPlayer
                   uri={previewVideoUri}
-                  aspectRatio={undefined}
+                  aspectRatio={null}
                   autoPlay={true}
                   loop={true}
                   style={{ width: '100%', height: '80%', maxHeight: 520, borderRadius: 16 }}

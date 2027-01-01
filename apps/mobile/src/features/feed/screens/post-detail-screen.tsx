@@ -1,21 +1,28 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, PanResponder, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, PanResponder, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll';
 import { Text } from '@/components/ui/font-text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { cssInterop } from 'nativewind';
 import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BaoCaoSheet } from '@/features/kiem-duyet';
 import { useThemeColors } from '@/shared/theme/theme';
-import { theme } from '@/shared/theme/tokens';
-import { SubHeader, useToast } from '@/shared/ui-kit';
+import { SubHeader } from '@/shared/ui-kit';
 import { feedRepository, type FeedPageResult } from '../api/feed-api';
 import { postActionTemplates } from '../config/feed-config';
 import { FEED_QUERY_KEY, useToggleLikeMutation } from '../hooks/use-feed-posts';
-import { useSavedPosts } from '../hooks/use-saved-posts';
+import { useBaoCaoBinhLuan } from '../hooks/use-bao-cao-binh-luan';
+import { usePostComments } from '../hooks/use-post-comments';
+import { thongBaoLuu, useSavedPosts } from '../hooks/use-saved-posts';
+import { useTuongTacBaiViet } from '../hooks/use-tuong-tac-bai-viet';
 import type { FeedPostData } from '../types';
-import { CommentBottomSheet } from '../components/comment-bottom-sheet';
+import { DanhSachBinhLuan } from '../components/danh-sach-binh-luan';
+import { LoiThuLai } from '../components/loi-thu-lai';
 import { PostCard, type PostCardAction } from '../components/post-card';
 import { PostImageViewer } from '../components/post-image-viewer';
+
+cssInterop(SafeAreaView, { className: 'style' });
 
 export interface PostDetailScreenProps {
   initialPost?: FeedPostData;
@@ -30,6 +37,7 @@ export interface PostDetailScreenProps {
  * - Danh sách ảnh xếp dọc lần lượt từ trên xuống cho người dùng cuộn xem giống trang chủ.
  * - Vuốt từ trái sang phải sẽ quay về màn hình trước (trang chủ).
  * - Nhấn vào từng ảnh sẽ mở trình xem ảnh chi tiết toàn màn hình (PostImageViewer).
+ * - Danh sách bình luận nằm ngay dưới bài; viết hoặc trả lời thì mở bảng bình luận.
  */
 export function PostDetailScreen({
   initialPost: propInitialPost,
@@ -77,7 +85,12 @@ export function PostDetailScreen({
 
   // 2. Tự động đồng bộ bản mới nhất từ backend (dùng placeholderData để hiển thị 0ms từ cache
   // nhưng vẫn tự làm mới presigned URL nếu URL trong cache sắp hết hạn)
-  const { data: fetchedPost, isLoading } = useQuery({
+  const {
+    data: fetchedPost,
+    isLoading,
+    error: loiTaiBai,
+    refetch: taiLaiBai,
+  } = useQuery({
     queryKey: ['post-detail', targetPostId],
     queryFn: () => (targetPostId ? feedRepository.getPostById(targetPostId) : null),
     enabled: Boolean(targetPostId),
@@ -90,10 +103,22 @@ export function PostDetailScreen({
   const [isLikedOverride, setIsLikedOverride] = useState<boolean | undefined>(undefined);
   const { mutate: toggleLike } = useToggleLikeMutation();
   const { isSaved, toggleSave } = useSavedPosts();
-  const { toast, show: showToast } = useToast();
 
-  // State quản lý bình luận
-  const [isCommentVisible, setIsCommentVisible] = useState(false);
+  // Bình luận của bài
+  const {
+    data: comments,
+    isLoading: dangTaiBinhLuan,
+    isLoadingError: loiBinhLuanLanDau,
+    error: loiBinhLuan,
+    refetch: taiLaiBinhLuan,
+  } = usePostComments(post?.id);
+  const baoCaoBinhLuan = useBaoCaoBinhLuan();
+  const { daBaoCao } = baoCaoBinhLuan;
+  const binhLuanHien = useMemo(
+    () => (comments ?? []).filter((c) => !daBaoCao.has(c.id)),
+    [comments, daBaoCao],
+  );
+  const [dangBaoCao, setDangBaoCao] = useState(false);
 
   // State quản lý trình xem chi tiết ảnh
   const [isViewerVisible, setIsViewerVisible] = useState(false);
@@ -110,6 +135,10 @@ export function PostDetailScreen({
       router.replace('/(protected)/home');
     }
   }, [propOnBack, router]);
+
+  const baiViet = useMemo(() => (post ? [post] : []), [post]);
+  const { listProps, moBinhLuan, overlays } = useTuongTacBaiViet(baiViet, handleBack);
+  const laBaiCuaToi = Boolean(post && listProps.coTheXoa(post));
 
   // Nhận diện cử chỉ vuốt từ trái sang phải (swipe right) để quay về màn hình trước
   const panResponder = useMemo(
@@ -144,22 +173,14 @@ export function PostDetailScreen({
     setIsViewerVisible(true);
   }, []);
 
-  const handleOpenAuthorProfile = useCallback(() => {
-    if (!post) return;
-    const authorId = post.authorId ?? post.author.id;
-    if (!authorId) return;
-    router.push({
-      pathname: '/(protected)/ho-so',
-      params: { taiKhoanId: authorId },
-    });
-  }, [post, router]);
+  const { onActionPress, onAuthorPress, onMorePress } = listProps;
 
   const handleToggleLike = useCallback(() => {
     if (!post) return;
     const initialLike = post.initialActive?.like ?? false;
     const currentLike = isLikedOverride !== undefined ? isLikedOverride : initialLike;
     setIsLikedOverride(!currentLike);
-    toggleLike(post.id);
+    toggleLike(post.id, { onError: () => setIsLikedOverride(currentLike) });
   }, [isLikedOverride, post, toggleLike]);
 
   const actions = useMemo<PostCardAction[]>(() => {
@@ -174,7 +195,7 @@ export function PostDetailScreen({
           ? isLikedOverride
           : initial
         : isSaveAction
-          ? isSaved(post.id)
+          ? isSaved(post)
           : initial;
 
       const base = post.counts?.[template.id];
@@ -191,154 +212,127 @@ export function PostDetailScreen({
         active,
         count,
         onPress: () => {
-          if (isLikeAction) {
-            handleToggleLike();
-          } else if (isSaveAction) {
-            void toggleSave(post.id);
-          } else if (template.id === 'comment') {
-            setIsCommentVisible(true);
-          }
+          if (isLikeAction) handleToggleLike();
+          else onActionPress(post.id, template.id);
         },
       };
     });
-  }, [handleToggleLike, isLikedOverride, isSaved, post, toggleSave]);
+  }, [handleToggleLike, isLikedOverride, isSaved, onActionPress, post]);
 
   return (
-    <SafeAreaView
-      style={[styles.root, { backgroundColor: colors.background }]}
-      edges={['top', 'left', 'right', 'bottom']}
-    >
-      <View
-        testID="post-detail-screen-container"
-        style={styles.container}
-        {...panResponder.panHandlers}
-      >
+    <SafeAreaView className="flex-1 bg-background" edges={['top', 'left', 'right', 'bottom']}>
+      <View testID="post-detail-screen-container" className="flex-1" {...panResponder.panHandlers}>
         {/* Header với nút quay lại và tiêu đề giữ nguyên chuẩn giao diện */}
         <SubHeader
           title="Bài viết"
           onBack={handleBack}
-          style={[
-            styles.subHeader,
-            { borderBottomColor: colors.border, backgroundColor: colors.surface },
-          ]}
+          className="border-b border-border bg-card"
         />
 
         {post ? (
           <ScrollView
             testID="post-detail-scrollview"
-            style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
+            className="flex-1"
             showsVerticalScrollIndicator={false}
           >
             <PostCard
               author={post.author}
               timeLabel={post.timeLabel}
+              publishedAt={post.publishedAt}
               content={post.content}
               imageUris={images}
+              pendingUris={post.pendingUris}
               actions={actions}
               truncateContent={false} // Hiển thị toàn bộ nội dung, không cắt 100 ký tự
               imageLayout="stack" // Xếp dọc lần lượt từng ảnh từ trên xuống trong chi tiết bài viết
               onPressImage={handleImagePress}
-              onPressAuthor={handleOpenAuthorProfile}
+              onPressAuthor={() => onAuthorPress(post)}
+              onMorePress={() => onMorePress(post)}
             />
+            <View testID="post-detail-comments" className="gap-[12px] px-[16px] py-[12px]">
+              <Text className="text-[16px] font-bold text-foreground">Bình luận</Text>
+              <DanhSachBinhLuan
+                comments={binhLuanHien}
+                isLoading={dangTaiBinhLuan}
+                loi={loiBinhLuanLanDau ? loiBinhLuan : null}
+                onThuLai={() => void taiLaiBinhLuan()}
+                onReplyPress={(comment) => moBinhLuan(post, comment)}
+                layTuyChon={baoCaoBinhLuan.layTuyChon}
+              />
+            </View>
           </ScrollView>
         ) : isLoading ? (
-          <View testID="post-detail-loading" style={styles.centered}>
+          <View
+            testID="post-detail-loading"
+            className="flex-1 items-center justify-center gap-[8px]"
+          >
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={[styles.loadingText, { color: colors.muted }]}>Đang tải bài viết...</Text>
+            <Text className="text-[14px] text-muted-foreground">Đang tải bài viết...</Text>
+          </View>
+        ) : loiTaiBai ? (
+          <View className="flex-1 justify-center">
+            <LoiThuLai loi={loiTaiBai} onThuLai={() => void taiLaiBai()} />
           </View>
         ) : (
-          <View testID="post-detail-not-found" style={styles.centered}>
-            <Text style={[styles.notFoundText, { color: colors.muted }]}>
-              Không tìm thấy bài viết này.
-            </Text>
+          <View
+            testID="post-detail-not-found"
+            className="flex-1 items-center justify-center gap-[8px]"
+          >
+            <Text className="text-[16px] text-muted-foreground">Không tìm thấy bài viết này.</Text>
           </View>
         )}
-
-        {/* Modal xem chi tiết ảnh & video toàn màn hình */}
-        <PostImageViewer
-          visible={isViewerVisible}
-          images={images}
-          initialIndex={selectedImageIndex}
-          onClose={() => setIsViewerVisible(false)}
-          post={post}
-          isLiked={
-            isLikedOverride !== undefined
-              ? isLikedOverride
-              : (post?.initialActive?.like ?? false)
-          }
-          likeCount={
-            (() => {
-              const initialLike = post?.initialActive?.like ?? false;
-              const currentLike = isLikedOverride !== undefined ? isLikedOverride : initialLike;
-              const base = post?.counts?.like ?? 0;
-              return base + (currentLike === initialLike ? 0 : currentLike ? 1 : -1);
-            })()
-          }
-          commentCount={post?.counts?.comment ?? 0}
-          shareCount={post?.counts?.share ?? 0}
-          isSaved={post ? isSaved(post.id) : false}
-          onLike={handleToggleLike}
-          onComment={() => {
-            setIsViewerVisible(false);
-            setIsCommentVisible(true);
-          }}
-          onToggleSave={() => {
-            if (!post) return;
-            const nextSaved = !isSaved(post.id);
-            void toggleSave(post.id);
-            showToast(nextSaved ? 'Đã lưu bài viết' : 'Đã bỏ lưu bài viết');
-          }}
-          onAuthorPress={() => {
-            setIsViewerVisible(false);
-            handleOpenAuthorProfile();
-          }}
-          onNotify={showToast}
-        />
-
-        {/* Modal bình luận dạng BottomSheet */}
-        <CommentBottomSheet
-          visible={isCommentVisible}
-          post={post}
-          onClose={() => setIsCommentVisible(false)}
-        />
-        {toast}
       </View>
+
+      {/* Các cửa sổ đặt ngoài khung nhận cử chỉ: vuốt trong trình xem ảnh không được làm thoát màn. */}
+      {/* Modal xem chi tiết ảnh & video toàn màn hình */}
+      <PostImageViewer
+        visible={isViewerVisible}
+        images={images}
+        initialIndex={selectedImageIndex}
+        onClose={() => setIsViewerVisible(false)}
+        post={post}
+        isLiked={
+          isLikedOverride !== undefined ? isLikedOverride : (post?.initialActive?.like ?? false)
+        }
+        likeCount={(() => {
+          const initialLike = post?.initialActive?.like ?? false;
+          const currentLike = isLikedOverride !== undefined ? isLikedOverride : initialLike;
+          const base = post?.counts?.like ?? 0;
+          return base + (currentLike === initialLike ? 0 : currentLike ? 1 : -1);
+        })()}
+        commentCount={post?.counts?.comment ?? 0}
+        shareCount={post?.counts?.share}
+        isSaved={post ? isSaved(post) : false}
+        onLike={handleToggleLike}
+        onComment={() => {
+          setIsViewerVisible(false);
+          if (post) moBinhLuan(post);
+        }}
+        onToggleSave={async () => (post ? thongBaoLuu(await toggleSave(post)) : undefined)}
+        onAuthorPress={() => {
+          setIsViewerVisible(false);
+          if (post) onAuthorPress(post);
+        }}
+        onReport={
+          laBaiCuaToi
+            ? undefined
+            : () => {
+                setIsViewerVisible(false);
+                setDangBaoCao(true);
+              }
+        }
+      />
+      <BaoCaoSheet
+        doiTuong={dangBaoCao && post ? { loai: 'bai_viet', id: post.id } : null}
+        onClose={() => setDangBaoCao(false)}
+        onQuayLai={() => {
+          setDangBaoCao(false);
+          setIsViewerVisible(true);
+        }}
+      />
+
+      {baoCaoBinhLuan.overlays}
+      {overlays}
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  container: {
-    flex: 1,
-  },
-  subHeader: {
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
-  },
-  scrollArea: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingBottom: 0,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-  },
-  loadingText: {
-    color: theme.colors.muted,
-    fontSize: theme.font.size.sm,
-  },
-  notFoundText: {
-    color: theme.colors.muted,
-    fontSize: theme.font.size.md,
-  },
-});

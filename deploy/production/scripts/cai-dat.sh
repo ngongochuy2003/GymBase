@@ -39,6 +39,9 @@ if [ "${ram_mb}" -lt 7000 ]; then
   echo "thêm swap trước khi chạy tiếp, hoặc đặt MODERATION_MEM_LIMIT nhỏ hơn trong .env."
 fi
 
+buoc "Kiểm tra cấu hình thông báo đẩy"
+bash ./scripts/canh-bao-push.sh
+
 buoc "Build image (lần đầu khoảng 10 đến 20 phút)"
 compose --profile tools build
 
@@ -86,4 +89,5 @@ Xong. Việc tiếp theo:
   1. Tạo tài khoản quản trị:  ./scripts/tao-admin.sh <email> "<họ tên>"   rồi đăng nhập https://${ADMIN_DOMAIN}
   2. Build app mobile với EXPO_PUBLIC_API_URL=https://${API_DOMAIN} (docs/onboarding/build-android.md).
   3. Đặt lịch sao lưu (README.md, mục Sao lưu và khôi phục).
+  4. Bật thông báo đẩy nếu bước kiểm tra ở trên có cảnh báo (README.md, mục Thông báo đẩy).
 THONG_BAO

@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { moMan } from '@/shared/navigation';
 import type { TheCuaToi } from '../types';
 import { ngayNganGon } from '../utils/ngay';
 import { AnhVuong } from './anh-nguoi';
@@ -37,7 +38,7 @@ export function TheLoiMoi({ loTrinh }: { loTrinh: TheCuaToi }) {
         shape="pill"
         size="sm"
         accessibilityLabel={`Xem chi tiết lời mời ${loTrinh.ten}`}
-        onPress={() => router.push({ pathname: '/loi-moi-lo-trinh', params: { id: loTrinh.id } })}
+        onPress={() => moMan(router, { pathname: '/loi-moi-lo-trinh', params: { id: loTrinh.id } })}
       >
         <Text>Xem chi tiết</Text>
       </Button>

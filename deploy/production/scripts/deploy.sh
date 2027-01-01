@@ -13,6 +13,7 @@ compose() { docker compose --env-file .env "$@"; }
 commit="$(git rev-parse --short HEAD)"
 dirty=""; [ -z "$(git status --porcelain -- ../../apps/api ../../apps/web ../../services ../../infrastructure/docker .)" ] || dirty=" (có thay đổi chưa commit)"
 echo "Triển khai commit: ${commit}${dirty}"
+bash ./scripts/canh-bao-push.sh
 
 echo "==> Sao lưu database"
 ./scripts/backup.sh
@@ -31,4 +32,5 @@ compose up -d --remove-orphans
 echo "==> Nạp lại cấu hình nginx"
 compose exec -T nginx sh -c '/docker-entrypoint.d/20-envsubst-on-templates.sh && nginx -t -q && nginx -s reload'
 
+bash ./scripts/canh-bao-push.sh
 echo "Xong. Commit đang chạy: ${commit}. Để rollback: git checkout <commit cũ> rồi chạy lại script này."

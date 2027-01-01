@@ -1,4 +1,4 @@
-/** Các loại thông báo, trùng tên `LoaiThongBao` của backend; cũng là id của kênh thông báo Android. */
+/** Các loại thông báo, trùng tên `LoaiThongBao` của backend; id kênh Android suy ra từ đây (`idKenhAndroid`). */
 export const LOAI_THONG_BAO = [
   'nhac_an',
   'nhac_tap',
@@ -11,6 +11,8 @@ export const LOAI_THONG_BAO = [
   'cap_nhat_lo_trinh',
   'xac_minh_pt',
   'he_thong',
+  'loi_moi_ket_ban',
+  'chap_nhan_ket_ban',
 ] as const;
 export type LoaiThongBao = (typeof LOAI_THONG_BAO)[number];
 

@@ -1,8 +1,8 @@
 # Lịch tập của PT
 
-> **Ngày viết:** 20/12/2026 · **Trạng thái:** đã triển khai · **Đối chiếu code:** 4bf6e1c (+ thay đổi chưa commit) · **Cập nhật:** 26/12/2026
+> **Ngày viết:** 20/12/2026 · **Trạng thái:** đã triển khai · **Đối chiếu code:** 4bf6e1c (+ thay đổi chưa commit) · **Cập nhật:** 30/12/2026
 
-Màn Lịch tập cho PT xem buổi tập của mọi lộ trình mình quản lý theo tháng và theo tuần, rồi xóa hoặc dời một buổi từ
+Màn Lịch tập cho PT, và cho người tự tạo lộ trình cho mình, xem buổi tập của mọi lộ trình mình tạo theo tháng và theo tuần, rồi xóa hoặc dời một buổi từ
 chính lịch. Trang này ghi các quyết định đã chốt, những gì đã bỏ so với đặc tả ban đầu và cách buổi tập liên hệ với lịch
 của lộ trình. Hợp đồng lỗi nằm ở [quy-uoc-response.md](quy-uoc-response.md).
 
@@ -16,7 +16,8 @@ Cả ba nằm trên `LoTrinhController` (`/api/v1/mob/lo-trinh`), logic ở `Lic
 | Xóa buổi | `DELETE {id}/buoi-tap/{dongId}?phien_ban=` | 204 |
 | Dời buổi | `POST {id}/buoi-tap/{dongId}/doi` | Body `{ngay, gio, phien_ban, hoan_tac?, thoi_luong_phut?}`; trả `{dong_id, phien_ban}` mới |
 
-Lịch chỉ gồm lộ trình **do chính PT tạo và quản lý** (`pt_id` và `nguoi_tao_id` đều là PT).
+Lịch gồm mọi lộ trình **do chính người gọi tạo** (`nguoi_tao_id`): lộ trình PT giao cho học viên và lộ trình tự tạo cho mình
+(`pt_id` là null). Buổi mà PT giao cho mình không nằm ở đây; quyền xóa, dời cũng xét theo `nguoi_tao_id`.
 
 ## 2. Quyết định đã chốt
 
@@ -26,7 +27,7 @@ Lịch chỉ gồm lộ trình **do chính PT tạo và quản lý** (`pt_id` v�
   cùng ngày sang giờ khác thì được.
 - **Ghi ngay từng thao tác**, không có bản nháp hay nút lưu. Mỗi lần xóa hoặc dời là một transaction, tăng `phien_ban`
   của lộ trình và báo học viên qua thông báo "lộ trình vừa được cập nhật" (tối đa một thông báo mỗi lộ trình mỗi ngày: thông
-  báo dùng chung mã chống trùng `sua_lo_trinh:{id}:{ngày}` với lần sửa lộ trình; đây không phải khóa chống gửi lặp của
+  báo dùng chung mã chống trùng `sua_lo_trinh:{id}:{ngày}` với lần sửa lộ trình có đổi lịch; lần chỉ đổi thông tin dùng mã riêng `sua_thong_tin_lo_trinh:`; đây không phải khóa chống gửi lặp của
   request, xem mục 4).
 - **Lệch `phien_ban` trả 409.** App tải lại lịch và báo "Lịch vừa được sửa ở nơi khác". Mỗi lần xóa hoặc dời xong, các bảng
   chi tiết đang mở bị đóng vì các buổi còn lại mang phiên bản cũ.

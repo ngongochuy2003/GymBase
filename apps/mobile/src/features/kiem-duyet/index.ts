@@ -1,4 +1,6 @@
 export { guiBaoCaoViPham, guiKhieuNaiKiemDuyet, layTrangThaiKiemDuyet } from './api/kiem-duyet-api';
+export { BaoCaoSheet } from './components/bao-cao-sheet';
+export type { BaoCaoSheetProps } from './components/bao-cao-sheet';
 export { TheTrangThaiKiemDuyet } from './components/the-trang-thai-kiem-duyet';
 export type { TheTrangThaiKiemDuyetProps } from './components/the-trang-thai-kiem-duyet';
 export {

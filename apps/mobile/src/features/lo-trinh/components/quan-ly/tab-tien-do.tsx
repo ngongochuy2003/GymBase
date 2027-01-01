@@ -69,7 +69,12 @@ export function TabTienDo({ chiTiet }: { chiTiet: ChiTietQuanLy }) {
       {du ? (
         // Đổi thành viên thì dựng lại để biểu đồ và số đếm chạy lại từ đầu.
         <View key={thanhVien.id} className="gap-4">
-          <NoiDungTienDo du={du} loTrinhId={chiTiet.loTrinh.id} hocVienId={thanhVien.id} />
+          <NoiDungTienDo
+            du={du}
+            loTrinhId={chiTiet.loTrinh.id}
+            hocVienId={thanhVien.id}
+            daDong={chiTiet.loTrinh.trangThai !== 'dang_hoat_dong'}
+          />
         </View>
       ) : (
         <TrangThaiTai

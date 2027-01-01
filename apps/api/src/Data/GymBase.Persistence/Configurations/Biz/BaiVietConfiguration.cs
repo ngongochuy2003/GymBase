@@ -25,6 +25,8 @@ public sealed class BaiVietConfiguration : IEntityTypeConfiguration<bai_viet>
 
         builder.HasIndex(e => new { e.trang_thai, e.ngay_dang }).IsDescending(false, true);
         builder.HasIndex(e => new { e.tac_gia_id, e.ngay_dang }).IsDescending(false, true);
+        // Tìm kiếm: ngram cắt cụm 2 ký tự nên khớp được tiếng Việt. Migration phải tắt stopword trước khi tạo.
+        builder.HasIndex(e => e.noi_dung).IsFullText(parser: "ngram");
 
         builder.HasRestrictForeignKey(typeof(tai_khoan), e => e.tac_gia_id);
     }

@@ -1,8 +1,6 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
-import { Icon } from '@/shared/icons';
-import { useTheme } from '@/shared/theme/theme';
 import type { TrangThaiLoTrinh } from '../types';
 
 const NHAN_TRANG_THAI: Record<
@@ -62,21 +60,5 @@ export function ThanhTienDo({ phanTram, className }: { phanTram: number; classNa
     >
       <View className="h-full rounded-full bg-primary" style={{ width: `${rong}%` }} />
     </View>
-  );
-}
-
-/** Nút `...` mở menu của thẻ. */
-export function NutMenu({ nhan }: { nhan: string }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={nhan}
-      hitSlop={8}
-      // TODO(ROUTE): menu `...` trên thẻ lộ trình chưa có thiết kế (luong-man-hinh.md, HV-01 và PT-01).
-      onPress={() => undefined}
-    >
-      <Icon name="more" size={22} color={colors.muted} />
-    </Pressable>
   );
 }

@@ -25,7 +25,10 @@ public sealed class PagingRequest
     public string? filter { get; set; }
 
     /// <summary>Số bản ghi bỏ qua trước trang này.</summary>
-    public int Skip => (page - 1) * page_size;
+    public int Skip => TinhSkip(page, page_size);
+
+    /// <summary>Số bản ghi trước trang <paramref name="page"/>; page rất lớn thì dừng ở số lớn nhất (trang rỗng) thay vì tràn ra số âm.</summary>
+    public static int TinhSkip(int page, int pageSize) => (int)Math.Min((page - 1L) * pageSize, int.MaxValue);
 
     /// <summary>Trả về bản đã đưa về giá trị hợp lệ: page ≥ 1, 1 ≤ page_size ≤ 100, search, sort, filter đã trim.</summary>
     public PagingRequest Normalize() => new()

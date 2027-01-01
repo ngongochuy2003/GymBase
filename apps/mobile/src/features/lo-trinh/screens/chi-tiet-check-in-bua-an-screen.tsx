@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { moMan } from '@/shared/navigation';
 import { Icon } from '@/shared/icons';
 import { useTheme } from '@/shared/theme/theme';
 import { KhoiDanhGiaPt } from '../components/chi-tiet-tien-do';
@@ -13,6 +14,7 @@ import { KetQuaCheckIn } from '../components/ket-qua-check-in';
 import { KhungThe } from '../components/khung-the';
 import { TrangThaiTai } from '../components/trang-thai-tai';
 import { useCheckIn } from '../hooks/use-check-in';
+import { useNhanTin } from '../hooks/use-nhan-tin';
 import { useToastCheckIn } from '../hooks/use-toast-check-in';
 import { gioVietNam } from '../utils/ngay';
 
@@ -34,6 +36,7 @@ export function ChiTietCheckInBuaAnScreen({ checkInId }: { checkInId?: string })
     checkIn && thanhKeHoachBuaAn({ ...checkIn.ke_hoach, ten: checkIn.ke_hoach.tieu_de });
   const trangThaiDuyet = checkIn && thanhTrangThaiDuyet(checkIn.trang_thai);
   const toast = useToastCheckIn();
+  const nhanTin = useNhanTin();
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -53,7 +56,7 @@ export function ChiTietCheckInBuaAnScreen({ checkInId }: { checkInId?: string })
             <KetQuaCheckIn
               kieu={checkIn.ket_qua === 'da_an' ? 'thanh_cong' : 'loi'}
               tieuDe={checkIn.ket_qua === 'da_an' ? 'Đã ăn' : 'Bỏ bữa'}
-              tieuDeDaDuyet="Bữa ăn đã được duyệt"
+              tieuDeDaDuyet={checkIn.tu_tao ? undefined : 'Bữa ăn đã được duyệt'}
               moTa={`${
                 checkIn.ket_qua === 'da_an' ? 'Bạn đã ăn bữa này' : 'Bạn đã báo bỏ bữa này'
               } • gửi lúc ${gioVietNam(checkIn.gui_luc)}`}
@@ -116,7 +119,7 @@ export function ChiTietCheckInBuaAnScreen({ checkInId }: { checkInId?: string })
                 shape="pill"
                 accessibilityLabel="Chỉnh sửa check-in"
                 onPress={() =>
-                  router.push({
+                  moMan(router, {
                     pathname: '/check-in-bua-an',
                     params: { checkInId: checkIn.id },
                   })
@@ -137,8 +140,7 @@ export function ChiTietCheckInBuaAnScreen({ checkInId }: { checkInId?: string })
                 variant="outline"
                 shape="pill"
                 accessibilityLabel="Nhắn PT"
-                // TODO(ROUTE): mở cuộc trò chuyện với PT khi có màn tin nhắn (luong-man-hinh.md, HV-05).
-                onPress={() => undefined}
+                onPress={() => void nhanTin.voiPt(checkIn.lo_trinh_id)}
                 className="min-h-0 px-0 py-3.5"
               >
                 <Icon name="message" size={18} color={colors.text} />

@@ -18,5 +18,6 @@ public static class TaiKhoanMapper
         user.is_dang_nhap_lan_dau,
         user.ly_do_khoa,
         user.ngay_khoa,
-        user.hai_lop_bat);
+        user.hai_lop_bat,
+        user.ngay_xoa);
 }

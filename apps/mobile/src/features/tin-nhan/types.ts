@@ -5,7 +5,15 @@ export type LoaiTinNhan = 'van_ban' | 'tep_tin' | 'hon_hop' | 'cuoc_goi';
 export type LoaiTep = 'anh' | 'video' | 'ghi_am';
 
 /** Tệp trên máy chờ tải lên để đính kèm vào tin. */
-export type TepGui = { uri: string; loai: LoaiTep; mime?: string; sizeBytes?: number };
+export type TepGui = {
+  uri: string;
+  loai: LoaiTep;
+  mime?: string;
+  sizeBytes?: number;
+  /** Kích thước ảnh, video (px), để khung hiện đúng tỉ lệ. */
+  rong?: number;
+  cao?: number;
+};
 
 export type NhomHoiThoai = 'chinh' | 'cho';
 
@@ -50,7 +58,7 @@ export type ThanhVienNhom = {
   ngay_doc_den: string | null;
 };
 
-/** Dữ liệu sự kiện `HoiThoaiThayDoi`: hiện chỉ có `thanh_vien` (nhóm có thêm người). */
+/** Dữ liệu sự kiện `HoiThoaiThayDoi`: hiện chỉ có `thanh_vien` (nhóm có người vào hoặc rời). */
 export type SuKienHoiThoaiThayDoi = {
   cuoc_tro_chuyen_id: string;
   loai_thay_doi: string;
@@ -76,6 +84,8 @@ export type TinNhan = {
   tep_tin_id?: string | null;
   loai_tep?: LoaiTep | null;
   cam_xuc?: CamXuc[];
+  /** Mã app đặt lúc gửi; server chỉ trả cho người gửi. */
+  ma_tin_nhan_client?: string | null;
 };
 
 /** Một loại cảm xúc trên một tin: số người thả, và mình có thả loại này không. */
@@ -116,8 +126,10 @@ export type TinDangGui = {
   tep?: TepGui;
   /** Có sau khi tải xong, để gửi lại không tải lên lần nữa. */
   tep_tin_id?: string;
-  /** Lý do tải tệp lên thất bại, để hiện cho người gửi. */
+  /** Lý do gửi thất bại đọc được, để hiện cho người gửi. */
   ly_do?: string;
+  /** Server từ chối hẳn tin này (quá dài, tệp không hợp lệ...): không chặn các tin sau. */
+  bi_tu_choi?: boolean;
   /** Phần trăm đã tải lên của tệp. */
   phan_tram?: number;
 };

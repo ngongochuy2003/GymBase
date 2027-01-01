@@ -60,6 +60,7 @@ public static class FileBusinessExtensions
         services.AddScoped<TepTinXuLyService>();
         services.AddHostedService<TepTinXuLyWorker>();
         services.AddScoped<TepTinDonDepService>();
+        services.AddScoped<ITepTaiKhoanDaXoa>(sp => sp.GetRequiredService<TepTinDonDepService>());
         services.AddHostedService<TepTinDonDepWorker>();
         services.AddScoped<IFileLienKet>(sp => sp.GetRequiredService<ITepTinService>());
         services.AddScoped<IFileUrlProvider>(sp => sp.GetRequiredService<ITepTinService>());

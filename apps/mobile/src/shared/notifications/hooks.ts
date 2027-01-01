@@ -1,6 +1,10 @@
 import { useCallback } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
+import { toApiError } from '@/core/api/api-error';
+import { moMan } from '../navigation/mo-man';
+import { baoToast } from '../ui-kit/toast-chung';
+import { donThongBaoDaDocAsync } from './don-thong-bao';
 import { thongBaoApi } from './thong-bao-api';
 
 export const THONG_BAO_QUERY_KEY = ['thong-bao'] as const;
@@ -31,17 +35,32 @@ export function useHopThu() {
   return { ...query, thongBaos };
 }
 
-function useLamMoiSauKhiDoi<TVars>(mutationFn: (vars: TVars) => Promise<void>) {
+function useLamMoiSauKhiDoi<TVars>(
+  mutationFn: (vars: TVars) => Promise<void>,
+  onError?: (loi: unknown) => void,
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn,
     onSuccess: () => client.invalidateQueries({ queryKey: THONG_BAO_QUERY_KEY }),
+    onError,
   });
 }
 
-export const useDanhDauDaDoc = () => useLamMoiSauKhiDoi((id: string) => thongBaoApi.danhDauDaDoc(id));
+export const useDanhDauDaDoc = () => 
+  useLamMoiSauKhiDoi(async (id: string) => {
+    void donThongBaoDaDocAsync(id);
+    await thongBaoApi.danhDauDaDoc(id);
+  });
 
-export const useDanhDauTatCaDaDoc = () => useLamMoiSauKhiDoi(() => thongBaoApi.danhDauTatCaDaDoc());
+export const useDanhDauTatCaDaDoc = () =>
+  useLamMoiSauKhiDoi(
+    async () => {
+      await thongBaoApi.danhDauTatCaDaDoc();
+      void donThongBaoDaDocAsync();
+    },
+    (loi) => baoToast(toApiError(loi).message),
+  );
 
 export const useGuiThongBaoThu = () =>
   useLamMoiSauKhiDoi((treGiay: number | undefined) => thongBaoApi.guiThu(treGiay));
@@ -50,6 +69,6 @@ export const useGuiThongBaoThu = () =>
 export function useThongBaoHeader() {
   const router = useRouter();
   const soChuaDoc = useSoChuaDoc();
-  const moThongBao = useCallback(() => router.push('/thong-bao' as Href), [router]);
+  const moThongBao = useCallback(() => moMan(router, '/thong-bao' as Href), [router]);
   return { soChuaDoc, coChuaDoc: soChuaDoc > 0, moThongBao };
 }

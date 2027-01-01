@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using FluentValidation;
 using GymBase.Base.Auth;
+using GymBase.Base.Crud;
 using GymBase.Base.Entities;
 using GymBase.Base.Exceptions;
 using GymBase.Base.Paging;
@@ -34,6 +35,7 @@ public sealed class LoTrinhService(
     IFileUrlProvider fileUrls,
     LoTrinhThongBaoService thongBao,
     NhomChatDongBoService nhomChat,
+    IGiaoDich giaoDich,
     IValidator<LoTrinhTaoDto> validator,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
@@ -73,11 +75,7 @@ public sealed class LoTrinhService(
                 nameof(LoTrinhTaoDto.hoc_vien_ids), "Lộ trình cho chính mình thì không thêm người khác.");
         }
 
-        if (tuTao)
-        {
-            await KiemTraChuaThamGiaLoTrinhNaoAsync(loTrinhs, taiKhoanId, cancellationToken);
-        }
-        else
+        if (!tuTao)
         {
             await KiemTraNguoiDuocMoiAsync(taiKhoanId, dto.hoc_vien_ids, cancellationToken);
         }
@@ -86,11 +84,10 @@ public sealed class LoTrinhService(
             ?? throw new ValidationFailedException(
                 nameof(LoTrinhTaoDto.muc_tieu), "Mã mục tiêu không hợp lệ.", BizErrorCodes.CategoryInvalid);
 
-        await goiDichVu.BLKiemHanMucTaoLoTrinhAsync(taiKhoanId, tuTao, dto.so_tuan, cancellationToken);
-
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var loTrinh = new lo_trinh
         {
+            Id = dto.ma_lo_trinh_client ?? Guid.CreateVersion7(),
             pt_id = tuTao ? null : taiKhoanId,
             nguoi_tao_id = taiKhoanId,
             loai_lo_trinh = dto.hoc_vien_ids.Count == 1 ? LoaiLoTrinh.don : LoaiLoTrinh.nhom,
@@ -121,18 +118,58 @@ public sealed class LoTrinhService(
             dong.MarkCreated(currentUser.UserName, now);
         }
 
-        // Gắn ảnh trước khi lưu để tệp sai thì không tạo lộ trình dở.
-        // TODO(DB): gắn tệp chưa chung transaction với DLInsertAsync (lưu lỗi thì tệp trỏ vào lộ trình không có), và hạn
-        //   mức đếm rồi mới ghi nên hai request cùng lúc có thể vượt.
-        var anhIds = dto.bua_an.Select(b => b.anh_tep_tin_id)
-            .Concat(dto.lich_tap.SelectMany(t => t.buoi).SelectMany(b => b.bai_tap ?? []).Select(b => b.anh_tep_tin_id))
-            .Append(dto.anh_bia_tep_tin_id)
-            .OfType<Guid>()
-            .Distinct()
-            .ToList();
+        var (daTao, tuNhap) = await giaoDich.ExecuteKhoaTaiKhoanAsync<(bool, DoiTuongTep?)>(
+            [taiKhoanId],
+            async ct =>
+            {
+                if (dto.ma_lo_trinh_client is { } ma
+                    && (await loTrinhs.DLGetByIdAsync(ma, ct))?.nguoi_tao_id == taiKhoanId)
+                {
+                    return (true, null);
+                }
+
+                if (tuTao)
+                {
+                    await KiemTraChuaThamGiaLoTrinhNaoAsync(loTrinhs, taiKhoanId, ct);
+                }
+
+                await goiDichVu.BLKiemHanMucTaoLoTrinhAsync(taiKhoanId, tuTao, dto.so_tuan, ct);
+                return (false, await LuuLoTrinhAsync(loTrinh, cacDong, thanhVien, AnhCua(dto), ct));
+            },
+            cancellationToken);
+        if (daTao)
+        {
+            return new LoTrinhDaTaoDto(loTrinh.Id);
+        }
+
+        if (tuNhap is not null)
+        {
+            await GoAnhThuaCuaNhapAsync(tuNhap);
+        }
+
+        // Lộ trình nhóm tự có Nhóm chat, mới chỉ có PT; học viên vào khi nhận lời.
+        if (loTrinh.loai_lo_trinh == LoaiLoTrinh.nhom)
+        {
+            await nhomChat.BLDongBoAsync(loTrinh.Id);
+        }
+
+        await thongBao.BLBaoLoiMoiAsync(loTrinh, thanhVien);
+        return new LoTrinhDaTaoDto(loTrinh.Id);
+    }
+
+    /// <summary>Gắn ảnh rồi lưu lộ trình; trả nháp của người tạo (nếu có) để dọn ảnh thừa.</summary>
+    private async Task<DoiTuongTep?> LuuLoTrinhAsync(
+        lo_trinh loTrinh,
+        List<lich_nhiem_vu> cacDong,
+        List<lo_trinh_thanh_vien> thanhVien,
+        List<Guid> anhIds,
+        CancellationToken cancellationToken)
+    {
+        var taiKhoanId = loTrinh.nguoi_tao_id;
         // Ảnh đã tải lên lúc soạn nháp đang gắn vào nháp nên phải cho phép chuyển sang lộ trình.
         var nhap = await nhaps.DLFindByNguoiTaoAsync(taiKhoanId, cancellationToken);
         var tuNhap = nhap is null ? null : LoTrinhNhapTep.DoiTuong(nhap.Id);
+        // Gắn ảnh trước khi lưu để tệp sai thì không tạo lộ trình dở.
         if (tuNhap is null)
         {
             await fileLienKet.BLGanAsync(
@@ -166,20 +203,16 @@ public sealed class LoTrinhService(
             throw;
         }
 
-        if (tuNhap is not null)
-        {
-            await GoAnhThuaCuaNhapAsync(tuNhap);
-        }
-
-        // Lộ trình nhóm tự có Nhóm chat, mới chỉ có PT; học viên vào khi nhận lời.
-        if (loTrinh.loai_lo_trinh == LoaiLoTrinh.nhom)
-        {
-            await nhomChat.BLDongBoAsync(loTrinh.Id);
-        }
-
-        await thongBao.BLBaoLoiMoiAsync(loTrinh, thanhVien);
-        return new LoTrinhDaTaoDto(loTrinh.Id);
+        return tuNhap;
     }
+
+    private static List<Guid> AnhCua(LoTrinhTaoDto dto) =>
+        dto.bua_an.Select(b => b.anh_tep_tin_id)
+            .Concat(dto.lich_tap.SelectMany(t => t.buoi).SelectMany(b => b.bai_tap ?? []).Select(b => b.anh_tep_tin_id))
+            .Append(dto.anh_bia_tep_tin_id)
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
 
     /// <summary>
     /// PT mời thêm một người bạn vào lộ trình mình đang phụ trách. Lộ trình đơn có thêm người thì thành lộ trình nhóm.
@@ -206,19 +239,6 @@ public sealed class LoTrinhService(
 
         await KiemTraNguoiDuocMoiAsync(taiKhoanId, [dto.hoc_vien_id], cancellationToken);
 
-        var hienCo = await loTrinhs.DLFindThanhVienAsync([loTrinhId], cancellationToken);
-        // Mỗi người một dòng thành viên: trả lời lời mời và xem lộ trình tìm theo học viên.
-        if (hienCo.Any(t => t.hoc_vien_id == dto.hoc_vien_id))
-        {
-            throw new BusinessRuleException(
-                "Người này đã được mời vào lộ trình.", BizErrorCodes.RoadmapMemberInvalidState);
-        }
-
-        if (hienCo.Count(ConTrongLoTrinh) >= LoTrinhTaoValidator.ThanhVienToiDa)
-        {
-            throw new BusinessRuleException("Lộ trình đã đủ học viên.", BizErrorCodes.RoadmapQuotaExceeded);
-        }
-
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var thanhVien = new lo_trinh_thanh_vien
         {
@@ -228,8 +248,28 @@ public sealed class LoTrinhService(
             ngay_moi = now,
         };
         thanhVien.MarkCreated(currentUser.UserName, now);
-        var thanhNhom = loTrinh.loai_lo_trinh == LoaiLoTrinh.don && hienCo.Any(ConTrongLoTrinh);
-        await loTrinhs.DLInsertThanhVienAsync(thanhVien, thanhNhom, cancellationToken);
+        var thanhNhom = await giaoDich.ExecuteKhoaTaiKhoanAsync(
+            [taiKhoanId],
+            async ct =>
+            {
+                var hienCo = await loTrinhs.DLFindThanhVienAsync([loTrinhId], ct);
+                // Mỗi người một dòng thành viên: trả lời lời mời và xem lộ trình tìm theo học viên.
+                if (hienCo.Any(t => t.hoc_vien_id == dto.hoc_vien_id))
+                {
+                    throw new BusinessRuleException(
+                        "Người này đã được mời vào lộ trình.", BizErrorCodes.RoadmapMemberInvalidState);
+                }
+
+                if (hienCo.Count(ConTrongLoTrinh) >= LoTrinhTaoValidator.ThanhVienToiDa)
+                {
+                    throw new BusinessRuleException("Lộ trình đã đủ học viên.", BizErrorCodes.RoadmapQuotaExceeded);
+                }
+
+                var laNhomMoi = loTrinh.loai_lo_trinh == LoaiLoTrinh.don && hienCo.Any(ConTrongLoTrinh);
+                await loTrinhs.DLInsertThanhVienAsync(thanhVien, laNhomMoi, ct);
+                return laNhomMoi;
+            },
+            cancellationToken);
         if (thanhNhom)
         {
             // Lộ trình đơn có thêm người thì thành nhóm: tạo Nhóm chat và đưa người đang tham gia vào.
@@ -361,8 +401,10 @@ public sealed class LoTrinhService(
                 .Select(The)
                 .ToList(),
             cuaToi.Where(t => t.trang_thai != TrangThaiThanhVien.cho_chap_nhan && !DangChay(t))
+                // Vừa đóng thì lên đầu; `ngay_ket_thuc` là ngày theo kế hoạch nên không dùng để xếp khi đã biết lúc đóng thật.
+                .OrderByDescending(t => theoId[t.lo_trinh_id].ngay_dong)
+                .ThenByDescending(t => NgayKetThuc(theoId[t.lo_trinh_id]))
                 .Select(The)
-                .OrderByDescending(l => l.ngay_ket_thuc)
                 .ToList());
     }
 
@@ -699,16 +741,7 @@ public sealed class LoTrinhService(
 
     private static (DateOnly? TuNgay, DateOnly? DenNgay) DocThang(string? thang)
     {
-        if (string.IsNullOrWhiteSpace(thang))
-        {
-            return (null, null);
-        }
-
-        if (!DateOnly.TryParseExact(thang, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dauThang))
-        {
-            throw new ValidationFailedException("thang", "Tháng dạng yyyy-MM.");
-        }
-
-        return (dauThang, dauThang.AddMonths(1).AddDays(-1));
+        var dauThang = ThamSoQuery.DocNgay(thang, "thang", "yyyy-MM", "Tháng dạng yyyy-MM.");
+        return (dauThang, dauThang?.AddMonths(1).AddDays(-1));
     }
 }
