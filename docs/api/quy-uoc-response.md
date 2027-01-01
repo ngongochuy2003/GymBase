@@ -162,8 +162,8 @@ Lỗi do framework tự trả cũng theo đúng dạng trên: 400 khi JSON hỏn
 khi sai đường dẫn, 405 khi sai method… `ProblemDetailsCustomizer` điền `title`, `detail`, `code`,
 `trace_id` cho mọi ProblemDetails, kể cả những lỗi này.
 
-**Hạn chế hiện tại:** lỗi JSON hỏng hoặc sai kiểu có khóa dạng `$.ten_dang_nhap` và thông báo tiếng Anh
-của framework. Client không nên hiện `errors` của các lỗi này cho người dùng.
+Lỗi JSON sai kiểu có khóa là tên trường (`body` khi hỏng cả nội dung gửi lên) và thông báo "Giá trị không
+đúng dạng.".
 
 ---
 

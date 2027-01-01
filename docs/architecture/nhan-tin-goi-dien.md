@@ -33,7 +33,7 @@ Làm phần **hai người trước, nhóm sau**.
 **Chưa là bạn:** tin đầu tiên vào mục **"Tin nhắn chờ"** của người nhận.
 - Người gửi chỉ được gửi **một tin chữ**, chưa gửi được ảnh, chưa gọi được.
 - Người nhận **chấp nhận** thì hai bên nói chuyện bình thường.
-- Người nhận **từ chối** thì người gửi không nhắn thêm được, trừ khi sau này hai bên kết bạn.
+- Người nhận **từ chối** thì người gửi không nhắn thêm được, trừ khi sau này hai bên kết bạn. Chấp nhận kết bạn thì hội thoại đang chờ hoặc đã từ chối thành hội thoại bình thường ngay.
 
 **Chặn:** một người chặn người kia thì cả hai không nhắn, không gọi cho nhau được. Tin cũ vẫn còn.
 
@@ -353,11 +353,11 @@ Migration dữ liệu cũ: đánh `thu_tu` theo `(ngay_gui, Id)`, đặt `thu_tu
 
 | Sự kiện | Dữ liệu | App xử lý |
 | --- | --- | --- |
-| `TinNhanMoi` | tin, `thu_tu` | Nếu số = số đang có + 1 thì chèn; nhảy số thì tải bù |
+| `TinNhanMoi` | tin, `thu_tu` | Nếu số = số đang có + 1 thì chèn; nhảy số thì tải bù. Phát cho cả người gửi để máy khác của họ thấy ngay (`la_cua_toi` = true). Bản của người gửi có `ma_tin_nhan_client` để app bỏ bong bóng "đang gửi" cùng mã |
 | `TinNhanThayDoi` | `id`, `cuoc_tro_chuyen_id`, `thu_tu_thay_doi` | Thay nội dung bằng "đã thu hồi" (đã làm, phát cho mọi thành viên) |
 | `CamXucThayDoi` | `id`, `cuoc_tro_chuyen_id`, `thu_tu_thay_doi`, `cam_xuc` (tính theo người nhận) | Thay cảm xúc của tin (**đã làm**) |
-| `DaDoc` | `cuoc_tro_chuyen_id`, `tai_khoan_id`, `ngay_doc_den` | Cập nhật "đã xem" (đã làm, phát cho người còn lại) |
-| `HoiThoaiThayDoi` | `cuoc_tro_chuyen_id`, `loai_thay_doi` | Tải lại hội thoại (đã làm cho Nhóm chat: gửi mọi người còn trong nhóm khi có người vào hoặc nhóm mới có, `loai_thay_doi` = `thanh_vien`; không gửi người đã rời) |
+| `DaDoc` | `cuoc_tro_chuyen_id`, `tai_khoan_id`, `ngay_doc_den` | Cập nhật "đã xem" (đã làm, phát cho người còn lại khi đánh dấu đã xem hoặc khi trả lời lúc còn tin chưa đọc) |
+| `HoiThoaiThayDoi` | `cuoc_tro_chuyen_id`, `loai_thay_doi` | Tải lại hội thoại (đã làm cho Nhóm chat: gửi mọi người còn trong nhóm khi có người vào, có người rời hoặc nhóm mới có, `loai_thay_doi` = `thanh_vien`; không gửi người đã rời. Chat 1-1: gửi cả hai bên khi tin nhắn chờ được chấp nhận, bị từ chối, hoặc mở khóa vì vừa kết bạn, `loai_thay_doi` = `trang_thai`) |
 | `CuocGoiDen` | `cuoc_goi_id`, `cuoc_tro_chuyen_id`, `nguoi_goi_id`, `ten_nguoi_goi`, `loai`, `ngay_het_han` (**đã làm**, chỉ gửi người nhận) | Hỏi `GET cuoc-goi/{id}` rồi hiện màn gọi đến |
 | `CuocGoiThayDoi` | `cuoc_goi_id`, `trang_thai`, `ket_qua` (**đã làm**, gửi cả hai bên) | Tắt chuông, đóng màn |
 
@@ -397,7 +397,7 @@ App gọi khi mở hội thoại, kết nối lại, quay lại foreground, th�
 ### Thu hồi, đã xem, thành viên nhóm
 
 - Thu hồi: đặt `ngay_xoa`, lấy số mới cho `thu_tu_thay_doi`, API không trả nội dung và file nữa, hủy dòng push chưa gửi.
-- Đã xem: app gửi khi người dùng thật sự thấy tin, gộp tối đa một lần mỗi 2 giây; server chỉ cho mốc tiến lên.
+- Đã xem: app gửi khi người dùng thật sự thấy tin, gộp tối đa một lần mỗi 2 giây; server chỉ cho mốc tiến lên, và chỉ dời khi còn tin chưa đọc nên giờ "Đã xem" không đổi khi mở lại chat cũ.
 - Nhóm (**đã làm**): vào thì ghi `thu_tu_vao = thu_tu_cuoi`; bị chấm dứt thì đặt `ngay_roi` và mọi truy vấn, sự kiện, push bỏ người đó; lộ trình đóng thì từ chối ghi.
   - `NhomChatService` (BLNhanTin, qua `INhomChatLoTrinh` trong `GymBase.ModuleContracts`) đưa nhóm về khớp với lộ trình: tạo nhóm cho lộ trình nhóm (lúc tạo, hoặc lúc lộ trình đơn có thêm người), thêm PT và học viên `tham_gia`, cho rời người đã chấm dứt. Gọi lại là an toàn. BLLoTrinh gọi sau mỗi lần đổi thành viên nhưng **chưa chung transaction** (lỗi đồng bộ chỉ ghi log, lần đổi thành viên sau sẽ sửa; `FIXME(CHAT)` ở `NhomChatDongBoService`). Chặn tài khoản thì `KetNoiService` cho người bị chấm dứt rời nhóm trong cùng transaction với chấm dứt.
   - Học viên chưa trả lời lời mời chưa có dòng thành viên. Người kết thúc vì lộ trình đóng vẫn ở trong nhóm, chỉ đọc. Hai học viên chặn nhau vẫn ở chung nhóm; việc chặn chỉ cắt liên lạc riêng.
@@ -539,6 +539,7 @@ Opus cho thoại; video bật simulcast để SFU gửi lớp thấp cho máy m�
 - **Đã làm (#75):** `IChuongGoi` (`ModuleContracts/CuocGoi`) do `ChuongGoiService` (`BLThongBao`) hiện thực qua `IPushSender`. `CuocGoiService` gọi sau COMMIT, không qua `thong_bao` và worker.
   - Bắt đầu gọi (cuộc mới đang đổ chuông, sau khi người gọi đã có phòng): phát `CuocGoiDen` và gửi FCM data ưu tiên cao (`loai_thong_bao = cuoc_goi`; data có `cuoc_goi_id`, `nguoi_goi_id`, `ten_nguoi_goi`, `loai`, `het_han` là giây Unix) tới mọi thiết bị đang hoạt động của người nhận, song song; TTL là phần còn lại của hạn đổ chuông (tối thiểu 1 giây); gộp theo `cuoc_goi:{id}`. Gọi lại cùng `ma_client` hoặc báo bận thì không đổ chuông.
   - Nghe, từ chối, hủy, hết hạn (worker), kết thúc hệ thống (webhook, chặn, đối chiếu), cuộc cũ quá hạn bị đóng khi gọi mới, người nhận gọi ngược vào cuộc đang đổ chuông: phát `CuocGoiThayDoi` cho cả hai bên và FCM data `cuoc_goi_thay_doi` (`cuoc_goi_id`, `trang_thai`, `ket_qua`) tới mọi máy người nhận để tắt chuông kể cả máy đã tắt app. Máy vừa nghe cũng nhận tin này nên app bỏ qua khi cuộc gọi đã là của mình. Nghe trùng thiết bị hoặc thua cuộc đua (409) không phát gì.
+  - Cuộc gọi thành `nho` thì ngoài tin tắt chuông còn tạo thông báo qua `IThongBaoTao` (`TinNhanCuocGoiService.BLBaoCuocGoiNhoAsync`): loại `tin_nhan`, tiêu đề là tên người gọi (kèm tên nhóm), thân "Cuộc gọi thoại nhỡ" hoặc "Cuộc gọi video nhỡ", bấm vào mở khung chat. Mỗi cuộc một lần (`cuoc_goi_nho:{id}`), bỏ qua người tắt chuông hội thoại. Từ chối, hủy, máy bận thì không báo.
   - Lỗi từng thiết bị chỉ ghi log; token chết (`UNREGISTERED`) thì gỡ token. Lỗi phát không làm hỏng cuộc gọi: người nhận vẫn có `GET cuoc-goi/{id}`.
   - Tin chỉ có `data` (không `notification`): Android `priority = HIGH` kèm `ttl`; iOS gửi dạng nền (`content-available`). iOS đổ chuông khi tắt app cần PushKit/CallKit, chưa làm (`TODO(CALL)` ở `FcmPushSender`).
   - **Chưa thử trên máy thật** (#64): chuông khi tắt app, độ ổn định theo hãng máy. Kiểm thử dùng FCM giả (`FakePushSender`), `FakeChuongGoi` và bộ phát giả (`FakeRealtimePublisher`).
@@ -654,6 +655,11 @@ Rủi ro của lựa chọn: `expo-callkit-telecom` mới ra bản 1.0 (10/2026)
 
 - **Gọi đi:** xin quyền, `POST cuoc-goi`, báo hệ thống có cuộc gọi đi (giữ tiến trình sống, trước khi mở micro, camera), vào phòng bằng token, mở màn gọi. `CuocGoiThayDoi` `dang_goi` thì bắt đầu đếm giờ; `ket_thuc` thì hiện kết quả 2,5 giây ("Máy bận", "Không trả lời"...) rồi đóng. Người nhận bận: API trả cuộc đã kết thúc `ban`, không vào phòng. Không vào được phòng thì app hủy cuộc gọi.
 - **Gọi đến:** hai đường tới cùng một chỗ. Khi tắt app hoặc nền, FCM data `incomingCall` được service native báo cho hệ điều hành, hiện màn gọi đến toàn màn hình; khi app đang mở, `CuocGoiDen` qua SignalR làm app hỏi `GET cuoc-goi/{id}` (chỉ hiện khi còn `do_chuong`) rồi nhờ hệ thống hiện cùng màn đó. Một cuộc gọi hiện một lần dù nhận cả hai đường (khử trùng theo `cuoc_goi_id`). Bấm **Nghe**: `POST nghe` kèm `ma_thiet_bi`, vào phòng, rồi báo hệ thống đã nối; lỗi (đã bị máy khác nghe, 409) thì hệ thống báo cuộc gọi không nối được. **Từ chối** và **kết thúc** trên màn hệ thống gọi `tu-choi` hoặc `ket-thuc`. Máy khác nghe, người gọi hủy, hết giờ: server gửi `callEnded` (native) và `CuocGoiThayDoi` (app đang mở) để tắt chuông.
+- **Màn gọi đến trong app (Android):** khi app đang mở, `ManGoiDen` hiện thêm nút Nghe và Từ chối, vì OPPO, realme, Xiaomi, vivo, Huawei tắt sẵn biểu ngữ của app mới cài nên thông báo cuộc gọi chỉ còn một biểu tượng nhỏ. Nút Nghe đi qua `answerCall` của thư viện nên cùng luồng với nút của hệ điều hành. App ở nền hoặc máy đang khóa thì tùy quyền người dùng đã bật, xem mục dưới.
+- **Quyền để màn gọi hiện đủ màn hình (Android):** lần đầu vào app sau khi cài, `NhacQuyenCuocGoi` liệt kê các quyền còn thiếu (`shared/quyen/quyen-cuoc-goi.ts`, mở lại ở Cài đặt thông báo). Máy đang khóa: full-screen intent mở `IncomingCallActivity` (Android 14 trở lên cần Thông báo toàn màn hình; OPPO, realme còn cần Hiển thị trên màn hình khóa). Máy đang mở ở app khác: Android chỉ cho thẻ nổi, trừ khi đã bật Hiển thị trên ứng dụng khác (`SYSTEM_ALERT_WINDOW`) thì bản vá thư viện mở thẳng `IncomingCallActivity`. Công tắc riêng của hãng app không đọc được, chỉ mở đúng trang. Hai quyền của Android đọc qua module native `apps/mobile/modules/quyen-cuoc-goi`.
+- **Bản vá thư viện:** `patches/expo-callkit-telecom.patch` (pnpm tự áp khi cài) thêm tên người gọi vào dòng nội dung của thông báo cuộc gọi đến, vì ColorOS ép tên ở dòng đầu còn vài pixel; và mở màn gọi đến khi đang dùng app khác nếu có quyền Hiển thị trên ứng dụng khác. Nâng phiên bản thư viện thì thử lại trên máy OPPO, realme rồi mới bỏ hoặc làm lại bản vá.
+- **Giới hạn đã biết:** bấm Từ chối trên thông báo khi app đã tắt thì chỉ tắt chuông ở máy đó. JS không chạy nên server không biết, bên gọi đổ chuông tới hết hạn và người từ chối nhận thêm thông báo gọi nhỡ.
+- **Gửi lại chuông:** request gọi chỉ chờ FCM `ChoPhatChuongToiDaGiay` giây. Tin gặp lỗi tạm hoặc quá giờ chờ được `GuiLaiChuongWorker` gửi lại ở nền tới khi được, hết hạn đổ chuông, hoặc cuộc gọi đã tắt chuông. Hàng đợi nằm trong bộ nhớ từng tiến trình API.
 - Khi phiên hệ thống biến mất mà không ai bấm gì, và mỗi lần app quay lại foreground hoặc nối lại realtime, app hỏi lại `GET cuoc-goi/{id}` (sự kiện chỉ là cái chuông, có thể rớt).
 - **Phòng:** Opus (tiếng nói, DTX và RED bật), video bật simulcast (540p kèm 360p, 180p), adaptive stream, dynacast, mặc định 540p, camera trước. Mất kết nối ngoài ý muốn mà thư viện không nối lại được thì app kết thúc cuộc gọi (`ket_qua = loi`); nối lại trong thời gian ngắn do LiveKit lo, server chờ `MatKetNoiToiDaGiay`.
 
