@@ -7,7 +7,7 @@ using GymBase.Entities.Biz.Enums;
 
 namespace GymBase.IntegrationTests;
 
-/// <summary>Lịch tập của PT: các buổi tập của mọi lộ trình PT quản lý, theo khoảng ngày (màn Lịch tập).</summary>
+/// <summary>Lịch tập: các buổi tập của mọi lộ trình mình tạo (giao cho học viên hoặc tự tạo), theo khoảng ngày (màn Lịch tập).</summary>
 public sealed partial class LoTrinhTests
 {
     private Task<HttpResponseMessage> GoiLichTap(Guid nguoi, DateOnly tu, DateOnly den, DateTimeOffset? bayGio = null) =>
@@ -46,17 +46,18 @@ public sealed partial class LoTrinhTests
     }
 
     [Fact]
-    public async Task Lich_tap_chi_thay_lo_trinh_do_PT_quan_ly_va_khong_lo_buoi_cua_nguoi_khac()
+    public async Task Lich_tap_gom_lo_trinh_tu_tao_va_khong_lo_buoi_cua_nguoi_khac()
     {
         await TaoTuThuHai(_pt, _hocVien);
-        // Lộ trình tự tạo của một người không có PT nên không thuộc lịch của ai.
         var tuTao = Body(_hocVien2);
         tuTao["ngay_bat_dau"] = ThuHai.ToString("yyyy-MM-dd");
-        await Tao(_hocVien2, tuTao);
+        var tuTaoId = (await Tao(_hocVien2, tuTao)).GetProperty("id").GetGuid();
 
         Assert.Empty(await LichTap(_hocVien, ThuHai, ThuHai.AddDays(6)));
-        Assert.Empty(await LichTap(_hocVien2, ThuHai, ThuHai.AddDays(6)));
-        Assert.Single(await LichTap(_pt, ThuHai, ThuHai.AddDays(6)));
+        var cuaHocVien2 = Assert.Single(await LichTap(_hocVien2, ThuHai, ThuHai.AddDays(6)));
+        Assert.Equal(tuTaoId, cuaHocVien2.GetProperty("lo_trinh_id").GetGuid());
+        var cuaPt = Assert.Single(await LichTap(_pt, ThuHai, ThuHai.AddDays(6)));
+        Assert.NotEqual(tuTaoId, cuaPt.GetProperty("lo_trinh_id").GetGuid());
     }
 
     [Fact]

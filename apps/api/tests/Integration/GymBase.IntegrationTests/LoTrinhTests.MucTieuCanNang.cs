@@ -10,6 +10,8 @@ public sealed partial class LoTrinhTests
     private Dictionary<string, object?> BodyCanNang(string? chiSo, decimal? batDau, decimal? mucTieu)
     {
         var body = Body(_hocVien);
+        // Các bộ số trong file này đều là giảm cân.
+        body["muc_tieu"] = "giam_mo";
         body["chi_so_muc_tieu"] = chiSo;
         body["gia_tri_bat_dau"] = batDau;
         body["gia_tri_muc_tieu"] = mucTieu;

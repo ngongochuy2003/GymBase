@@ -72,6 +72,44 @@ public sealed partial class LoTrinhTests
         Assert.Equal(2, Bang<lo_trinh>().Find(id)!.phien_ban);
     }
 
+    private static Dictionary<string, object?> BodySuaRong()
+    {
+        var body = BodySua();
+        body["bua_an"] = Array.Empty<object>();
+        body["lich_tap"] = Array.Empty<object>();
+        body["can_nang_moi_tuan"] = null;
+        body["anh_moi_may_tuan"] = null;
+        return body;
+    }
+
+    [Fact]
+    public async Task Sua_bo_het_noi_dung_thi_400_va_giu_ke_hoach_cu()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await SuaLoTrinh(_pt, id, BodySuaRong())).StatusCode);
+
+        Assert.Equal(1, Bang<lo_trinh>().Find(id)!.phien_ban);
+    }
+
+    [Fact]
+    public async Task Lo_trinh_khong_con_noi_dung_tu_ngay_mai_van_sua_duoc_ten()
+    {
+        var taoBody = Body(_hocVien);
+        taoBody["ngay_bat_dau"] = ThuHai.ToString("yyyy-MM-dd");
+        taoBody["bua_an"] = Array.Empty<object>();
+        taoBody["can_nang_moi_tuan"] = null;
+        taoBody["anh_moi_may_tuan"] = null;
+        var id = (await Tao(_pt, taoBody)).GetProperty("id").GetGuid();
+        var body = BodySuaRong();
+        body["ten_lo_trinh"] = "Tên mới";
+
+        // Lịch mẫu chỉ có buổi ở tuần 1 và 2; tuần 3 trở đi không còn gì.
+        await SuaDuoc(_pt, id, body, GioVietNam(ThuHai.AddDays(15), 8));
+
+        Assert.Equal("Tên mới", Bang<lo_trinh>().Find(id)!.ten_lo_trinh);
+    }
+
     [Fact]
     public async Task Check_in_va_so_do_cua_hom_nay_van_theo_dong_cu_sau_khi_sua()
     {
@@ -359,6 +397,21 @@ public sealed partial class LoTrinhTests
 
         await SuaDuoc(_pt, id, BodySua("11:00"), GioVietNam(ThuHai.AddDays(2), 0, 30));
         Assert.Equal(2, ThongBaoSua(_hocVien).Length);
+    }
+
+    [Fact]
+    public async Task Chi_doi_ten_thi_bao_lich_giu_nguyen_va_khong_nuot_thong_bao_doi_lich()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        await SuaDuoc(_pt, id, BodySua("09:00"));
+        var chiTen = BodySua("09:00");
+        chiTen["ten_lo_trinh"] = "Tên khác hẳn";
+
+        await SuaDuoc(_pt, id, chiTen, GioVietNam(ThuHai.AddDays(1), 9));
+
+        Assert.Equal(2, ThongBaoSua(_hocVien).Length);
+        Assert.Contains(ThongBaoSua(_hocVien), t => t.noi_dung == "Thông tin lộ trình đã thay đổi, lịch giữ nguyên.");
+        Assert.Contains(ThongBaoSua(_hocVien), t => t.noi_dung == "Lịch mới áp dụng từ ngày mai.");
     }
 
     [Fact]

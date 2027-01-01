@@ -16,6 +16,12 @@ public sealed class NoOpGiaoDich : IGiaoDich
 
     public Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> hanhDong, CancellationToken cancellationToken = default) =>
         hanhDong(cancellationToken);
+
+    public Task<T> ExecuteKhoaTaiKhoanAsync<T>(
+        IReadOnlyCollection<Guid> taiKhoanIds,
+        Func<CancellationToken, Task<T>> hanhDong,
+        CancellationToken cancellationToken = default) =>
+        hanhDong(cancellationToken);
 }
 
 public sealed class InMemoryTheoDoiStore
@@ -124,6 +130,12 @@ public sealed class InMemoryChanTaiKhoanRepository(InMemoryChanTaiKhoanStore sto
     public Task<bool> DLDeleteAsync(Guid nguoiChanId, Guid nguoiBiChanId, CancellationToken cancellationToken) =>
         Task.FromResult(store.Remove(nguoiChanId, nguoiBiChanId));
 
+    public Task<IReadOnlyList<Guid>> DLGetChanHaiChieuIdsAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Guid>>(store.All()
+            .Where(x => x.From == taiKhoanId || x.To == taiKhoanId)
+            .Select(x => x.From == taiKhoanId ? x.To : x.From)
+            .ToList());
+
     public Task<IReadOnlyList<Guid>> DLGetDaChanIdsAsync(Guid nguoiChanId, CancellationToken cancellationToken)
     {
         IReadOnlyList<Guid> ids = store.All()
@@ -189,7 +201,7 @@ public sealed class InMemoryLoTrinhThanhVienRepository : ILoTrinhThanhVienReposi
         return Task.CompletedTask;
     }
 
-    public Task DLChamDutGiuaHaiTaiKhoanAsync(
+    public Task<IReadOnlyList<Guid>> DLChamDutGiuaHaiTaiKhoanAsync(
         Guid taiKhoanA,
         Guid taiKhoanB,
         DateTime utcNow,
@@ -197,6 +209,6 @@ public sealed class InMemoryLoTrinhThanhVienRepository : ILoTrinhThanhVienReposi
         CancellationToken cancellationToken)
     {
         SoLanChamDut++;
-        return Task.CompletedTask;
+        return Task.FromResult<IReadOnlyList<Guid>>([]);
     }
 }

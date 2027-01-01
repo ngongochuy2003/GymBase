@@ -46,4 +46,16 @@ public sealed class InMemoryBaiVietQuanTriRepository(
         };
         return Task.FromResult<IReadOnlyList<NoiDungBiBaoCao>>(rows.ToList());
     }
+
+    public Task<bool> DLExistsNoiDungCoTheThayAsync(
+        LoaiDoiTuongBaoCao loai, Guid id, Guid nguoiXemId, CancellationToken cancellationToken)
+    {
+        var bai = loai switch
+        {
+            LoaiDoiTuongBaoCao.bai_viet => baiViets.Find(id),
+            LoaiDoiTuongBaoCao.tuong_tac_bai_viet when tuongTacs.Find(id) is { } t => baiViets.Find(t.bai_viet_id),
+            _ => null,
+        };
+        return Task.FromResult(bai is not ({ che_do_hien_thi: CheDoHienThi.rieng_tu } or { trang_thai: TrangThaiBaiViet.nhap }));
+    }
 }

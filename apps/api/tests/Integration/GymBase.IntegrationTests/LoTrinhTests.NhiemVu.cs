@@ -220,4 +220,22 @@ public sealed partial class LoTrinhTests
 
     private static Guid[] Guids(JsonElement e, string ten) =>
         e.GetProperty(ten).EnumerateArray().Select(x => x.GetGuid()).ToArray();
+
+    [Theory]
+    [InlineData("nhiem-vu?tu_ngay=9999-12-31&so_ngay=31")]
+    [InlineData("nhiem-vu?tu_ngay=0001-01-01")]
+    [InlineData("quan-ly?thang=9999-12")]
+    [InlineData("quan-ly?thang=0001-01")]
+    [InlineData("lich-tap?tu=9999-12-01&den=9999-12-31")]
+    public async Task Ngay_cuc_han_tra_400(string duong)
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+
+        var response = await Client(_pt).GetAsync(duong.StartsWith("nhiem-vu", StringComparison.Ordinal)
+            ? $"{LoTrinh}/{id}/{duong}"
+            : $"{LoTrinh}/{duong}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("VALIDATION_FAILED", Chu(await response.Content.ReadFromJsonAsync<JsonElement>(), "code"));
+    }
 }

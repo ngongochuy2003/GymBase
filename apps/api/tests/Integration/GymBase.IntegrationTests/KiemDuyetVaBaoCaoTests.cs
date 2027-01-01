@@ -301,4 +301,18 @@ public sealed class KiemDuyetVaBaoCaoTests : IAsyncLifetime
         await BaoCao("bai_viet", baiId);
         Assert.Equal(baiTruoc - 1, await SoBaiThay());
     }
+
+    [Theory]
+    [InlineData("99", "spam", "loai_doi_tuong")]
+    [InlineData("0", "spam", "loai_doi_tuong")]
+    [InlineData("tai_khoan", "99", "ly_do")]
+    public async Task Bao_cao_gui_ma_bang_so_tra_400(string loai, string lyDo, string truong)
+    {
+        var response = await UserClient.PostAsJsonAsync(
+            MobBaoCao, new { loai_doi_tuong = loai, doi_tuong_id = Guid.CreateVersion7(), ly_do = lyDo });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(json.GetProperty("errors").TryGetProperty(truong, out _));
+    }
 }

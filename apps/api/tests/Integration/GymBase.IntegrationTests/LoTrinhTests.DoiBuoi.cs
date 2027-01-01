@@ -278,4 +278,17 @@ public sealed partial class LoTrinhTests
         Assert.Single(ThongBaoSua(_hocVien));
         Assert.Empty(ThongBaoSua(_pt));
     }
+
+    [Fact]
+    public async Task Doi_buoi_hom_nay_bao_dung_cau_cua_thao_tac_doi()
+    {
+        var id = await TaoTuThuHai(_pt, _hocVien);
+        var homNay = CacDong(id).Single(d => d.loai_nhiem_vu == LoaiNhiemVu.buoi_tap && d.tuan == 1 && d.hieu_luc_tu == ThuHai);
+
+        var response = await DoiBuoi(_pt, id, homNay.Id, 1, ThuHai.AddDays(3), "18:00");
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal(
+            "Chỉ dời được buổi tập từ ngày mai trở đi.", Chu(await response.Content.ReadFromJsonAsync<JsonElement>(), "detail"));
+    }
 }

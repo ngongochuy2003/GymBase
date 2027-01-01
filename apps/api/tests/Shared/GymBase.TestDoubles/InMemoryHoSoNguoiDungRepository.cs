@@ -170,12 +170,20 @@ public sealed class InMemoryHoSoNguoiDungRepository(
 
         var safePage = Math.Max(1, page);
         var safeSize = Math.Clamp(pageSize, 1, 50);
-        var paged = list.Skip((safePage - 1) * safeSize).Take(safeSize).ToList();
+        var paged = list
+            .OrderByDescending(x => x.Pt.trang_thai_xac_minh == Entities.Biz.Enums.TrangThaiXacMinh.da_xac_minh)
+            .ThenByDescending(x => x.Pt.so_nam_kinh_nghiem)
+            .ThenBy(x => x.HoSo.ten_hien_thi, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(x => x.HoSo.tai_khoan_id)
+            .Skip((safePage - 1) * safeSize).Take(safeSize).ToList();
         return Task.FromResult<(IReadOnlyList<(ho_so_nguoi_dung HoSo, ho_so_pt Pt)> Items, int Total)>((paged, list.Count));
     }
 
     public Task<ho_so_pt?> DLFindPtByTaiKhoanIdAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
         Task.FromResult(hoSoStore.FindPt(taiKhoanId) is { } hoSoPt ? Copy(hoSoPt) : null);
+
+    public Task<IReadOnlyList<chung_chi_pt>> DLGetChungChiByHoSoIdAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<chung_chi_pt>>(hoSoStore.FindChungChi(taiKhoanId) is { } chungChi ? [chungChi] : []);
 
     public Task DLUpsertAsync(
         ho_so_nguoi_dung hoSo,
@@ -301,6 +309,18 @@ public sealed class InMemoryChiSoCoTheRepository(InMemoryChiSoCoTheStore store, 
 
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<chi_so_co_the>> DLGetLichSuAsync(Guid hocVienId, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<chi_so_co_the>>(store.All()
+            .Where(c => c.hoc_vien_id == hocVienId && c.lo_trinh_thanh_vien_id == null)
+            .OrderByDescending(c => c.ngay_do)
+            .ThenByDescending(c => c.ngay_tao)
+            .Take(limit)
+            .ToList());
+
+    public Task<int> DLCountLanDoAsync(Guid hocVienId, string dauHieu, CancellationToken cancellationToken) =>
+        Task.FromResult(store.All().Count(c => c.hoc_vien_id == hocVienId
+            && (c.lo_trinh_thanh_vien_id == null ? c.ghi_chu != dauHieu : c.can_nang_kg != null)));
 
     public Task DLInsertAsync(chi_so_co_the chiSo, CancellationToken cancellationToken)
     {
