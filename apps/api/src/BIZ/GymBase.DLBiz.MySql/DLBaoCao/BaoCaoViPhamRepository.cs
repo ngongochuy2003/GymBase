@@ -58,7 +58,7 @@ public sealed class BaoCaoViPhamRepository(AppDbContext db) : BaseRepository<bao
         var items = await query
             .OrderByDescending(b => b.muc_do_nghiem_trong)
             .ThenBy(b => b.ngay_tao)
-            .Skip((Math.Max(1, page) - 1) * Math.Clamp(pageSize, 1, 100))
+            .Skip(PagingRequest.TinhSkip(Math.Max(1, page), Math.Clamp(pageSize, 1, 100)))
             .Take(Math.Clamp(pageSize, 1, 100))
             .ToListAsync(ct);
 

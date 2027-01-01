@@ -54,7 +54,7 @@ public sealed class KiemDuyetHoanTatHandler(
                 await thongBaos.BLTaoAsync(
                     new TaoThongBaoRequest(
                         baiViet.tac_gia_id, nameof(LoaiThongBao.he_thong), "Một bài viết của bạn không được hiển thị",
-                        "Ảnh hoặc video trong bài vi phạm tiêu chuẩn cộng đồng.", nameof(LoaiDoiTuongTepTin.bai_viet), baiViet.Id,
+                        LyDoTuChoiTep.Cau(suKien.MaLyDo), nameof(LoaiDoiTuongTepTin.bai_viet), baiViet.Id,
                         $"kiem_duyet:{baiViet.Id}"),
                     ct);
             }

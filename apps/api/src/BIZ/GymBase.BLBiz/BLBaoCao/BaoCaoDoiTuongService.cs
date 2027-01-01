@@ -11,7 +11,7 @@ namespace GymBase.BLBiz.BLBaoCao;
 public sealed class BaoCaoDoiTuongService(IBaiVietQuanTriRepository noiDungs, NguoiDungNganService nguoiDungs)
 {
     /// <summary>
-    /// Chặn báo cáo đối tượng không tồn tại hoặc của chính mình, rồi trả bản chụp nội dung lúc này.
+    /// Chặn báo cáo đối tượng không tồn tại, không xem được hoặc của chính mình, rồi trả bản chụp nội dung lúc này.
     /// Null với tài khoản chưa lập hồ sơ (không có chữ để chụp).
     /// </summary>
     public async Task<string?> BLKiemTraVaChupAsync(
@@ -22,7 +22,7 @@ public sealed class BaoCaoDoiTuongService(IBaiVietQuanTriRepository noiDungs, Ng
             && !(loai == LoaiDoiTuongBaoCao.tai_khoan
                 && (await nguoiDungs.BLLayAsync([doiTuongId], cancellationToken)).ContainsKey(doiTuongId)))
         {
-            throw new NotFoundException("Nội dung bạn muốn báo cáo không còn tồn tại.");
+            throw KhongCon();
         }
 
         if (noiDung?.ChuSoHuuId == nguoiBaoCaoId)
@@ -30,10 +30,18 @@ public sealed class BaoCaoDoiTuongService(IBaiVietQuanTriRepository noiDungs, Ng
             throw new BusinessRuleException("Bạn không thể tự báo cáo nội dung của mình.", "REPORT_SELF_NOT_ALLOWED");
         }
 
+        // Cùng một câu với nội dung không tồn tại, để không lộ là Id có thật.
+        if (!await noiDungs.DLExistsNoiDungCoTheThayAsync(loai, doiTuongId, nguoiBaoCaoId, cancellationToken))
+        {
+            throw KhongCon();
+        }
+
         return noiDung is null
             ? null
             : JsonSerializer.Serialize(new BanChupNoiDungDto(noiDung.ChuSoHuuId, noiDung.NoiDung, noiDung.TepTinIds));
     }
+
+    private static NotFoundException KhongCon() => new("Nội dung bạn muốn báo cáo không còn tồn tại.");
 
     /// <summary>Người đăng, người gửi hoặc tài khoản bị báo cáo đang bị khóa hay không.</summary>
     public async Task<bool> BLDangBiKhoaAsync(bao_cao_vi_pham baoCao, CancellationToken cancellationToken)

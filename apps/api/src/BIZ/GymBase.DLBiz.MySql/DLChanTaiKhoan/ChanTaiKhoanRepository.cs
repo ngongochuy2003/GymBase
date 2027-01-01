@@ -81,6 +81,9 @@ public sealed class ChanTaiKhoanRepository(AppDbContext db) : IChanTaiKhoanRepos
         return deleted > 0;
     }
 
+    public async Task<IReadOnlyList<Guid>> DLGetChanHaiChieuIdsAsync(Guid taiKhoanId, CancellationToken cancellationToken) =>
+        await NguoiDaChan.LayAsync(db, taiKhoanId, cancellationToken);
+
     public async Task<IReadOnlyList<Guid>> DLGetDaChanIdsAsync(Guid nguoiChanId, CancellationToken cancellationToken) =>
         await db.Set<chan_tai_khoan>()
             .AsNoTracking()

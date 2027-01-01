@@ -88,12 +88,20 @@ public interface IBaiVietRepository : IBaseRepository<bai_viet>
         IReadOnlyCollection<Guid> fileIds,
         CancellationToken cancellationToken);
 
-    /// <summary>Đếm số bài viết đã đăng (chưa xóa) của một tài khoản.</summary>
-    Task<int> DLCountByTacGiaAsync(Guid tacGiaId, bool baoGomRiengTu, CancellationToken cancellationToken) =>
-        Task.FromResult(0);
+    /// <summary>Đếm số bài đã đăng của một tài khoản mà <paramref name="nguoiXemId"/> được xem trên bảng tin.</summary>
+    Task<int> DLCountByTacGiaAsync(Guid tacGiaId, Guid? nguoiXemId, CancellationToken cancellationToken);
 
-    /// <summary>Lấy danh sách bài viết mới nhất đã đăng của một tài khoản.</summary>
+    /// <summary>Bài mới nhất đã đăng của một tài khoản mà <paramref name="nguoiXemId"/> được xem trên bảng tin.</summary>
     Task<IReadOnlyList<bai_viet>> DLGetByTacGiaAsync(
-        Guid tacGiaId, bool baoGomRiengTu, int limit, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<bai_viet>>([]);
+        Guid tacGiaId, Guid? nguoiXemId, int limit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Trong <paramref name="ids"/>, những bài đã đăng mà <paramref name="nguoiXemId"/> có quyền xem (chế độ hiển thị, theo dõi, chặn).
+    /// Vẫn gồm bài người này đã báo cáo: báo cáo chỉ ẩn bài khỏi danh sách, không phải mất quyền.
+    /// </summary>
+    Task<IReadOnlySet<Guid>> DLFindViewableIdsAsync(
+        Guid? nguoiXemId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>Xóa mọi lượt lưu của một bài, để xóa được bài (khóa ngoại RESTRICT).</summary>
+    Task DLDeleteSavesByPostIdAsync(Guid baiVietId, CancellationToken cancellationToken);
 }

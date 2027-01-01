@@ -64,6 +64,7 @@ public static class BizBusinessExtensions
         services.AddScoped<CuocGoiDoiChieuService>();
         services.AddScoped<LiveKitWebhookService>();
         AddPhongGoi(services, configuration);
+        services.AddScoped<HoiThoaiDoiService>();
         services.AddScoped<NhomChatService>();
         services.AddScoped<INhomChatLoTrinh>(provider => provider.GetRequiredService<NhomChatService>());
         services.AddScoped<NhomChatDongBoService>();
@@ -75,6 +76,7 @@ public static class BizBusinessExtensions
         services.AddScoped<LoTrinhThongBaoService>();
         services.AddScoped<NguoiLoTrinhService>();
         services.AddScoped<LoiMoiService>();
+        services.AddScoped<DongLoTrinhTrongService>();
         services.AddScoped<DongLoTrinhService>();
         services.AddScoped<LoTrinhNhacGioService>();
         services.AddScoped<SuaLoTrinhService>();
@@ -101,6 +103,7 @@ public static class BizBusinessExtensions
     private static void AddQuanTri(IServiceCollection services)
     {
         services.AddScoped<NguoiDungNganService>();
+        services.AddScoped<TenNguoiDungService>();
         services.AddScoped<NhatKyQuanTriService>();
         services.AddScoped<INhatKyQuanTri>(sp => sp.GetRequiredService<NhatKyQuanTriService>());
         services.AddScoped<XacMinhPtService>();

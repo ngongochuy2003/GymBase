@@ -1,5 +1,7 @@
+using GymBase.Base.Crud;
 using GymBase.Base.Exceptions;
 using GymBase.BLBiz.BaiViet;
+using GymBase.Base.Validation;
 using GymBase.DLBiz.Contract.DLBaoCao;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
@@ -16,11 +18,12 @@ public sealed class BaoCaoService(
     BaoCaoDoiTuongService doiTuongs,
     BaiVietQuanTriService baiVietQuanTri,
     INhatKyQuanTri nhatKy,
+    IGiaoDich giaoDich,
     TimeProvider timeProvider)
 {
     public async Task<BaoCaoDto> BLTaoBaoCaoAsync(Guid nguoiBaoCaoId, TaoBaoCaoRequestDto request, CancellationToken ct = default)
     {
-        if (!Enum.TryParse<LoaiDoiTuongBaoCao>(request.LoaiDoiTuong?.Trim(), true, out var loai))
+        if (!EnumTheoTen.Doc<LoaiDoiTuongBaoCao>(request.LoaiDoiTuong, ignoreCase: true, out var loai))
         {
             throw new ValidationFailedException("loai_doi_tuong", "Loại đối tượng báo cáo không hợp lệ.");
         }
@@ -35,18 +38,12 @@ public sealed class BaoCaoService(
             throw new BusinessRuleException("Bạn không thể tự báo cáo chính tài khoản của mình.", "REPORT_SELF_NOT_ALLOWED");
         }
 
-        if (!Enum.TryParse<LyDoBaoCao>(request.LyDo?.Trim(), true, out var lyDo))
+        if (!EnumTheoTen.Doc<LyDoBaoCao>(request.LyDo, ignoreCase: true, out var lyDo))
         {
             throw new ValidationFailedException("ly_do", "Lý do báo cáo không hợp lệ.");
         }
 
         var banChup = await doiTuongs.BLKiemTraVaChupAsync(nguoiBaoCaoId, loai, request.DoiTuongId, ct);
-
-        var daCo = await baoCaos.DLExistsOpenReportAsync(nguoiBaoCaoId, loai, request.DoiTuongId, ct);
-        if (daCo)
-        {
-            throw new BusinessRuleException("Bạn đã gửi báo cáo cho nội dung này và hệ thống đang xử lý.", "REPORT_ALREADY_OPEN");
-        }
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var entity = new bao_cao_vi_pham
@@ -63,7 +60,18 @@ public sealed class BaoCaoService(
             ngay_tao = now,
             ban_chup = banChup,
         };
-        await baoCaos.DLInsertAsync(entity, ct);
+        await giaoDich.ExecuteKhoaTaiKhoanAsync(
+            [nguoiBaoCaoId],
+            async token =>
+            {
+                if (await baoCaos.DLExistsOpenReportAsync(nguoiBaoCaoId, loai, request.DoiTuongId, token))
+                {
+                    throw new BusinessRuleException("Bạn đã gửi báo cáo cho nội dung này và hệ thống đang xử lý.", "REPORT_ALREADY_OPEN");
+                }
+
+                await baoCaos.DLInsertAsync(entity, token);
+            },
+            ct);
 
         return ToDto(entity);
     }
@@ -71,8 +79,8 @@ public sealed class BaoCaoService(
     public async Task<DanhSachBaoCaoAdminDto> BLLayDanhSachAdminAsync(
         string? trangThai, string? loaiDoiTuong, bool? chiNghiemTrong, int page, int pageSize, CancellationToken ct = default)
     {
-        TrangThaiBaoCao? tt = Enum.TryParse<TrangThaiBaoCao>(trangThai?.Trim(), true, out var parsedTt) ? parsedTt : null;
-        LoaiDoiTuongBaoCao? loai = Enum.TryParse<LoaiDoiTuongBaoCao>(loaiDoiTuong?.Trim(), true, out var parsedLoai) ? parsedLoai : null;
+        TrangThaiBaoCao? tt = EnumTheoTen.Doc<TrangThaiBaoCao>(trangThai, ignoreCase: true, out var parsedTt) ? parsedTt : null;
+        LoaiDoiTuongBaoCao? loai = EnumTheoTen.Doc<LoaiDoiTuongBaoCao>(loaiDoiTuong, ignoreCase: true, out var parsedLoai) ? parsedLoai : null;
 
         var p = Math.Max(1, page);
         var ps = Math.Clamp(pageSize, 1, 100);
@@ -86,7 +94,7 @@ public sealed class BaoCaoService(
         var entity = await baoCaos.DLGetByIdAsync(baoCaoId, ct)
             ?? throw new NotFoundException("Không tìm thấy báo cáo vi phạm.");
 
-        if (!Enum.TryParse<TrangThaiBaoCao>(request.TrangThai?.Trim(), true, out var trangThaiMoi)
+        if (!EnumTheoTen.Doc<TrangThaiBaoCao>(request.TrangThai, ignoreCase: true, out var trangThaiMoi)
             || trangThaiMoi == TrangThaiBaoCao.moi)
         {
             throw new ValidationFailedException("trang_thai", "Trạng thái xử lý phải là: dang_xu_ly, da_giai_quyet hoặc bo_qua.");

@@ -56,7 +56,7 @@ public sealed class PtService(
             khuVucIds = tinhVaConIds;
         }
 
-        var daChanIds = await chanRepository.DLGetDaChanIdsAsync(viewerId, cancellationToken);
+        var chanNhauIds = await chanRepository.DLGetChanHaiChieuIdsAsync(viewerId, cancellationToken);
         var safePage = Math.Max(1, page);
         var safeSize = Math.Clamp(pageSize, 1, 50);
 
@@ -64,7 +64,7 @@ public sealed class PtService(
             khuVucIds,
             kinhNghiem?.Trim().ToLowerInvariant(),
             chuyenMon,
-            daChanIds,
+            chanNhauIds,
             safePage,
             safeSize,
             cancellationToken);

@@ -53,7 +53,10 @@ public sealed class HoSoLuuDto
     /// <summary>Khối PT: số năm kinh nghiệm, 0–60. Bắt buộc với <c>pt</c> và <c>ca_hai</c>.</summary>
     public short? so_nam_kinh_nghiem { get; init; }
 
-    /// <summary>Khối PT: giới thiệu bản thân, tùy chọn, tối đa 1000 ký tự.</summary>
+    /// <summary>
+    /// Giới thiệu bản thân, tùy chọn với mọi vai trò, tối đa 1000 ký tự. Không gửi (null) hoặc gửi rỗng thì xóa; riêng lần lưu có
+    /// đổi vai trò mà không gửi thì giữ nguyên.
+    /// </summary>
     public string? gioi_thieu { get; init; }
 
     /// <summary>
@@ -77,7 +80,10 @@ public sealed class HoSoLuuDto
     /// <summary><c>file_id</c> của ảnh bìa đã tải lên, tùy chọn.</summary>
     public Guid? anh_bia_tep_tin_id { get; init; }
 
-    /// <summary>Liên kết mạng xã hội / website (chuỗi JSON hoặc URL).</summary>
+    /// <summary>
+    /// Liên kết mạng xã hội / website: chuỗi JSON <c>{ instagram, tiktok, website }</c> hoặc URL website. Website mới phải là địa chỉ
+    /// http/https (thiếu <c>https://</c> vẫn nhận); không gửi (null) thì giữ, gửi rỗng thì xóa.
+    /// </summary>
     public string? lien_ket { get; init; }
 
     /// <summary>Có cho người khác xem chỉ số cơ thể hay không (mặc định ẩn).</summary>
@@ -92,7 +98,7 @@ public sealed class HoSoLuuDto
     /// <summary>Cho phép người khác theo dõi.</summary>
     public bool? cho_phep_theo_doi { get; init; }
 
-    /// <summary>Khối PT: danh sách chứng chỉ và thành tích hiển thị trên hồ sơ.</summary>
+    /// <summary>Khối PT: danh sách chứng chỉ và thành tích hiển thị trên hồ sơ. Năm cấp bỏ trống được, có thì từ 1950 đến năm hiện tại.</summary>
     public List<ChungChiThanhTichItem>? chung_chi_thanh_tich { get; init; }
 }
 

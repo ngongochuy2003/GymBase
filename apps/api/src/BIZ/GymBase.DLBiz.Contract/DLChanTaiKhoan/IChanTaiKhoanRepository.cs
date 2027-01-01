@@ -22,4 +22,7 @@ public interface IChanTaiKhoanRepository
     Task<bool> DLDeleteAsync(Guid nguoiChanId, Guid nguoiBiChanId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Guid>> DLGetDaChanIdsAsync(Guid nguoiChanId, CancellationToken cancellationToken);
+
+    /// <summary>Mọi người chặn hoặc bị chặn bởi <paramref name="taiKhoanId"/>.</summary>
+    Task<IReadOnlyList<Guid>> DLGetChanHaiChieuIdsAsync(Guid taiKhoanId, CancellationToken cancellationToken);
 }

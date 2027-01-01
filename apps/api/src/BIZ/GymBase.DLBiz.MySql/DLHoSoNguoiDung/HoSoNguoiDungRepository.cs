@@ -1,7 +1,10 @@
+using GymBase.Base.Exceptions;
+using GymBase.Base.Paging;
 using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
 using GymBase.Entities.Biz;
 using GymBase.Persistence;
 using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
 
 namespace GymBase.DLBiz.MySql.DLHoSoNguoiDung;
 
@@ -66,6 +69,8 @@ public sealed class HoSoNguoiDungRepository(AppDbContext db) : IHoSoNguoiDungRep
             .OrderByDescending(x => x.Pt.trang_thai_xac_minh == Entities.Biz.Enums.TrangThaiXacMinh.da_xac_minh)
             .ThenByDescending(x => x.Pt.so_nam_kinh_nghiem)
             .ThenBy(x => x.HoSo.ten_hien_thi)
+            // Trùng các khóa trên thì xếp theo Id, để hai trang không lặp hoặc sót PT.
+            .ThenBy(x => x.HoSo.tai_khoan_id)
             .ToListAsync(cancellationToken);
 
         var filtered = string.IsNullOrWhiteSpace(chuyenMon)
@@ -77,7 +82,7 @@ public sealed class HoSoNguoiDungRepository(AppDbContext db) : IHoSoNguoiDungRep
         var safePage = Math.Max(1, page);
         var safeSize = Math.Clamp(pageSize, 1, 50);
         var paged = filtered
-            .Skip((safePage - 1) * safeSize)
+            .Skip(PagingRequest.TinhSkip(safePage, safeSize))
             .Take(safeSize)
             .Select(x => (x.HoSo, x.Pt))
             .ToList();
@@ -107,17 +112,9 @@ public sealed class HoSoNguoiDungRepository(AppDbContext db) : IHoSoNguoiDungRep
         CancellationToken cancellationToken,
         IReadOnlyList<chung_chi_pt>? chungChiMoiList = null)
     {
-        // DbContext bật EnableRetryOnFailure (Pomelo), nên EF không cho mở transaction thủ công: phải chạy toàn bộ đơn vị
-        // công việc trong execution strategy để khi thử lại thì cả transaction được chạy lại từ đầu.
-        var strategy = db.Database.CreateExecutionStrategy();
-        return strategy.ExecuteAsync(async () =>
+        // Nhiều bảng nhưng một lần bấm "Lưu thiết lập", nên ghi cùng transaction.
+        return db.ChayTrongGiaoDichAsync(async _ =>
         {
-            // Lần thử trước có thể đã gắn hồ sơ và chỉ số vào ChangeTracker rồi mới lỗi; bỏ đi để thêm lại cho sạch.
-            db.ChangeTracker.Clear();
-
-            // Nhiều bảng nhưng một lần bấm "Lưu thiết lập", nên ghi cùng transaction.
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-
             // AsTracking: DbContext mặc định NoTracking, mà SetValues bên dưới chỉ ghi được khi thực thể đang được theo dõi.
             var daCo = await db.Set<ho_so_nguoi_dung>()
                 .AsTracking()
@@ -141,9 +138,15 @@ public sealed class HoSoNguoiDungRepository(AppDbContext db) : IHoSoNguoiDungRep
                 db.Add(chiSoMoi);
             }
 
-            await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        });
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry })
+            {
+                throw new ConflictException("Dữ liệu đã tồn tại.");
+            }
+        }, cancellationToken);
     }
 
     private async Task GhiPhanPtAsync(

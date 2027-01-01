@@ -25,4 +25,7 @@ public interface ITuongTacBaiVietRepository : IBaseRepository<tuong_tac_bai_viet
     Task<IReadOnlyList<tuong_tac_bai_viet>> DLGetCommentsByPostIdAsync(
         Guid baiVietId,
         CancellationToken cancellationToken);
+
+    /// <summary>Xóa hẳn mọi lượt thích, bình luận của một bài (kể cả đã xóa mềm), để xóa được bài. Gọi trong giao dịch.</summary>
+    Task DLDeleteByPostIdAsync(Guid baiVietId, CancellationToken cancellationToken);
 }

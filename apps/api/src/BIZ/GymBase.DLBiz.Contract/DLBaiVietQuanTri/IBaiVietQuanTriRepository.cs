@@ -27,4 +27,10 @@ public interface IBaiVietQuanTriRepository
     /// <summary>Nội dung của các đối tượng cùng một loại; đối tượng không còn trong database thì vắng mặt.</summary>
     Task<IReadOnlyList<NoiDungBiBaoCao>> DLFindNoiDungBiBaoCaoAsync(
         LoaiDoiTuongBaoCao loai, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Người này có thể đã thấy nội dung hay không, để nhận báo cáo: bài nháp và bài riêng tư (cùng bình luận trong đó) thì không,
+    /// tin nhắn thì chỉ người từng ở trong hội thoại. Không xét chặn, bỏ theo dõi hay rời nhóm: người vừa làm vậy vẫn báo cáo được.
+    /// </summary>
+    Task<bool> DLExistsNoiDungCoTheThayAsync(LoaiDoiTuongBaoCao loai, Guid id, Guid nguoiXemId, CancellationToken cancellationToken);
 }
