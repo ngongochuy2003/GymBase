@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AuthHeader } from '@/features/auth';
 import { useSession } from '@/core/auth/session';
+import { moMan } from '@/shared/navigation';
 import { FieldLabel } from '@/shared/components/field-label';
 import { SelectField } from '@/shared/components/select-field';
 import { Button, Screen, TextField } from '@/shared/components/ui';
@@ -70,7 +71,7 @@ export function PersonalInfoScreen() {
 
   const next = handleSubmit((form) => {
     update(form);
-    router.push(`/profile-setup/chi-tiet?loai=${vaiTro}`);
+    moMan(router, `/profile-setup/chi-tiet?loai=${vaiTro}`);
   });
 
   const loadError = danhMuc.isError ? LOAD_ERROR : undefined;
