@@ -61,6 +61,8 @@ services:
     command:
       - --log-bin-trust-function-creators=1
       - --binlog-expire-logs-seconds=604800
+      # Chỉ mục tìm kiếm ngram: còn stopword thì "Mai", "lai" không ra kết quả khi dựng lại chỉ mục.
+      - --innodb-ft-enable-stopword=0
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE:?đặt MYSQL_DATABASE trong .env}
       MYSQL_USER: ${MYSQL_USER:?đặt MYSQL_USER trong .env}
