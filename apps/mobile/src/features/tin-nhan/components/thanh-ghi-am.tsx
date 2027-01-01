@@ -10,6 +10,7 @@ import {
 import { useColorScheme } from 'nativewind';
 import { Alert, Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
+import { baoThieuQuyen } from '@/shared/quyen/bao-thieu-quyen';
 import { palette } from '@/shared/theme/palette';
 import { dinhDangThoiLuong } from '../logic/thoi-luong';
 import type { TepGui } from '../types';
@@ -34,7 +35,7 @@ export function ThanhGhiAm({ onGui, onDong }: { onGui: (tep: TepGui) => void; on
       const quyen = await requestRecordingPermissionsAsync();
       if (daDong) return;
       if (!quyen.granted) {
-        Alert.alert('Không ghi âm được', 'GymBase cần quyền micro để ghi tin nhắn thoại.');
+        baoThieuQuyen('Không ghi âm được', 'GymBase cần quyền micro để ghi tin nhắn thoại.');
         dongRef.current();
         return;
       }
@@ -53,14 +54,17 @@ export function ThanhGhiAm({ onGui, onDong }: { onGui: (tep: TepGui) => void; on
     };
   }, [mayGhi]);
 
-  const gui = async () => {
-    await mayGhi.stop();
-    if (mayGhi.uri) onGui({ uri: mayGhi.uri, loai: 'ghi_am', mime: 'audio/mp4' });
-    onDong();
-  };
-
-  const huy = async () => {
-    await mayGhi.stop();
+  // `isRecording` cập nhật theo nhịp, chậm hơn lần bấm thứ hai: không chặn ở đây thì bấm đôi gửi hai tin giống nhau.
+  const dangKetThuc = useRef(false);
+  const ketThuc = async (coGui: boolean) => {
+    if (dangKetThuc.current) return;
+    dangKetThuc.current = true;
+    try {
+      await mayGhi.stop();
+      if (coGui && mayGhi.uri) onGui({ uri: mayGhi.uri, loai: 'ghi_am', mime: 'audio/mp4' });
+    } catch {
+      if (coGui) Alert.alert('Không gửi được ghi âm', 'Vui lòng ghi lại.');
+    }
     onDong();
   };
 
@@ -70,7 +74,7 @@ export function ThanhGhiAm({ onGui, onDong }: { onGui: (tep: TepGui) => void; on
         hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel="Hủy ghi âm"
-        onPress={() => void huy()}
+        onPress={() => void ketThuc(false)}
         className="h-9 w-9 items-center justify-center rounded-full"
       >
         <Ionicons name="trash-outline" size={20} color={colors.error} />
@@ -84,7 +88,7 @@ export function ThanhGhiAm({ onGui, onDong }: { onGui: (tep: TepGui) => void; on
         accessibilityRole="button"
         accessibilityLabel="Gửi ghi âm"
         disabled={!isRecording}
-        onPress={() => void gui()}
+        onPress={() => void ketThuc(true)}
         className="h-9 w-9 items-center justify-center rounded-full"
       >
         <Ionicons name="send" size={19} color={isRecording ? colors.primary : colors.muted} />

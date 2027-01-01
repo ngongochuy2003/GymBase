@@ -55,6 +55,17 @@ export function NutQuanHe({
     );
   };
 
+  const handleHuyLoiMoi = (id: string) => {
+    Alert.alert('Hủy lời mời', `Hủy lời mời kết bạn đã gửi tới ${tenHienThi ?? 'người dùng này'}?`, [
+      { text: 'Đóng', style: 'cancel' },
+      {
+        text: 'Hủy lời mời',
+        style: 'destructive',
+        onPress: () => actions.huyLoiMoi.mutate(id),
+      },
+    ]);
+  };
+
   return (
     <View className="flex-row flex-wrap items-center gap-2">
       {trangThaiKetBan === 'chua_ket_ban' ? (
@@ -70,7 +81,7 @@ export function NutQuanHe({
       {trangThaiKetBan === 'da_gui_loi_moi' && loiMoiId ? (
         <Pressable
           disabled={busy}
-          onPress={() => actions.huyLoiMoi.mutate(loiMoiId)}
+          onPress={() => handleHuyLoiMoi(loiMoiId)}
           className={`rounded-xl border border-border bg-secondary ${padClass}`}
         >
           <Text className={`text-secondary-foreground ${textClass}`}>Đã gửi lời mời</Text>

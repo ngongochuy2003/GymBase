@@ -4,7 +4,8 @@ import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScrollView } from '@/components/ui/scroll';
 import { Text } from '@/components/ui/font-text';
-import { EmptyState, LoadingState } from '@/shared/components/ui';
+import { toApiError } from '@/core/api/api-error';
+import { EmptyState, ErrorState, LoadingState } from '@/shared/components/ui';
 import { useThemeColors } from '@/shared/theme/theme';
 import { OThuVien } from '../components/thu-vien-tep';
 import { useTatCaTep } from '../hooks/use-tin-nhan';
@@ -24,9 +25,20 @@ export function TepChatScreen({ cuocTroChuyenId }: { cuocTroChuyenId?: string })
         <Text className="text-lg font-bold text-card-foreground">Ảnh, video</Text>
       </View>
       {tatCa.isPending ? (
-        <LoadingState />
+        <View className="p-4">
+          <LoadingState />
+        </View>
+      ) : tep.length === 0 && tatCa.isError ? (
+        <View className="p-4">
+          <ErrorState
+            message={toApiError(tatCa.error).message}
+            onRetry={() => void tatCa.refetch()}
+          />
+        </View>
       ) : tep.length === 0 ? (
-        <EmptyState message="Chưa có ảnh hay video nào trong cuộc trò chuyện." />
+        <View className="p-4">
+          <EmptyState message="Chưa có ảnh hay video nào trong cuộc trò chuyện." />
+        </View>
       ) : (
         <ScrollView
           className="flex-1"

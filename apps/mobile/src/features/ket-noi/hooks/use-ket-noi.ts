@@ -1,4 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toApiError } from '@/core/api/api-error';
+import { baoToast } from '@/shared/ui-kit';
 import { ketNoiApi, type DanhSachKetNoiParams } from '../api/ket-noi-api';
 import type { TabKetNoi } from '../types';
 
@@ -33,6 +35,8 @@ export function useDanhSachKetNoi(tab: TabKetNoi, params?: DanhSachKetNoiParams)
       if (tab === 'dang-theo-doi') return ketNoiApi.layDangTheoDoi(params);
       return ketNoiApi.layNguoiTheoDoi(params);
     },
+    // Đổi từ khóa hoặc bộ lọc thì giữ danh sách cũ tới khi có kết quả mới.
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -51,44 +55,65 @@ export function useKetNoiActions() {
     await queryClient.invalidateQueries({ queryKey: ['ho-so-cong-khai'] });
     // Chặn, bỏ chặn hoặc đổi quan hệ làm kết quả tìm kiếm đã cache sai.
     await queryClient.invalidateQueries({ queryKey: ['tim-kiem'] });
+    // Danh sách bạn để PT chọn học viên.
+    void queryClient.invalidateQueries({ queryKey: ['ban-be'] });
+  };
+
+  // Chặn còn ẩn bài viết, chấm dứt lộ trình và khóa hội thoại giữa hai bên. Không chờ để màn đang mở đóng được ngay.
+  const khiDoiChan = async () => {
+    for (const khoa of ['feed', 'lo-trinh', 'tin-nhan']) {
+      void queryClient.invalidateQueries({ queryKey: [khoa] });
+    }
+    await invalidate();
+  };
+
+  // Lỗi thường do quan hệ đã đổi ở phía bên kia (vừa chấp nhận, vừa tắt nhận lời mời): nói lý do và tải lại trạng thái.
+  const chung = {
+    onSuccess: invalidate,
+    onError: (error: unknown) => {
+      baoToast(toApiError(error).message);
+      void invalidate();
+    },
   };
 
   return {
     guiLoiMoi: useMutation({
       mutationFn: (nguoiNhanId: string) => ketNoiApi.guiLoiMoiKetBan(nguoiNhanId),
-      onSuccess: invalidate,
+      ...chung,
     }),
     chapNhanLoiMoi: useMutation({
       mutationFn: (loiMoiId: string) => ketNoiApi.chapNhanLoiMoi(loiMoiId),
-      onSuccess: invalidate,
+      ...chung,
     }),
     tuChoiLoiMoi: useMutation({
       mutationFn: (loiMoiId: string) => ketNoiApi.tuChoiLoiMoi(loiMoiId),
-      onSuccess: invalidate,
+      ...chung,
     }),
     huyLoiMoi: useMutation({
       mutationFn: (loiMoiId: string) => ketNoiApi.huyLoiMoi(loiMoiId),
-      onSuccess: invalidate,
+      ...chung,
     }),
     huyKetBan: useMutation({
       mutationFn: (doiPhuongId: string) => ketNoiApi.huyKetBan(doiPhuongId),
-      onSuccess: invalidate,
+      ...chung,
     }),
     theoDoi: useMutation({
       mutationFn: (mucTieuId: string) => ketNoiApi.theoDoi(mucTieuId),
-      onSuccess: invalidate,
+      ...chung,
     }),
     boTheoDoi: useMutation({
       mutationFn: (mucTieuId: string) => ketNoiApi.boTheoDoi(mucTieuId),
-      onSuccess: invalidate,
+      ...chung,
     }),
     boChan: useMutation({
       mutationFn: (mucTieuId: string) => ketNoiApi.boChanTaiKhoan(mucTieuId),
-      onSuccess: invalidate,
+      ...chung,
+      onSuccess: khiDoiChan,
     }),
     chanTaiKhoan: useMutation({
       mutationFn: (mucTieuId: string) => ketNoiApi.chanTaiKhoan(mucTieuId),
-      onSuccess: invalidate,
+      ...chung,
+      onSuccess: khiDoiChan,
     }),
   };
 }

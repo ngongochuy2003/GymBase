@@ -1,13 +1,16 @@
-import { useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useFileUrl } from '@/shared/components/user-avatar';
 import { Image as ExpoImage } from 'expo-image';
 import { useVideoPlayer } from 'expo-video';
 import { PostVideoPlayer, useAnhBiaVideo } from '@/shared/ui-kit/post-video-player';
 import { RemoteImage } from '@/shared/ui-kit/remote-image';
 import { useThemeColors } from '@/shared/theme/theme';
+import { useTepTin } from '../hooks/use-tep-tin';
 import type { TinNhan } from '../types';
+import { TepChoXem } from './tep-cho-xem';
+import { useTiLeVideo } from './tep-dinh-kem';
+import { KhungXemTep, XemAnh } from './xem-tep';
 
 const DAY_KHUNG = { width: '100%', height: '100%' } as const;
 
@@ -15,8 +18,12 @@ const DAY_KHUNG = { width: '100%', height: '100%' } as const;
 export function OThuVien({ tep, className }: { tep: TinNhan; className?: string }) {
   const [mo, setMo] = useState(false);
   const fileId = tep.tep_tin_id ?? undefined;
-  const url = useFileUrl(fileId);
-  const urlNho = useFileUrl(fileId, 'nho');
+  const { url, urlNho, ghiChu, thuLai } = useTepTin(fileId);
+  const anhBia = urlNho !== url ? urlNho : undefined;
+  if (!url)
+    return (
+      <TepChoXem ghiChu={ghiChu} thuLai={thuLai} className={`aspect-square rounded-lg p-1 ${className ?? ''}`} />
+    );
   return (
     <>
       <Pressable
@@ -28,30 +35,37 @@ export function OThuVien({ tep, className }: { tep: TinNhan; className?: string 
         {tep.loai_tep === 'anh' ? (
           <RemoteImage uri={urlNho} media={fileId ? { fileId: `${fileId}.nho` } : undefined} style={DAY_KHUNG} />
         ) : (
-          <ThuNhoVideo anh={urlNho !== url ? urlNho : undefined} url={url} />
+          <ThuNhoVideo anh={anhBia} url={url} />
         )}
       </Pressable>
-      <Modal visible={mo} transparent animationType="fade" onRequestClose={() => setMo(false)}>
-        <Pressable
-          accessibilityLabel="Đóng"
-          onPress={() => setMo(false)}
-          className="flex-1 justify-center bg-black"
-        >
-          {tep.loai_tep === 'anh' ? (
-            <View className="flex-1">
-              <RemoteImage
-                uri={url}
-                media={fileId ? { fileId } : undefined}
-                resizeMode="contain"
-                style={DAY_KHUNG}
-              />
-            </View>
-          ) : url ? (
-            <PostVideoPlayer uri={url} poster={urlNho !== url ? urlNho : undefined} aspectRatio={1} loop={false} accessibilityLabel="Video" />
-          ) : null}
-        </Pressable>
-      </Modal>
+      {tep.loai_tep === 'anh' ? (
+        <XemAnh visible={mo} onDong={() => setMo(false)} uri={url} fileId={fileId} />
+      ) : (
+        <KhungXemTep visible={mo} onDong={() => setMo(false)} nhanDong="Đóng video">
+          <VideoPhongTo uri={url} anhBia={anhBia} />
+        </KhungXemTep>
+      )}
     </>
+  );
+}
+
+function VideoPhongTo({ uri, anhBia }: { uri: string; anhBia?: string }) {
+  // Server chưa có ảnh bìa thì đo khung hình trên máy, không thì video dọc bị cắt vuông.
+  const [tiLeMay, setTiLeMay] = useState<number>();
+  const doKhung = useCallback((rong: number, cao: number) => setTiLeMay(rong / cao), []);
+  const tiLe = useTiLeVideo(anhBia) ?? tiLeMay ?? 1;
+  return (
+    <View className="max-h-full w-full" style={{ aspectRatio: tiLe }}>
+      <PostVideoPlayer
+        uri={uri}
+        poster={anhBia}
+        aspectRatio={null}
+        style={DAY_KHUNG}
+        loop={false}
+        onKichThuoc={doKhung}
+        accessibilityLabel="Video"
+      />
+    </View>
   );
 }
 

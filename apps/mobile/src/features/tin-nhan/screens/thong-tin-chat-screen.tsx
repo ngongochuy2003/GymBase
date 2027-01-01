@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { ScrollView } from '@/components/ui/scroll';
 import { Text } from '@/components/ui/font-text';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { moMan } from '@/shared/navigation';
 import { UserAvatar } from '@/shared/components/user-avatar';
 import { useThemeColors } from '@/shared/theme/theme';
 import { OThuVien } from '../components/thu-vien-tep';
@@ -19,11 +20,11 @@ export function ThongTinChatScreen({ cuocTroChuyenId }: { cuocTroChuyenId?: stri
   const thanhViens = useThanhVienNhom(cuocTroChuyenId, laNhom);
   const ten = laNhom ? hoiThoai?.ten_nhom : hoiThoai?.doi_phuong_ten;
   const tep = useTepXemTruoc(cuocTroChuyenId).data ?? [];
-  const moTep = () => router.push({ pathname: '/tep-chat', params: { id: cuocTroChuyenId } } as unknown as Href);
+  const moTep = () => moMan(router, { pathname: '/tep-chat', params: { id: cuocTroChuyenId } } as unknown as Href);
   const tatChuong = hoiThoai?.tat_thong_bao ?? false;
   const moHoSo = () => {
     if (!hoiThoai?.doi_phuong_id) return;
-    router.push({ pathname: '/ho-so', params: { taiKhoanId: hoiThoai.doi_phuong_id } } as unknown as Href);
+    moMan(router, { pathname: '/ho-so', params: { taiKhoanId: hoiThoai.doi_phuong_id } } as unknown as Href);
   };
   const doiThongBao = () => {
     if (cuocTroChuyenId) datChuong.mutate({ id: cuocTroChuyenId, tat: !tatChuong });

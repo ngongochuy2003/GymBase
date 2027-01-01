@@ -24,6 +24,9 @@ export const tinNhanKeys = {
   hoiThoaiAll: () => [...tinNhanKeys.all, 'hoi-thoai'] as const,
   hoiThoais: (nhom: string) => [...tinNhanKeys.hoiThoaiAll(), nhom] as const,
   hoiThoai: (id: string) => [...tinNhanKeys.all, 'chi-tiet', id] as const,
+  voiNguoiAll: () => [...tinNhanKeys.all, 'voi-nguoi'] as const,
+  /** Hội thoại 1-1 với một người (`null` khi chưa có), để mở chat từ hồ sơ. */
+  voiNguoi: (taiKhoanId: string) => [...tinNhanKeys.voiNguoiAll(), taiKhoanId] as const,
   tinNhans: (id: string) => [...tinNhanKeys.all, 'tin-nhan', id] as const,
   tepTins: (id: string) => [...tinNhanKeys.all, 'tep-tin', id] as const,
   thanhVienAll: () => [...tinNhanKeys.all, 'thanh-vien'] as const,
@@ -37,6 +40,19 @@ let hoiThoaiDangMo: string | null = null;
 export function datHoiThoaiDangMo(id: string | null) {
   hoiThoaiDangMo = id;
 }
+export function layHoiThoaiDangMo(): string | null {
+  return hoiThoaiDangMo;
+}
+/** Màn của hội thoại `id` vừa khuất; màn chat khác có thể đã mở đè lên và nhận chỗ rồi. */
+export function boHoiThoaiDangMo(id: string) {
+  if (hoiThoaiDangMo === id) hoiThoaiDangMo = null;
+}
+
+/** Danh sách hội thoại có thể có thêm mục mới: tải lại, kể cả câu trả lời "chưa có hội thoại với người này". */
+function lamMoiDanhSach(client: QueryClient) {
+  void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoaiAll() });
+  void client.invalidateQueries({ queryKey: tinNhanKeys.voiNguoiAll() });
+}
 
 const dangTaiBu = new Map<string, Promise<TinNhan[]>>();
 
@@ -45,12 +61,18 @@ const dangTaiBu = new Map<string, Promise<TinNhan[]>>();
  * một tin cũ nằm ngoài cửa sổ vẫn phải đẩy mốc lên, nếu không sẽ tải bù lặp lại.
  */
 const mocThayDoi = new Map<string, number>();
+/**
+ * Mốc ngay trước chỗ thủng: danh sách đã có một tin mới hơn (tin mình vừa gửi) nhưng còn thiếu các tin ở giữa. Còn mốc
+ * này thì tải bù bắt đầu từ đây, tới khi lấy đủ (kể cả sau một lần tải bù lỗi mạng).
+ */
+const mocThung = new Map<string, number>();
 /** Quên mốc đã nhớ (đăng xuất, hoặc test). */
 export function xoaMocTaiBu() {
   mocThayDoi.clear();
+  mocThung.clear();
 }
 function mocCua(id: string, tins: readonly TinNhan[]): number {
-  return Math.max(thuTuThayDoiCuoi(tins), mocThayDoi.get(id) ?? 0);
+  return mocThung.get(id) ?? Math.max(thuTuThayDoiCuoi(tins), mocThayDoi.get(id) ?? 0);
 }
 function ghiNhanMoc(id: string, soThayDoi: number) {
   if (soThayDoi > (mocThayDoi.get(id) ?? 0)) mocThayDoi.set(id, soThayDoi);
@@ -79,13 +101,26 @@ export function taiBuHoiThoai(client: QueryClient, id: string): Promise<TinNhan[
       return ds;
     }
     let ds = hienCo;
+    let thung = mocThung.get(id);
+    let moc = mocCua(id, ds);
     for (;;) {
-      const kq = await tinNhanApi.taiBu(id, mocCua(id, ds));
+      const kq = await tinNhanApi.taiBu(id, moc);
       const dangCo = client.getQueryData<TinNhan[]>(key) ?? ds;
       ds = gopTin(dangCo, trongCuaSo(dangCo, kq.tin_nhan));
       ghiNhanMoc(id, thuTuThayDoiCuoi(kq.tin_nhan));
       client.setQueryData(key, ds);
-      if (!kq.con_nua || kq.tin_nhan.length === 0) return ds;
+      if (kq.con_nua && kq.tin_nhan.length > 0) {
+        moc = thuTuThayDoiCuoi(kq.tin_nhan);
+        continue;
+      }
+      const thungMoi = mocThung.get(id);
+      if (thungMoi === thung) {
+        mocThung.delete(id);
+        return ds;
+      }
+      // Trong lúc tải lại có thêm chỗ thủng: lấy tiếp từ đó.
+      thung = thungMoi;
+      moc = mocCua(id, ds);
     }
   })().finally(() => dangTaiBu.delete(id));
   dangTaiBu.set(id, tac);
@@ -116,8 +151,12 @@ function vaHoiThoai(client: QueryClient, id: string, va: VaHoiThoai): boolean {
 export function apTinNhanMoi(client: QueryClient, tin: TinNhan) {
   const key = tinNhanKeys.tinNhans(tin.cuoc_tro_chuyen_id);
   const hienCo = client.getQueryData<TinNhan[]>(key);
-  if (hienCo?.length) {
-    if (biNhaySo(mocCua(tin.cuoc_tro_chuyen_id, hienCo), tin.thu_tu_thay_doi)) {
+  if (hienCo) {
+    // Danh sách rỗng (nhóm mới, chưa ai nhắn): không có mốc để ghép nên lấy lại trang mới nhất.
+    if (
+      hienCo.length === 0 ||
+      biNhaySo(mocCua(tin.cuoc_tro_chuyen_id, hienCo), tin.thu_tu_thay_doi)
+    ) {
       void taiBuHoiThoai(client, tin.cuoc_tro_chuyen_id).catch(() => undefined);
     } else {
       ghiNhanMoc(tin.cuoc_tro_chuyen_id, tin.thu_tu_thay_doi);
@@ -138,7 +177,7 @@ export function apTinNhanMoi(client: QueryClient, tin: TinNhan) {
         },
   );
   // Hội thoại chưa có trong danh sách (mới, hoặc vừa chuyển nhóm): tải lại danh sách.
-  if (!thay) void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoaiAll() });
+  if (!thay) lamMoiDanhSach(client);
 }
 
 /**
@@ -191,9 +230,9 @@ export function apDaDoc(client: QueryClient, suKien: SuKienDaDoc) {
   );
 }
 
-/** Sự kiện `HoiThoaiThayDoi` (nhóm có thêm người, hoặc nhóm mới): tải lại hội thoại và danh sách thành viên. */
+/** Sự kiện `HoiThoaiThayDoi` (nhóm có người vào hoặc rời, hoặc nhóm mới): tải lại hội thoại và danh sách thành viên. */
 export function apHoiThoaiThayDoi(client: QueryClient, suKien: SuKienHoiThoaiThayDoi) {
-  void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoaiAll() });
+  lamMoiDanhSach(client);
   void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoai(suKien.cuoc_tro_chuyen_id) });
   void client.invalidateQueries({ queryKey: tinNhanKeys.thanhViens(suKien.cuoc_tro_chuyen_id) });
 }
@@ -212,7 +251,14 @@ export function apDaXem(client: QueryClient, id: string) {
 export function apTinDaGui(client: QueryClient, tin: TinNhan) {
   const key = tinNhanKeys.tinNhans(tin.cuoc_tro_chuyen_id);
   const hienCo = client.getQueryData<TinNhan[]>(key);
-  if (hienCo) client.setQueryData(key, gopTin(hienCo, [tin]));
+  if (hienCo) {
+    const moc = mocCua(tin.cuoc_tro_chuyen_id, hienCo);
+    if (biNhaySo(moc, tin.thu_tu_thay_doi)) {
+      mocThung.set(tin.cuoc_tro_chuyen_id, moc);
+      void taiBuHoiThoai(client, tin.cuoc_tro_chuyen_id).catch(() => undefined);
+    }
+    client.setQueryData(key, gopTin(hienCo, [tin]));
+  }
   // Chưa có cache: hội thoại mới tạo hoặc chưa mở, màn chat tải khi cần.
   else void client.invalidateQueries({ queryKey: key });
   const thay = vaHoiThoai(client, tin.cuoc_tro_chuyen_id, (h) =>
@@ -220,12 +266,12 @@ export function apTinDaGui(client: QueryClient, tin: TinNhan) {
       ? h
       : { ...h, tin_nhan_cuoi: xemTruocTin(tin), ngay_cap_nhat: tin.ngay_gui, thu_tu_cuoi: tin.thu_tu },
   );
-  if (!thay) void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoaiAll() });
+  if (!thay) lamMoiDanhSach(client);
 }
 
 /** Nối lại được hoặc quay lại foreground: danh sách hội thoại và mọi cuộc trò chuyện đã tải về đều bù lại. */
 export function dongBoSauKhiNoiLai(client: QueryClient) {
-  void client.invalidateQueries({ queryKey: tinNhanKeys.hoiThoaiAll() });
+  lamMoiDanhSach(client);
   void client.invalidateQueries({ queryKey: tinNhanKeys.thanhVienAll() });
   for (const [key] of client.getQueriesData<TinNhan[]>({ queryKey: [...tinNhanKeys.all, 'tin-nhan'] })) {
     const id = key[2];

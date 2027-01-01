@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, useRouter } from 'expo-router';
-import { Modal, Pressable, View } from 'react-native';
+import { Alert, Modal, Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/font-text';
+import { moMan } from '@/shared/navigation';
 import { UserAvatar } from '@/shared/components/user-avatar';
 import { useTheme } from '@/shared/theme/theme';
 import { useKetNoiActions } from '../hooks/use-ket-noi';
@@ -35,6 +36,17 @@ export function DongKetNoi({ item, tab, isSelf = false, onPressHoSo }: Props) {
     actions.theoDoi.isPending ||
     actions.boTheoDoi.isPending ||
     actions.chanTaiKhoan.isPending;
+
+  const hoiHuyLoiMoi = (loiMoiId: string) => {
+    Alert.alert('Hủy lời mời', `Hủy lời mời kết bạn đã gửi tới ${item.ten_hien_thi}?`, [
+      { text: 'Đóng', style: 'cancel' },
+      {
+        text: 'Hủy lời mời',
+        style: 'destructive',
+        onPress: () => actions.huyLoiMoi.mutate(loiMoiId),
+      },
+    ]);
+  };
 
   const renderNutTrai = () => {
     // Tab Đang theo dõi: cho phép hủy theo dõi (1 chiều từ mình -> đối phương) hoặc theo dõi lại.
@@ -83,7 +95,7 @@ export function DongKetNoi({ item, tab, isSelf = false, onPressHoSo }: Props) {
       return (
         <Pressable
           disabled={busy}
-          onPress={() => actions.huyLoiMoi.mutate(item.loi_moi_id!)}
+          onPress={() => hoiHuyLoiMoi(item.loi_moi_id!)}
           className="min-w-[106px] flex-row items-center justify-center gap-1 rounded-lg border border-border bg-secondary px-3 py-1"
         >
           <Text className="text-[11px] font-semibold text-secondary-foreground">
@@ -131,7 +143,7 @@ export function DongKetNoi({ item, tab, isSelf = false, onPressHoSo }: Props) {
         <View className="flex-row items-start justify-between gap-2">
           <Pressable className="flex-1 gap-0.5" onPress={() => onPressHoSo?.(item.tai_khoan_id)}>
             <View className="flex-row items-center gap-2">
-              <Text className="text-sm font-bold text-foreground" numberOfLines={1}>
+              <Text className="shrink text-sm font-bold text-foreground" numberOfLines={1}>
                 {item.ten_hien_thi}
               </Text>
               <View
@@ -170,7 +182,7 @@ export function DongKetNoi({ item, tab, isSelf = false, onPressHoSo }: Props) {
             {renderNutTrai()}
             <Pressable
               onPress={() =>
-                router.push({
+                moMan(router, {
                   pathname: '/chat',
                   params: { nguoiNhanId: item.tai_khoan_id },
                 } as unknown as Href)
