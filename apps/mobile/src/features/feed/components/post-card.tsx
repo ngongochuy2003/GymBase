@@ -8,6 +8,8 @@ import { useThemeColors } from '@/shared/theme/theme';
 import { resolveMediaUrl } from '@/core/config/api-origin';
 import { cn } from '@/lib/utils';
 import { RemoteImage, Surface } from '@/shared/ui-kit';
+import { AvatarTacGia } from './avatar-tac-gia';
+import { NhanThoiGian } from './nhan-thoi-gian';
 import { PostVideoPlayer } from './post-video-player';
 
 export const MIN_POST_ASPECT_RATIO = 4 / 5; // Tối đa độ dọc (0.8) để ảnh không choán hết màn hình
@@ -20,6 +22,9 @@ const KHUNG_CUON = `aspect-[4/5] overflow-hidden rounded-[16px] bg-card ${VIEN_A
 const LUOI_ANH = `aspect-square w-full gap-[2px] overflow-hidden rounded-[16px] ${VIEN_ANH_SANG}`;
 const ANH_DAY_KHUNG = 'h-full w-full rounded-none';
 const NUT_NHO = 'p-[2px]';
+
+/** URL tệp đổi chữ ký sau mỗi lần tải lại bài; bỏ phần đó để ảnh, video không bị dựng lại làm trang nhảy. */
+const khoaTep = (uri: string, index: number) => `${uri.split('?')[0]}-${index}`;
 
 export interface PostImageProps {
   uri: string;
@@ -98,8 +103,22 @@ export function PostImage({ uri }: PostImageProps) {
   );
 }
 
+/** Nhãn đè góc trên trái ảnh, video còn chờ kiểm duyệt. */
+function NhanKiemDuyet() {
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute left-[8px] top-[8px] rounded-full bg-black/60 px-[10px] py-[4px]"
+    >
+      <Text className="text-[11px] font-semibold text-white">Đang kiểm duyệt</Text>
+    </View>
+  );
+}
+
 export interface PostMediaCarouselProps {
   images: string[];
+  /** Các URL trong `images` còn chờ kiểm duyệt. */
+  pendingUris?: string[];
   onImagePress?(index: number): void;
 }
 
@@ -109,8 +128,9 @@ export interface PostMediaCarouselProps {
  * - Từ 2 ảnh trở lên: Cho phép người dùng vuốt ngang lướt xem các ảnh tiếp theo,
  *   ảnh kế tiếp nhô sang một phần để trực quan nhận biết được.
  */
-export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselProps) {
+export function PostMediaCarousel({ images, pendingUris, onImagePress }: PostMediaCarouselProps) {
   const { width: windowWidth } = useWindowDimensions();
+  const nhanCho = (uri: string) => (pendingUris?.includes(uri) ? <NhanKiemDuyet /> : null);
   if (!images || images.length === 0) return null;
 
   // 1 media: Chiếm 100% chiều ngang cột nội dung
@@ -124,6 +144,7 @@ export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselPro
             onPress={() => onImagePress?.(0)}
             accessibilityLabel="Video bài viết"
           />
+          {nhanCho(singleUri)}
         </View>
       );
     }
@@ -137,6 +158,7 @@ export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselPro
         className="w-full"
       >
         <PostImage uri={singleUri} />
+        {nhanCho(singleUri)}
       </Pressable>
     );
   }
@@ -159,7 +181,7 @@ export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselPro
         if (isVideo) {
           return (
             <View
-              key={`${uri}-${index}`}
+              key={khoaTep(uri, index)}
               testID={`post-video-container-${index}`}
               className={KHUNG_CUON}
               style={{ width: itemWidth }}
@@ -169,12 +191,13 @@ export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselPro
                 onPress={() => onImagePress?.(index)}
                 accessibilityLabel={`Video bài viết ${index + 1}`}
               />
+              {nhanCho(uri)}
             </View>
           );
         }
         return (
           <Pressable
-            key={`${uri}-${index}`}
+            key={khoaTep(uri, index)}
             testID={`post-image-pressable-${index}`}
             accessibilityRole="button"
             accessibilityLabel={`Xem ảnh bài viết ${index + 1}`}
@@ -189,6 +212,7 @@ export function PostMediaCarousel({ images, onImagePress }: PostMediaCarouselPro
               className="h-full w-full"
               resizeMode="cover"
             />
+            {nhanCho(uri)}
           </Pressable>
         );
       })}
@@ -343,9 +367,13 @@ export interface PostCardAction {
 export interface PostCardProps {
   author: { id?: string; name: string; avatarUri?: string };
   timeLabel: string;
+  /** Lúc đăng (ISO); có thì nhãn thời gian tự cập nhật, không thì hiện `timeLabel`. */
+  publishedAt?: string;
   content: string;
   imageUri?: string;
   imageUris?: string[];
+  /** Ảnh, video còn chờ kiểm duyệt: hiện nhãn đè lên. */
+  pendingUris?: string[];
   actions: PostCardAction[];
   onMorePress?(): void;
   onDeletePress?(): void;
@@ -363,13 +391,13 @@ export interface PostCardProps {
   onPressAuthor?(): void;
   /** Bố cục ảnh: 'carousel' (vuốt ngang theo mockup), 'grid' (lưới chia ô), 'stack' (xếp dọc). Mặc định 'carousel'. */
   imageLayout?: 'carousel' | 'grid' | 'stack';
-  /** Có hiển thị badge dấu cộng trên avatar không (mặc định: true). */
+  /** Có hiển thị badge dấu cộng trên avatar không (mặc định: không). */
   showAvatarBadge?: boolean;
   onAvatarBadgePress?(): void;
 }
 
 function formatCount(value: number): string {
-  return value.toLocaleString('en-US');
+  return value.toLocaleString('vi-VN');
 }
 
 function DefaultAction({ action }: { action: PostCardAction }) {
@@ -409,9 +437,11 @@ function DefaultAction({ action }: { action: PostCardAction }) {
 export const PostCard = memo(function PostCard({
   author,
   timeLabel,
+  publishedAt,
   content,
   imageUri,
   imageUris,
+  pendingUris,
   actions,
   onMorePress,
   onDeletePress,
@@ -422,7 +452,7 @@ export const PostCard = memo(function PostCard({
   onPressImage,
   onPressAuthor,
   imageLayout = 'carousel',
-  showAvatarBadge = true,
+  showAvatarBadge = false,
   onAvatarBadgePress,
 }: PostCardProps) {
   const { colors } = useThemeColors();
@@ -469,10 +499,10 @@ export const PostCard = memo(function PostCard({
               onPress={onPressAuthor}
               disabled={!onPressAuthor}
             >
-              <RemoteImage
+              <AvatarTacGia
                 uri={author.avatarUri}
-                circle
-                className="h-[40px] w-[40px] overflow-hidden rounded-full"
+                ten={author.name}
+                className="h-[40px] w-[40px]"
               />
             </Pressable>
             {showAvatarBadge ? (
@@ -502,12 +532,19 @@ export const PostCard = memo(function PostCard({
                 onPress={onPressAuthor}
                 disabled={!onPressAuthor}
                 hitSlop={4}
+                className="shrink"
               >
-                <Text className="text-[15px] font-bold text-foreground">{author.name}</Text>
+                <Text numberOfLines={2} className="text-[15px] font-bold text-foreground">
+                  {author.name}
+                </Text>
               </Pressable>
-              <Text className="text-[12px] text-muted-foreground">{timeLabel}</Text>
+              <NhanThoiGian
+                iso={publishedAt}
+                duPhong={timeLabel}
+                className="shrink-0 text-[12px] text-muted-foreground"
+              />
             </View>
-            <View className="ml-auto flex-row items-center gap-[12px]">
+            <View className="ml-[8px] shrink-0 flex-row items-center gap-[12px]">
               <Pressable
                 testID="post-more-button"
                 accessibilityRole="button"
@@ -567,7 +604,7 @@ export const PostCard = memo(function PostCard({
                     if (isVideo) {
                       return (
                         <View
-                          key={`${uri}-${index}`}
+                          key={khoaTep(uri, index)}
                           testID={`post-stack-video-${index}`}
                           className="w-full"
                         >
@@ -576,12 +613,13 @@ export const PostCard = memo(function PostCard({
                             onPress={() => handleMediaPress(index)}
                             accessibilityLabel={`Video ${index + 1}`}
                           />
+                          {pendingUris?.includes(uri) ? <NhanKiemDuyet /> : null}
                         </View>
                       );
                     }
                     return (
                       <Pressable
-                        key={`${uri}-${index}`}
+                        key={khoaTep(uri, index)}
                         testID={`post-stack-image-${index}`}
                         accessibilityRole="button"
                         accessibilityLabel={`Xem ảnh ${index + 1}`}
@@ -589,6 +627,7 @@ export const PostCard = memo(function PostCard({
                         className="w-full"
                       >
                         <PostImage uri={uri} />
+                        {pendingUris?.includes(uri) ? <NhanKiemDuyet /> : null}
                       </Pressable>
                     );
                   })}
@@ -596,7 +635,11 @@ export const PostCard = memo(function PostCard({
               ) : imageLayout === 'grid' ? (
                 <PostMediaGrid images={images} onImagePress={handleMediaPress} />
               ) : (
-                <PostMediaCarousel images={images} onImagePress={handleMediaPress} />
+                <PostMediaCarousel
+                  images={images}
+                  pendingUris={pendingUris}
+                  onImagePress={handleMediaPress}
+                />
               )}
             </View>
           ) : null}

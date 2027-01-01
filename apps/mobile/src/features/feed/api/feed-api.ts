@@ -1,4 +1,5 @@
 import type { AxiosInstance } from 'axios';
+import { toApiError } from '@/core/api/api-error';
 import { getMobClient } from '@/core/api/mobile-client';
 import type { FeedPostData } from '../types';
 import { ghiNhoThongTinAnh, resolveMediaUrl } from '@/shared/file';
@@ -11,10 +12,15 @@ export interface TacGiaBaiVietDto {
   anh_dai_dien_url: string | null;
 }
 
-/** Thông tin đi kèm ảnh, cùng vị trí với `hinh_anh_urls`; nội dung ngoài không có cả hai. */
+/** Trạng thái tệp ở server khi ảnh, video còn chờ kiểm duyệt. */
+const CHO_KIEM_DUYET = 'cho_kiem_duyet';
+
+/** Thông tin đi kèm ảnh, cùng vị trí với `hinh_anh_urls`; nội dung ngoài không có `file_id` và `blurhash`. */
 export interface BaiVietAnhMetaDto {
   file_id: string | null;
   blurhash: string | null;
+  /** Server cũ không trả: coi như đã duyệt. */
+  trang_thai_kiem_duyet?: string | null;
 }
 
 export interface BaiVietDto {
@@ -67,6 +73,8 @@ export interface BinhLuanDto {
 export interface BinhLuanCreateDto {
   noi_dung: string;
   tuong_tac_cha_id?: string | null;
+  /** UUID v7 của lần viết này: gửi lại cùng mã thì server trả bình luận đã nhận, không tạo cái thứ hai. */
+  ma_binh_luan_client?: string;
 }
 
 export function formatRelativeTimeVi(isoDate: string | null | undefined, now = new Date()): string {
@@ -112,6 +120,10 @@ export function mapBaiVietDtoToFeedPost(dto: BaiVietDto, now?: Date): FeedPostDa
     }
   });
   const images = resolvedUrls.filter((url): url is string => Boolean(url));
+  const pendingUris = resolvedUrls.filter(
+    (url, index): url is string =>
+      Boolean(url) && dto.hinh_anh_meta?.[index]?.trang_thai_kiem_duyet === CHO_KIEM_DUYET,
+  );
   const authorId = dto.tac_gia_id || dto.tac_gia?.id;
 
   return {
@@ -123,9 +135,12 @@ export function mapBaiVietDtoToFeedPost(dto: BaiVietDto, now?: Date): FeedPostDa
       avatarUri: resolveMediaUrl(dto.tac_gia?.anh_dai_dien_url),
     },
     timeLabel: formatRelativeTimeVi(dto.ngay_dang ?? dto.ngay_tao, now),
+    publishedAt: dto.ngay_dang ?? dto.ngay_tao,
+    visibility: dto.che_do_hien_thi,
     content: dto.noi_dung ?? '',
     imageUri: images[0],
     imageUris: images,
+    pendingUris,
     topicId: dto.chu_de ?? undefined,
     counts: {
       like: dto.so_luot_thich ?? 0,
@@ -151,6 +166,7 @@ export interface FeedPageResult {
 export interface FeedRepository {
   getFeedPosts(tab: string, pageSize?: number): Promise<FeedPostData[]>;
   getPaginatedFeed(tab: string, cursor?: string | null, pageSize?: number): Promise<FeedPageResult>;
+  /** `null` khi bài không còn hoặc không được xem (404); lỗi khác thì ném. */
   getPostById(postId: string): Promise<FeedPostData | null>;
   toggleLike(postId: string): Promise<KetQuaThichBaiVietDto>;
   setSaved(postId: string, luu: boolean): Promise<void>;
@@ -194,12 +210,10 @@ export function createFeedRepository(client: AxiosInstance = getMobClient()): Fe
     async getPostById(postId: string): Promise<FeedPostData | null> {
       try {
         const response = await client.get<BaiVietDto>(`/baiviet/${postId}`);
-        if (response.data) {
-          return mapBaiVietDtoToFeedPost(response.data);
-        }
-        return null;
-      } catch {
-        return null;
+        return response.data ? mapBaiVietDtoToFeedPost(response.data) : null;
+      } catch (loi) {
+        if (toApiError(loi).status === 404) return null;
+        throw loi;
       }
     },
 
@@ -214,12 +228,8 @@ export function createFeedRepository(client: AxiosInstance = getMobClient()): Fe
     },
 
     async getComments(postId: string): Promise<BinhLuanDto[]> {
-      try {
-        const response = await client.get<BinhLuanDto[]>(`/baiviet/${postId}/binh-luan`);
-        return response.data ?? [];
-      } catch {
-        return [];
-      }
+      const response = await client.get<BinhLuanDto[]>(`/baiviet/${postId}/binh-luan`);
+      return response.data ?? [];
     },
 
     async addComment(postId: string, dto: BinhLuanCreateDto): Promise<BinhLuanDto> {

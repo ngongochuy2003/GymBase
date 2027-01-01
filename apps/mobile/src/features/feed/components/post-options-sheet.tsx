@@ -10,24 +10,26 @@ type SheetStep = 'main' | 'more';
 export interface PostOptionsSheetProps {
   post: FeedPostData | null;
   isSaved: boolean;
-  /** false với bài của chính mình. */
-  coTheBaoCao?: boolean;
+  /** Bài của chính mình: có Xóa, không có Không quan tâm và Báo cáo. */
+  laBaiCuaToi?: boolean;
   onClose(): void;
   onNotInterested(post: FeedPostData): void;
   onToggleSave(post: FeedPostData): void;
   onReport(post: FeedPostData): void;
   onCopyLink(post: FeedPostData): void;
+  onDelete?(post: FeedPostData): void;
 }
 
 export function PostOptionsSheet({
   post,
   isSaved,
-  coTheBaoCao = true,
+  laBaiCuaToi = false,
   onClose,
   onNotInterested,
   onToggleSave,
   onReport,
   onCopyLink,
+  onDelete,
 }: PostOptionsSheetProps) {
   const [step, setStep] = useState<SheetStep>('main');
   const { colors } = useThemeColors();
@@ -50,20 +52,22 @@ export function PostOptionsSheet({
 
           {step === 'main' ? (
             <View className="gap-[12px]">
-              <View className="overflow-hidden rounded-[16px] border border-border bg-card">
-                <Pressable
-                  testID="option-not-interested"
-                  accessibilityRole="button"
-                  className="flex-row items-center gap-[12px] px-[16px] py-[14px]"
-                  onPress={() => {
-                    onNotInterested(post);
-                    handleClose();
-                  }}
-                >
-                  <Icon name="minus-circle" size={22} color={colors.text} />
-                  <Text className="text-[16px] font-medium text-foreground">Không quan tâm</Text>
-                </Pressable>
-              </View>
+              {laBaiCuaToi ? null : (
+                <View className="overflow-hidden rounded-[16px] border border-border bg-card">
+                  <Pressable
+                    testID="option-not-interested"
+                    accessibilityRole="button"
+                    className="flex-row items-center gap-[12px] px-[16px] py-[14px]"
+                    onPress={() => {
+                      onNotInterested(post);
+                      handleClose();
+                    }}
+                  >
+                    <Icon name="minus-circle" size={22} color={colors.text} />
+                    <Text className="text-[16px] font-medium text-foreground">Không quan tâm</Text>
+                  </Pressable>
+                </View>
+              )}
 
               <View className="overflow-hidden rounded-[16px] border border-border bg-card">
                 <Pressable
@@ -84,7 +88,7 @@ export function PostOptionsSheet({
                     {isSaved ? 'Bỏ lưu bài viết' : 'Lưu bài viết'}
                   </Text>
                 </Pressable>
-                {coTheBaoCao ? (
+                {laBaiCuaToi ? null : (
                   <>
                     <View className="h-hairline ml-[16px] bg-border" />
                     <Pressable
@@ -100,6 +104,23 @@ export function PostOptionsSheet({
                       <Text className="text-[16px] font-medium text-foreground">
                         Báo cáo bài viết
                       </Text>
+                    </Pressable>
+                  </>
+                )}
+                {laBaiCuaToi && onDelete ? (
+                  <>
+                    <View className="h-hairline ml-[16px] bg-border" />
+                    <Pressable
+                      testID="option-delete-post"
+                      accessibilityRole="button"
+                      className="flex-row items-center gap-[12px] px-[16px] py-[14px]"
+                      onPress={() => {
+                        handleClose();
+                        onDelete(post);
+                      }}
+                    >
+                      <Icon name="trash" size={22} color={colors.text} />
+                      <Text className="text-[16px] font-medium text-foreground">Xóa bài viết</Text>
                     </Pressable>
                   </>
                 ) : null}

@@ -25,12 +25,16 @@ export function useAddCommentMutation(postId: string, repository: FeedRepository
 
   return useMutation<BinhLuanDto, Error, BinhLuanCreateDto>({
     mutationFn: (dto) => repository.addComment(postId, dto),
+    // Có thể server đã nhận mà chỉ mất phản hồi: tải lại để biết.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: [...COMMENTS_QUERY_KEY, postId] });
+    },
     onSuccess: (newComment) => {
-      // 1. Cập nhật cache bình luận ngay lập tức
-      queryClient.setQueryData<BinhLuanDto[]>([...COMMENTS_QUERY_KEY, postId], (old = []) => [
-        ...old,
-        newComment,
-      ]);
+      // 1. Cập nhật cache bình luận ngay lập tức; danh sách chưa tải được thì để bước 2 tải đủ.
+      queryClient.setQueryData<BinhLuanDto[]>(
+        [...COMMENTS_QUERY_KEY, postId],
+        (old) => old && [...old, newComment],
+      );
       // 2. Invalidate để đồng bộ lại dữ liệu chuẩn từ server
       void queryClient.invalidateQueries({
         queryKey: [...COMMENTS_QUERY_KEY, postId],
@@ -43,6 +47,8 @@ export function useAddCommentMutation(postId: string, repository: FeedRepository
       void queryClient.invalidateQueries({
         queryKey: ['post-detail', postId],
       });
+      // 5. Số bình luận trên trang cá nhân
+      void queryClient.invalidateQueries({ queryKey: ['bai-viet-ho-so'] });
     },
   });
 }

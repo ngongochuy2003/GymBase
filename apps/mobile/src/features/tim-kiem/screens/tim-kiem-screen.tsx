@@ -10,6 +10,7 @@ import { ApiError } from '@/core/api/api-error';
 import { useSession } from '@/core/auth/session';
 import { khoaMuc, lichSuTimKiem, type MucLichSu } from '@/core/storage/lich-su-tim-kiem';
 import { PostList, postActionTemplates, useTuongTacBaiViet } from '@/features/feed';
+import { moMan } from '@/shared/navigation';
 import { useThemeColors } from '@/shared/theme/theme';
 import { FilterChips, RemoteImage } from '@/shared/ui-kit';
 import { timKiemApi, type LoaiNguoi, type NguoiTimKiem } from '../api/tim-kiem-api';
@@ -148,7 +149,7 @@ export function TimKiemScreen() {
   };
 
   const moHoSo = (id: string) =>
-    router.push({ pathname: '/(protected)/ho-so', params: { taiKhoanId: id } });
+    moMan(router, { pathname: '/(protected)/ho-so', params: { taiKhoanId: id } });
 
   const goiY = useQuery({
     queryKey: [...TIM_KIEM_QUERY_KEY, 'goi-y', daGo],
@@ -272,7 +273,7 @@ export function TimKiemScreen() {
             Tìm &quot;{tuKhoa}&quot;
           </Text>
         </Pressable>
-        {goiY.isError ? (
+        {goiY.isError && !goiY.data ? (
           <ThongBaoLoi error={goiY.error} onRetry={() => void goiY.refetch()} />
         ) : goiY.isLoading ? (
           dangCho
@@ -285,7 +286,7 @@ export function TimKiemScreen() {
 
   function veNguoi() {
     if (dsNguoi.isLoading) return dangCho;
-    if (dsNguoi.isError) {
+    if (dsNguoi.isError && !dsNguoi.data) {
       return <ThongBaoLoi error={dsNguoi.error} onRetry={() => void dsNguoi.refetch()} />;
     }
     return (
@@ -294,8 +295,15 @@ export function TimKiemScreen() {
         keyExtractor={(n) => n.tai_khoan_id}
         renderItem={({ item }) => dongNguoi(item)}
         keyboardShouldPersistTaps="handled"
+        // Tải thêm lỗi thì chờ bấm "Thử lại": tự tải tiếp sẽ gọi lại mãi khi mất mạng.
         onEndReached={() => {
-          if (dsNguoi.hasNextPage && !dsNguoi.isFetchingNextPage) void dsNguoi.fetchNextPage();
+          if (
+            dsNguoi.hasNextPage &&
+            !dsNguoi.isFetchingNextPage &&
+            !dsNguoi.isFetchNextPageError
+          ) {
+            void dsNguoi.fetchNextPage();
+          }
         }}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
@@ -303,7 +311,13 @@ export function TimKiemScreen() {
             {khongThay(daTim ?? '')}
           </Text>
         }
-        ListFooterComponent={dsNguoi.isFetchingNextPage ? dangCho : undefined}
+        ListFooterComponent={
+          dsNguoi.isFetchingNextPage ? (
+            dangCho
+          ) : dsNguoi.isFetchNextPageError ? (
+            <ThongBaoLoi error={dsNguoi.error} onRetry={() => void dsNguoi.fetchNextPage()} />
+          ) : undefined
+        }
       />
     );
   }
@@ -322,7 +336,7 @@ export function TimKiemScreen() {
           {nguoiDau.map((n) => dongNguoi(n))}
         </View>
       ) : undefined;
-    if (dsBai.isError) {
+    if (dsBai.isError && !dsBai.data) {
       return <ThongBaoLoi error={dsBai.error} onRetry={() => void dsBai.refetch()} />;
     }
     return (
@@ -334,6 +348,7 @@ export function TimKiemScreen() {
         emptyText={khoiNguoi ? `Không có bài viết nào chứa "${daTim}"` : khongThay(daTim ?? '')}
         isLoading={dsBai.isLoading}
         isFetchingNextPage={dsBai.isFetchingNextPage}
+        loiTaiThem={dsBai.isFetchNextPageError ? dsBai.error : null}
         hasNextPage={dsBai.hasNextPage}
         onEndReached={() => {
           if (dsBai.hasNextPage && !dsBai.isFetchingNextPage) void dsBai.fetchNextPage();

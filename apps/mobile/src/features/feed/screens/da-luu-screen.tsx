@@ -27,12 +27,14 @@ export function DaLuuScreen() {
           actionTemplates={postActionTemplates}
           {...tuongTac.listProps}
           emptyText="Bạn chưa lưu bài viết nào."
+          loiText="Không tải được bài viết đã lưu"
           isLoading={ds.isPending}
           isError={ds.isError}
           onRetry={() => void ds.refetch()}
-          onRefresh={() => void ds.refetch()}
+          onRefresh={() => void ds.lamMoi()}
           refreshing={ds.isRefetching}
           isFetchingNextPage={ds.isFetchingNextPage}
+          loiTaiThem={ds.isFetchNextPageError ? ds.error : null}
           hasNextPage={ds.hasNextPage}
           onEndReached={() => {
             if (ds.hasNextPage && !ds.isFetchingNextPage) void ds.fetchNextPage();

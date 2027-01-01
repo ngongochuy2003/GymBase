@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable } from 'react-native';
 import { Text, TextInput } from '@/components/ui/font-text';
 import { toApiError } from '@/core/api/api-error';
 import { DongChon, TheDong, ToPhuDuoi } from '@/shared/components/to-phu-duoi';
+import { useGuiMotLan } from '@/shared/hooks/use-gui-mot-lan';
 import { palette } from '@/shared/theme/palette';
 import { type DoiTuongBaoCaoUi, layNhomLyDo, type NhomLyDo } from '../config/ly-do-bao-cao';
 import { useGuiBaoCaoViPham } from '../hooks/use-trang-thai-kiem-duyet';
@@ -61,17 +62,20 @@ function NoiDung({
     }
   };
 
+  const guiMotLan = useGuiMotLan();
   const handleGui = () => {
     if (!nhom || thieuMoTa || gui.isPending) return;
     const dong = [truongHop ? `Trường hợp: ${truongHop}` : '', moTa.trim()].filter(Boolean);
-    gui.mutate(
-      {
-        loai_doi_tuong: doiTuong.loai,
-        doi_tuong_id: doiTuong.id,
-        ly_do: nhom.id,
-        mo_ta: dong.join('\n') || undefined,
-      },
-      { onSuccess: () => onDaGui?.() },
+    guiMotLan((moLai) =>
+      gui.mutate(
+        {
+          loai_doi_tuong: doiTuong.loai,
+          doi_tuong_id: doiTuong.id,
+          ly_do: nhom.id,
+          mo_ta: dong.join('\n') || undefined,
+        },
+        { onSuccess: () => onDaGui?.(), onSettled: moLai },
+      ),
     );
   };
 

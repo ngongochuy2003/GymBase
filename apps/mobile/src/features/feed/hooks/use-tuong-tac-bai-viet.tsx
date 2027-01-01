@@ -1,39 +1,42 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Platform } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { getMobClient } from '@/core/api/mobile-client';
-import { useSession } from '@/core/auth/session';
+import { useOptionalSession } from '@/core/auth/session';
 import { BaoCaoSheet } from '@/features/kiem-duyet';
-import { useToast } from '@/shared/ui-kit';
-import { resolveMediaUrl } from '../api/feed-api';
+import { moMan } from '@/shared/navigation';
+import { baoToast } from '@/shared/ui-kit';
+import type { BinhLuanDto } from '../api/feed-api';
 import { CommentBottomSheet } from '../components/comment-bottom-sheet';
 import { PostOptionsSheet } from '../components/post-options-sheet';
 import type { FeedPostData } from '../types';
 import { copyPostLink } from '../utils/post-actions';
+import { useBaiDaAn } from './use-bai-da-an';
 import { useDeletePostMutation, useToggleLikeMutation } from './use-feed-posts';
 import { thongBaoLuu, useSavedPosts } from './use-saved-posts';
 
 /**
- * Tương tác trên một danh sách bài viết (thích, lưu, bình luận, chia sẻ, ẩn, xóa, báo cáo), dùng chung cho bảng tin và
- * kết quả tìm kiếm. Trả `posts` đã bỏ bài vừa ẩn, `listProps` cho `PostList` và `overlays` để vẽ cạnh danh sách.
+ * Tương tác trên một danh sách bài viết (thích, lưu, bình luận, chia sẻ, ẩn, xóa, báo cáo), dùng chung cho bảng tin, kết quả
+ * tìm kiếm và chi tiết bài. Trả `posts` đã bỏ bài vừa ẩn, `listProps` cho `PostList`, `moBinhLuan` và `overlays` để vẽ cạnh
+ * danh sách. `khiBoBai` chạy sau khi ẩn (không quan tâm) hoặc xóa xong một bài, để màn chỉ hiện bài đó biết mà thoát.
  */
-export function useTuongTacBaiViet(posts: FeedPostData[]) {
+export function useTuongTacBaiViet(posts: FeedPostData[], khiBoBai?: () => void) {
   const router = useRouter();
-  const { user } = useSession();
-  const { toast, show: showToast } = useToast();
-  const { mutate: toggleLike } = useToggleLikeMutation();
-  const deletePostMutation = useDeletePostMutation();
+  const taiKhoanId = useOptionalSession()?.user?.id;
+  const { mutateAsync: toggleLike } = useToggleLikeMutation();
+  const { mutate: xoaBai } = useDeletePostMutation();
   const [baiBaoCao, setBaiBaoCao] = useState<FeedPostData | null>(null);
   const { isSaved, toggleSave } = useSavedPosts();
 
-  const [hiddenPostIds, setHiddenPostIds] = useState<Set<string>>(() => new Set());
-  const [activeCommentPost, setActiveCommentPost] = useState<FeedPostData | null>(null);
+  const { daAn, anBai } = useBaiDaAn();
+  const [dangBinhLuan, setDangBinhLuan] = useState<{
+    post: FeedPostData;
+    traLoi?: BinhLuanDto;
+  } | null>(null);
   const [optionsPost, setOptionsPost] = useState<FeedPostData | null>(null);
 
   const postsWithSaved = useMemo(() => {
     return posts
-      .filter((post) => !hiddenPostIds.has(post.id))
+      .filter((post) => !daAn.includes(post.id))
       .map((post) => ({
         ...post,
         initialActive: {
@@ -41,87 +44,72 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
           save: isSaved(post),
         },
       }));
-  }, [hiddenPostIds, isSaved, posts]);
+  }, [daAn, isSaved, posts]);
+
+  const moBinhLuan = useCallback(
+    (post: FeedPostData, traLoi?: BinhLuanDto) => setDangBinhLuan({ post, traLoi }),
+    [],
+  );
 
   const handleToggleSave = useCallback(
     (post: FeedPostData) => {
-      void toggleSave(post).then((ketQua) => showToast(thongBaoLuu(ketQua)));
+      void toggleSave(post).then((ketQua) => baoToast(thongBaoLuu(ketQua)));
     },
-    [showToast, toggleSave],
+    [toggleSave],
   );
 
-  const handleCopyLink = useCallback(
-    (post: FeedPostData) => {
-      void copyPostLink(post.id)
-        .then(() => showToast('Đã sao chép liên kết'))
-        .catch(() => {
-          showToast('Không thể sao chép liên kết');
-        });
-    },
-    [showToast],
-  );
+  const handleCopyLink = useCallback((post: FeedPostData) => {
+    void copyPostLink(post.id)
+      .then(() => baoToast('Đã sao chép liên kết'))
+      .catch(() => baoToast('Không thể sao chép liên kết'));
+  }, []);
 
   const handleActionPress = useCallback(
-    (postId: string, actionId: string) => {
-      if (actionId === 'like') {
-        toggleLike(postId);
-      } else if (actionId === 'save') {
-        const targetPost = posts.find((p) => p.id === postId);
-        if (targetPost) {
-          handleToggleSave(targetPost);
-        }
-      } else if (actionId === 'comment') {
-        const targetPost = postsWithSaved.find((p) => p.id === postId);
-        if (targetPost) {
-          setActiveCommentPost(targetPost);
-        }
-      } else if (actionId === 'share') {
-        const targetPost = postsWithSaved.find((p) => p.id === postId);
-        if (targetPost) {
-          handleCopyLink(targetPost);
-        }
-      }
+    (postId: string, actionId: string): void | Promise<unknown> => {
+      if (actionId === 'like') return toggleLike(postId);
+      const post = posts.find((p) => p.id === postId);
+      if (!post) return;
+      if (actionId === 'save') handleToggleSave(post);
+      else if (actionId === 'comment') moBinhLuan(post);
+      else if (actionId === 'share') handleCopyLink(post);
     },
-    [handleCopyLink, handleToggleSave, posts, postsWithSaved, toggleLike],
+    [handleCopyLink, handleToggleSave, moBinhLuan, posts, toggleLike],
   );
 
   const handleNotInterested = useCallback(
     (post: FeedPostData) => {
-      setHiddenPostIds((prev) => {
-        const next = new Set(prev);
-        next.add(post.id);
-        return next;
-      });
-      showToast('Đã ẩn bài viết khỏi bảng tin');
+      anBai(post.id);
+      baoToast('Đã ẩn bài viết khỏi bảng tin');
+      khiBoBai?.();
     },
-    [showToast],
+    [anBai, khiBoBai],
   );
 
   // Gửi xong thì ẩn bài ngay; các lần tải sau server đã lọc bài người này báo cáo.
   const handleDaBaoCao = useCallback(() => {
-    if (!baiBaoCao) return;
-    setHiddenPostIds((prev) => new Set(prev).add(baiBaoCao.id));
-  }, [baiBaoCao]);
+    if (baiBaoCao) anBai(baiBaoCao.id);
+  }, [anBai, baiBaoCao]);
 
   // Chỉ xóa bài của mình; muốn ẩn bài người khác thì dùng "Không quan tâm" trong menu ba chấm.
   const coTheXoa = useCallback(
-    (post: FeedPostData) => Boolean(user?.id && post.authorId === user.id),
-    [user],
+    (post: FeedPostData) => Boolean(taiKhoanId && post.authorId === taiKhoanId),
+    [taiKhoanId],
   );
 
   const executeDeletePost = useCallback(
     (post: FeedPostData) => {
-      deletePostMutation.mutate(post.id, {
+      xoaBai(post.id, {
         onSuccess: () => {
-          setHiddenPostIds((prev) => new Set(prev).add(post.id));
-          showToast('Đã xóa bài viết');
+          anBai(post.id);
+          baoToast('Đã xóa bài viết');
+          khiBoBai?.();
         },
         onError: () => {
-          showToast('Không thể xóa bài viết. Vui lòng thử lại.');
+          baoToast('Không thể xóa bài viết. Vui lòng thử lại.');
         },
       });
     },
-    [deletePostMutation, showToast],
+    [anBai, khiBoBai, xoaBai],
   );
 
   const handleDeletePress = useCallback(
@@ -150,7 +138,7 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
       // Không truyền postJson qua URL params vì Expo Router tự decodeURIComponent làm hỏng
       // ký tự %2B / %2F / %3D trong chữ ký (Signature) của presigned URL MinIO/S3 (gây lỗi 403).
       // PostDetailScreen sẽ đọc bản gốc nguyên vẹn từ TanStack Query cache (FEED_QUERY_KEY) ở 0ms.
-      router.push({
+      moMan(router, {
         pathname: '/(protected)/post-detail',
         params: {
           postId: post.id,
@@ -164,7 +152,7 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
     (post: FeedPostData) => {
       const authorId = post.authorId ?? post.author.id;
       if (!authorId) return;
-      router.push({
+      moMan(router, {
         pathname: '/(protected)/ho-so',
         params: { taiKhoanId: authorId },
       });
@@ -172,53 +160,26 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
     [router],
   );
 
-  const cachedAvatarUri = useMemo(() => {
-    if (!user) return undefined;
-    const userPost = posts.find(
-      (p) =>
-        p.author.avatarUri &&
-        ((p.authorId && p.authorId === user.id) || p.author.name === user.ho_ten),
-    );
-    return userPost?.author.avatarUri;
-  }, [posts, user]);
-
-  const isMinhLeFallback = Boolean(
-    !cachedAvatarUri &&
-    (user?.email?.toLowerCase().includes('tuanminh30042005') ||
-      user?.id === '01a1d5ef-6706-74df-bfc8-0f150d22cad2'),
-  );
-
-  const { data: fetchedAvatarUrl } = useQuery({
-    queryKey: ['user-avatar-url', user?.id],
-    enabled: isMinhLeFallback,
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data } = await getMobClient().get<{ url?: string }>(
-        '/files/f7c8dabf-aa78-45af-833c-6884551708e1/url',
-      );
-      return resolveMediaUrl(data?.url);
-    },
-  });
-
-  const avatarUri = cachedAvatarUri ?? fetchedAvatarUrl;
-
   const overlays = (
     <>
       <CommentBottomSheet
-        visible={Boolean(activeCommentPost)}
-        post={activeCommentPost}
-        onClose={() => setActiveCommentPost(null)}
-        currentUserAvatar={avatarUri}
+        // Gắn mới theo bài để nháp và câu đang trả lời không dính sang bài khác.
+        key={dangBinhLuan?.post.id}
+        visible={Boolean(dangBinhLuan)}
+        post={dangBinhLuan?.post ?? null}
+        traLoiBanDau={dangBinhLuan?.traLoi}
+        onClose={() => setDangBinhLuan(null)}
       />
       <PostOptionsSheet
         post={optionsPost}
         isSaved={optionsPost ? isSaved(optionsPost) : false}
-        coTheBaoCao={!optionsPost?.authorId || optionsPost.authorId !== user?.id}
+        laBaiCuaToi={Boolean(optionsPost && coTheXoa(optionsPost))}
         onClose={() => setOptionsPost(null)}
         onNotInterested={handleNotInterested}
         onToggleSave={handleToggleSave}
         onReport={setBaiBaoCao}
         onCopyLink={handleCopyLink}
+        onDelete={handleDeletePress}
       />
       <BaoCaoSheet
         doiTuong={baiBaoCao ? { loai: 'bai_viet', id: baiBaoCao.id } : null}
@@ -229,12 +190,12 @@ export function useTuongTacBaiViet(posts: FeedPostData[]) {
         }}
         onDaGui={handleDaBaoCao}
       />
-      {toast}
     </>
   );
 
   return {
     posts: postsWithSaved,
+    moBinhLuan,
     listProps: {
       onActionPress: handleActionPress,
       onPostPress: handleOpenPostDetail,

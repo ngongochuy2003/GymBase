@@ -1,6 +1,7 @@
 import type { AxiosInstance } from 'axios';
 import { getMobClient } from '@/core/api/mobile-client';
 import { deleteUploadedFile, isVideoUrl, uploadMultipartFile } from '@/shared/file/file-uploader';
+import { taoMaChongTrung } from '@/shared/uuid';
 import type { ComposerPayload } from '../types';
 
 export interface BaiVietCreateRequestDto {
@@ -11,6 +12,8 @@ export interface BaiVietCreateRequestDto {
   hinh_anh_urls: string[];
   /** Id các tệp đã upload (`muc_dich = post`), theo thứ tự hiển thị. */
   file_ids?: string[];
+  /** Mã của một lần soạn: gửi lại cùng mã thì server trả bài đã tạo, không tạo thêm. */
+  ma_bai_client?: string;
 }
 
 export interface BaiVietCreatedResponseDto {
@@ -42,7 +45,8 @@ export function toBaiVietCreateDto(
   return {
     noi_dung: payload.content.trim() || null,
     che_do_hien_thi: visibility,
-    chu_de: payload.topicIds[0] ?? 'workout',
+    // Không chọn chủ đề thì không gửi: server nối hashtag của chủ đề vào bài chỉ có chữ.
+    chu_de: payload.topicIds[0],
     hinh_anh_urls: payload.mediaUris,
   };
 }
@@ -54,9 +58,11 @@ export interface ComposerRepository {
 export function createComposerRepository(
   client: AxiosInstance = getMobClient(),
 ): ComposerRepository {
+  const maChongTrung = taoMaChongTrung();
   return {
     async createPost(payload: ComposerPayload): Promise<BaiVietCreatedResponseDto> {
       const body = toBaiVietCreateDto(payload);
+      body.ma_bai_client = maChongTrung.lay(payload);
 
       // Ảnh/video từ thiết bị (blob: hoặc file://) được upload trước, bài viết chỉ mang file_id; URL http(s) giữ nguyên.
       const itemsToUpload =
@@ -92,6 +98,7 @@ export function createComposerRepository(
         body.file_ids = fileIds;
 
         const response = await client.post<BaiVietCreatedResponseDto>('/baiviet', body);
+        maChongTrung.xong();
         return response.data;
       } catch (error) {
         // Đăng bài hỏng thì bỏ các tệp đã tải lên, khỏi để chúng nằm lại ở trạng thái chờ gắn.

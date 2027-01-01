@@ -154,10 +154,10 @@ export function TapLuyenSection() {
         />
         <View className="bg-black/55 p-4">
           <View className="max-w-[78%] gap-1.5">
-            <Text className="text-xl font-bold leading-6 text-primary-foreground">
+            <Text className="text-xl font-bold leading-6 text-white">
               Kế hoạch tập luyện{'\n'}cá nhân hóa
             </Text>
-            <Text className="text-xs text-primary-foreground/85">
+            <Text className="text-xs text-white/85">
               Theo mục tiêu • Theo cấp độ • Có lịch trình
             </Text>
             <Pressable

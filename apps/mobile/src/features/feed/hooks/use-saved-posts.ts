@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOptionalSession } from '@/core/auth/session';
 import { feedRepository, TAB_DA_LUU, type FeedRepository } from '../api/feed-api';
@@ -14,7 +14,8 @@ type DaDoi = Record<string, boolean>;
 export function useSavedPosts(repository: FeedRepository = feedRepository) {
   const queryClient = useQueryClient();
   const user = useOptionalSession()?.user;
-  const khoa = ['bai-viet-da-luu', user?.id ?? ''];
+  const taiKhoanId = user?.id ?? '';
+  const khoa = useMemo(() => ['bai-viet-da-luu', taiKhoanId], [taiKhoanId]);
   const { data: daDoi } = useQuery<DaDoi>({
     queryKey: khoa,
     queryFn: () => ({}),
@@ -29,22 +30,25 @@ export function useSavedPosts(repository: FeedRepository = feedRepository) {
   );
 
   /** Đổi ngay trên màn rồi mới gọi server; server từ chối thì trả lại. */
-  const toggleSave = async (post: FeedPostData): Promise<{ luu: boolean; thanhCong: boolean }> => {
-    const truoc = queryClient.getQueryData<DaDoi>(khoa)?.[post.id] ?? post.initialActive?.save;
-    const luu = !truoc;
-    const ghi = (giaTri: boolean) =>
-      queryClient.setQueryData<DaDoi>(khoa, (cu) => ({ ...cu, [post.id]: giaTri }));
+  const toggleSave = useCallback(
+    async (post: FeedPostData): Promise<{ luu: boolean; thanhCong: boolean }> => {
+      const truoc = queryClient.getQueryData<DaDoi>(khoa)?.[post.id] ?? post.initialActive?.save;
+      const luu = !truoc;
+      const ghi = (giaTri: boolean) =>
+        queryClient.setQueryData<DaDoi>(khoa, (cu) => ({ ...cu, [post.id]: giaTri }));
 
-    ghi(luu);
-    try {
-      await repository.setSaved(post.id, luu);
-    } catch {
-      ghi(!luu);
-      return { luu, thanhCong: false };
-    }
-    void queryClient.invalidateQueries({ queryKey: [...FEED_QUERY_KEY, TAB_DA_LUU] });
-    return { luu, thanhCong: true };
-  };
+      ghi(luu);
+      try {
+        await repository.setSaved(post.id, luu);
+      } catch {
+        ghi(!luu);
+        return { luu, thanhCong: false };
+      }
+      void queryClient.invalidateQueries({ queryKey: [...FEED_QUERY_KEY, TAB_DA_LUU] });
+      return { luu, thanhCong: true };
+    },
+    [khoa, queryClient, repository],
+  );
 
   return { isSaved, toggleSave };
 }
