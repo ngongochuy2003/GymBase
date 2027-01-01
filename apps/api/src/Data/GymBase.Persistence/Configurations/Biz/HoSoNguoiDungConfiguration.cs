@@ -28,7 +28,7 @@ public sealed class HoSoNguoiDungConfiguration : IEntityTypeConfiguration<ho_so_
         builder.Property(e => e.gioi_thieu).AsText();
         builder.Property(e => e.gioi_tinh).AsEnumString(14);
         builder.Property(e => e.ten_nguoi_dung).HasMaxLength(30);
-        builder.Property(e => e.lien_ket).AsJsonText();
+        builder.Property(e => e.lien_ket).AsJsonOrText();
         builder.Property(e => e.che_do_hien_thi).AsEnumString(20).HasDefaultValue(CheDoHienThi.cong_khai);
         builder.Property(e => e.cong_khai_chi_so).HasDefaultValue(false);
         builder.Property(e => e.cho_phep_ket_ban).HasDefaultValue(true).HasSentinel(true);

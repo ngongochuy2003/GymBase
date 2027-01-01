@@ -91,10 +91,7 @@ public sealed class DangNhapService(
         await registerValidator.ValidateOrThrowAsync(dto, cancellationToken);
 
         var email = EmailRules.Normalize(dto.email);
-        if (await users.DLExistsByEmailAsync(email, null, cancellationToken))
-        {
-            throw new ConflictException(nameof(DangKyDto.email), $"Email '{email}' đã được dùng.", AuthErrorCodes.UserEmailTaken);
-        }
+        await KiemTraEmailChuaDungAsync(email, cancellationToken);
 
         var now = UtcNow;
         var user = new tai_khoan
@@ -107,9 +104,26 @@ public sealed class DangNhapService(
         };
         user.mat_khau_hash = passwordHasher.HashPassword(user, dto.mat_khau);
         user.MarkCreated(email, now);
-        await users.DLInsertAsync(user, cancellationToken);
+        try
+        {
+            await users.DLInsertAsync(user, cancellationToken);
+        }
+        catch (ConflictException)
+        {
+            // Bấm Đăng ký nhiều lần: request trước vừa tạo xong tài khoản này.
+            await KiemTraEmailChuaDungAsync(email, cancellationToken);
+            throw;
+        }
 
         return TaiKhoanMapper.ToDto(user);
+    }
+
+    private async Task KiemTraEmailChuaDungAsync(string email, CancellationToken cancellationToken)
+    {
+        if (await users.DLExistsByEmailAsync(email, null, cancellationToken))
+        {
+            throw new ConflictException(nameof(DangKyDto.email), $"Email '{email}' đã được dùng.", AuthErrorCodes.UserEmailTaken);
+        }
     }
 
     /// <summary>

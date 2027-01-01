@@ -73,7 +73,8 @@ public sealed class DoiMatKhauValidator : AppValidator<DoiMatKhauDto>
     public DoiMatKhauValidator()
     {
         RuleFor(x => x.mat_khau_cu).NotEmpty().MaximumLength(PasswordRules.MaxLength).WithName("Mật khẩu hiện tại");
-        RuleFor(x => x.mat_khau_moi).ValidNewPassword();
+        RuleFor(x => x.mat_khau_moi).ValidNewPassword()
+            .Must((dto, moi) => moi != dto.mat_khau_cu).WithMessage("Mật khẩu mới phải khác mật khẩu hiện tại.");
     }
 }
 

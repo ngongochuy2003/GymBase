@@ -9,24 +9,33 @@ namespace GymBase.Persistence;
 public sealed class EfGiaoDich(AppDbContext db) : IGiaoDich
 {
     public Task ExecuteAsync(Func<CancellationToken, Task> hanhDong, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(
+        db.ChayTrongGiaoDichAsync(hanhDong, cancellationToken);
+
+    public Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> hanhDong, CancellationToken cancellationToken = default) =>
+        db.ChayTrongGiaoDichAsync(hanhDong, cancellationToken);
+
+    public Task<T> ExecuteKhoaTaiKhoanAsync<T>(
+        IReadOnlyCollection<Guid> taiKhoanIds,
+        Func<CancellationToken, Task<T>> hanhDong,
+        CancellationToken cancellationToken = default) =>
+        db.ChayTrongGiaoDichAsync(
             async ct =>
             {
-                await hanhDong(ct);
-                return true;
+                // Khóa trước mọi lệnh đọc: MySQL chụp dữ liệu ở lệnh đọc đầu tiên, đọc trước khi khóa sẽ thấy bản cũ.
+                await KhoaTaiKhoanAsync(taiKhoanIds, ct);
+                return await hanhDong(ct);
             },
             cancellationToken);
 
-    public Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> hanhDong, CancellationToken cancellationToken = default)
+    private async Task KhoaTaiKhoanAsync(IReadOnlyCollection<Guid> taiKhoanIds, CancellationToken cancellationToken)
     {
-        var strategy = db.Database.CreateExecutionStrategy();
-        return strategy.ExecuteAsync(async () =>
+        // Id lưu dạng chữ thường có gạch ngang (GuidToStringConverter); SQL thô không qua converter. Khóa theo một thứ tự
+        // cố định để hai request khóa cùng một cặp tài khoản không chờ nhau.
+        foreach (var id in taiKhoanIds.Select(t => t.ToString("D")).Distinct().Order(StringComparer.Ordinal))
         {
-            db.ChangeTracker.Clear();
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            var ketQua = await hanhDong(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            return ketQua;
-        });
+            await db.Database
+                .SqlQuery<string>($"SELECT `Id` AS `Value` FROM `tai_khoan` WHERE `Id` = {id} FOR UPDATE")
+                .ToListAsync(cancellationToken);
+        }
     }
 }

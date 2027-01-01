@@ -62,6 +62,21 @@ public sealed class TepTinRepository(AppDbContext db) : BaseRepository<tep_tin>(
             .Take(soLuong)
             .ToListAsync(ct);
 
+    public Task<bool> DLDeleteChuaGanAsync(Guid id, CancellationToken ct = default) =>
+        Db.ChayTrongGiaoDichAsync(
+            async token =>
+            {
+                var chuaGan = Set.Where(t => t.Id == id && t.trang_thai != TrangThaiTepTin.da_lien_ket);
+                await Db.Set<ket_qua_kiem_duyet>()
+                    .Where(k => chuaGan.Any(t => t.Id == k.tep_tin_id))
+                    .ExecuteDeleteAsync(token);
+                await Db.Set<kiem_duyet_job>()
+                    .Where(j => chuaGan.Any(t => t.Id == j.tep_tin_id))
+                    .ExecuteDeleteAsync(token);
+                return await chuaGan.ExecuteDeleteAsync(token) > 0;
+            },
+            ct);
+
     public Task DLDeleteNoiDungAsync(Guid id, CancellationToken ct = default) =>
         Set.Where(t => t.Id == id)
             .ExecuteUpdateAsync(

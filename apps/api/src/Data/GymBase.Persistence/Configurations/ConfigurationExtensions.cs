@@ -49,6 +49,17 @@ internal static class ConfigurationExtensions
     public static PropertyBuilder<T> AsJsonText<T>(this PropertyBuilder<T> property) =>
         property.HasColumnType("json");
 
+    /// <summary>
+    /// Cột JSON mà app bản cũ gửi chữ trần (ví dụ URL) thay cho object: chữ trần lưu thành chuỗi JSON, đọc ra lại đúng chữ đó.
+    /// </summary>
+    public static PropertyBuilder<string?> AsJsonOrText(this PropertyBuilder<string?> property)
+    {
+        property.HasColumnType("json").HasConversion(
+            giaTri => giaTri == null || giaTri.StartsWith('{') ? giaTri : JsonSerializer.Serialize(giaTri, Json),
+            text => text != null && text.StartsWith('"') ? JsonSerializer.Deserialize<string>(text, Json) : text);
+        return property;
+    }
+
     /// <summary>Cột văn bản dài vừa phải (tối đa 64 KB), tương ứng <c>text</c> của tài liệu thiết kế.</summary>
     public static PropertyBuilder<T> AsText<T>(this PropertyBuilder<T> property) =>
         property.HasColumnType("text");
