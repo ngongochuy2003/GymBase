@@ -4,6 +4,7 @@
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !.npmrc
+!patches
 !apps/mobile/package.json
 !apps/web
 !infrastructure/docker/web

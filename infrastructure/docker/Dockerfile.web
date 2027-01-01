@@ -16,6 +16,8 @@ WORKDIR /repo
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+# pnpm kiểm mọi bản vá khai trong pnpm-workspace.yaml, kể cả của mobile.
+COPY patches ./patches
 COPY apps/mobile/package.json apps/mobile/
 COPY apps/web/shared/package.json apps/web/shared/
 COPY apps/web/admin/package.json apps/web/admin/

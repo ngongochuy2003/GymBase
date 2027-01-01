@@ -22,8 +22,9 @@
       [
         "expo-notifications",
         {
-          "color": "#FF231F7C",
-          "defaultChannel": "tin_nhan"
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#526959",
+          "defaultChannel": "tin_nhan_v2"
         }
       ],
       [
@@ -48,25 +49,41 @@
           "incomingCallTimeout": 30,
           "outgoingCallTimeout": 30,
           "includesCallsInRecents": false,
+          "notificationStringsAndroid": {
+            "default": {
+              "channelIncomingName": "Cuộc gọi đến",
+              "channelIncomingDescription": "Thông báo khi có người gọi cho bạn",
+              "channelOngoingName": "Cuộc gọi đang diễn ra",
+              "channelOngoingDescription": "Thông báo trong lúc đang gọi",
+              "incomingCall": "Cuộc gọi đến",
+              "incomingVideoCall": "Cuộc gọi video đến",
+              "dialing": "Đang gọi…",
+              "ongoingCall": "Đang trong cuộc gọi",
+              "callEnded": "Cuộc gọi đã kết thúc",
+              "unknownCaller": "Không rõ người gọi",
+              "answer": "Nghe",
+              "decline": "Từ chối"
+            }
+          },
           "microphonePermission": "Cho phép GymBase dùng micro để gọi thoại và gọi video."
         }
       ]
     ],
     "android": {
       "package": "com.gymbasestudio.gymbase",
-      "versionCode": 1,
+      "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
         "backgroundColor": "#F7F5F3"
       },
       "googleServicesFile": "./google-services.json",
-      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "permissions": [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.WAKE_LOCK",
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.USE_FULL_SCREEN_INTENT",
+        "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.VIBRATE",
         "android.permission.RECORD_AUDIO",
         "android.permission.CAMERA",

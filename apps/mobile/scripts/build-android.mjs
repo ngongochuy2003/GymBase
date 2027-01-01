@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Dựng bản phát hành Android: AAB để đưa lên Google Play, thêm `--apk` để có APK cài thẳng lên máy thử.
- * Chạy: `pnpm mobile:build:android [-- --apk] [--skip-prebuild] [--allow-debug-signing]`.
+ * Chạy: `pnpm mobile:build:android [-- --apk] [--skip-prebuild] [--allow-debug-signing] [--allow-no-push]`.
  * Điều kiện và cách đặt khóa ký: docs/onboarding/build-android.md.
  */
 import { spawnSync } from 'node:child_process';
@@ -63,6 +63,19 @@ function checkApiUrl(env) {
   return apiUrl;
 }
 
+/** Thiếu tệp cấu hình Firebase thì app vẫn dựng được nhưng không nhận thông báo đẩy và không đổ chuông khi tắt app. */
+function checkGoogleServices() {
+  const file = join(PROJECT_ROOT, 'google-services.json');
+  if (existsSync(file)) return;
+  if (!flags.has('--allow-no-push')) {
+    fail(
+      `Thiếu ${file}: bản này sẽ không nhận được thông báo đẩy. Tải tệp từ Firebase console ` +
+        '(docs/onboarding/thong-bao-fcm.md, mục 7); chỉ để thử thì thêm --allow-no-push.',
+    );
+  }
+  console.warn('[build-android] CẢNH BÁO: thiếu google-services.json, bản này không có thông báo đẩy.');
+}
+
 /** SDK lấy từ ANDROID_HOME, không đặt thì thử vị trí mặc định của Android Studio trên từng hệ điều hành. */
 function resolveAndroidSdk(env) {
   const candidates = [
@@ -102,6 +115,7 @@ function collect(kind, version) {
 
 const env = readReleaseEnv();
 const apiUrl = checkApiUrl(env);
+checkGoogleServices();
 env.ANDROID_HOME = resolveAndroidSdk(env);
 if (!hasUploadKey(env) && !flags.has('--allow-debug-signing')) {
   fail(
