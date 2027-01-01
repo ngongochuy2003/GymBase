@@ -1,7 +1,9 @@
+using GymBase.DLBiz.Contract.DLLoTrinh;
 using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.Entities.Biz;
 using GymBase.Entities.Biz.Enums;
 using GymBase.ModuleContracts.Realtime;
+using GymBase.ModuleContracts.ThongBao;
 using Microsoft.Extensions.Logging;
 
 namespace GymBase.BLBiz.BLNhanTin;
@@ -14,7 +16,9 @@ namespace GymBase.BLBiz.BLNhanTin;
 public sealed class TinNhanCuocGoiService(
     ICuocTroChuyenRepository cuocTroChuyenRepository,
     ITinNhanRepository tinNhanRepository,
+    ILoTrinhRepository loTrinhRepository,
     IRealtimePublisher realtimePublisher,
+    IThongBaoTao thongBaoTao,
     ILogger<TinNhanCuocGoiService> logger)
 {
     /// <summary>
@@ -67,6 +71,48 @@ public sealed class TinNhanCuocGoiService(
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogWarning(ex, "Không phát được {SuKien} cho tài khoản {TaiKhoanId}.", SuKienRealtime.TinNhanMoi, tv.tai_khoan_id);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Báo cuộc gọi nhỡ cho từng người đã được đổ chuông mà không nghe: tên người gọi làm tiêu đề, bấm vào mở đúng khung chat (như
+    /// thông báo tin nhắn). Người đã tắt chuông hoặc đã rời hội thoại thì không báo. Mỗi cuộc gọi báo một lần; lỗi chỉ ghi log vì
+    /// dòng "Cuộc gọi nhỡ" vẫn còn trong khung chat.
+    /// </summary>
+    public async Task BLBaoCuocGoiNhoAsync(
+        cuoc_goi cuocGoi,
+        string tenNguoiGoi,
+        IReadOnlyCollection<Guid> nguoiNhoIds,
+        CancellationToken cancellationToken)
+    {
+        var hoiThoai = await cuocTroChuyenRepository.DLGetByIdAsync(cuocGoi.cuoc_tro_chuyen_id, cancellationToken);
+        // Tên nhóm đi theo tên lộ trình hiện tại; `ten_nhom` chỉ là tên lúc tạo nhóm.
+        var loTrinh = hoiThoai?.lo_trinh_id is { } loTrinhId
+            ? await loTrinhRepository.DLGetByIdAsync(loTrinhId, cancellationToken)
+            : null;
+        var tenNhom = loTrinh?.ten_lo_trinh ?? hoiThoai?.ten_nhom;
+        var tieuDe = string.IsNullOrWhiteSpace(tenNhom) ? tenNguoiGoi : $"{tenNguoiGoi} · {tenNhom}";
+        var noiDung = cuocGoi.loai == LoaiCuocGoi.video ? "Cuộc gọi video nhỡ" : "Cuộc gọi thoại nhỡ";
+        var thanhViens = await cuocTroChuyenRepository.DLGetThanhVienAsync(cuocGoi.cuoc_tro_chuyen_id, cancellationToken);
+        foreach (var tv in thanhViens.Where(tv => !tv.tat_chuong && nguoiNhoIds.Contains(tv.tai_khoan_id)))
+        {
+            try
+            {
+                await thongBaoTao.BLTaoAsync(
+                    new TaoThongBaoRequest(
+                        tv.tai_khoan_id,
+                        nameof(LoaiThongBao.tin_nhan),
+                        tieuDe.Length > NhanTinService.TieuDePushToiDa ? tieuDe[..NhanTinService.TieuDePushToiDa] : tieuDe,
+                        noiDung,
+                        "tin_nhan",
+                        cuocGoi.cuoc_tro_chuyen_id,
+                        $"cuoc_goi_nho:{cuocGoi.Id}"),
+                    cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Không báo được cuộc gọi nhỡ {CuocGoiId} cho tài khoản {TaiKhoanId}.", cuocGoi.Id, tv.tai_khoan_id);
             }
         }
     }

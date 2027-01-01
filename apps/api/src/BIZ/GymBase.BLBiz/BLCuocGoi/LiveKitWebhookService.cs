@@ -90,7 +90,7 @@ public sealed class LiveKitWebhookService(
             await phongGoi.DuoiKhoiPhongAsync(cuocGoiId, taiKhoanId, cancellationToken);
             logger.LogInformation("Tài khoản {TaiKhoanId} nối lại phòng {PhongId} khi không còn trong cuộc gọi nên bị đuổi.", taiKhoanId, cuocGoiId);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Không đuổi được tài khoản {TaiKhoanId} nối lại phòng {PhongId}.", taiKhoanId, cuocGoiId);
         }

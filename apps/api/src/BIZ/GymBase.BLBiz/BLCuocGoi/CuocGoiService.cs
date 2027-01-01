@@ -1,10 +1,11 @@
 using GymBase.Base.Auth;
 using GymBase.Base.Crud;
 using GymBase.Base.Exceptions;
+using GymBase.BLBiz.BLNguoiDung;
 using GymBase.BLBiz.BLNhanTin;
+using GymBase.Base.Validation;
 using GymBase.DLBiz.Contract.DLChanTaiKhoan;
 using GymBase.DLBiz.Contract.DLCuocGoi;
-using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
 using GymBase.DLBiz.Contract.DLLoTrinh;
 using GymBase.DLBiz.Contract.DLNhanTin;
 using GymBase.Entities.Biz;
@@ -30,7 +31,7 @@ public sealed partial class CuocGoiService(
     IPhongGoi phongGoi,
     IChuongGoi chuongGoi,
     IRealtimePublisher realtimePublisher,
-    IHoSoNguoiDungRepository hoSoRepository,
+    TenNguoiDungService tenNguoiDung,
     TinNhanCuocGoiService tinNhanCuocGoiService,
     IGiaoDich giaoDich,
     ICurrentUser currentUser,
@@ -51,7 +52,7 @@ public sealed partial class CuocGoiService(
     public async Task<CuocGoiDto> BLBatDauAsync(BatDauCuocGoiDto dto, CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
-        if (!Enum.TryParse<LoaiCuocGoi>(dto.loai, out var loai) || !Enum.IsDefined(loai))
+        if (!EnumTheoTen.Doc<LoaiCuocGoi>(dto.loai, ignoreCase: false, out var loai))
         {
             throw new ValidationFailedException("loai", "Loại cuộc gọi phải là thoai hoặc video.");
         }
@@ -398,7 +399,7 @@ public sealed partial class CuocGoiService(
                 {
                     await phongGoi.DuoiKhoiPhongAsync(cuocGoi.Id, nguoiBiChanId, cancellationToken);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
                     logger.LogWarning(ex, "Không đuổi được tài khoản {TaiKhoanId} khỏi phòng gọi {CuocGoiId}.", nguoiBiChanId, cuocGoi.Id);
                 }
@@ -499,9 +500,10 @@ public sealed partial class CuocGoiService(
         {
             await phongGoi.DongPhongAsync(cuocGoi.Id, cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             // Phòng trống sẽ tự đóng sau empty_timeout; không làm hỏng việc kết thúc đã COMMIT.
+            // HttpClient hết giờ cũng ném OperationCanceledException, nên chỉ để hủy lọt ra khi chính người gọi hủy.
             logger.LogWarning(ex, "Không đóng được phòng gọi {CuocGoiId}.", cuocGoi.Id);
         }
     }
@@ -550,7 +552,7 @@ public sealed partial class CuocGoiService(
     /// Đổ chuông người nhận sau COMMIT: sự kiện <c>CuocGoiDen</c> tới máy đang mở app và FCM data ưu tiên cao tới mọi máy. Hai
     /// đường độc lập, lỗi một đường chỉ ghi log (người nhận vẫn có đường kia, và <c>GET cuoc-goi/{id}</c>). Gửi song song và chờ
     /// tối đa <see cref="CuocGoiOptions.ChoPhatChuongToiDaGiay"/> giây: gọi nhóm có tới 49 người nên không để request người gọi chờ
-    /// FCM chậm; hết giờ thì bỏ dở phần chưa gửi (chuông là cố gắng tối đa).
+    /// FCM chậm; hết giờ thì phần chưa gửi được <see cref="IChuongGoi"/> gửi lại ở nền.
     /// </summary>
     private async Task PhatDoChuongAsync(Guid nguoiGoiId, cuoc_goi cuocGoi, CancellationToken ct)
     {
@@ -562,7 +564,7 @@ public sealed partial class CuocGoiService(
                 return;
             }
 
-            var tenNguoiGoi = (await hoSoRepository.DLFindByTaiKhoanIdAsync(nguoiGoiId, ct))?.ten_hien_thi ?? "Một người dùng";
+            var tenNguoiGoi = await tenNguoiDung.BLDocTenAsync(nguoiGoiId, ct);
             var loai = cuocGoi.loai.ToString();
             await Task.WhenAll(nguoiNhans.Select(nguoiNhanId => PhatKhongNemAsync(
                 nguoiNhanId,
@@ -584,7 +586,7 @@ public sealed partial class CuocGoiService(
     /// <summary>
     /// Báo đổi trạng thái sau COMMIT: <c>CuocGoiThayDoi</c> cho mọi người trong cuộc gọi và (cuộc nhóm) mọi thành viên nhóm, và FCM
     /// tắt chuông tới mọi máy của người đã được đổ chuông (máy đã tắt app không có kết nối realtime). Cuộc đã nói chuyện rồi kết
-    /// thúc thì bỏ qua FCM vì chuông đã tắt từ lúc có người nghe. Lỗi chỉ ghi log.
+    /// thúc thì bỏ qua FCM vì chuông đã tắt từ lúc có người nghe. Cuộc gọi nhỡ thì thêm thông báo cho người không nghe. Lỗi chỉ ghi log.
     /// </summary>
     private async Task PhatThayDoiAsync(cuoc_goi cuocGoi, CancellationToken ct, string? boQuaMaThietBi = null)
     {
@@ -612,6 +614,16 @@ public sealed partial class CuocGoiService(
                     "tắt chuông",
                     cuocGoi.Id,
                     ct);
+            }
+
+            if (cuocGoi.ket_qua == KetQuaCuocGoi.nho)
+            {
+                var nguoiNhos = thanhViens
+                    .Where(tv => tv.tai_khoan_id != cuocGoi.nguoi_goi_id && tv.trang_thai == TrangThaiThanhVienCuocGoi.nho)
+                    .Select(tv => tv.tai_khoan_id)
+                    .ToList();
+                var tenNguoiGoi = await tenNguoiDung.BLDocTenAsync(cuocGoi.nguoi_goi_id, ct);
+                await tinNhanCuocGoiService.BLBaoCuocGoiNhoAsync(cuocGoi, tenNguoiGoi, nguoiNhos, ct);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

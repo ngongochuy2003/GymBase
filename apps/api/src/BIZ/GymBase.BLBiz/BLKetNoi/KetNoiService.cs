@@ -2,6 +2,9 @@ using GymBase.Base.Auth;
 using GymBase.Base.Crud;
 using GymBase.Base.Exceptions;
 using GymBase.DLBiz.Contract.DLChanTaiKhoan;
+using GymBase.BLBiz.BLLoTrinh;
+using GymBase.BLBiz.BLNguoiDung;
+using GymBase.BLBiz.BLNhanTin;
 using GymBase.DLBiz.Contract.DLHoSoNguoiDung;
 using GymBase.DLBiz.Contract.DLKetBan;
 using GymBase.DLBiz.Contract.DLLoTrinh;
@@ -24,12 +27,18 @@ public sealed class KetNoiService(
     ILoTrinhThanhVienRepository loTrinhThanhVienRepository,
     ICuocTroChuyenRepository cuocTroChuyenRepository,
     IHoSoNguoiDungRepository hoSoRepository,
+    TenNguoiDungService tenNguoiDung,
     IThongBaoTao thongBaoTao,
     ICuocGoiDongKhiChan cuocGoiDongKhiChan,
+    DongLoTrinhTrongService dongLoTrinhTrong,
+    HoiThoaiDoiService hoiThoaiDoi,
     IGiaoDich giaoDich,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
 {
+    /// <summary>Thông báo kết bạn mở hồ sơ người kia: <c>doi_tuong_id</c> là Id tài khoản của họ, không phải Id lời mời.</summary>
+    private const string LoaiDoiTuongTaiKhoan = "tai_khoan";
+
     private DateTime UtcNow => timeProvider.GetUtcNow().UtcDateTime;
 
     private Guid TaiKhoanIdHienTai() => currentUser.UserId ?? throw new UnauthorizedException();
@@ -42,7 +51,7 @@ public sealed class KetNoiService(
 
     public async Task<TongQuanKetNoiDto> BLXemTongQuanAsync(Guid? taiKhoanId, CancellationToken cancellationToken)
     {
-        var userId = taiKhoanId ?? TaiKhoanIdHienTai();
+        var userId = await LayChuHoSoAsync(TaiKhoanIdHienTai(), taiKhoanId, cancellationToken);
         var banBeIds = await ketBanRepository.DLGetBanBeIdsAsync(userId, cancellationToken);
         var dangTheoDoiIds = await theoDoiRepository.DLGetDangTheoDoiIdsAsync(userId, cancellationToken);
         var nguoiTheoDoiIds = await theoDoiRepository.DLGetNguoiTheoDoiIdsAsync(userId, cancellationToken);
@@ -57,30 +66,9 @@ public sealed class KetNoiService(
             throw new BusinessRuleException("Không thể gửi lời mời kết bạn cho chính mình.", BizErrorCodes.ConnectionNotAllowed);
         }
 
-        var hoSoNhan = await hoSoRepository.DLFindByTaiKhoanIdAsync(nguoiNhanId, cancellationToken)
-            ?? throw new NotFoundException("Không tìm thấy hồ sơ người dùng.", BizErrorCodes.ProfileNotFound);
+        var hoSoNhan = await LayHoSoConDungAsync(nguoiNhanId, cancellationToken);
 
-        if (await chanRepository.DLExistsHaiChieuAsync(userId, nguoiNhanId, cancellationToken))
-        {
-            throw new ForbiddenException("Không thể gửi lời mời vì một trong hai tài khoản đã chặn bên kia.", BizErrorCodes.UserBlocked);
-        }
-
-        if (!hoSoNhan.cho_phep_ket_ban)
-        {
-            throw new BusinessRuleException("Người dùng này hiện không nhận lời mời kết bạn.", BizErrorCodes.ConnectionNotAllowed);
-        }
-
-        var hienTai = await ketBanRepository.DLFindHieuLucAsync(userId, nguoiNhanId, cancellationToken);
-        if (hienTai is not null)
-        {
-            var msg = hienTai.trang_thai == TrangThaiKetBan.da_chap_nhan
-                ? "Hai tài khoản đã là bạn bè."
-                : "Đã có lời mời kết bạn đang chờ phản hồi.";
-            throw new ConflictException(msg, BizErrorCodes.FriendRequestConflict);
-        }
-
-        var hoSoGui = await hoSoRepository.DLFindByTaiKhoanIdAsync(userId, cancellationToken);
-        var tenGui = hoSoGui?.ten_hien_thi ?? "Một người dùng";
+        var tenGui = await tenNguoiDung.BLDocTenAsync(userId, cancellationToken);
 
         var moi = new ket_ban
         {
@@ -90,7 +78,32 @@ public sealed class KetNoiService(
             trang_thai = TrangThaiKetBan.cho_phan_hoi,
             ngay_gui = UtcNow,
         };
-        await ketBanRepository.DLInsertAsync(moi, cancellationToken);
+        await giaoDich.ExecuteKhoaTaiKhoanAsync(
+            [userId, nguoiNhanId],
+            async ct =>
+            {
+                if (await chanRepository.DLExistsHaiChieuAsync(userId, nguoiNhanId, ct))
+                {
+                    throw new ForbiddenException("Không thể gửi lời mời vì một trong hai tài khoản đã chặn bên kia.", BizErrorCodes.UserBlocked);
+                }
+
+                if (!hoSoNhan.cho_phep_ket_ban)
+                {
+                    throw new BusinessRuleException("Người dùng này hiện không nhận lời mời kết bạn.", BizErrorCodes.ConnectionNotAllowed);
+                }
+
+                var hienTai = await ketBanRepository.DLFindHieuLucAsync(userId, nguoiNhanId, ct);
+                if (hienTai is not null)
+                {
+                    var msg = hienTai.trang_thai == TrangThaiKetBan.da_chap_nhan
+                        ? "Hai tài khoản đã là bạn bè."
+                        : "Đã có lời mời kết bạn đang chờ phản hồi.";
+                    throw new ConflictException(msg, BizErrorCodes.FriendRequestConflict);
+                }
+
+                await ketBanRepository.DLInsertAsync(moi, ct);
+            },
+            cancellationToken);
 
         await thongBaoTao.BLTaoAsync(
             new TaoThongBaoRequest(
@@ -98,89 +111,129 @@ public sealed class KetNoiService(
                 nameof(LoaiThongBao.loi_moi_ket_ban),
                 "Lời mời kết bạn mới",
                 $"{tenGui} đã gửi lời mời kết bạn cho bạn.",
-                "ket_ban",
-                moi.Id,
+                LoaiDoiTuongTaiKhoan,
+                userId,
                 $"loi_moi_ket_ban:{moi.Id}"),
             cancellationToken);
 
         return await LayTrangThaiGiuaHaiNguoiAsync(userId, nguoiNhanId, cancellationToken);
     }
 
+    /// <exception cref="NotFoundException">Chưa có hồ sơ, hoặc tài khoản đã xóa (kiểm tra chặn coi như bị chặn nên phải báo trước).</exception>
+    private async Task<ho_so_nguoi_dung> LayHoSoConDungAsync(Guid taiKhoanId, CancellationToken cancellationToken)
+    {
+        var hoSo = await hoSoRepository.DLFindByTaiKhoanIdAsync(taiKhoanId, cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy hồ sơ người dùng.", BizErrorCodes.ProfileNotFound);
+        return hoSo.ngay_xoa is null
+            ? hoSo
+            : throw new NotFoundException("Tài khoản này không còn tồn tại.", BizErrorCodes.ProfileNotFound);
+    }
+
     public async Task<TrangThaiKetNoiDto> BLChapNhanKetBanAsync(Guid loiMoiId, CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
-        var loiMoi = await ketBanRepository.DLGetByIdAsync(loiMoiId, cancellationToken)
-            ?? throw new NotFoundException("Không tìm thấy lời mời kết bạn.");
+        var loiMoi = await LayLoiMoiAsync(loiMoiId, cancellationToken);
 
         if (loiMoi.nguoi_nhan_id != userId)
         {
             throw new ForbiddenException("Bạn không có quyền chấp nhận lời mời này.");
         }
 
+        var nguoiGuiId = loiMoi.nguoi_gui_id;
+        var now = UtcNow;
+        var ketQua = await giaoDich.ExecuteKhoaTaiKhoanAsync(
+            [userId, nguoiGuiId], ct => GhiChapNhanAsync(loiMoiId, userId, nguoiGuiId, now, ct), cancellationToken);
+        if (!ketQua.VuaChapNhan)
+        {
+            return await LayTrangThaiGiuaHaiNguoiAsync(userId, nguoiGuiId, cancellationToken);
+        }
+
+        if (ketQua.HoiThoaiMoKhoaId is { } cuocTroChuyenId)
+        {
+            await hoiThoaiDoi.BLPhatDoiTrangThaiAsync(cuocTroChuyenId, [userId, nguoiGuiId], cancellationToken);
+        }
+
+        var tenNhan = await tenNguoiDung.BLDocTenAsync(userId, cancellationToken);
+        await thongBaoTao.BLTaoAsync(
+            new TaoThongBaoRequest(
+                nguoiGuiId,
+                nameof(LoaiThongBao.chap_nhan_ket_ban),
+                "Lời mời kết bạn được chấp nhận",
+                $"{tenNhan} đã đồng ý kết bạn với bạn.",
+                LoaiDoiTuongTaiKhoan,
+                userId,
+                $"chap_nhan_ket_ban:{loiMoiId}"),
+            cancellationToken);
+
+        return await LayTrangThaiGiuaHaiNguoiAsync(userId, nguoiGuiId, cancellationToken);
+    }
+
+    /// <summary>Gọi khi đã khóa hai tài khoản. Lời mời đã được chấp nhận từ trước (bấm nhiều lần) thì không ghi gì thêm.</summary>
+    private async Task<(bool VuaChapNhan, Guid? HoiThoaiMoKhoaId)> GhiChapNhanAsync(
+        Guid loiMoiId, Guid userId, Guid nguoiGuiId, DateTime now, CancellationToken cancellationToken)
+    {
+        var loiMoi = await LayLoiMoiAsync(loiMoiId, cancellationToken);
         if (loiMoi.trang_thai == TrangThaiKetBan.da_chap_nhan)
         {
-            return await LayTrangThaiGiuaHaiNguoiAsync(userId, loiMoi.nguoi_gui_id, cancellationToken);
+            return (false, null);
         }
 
-        if (loiMoi.trang_thai != TrangThaiKetBan.cho_phan_hoi)
-        {
-            throw new BusinessRuleException("Lời mời kết bạn không còn ở trạng thái chờ phản hồi.", BizErrorCodes.InvalidFriendRequestState);
-        }
-
-        if (await chanRepository.DLExistsHaiChieuAsync(userId, loiMoi.nguoi_gui_id, cancellationToken))
+        KiemTraConCho(loiMoi);
+        if (await chanRepository.DLExistsHaiChieuAsync(userId, nguoiGuiId, cancellationToken))
         {
             throw new ForbiddenException("Không thể chấp nhận vì một trong hai tài khoản đã chặn bên kia.", BizErrorCodes.UserBlocked);
         }
 
-        var now = UtcNow;
-        await giaoDich.ExecuteAsync(
+        loiMoi.trang_thai = TrangThaiKetBan.da_chap_nhan;
+        loiMoi.ngay_phan_hoi = now;
+        await ketBanRepository.DLUpdateAsync(loiMoi, cancellationToken);
+
+        // Quy tắc cốt lõi: chấp nhận kết bạn tự động tạo quan hệ theo dõi hai chiều.
+        await theoDoiRepository.DLInsertIfNotExistsAsync(userId, nguoiGuiId, now, cancellationToken);
+        await theoDoiRepository.DLInsertIfNotExistsAsync(nguoiGuiId, userId, now, cancellationToken);
+
+        return (true, await hoiThoaiDoi.BLMoKhoaKhiKetBanAsync(userId, nguoiGuiId, now, cancellationToken));
+    }
+
+    private async Task<ket_ban> LayLoiMoiAsync(Guid loiMoiId, CancellationToken cancellationToken) =>
+        await ketBanRepository.DLGetByIdAsync(loiMoiId, cancellationToken)
+        ?? throw new NotFoundException("Không tìm thấy lời mời kết bạn.");
+
+    private static void KiemTraConCho(ket_ban loiMoi)
+    {
+        if (loiMoi.trang_thai != TrangThaiKetBan.cho_phan_hoi)
+        {
+            throw new BusinessRuleException("Lời mời kết bạn không còn ở trạng thái chờ phản hồi.", BizErrorCodes.InvalidFriendRequestState);
+        }
+    }
+
+    /// <summary>
+    /// Từ chối hoặc hủy một lời mời còn chờ. Khóa hai tài khoản rồi đọc lại, để không đè lên lần chấp nhận vừa ghi.
+    /// </summary>
+    private Task DongLoiMoiAsync(ket_ban loiMoi, TrangThaiKetBan trangThai, CancellationToken cancellationToken) =>
+        giaoDich.ExecuteKhoaTaiKhoanAsync(
+            [loiMoi.nguoi_gui_id, loiMoi.nguoi_nhan_id],
             async ct =>
             {
-                loiMoi.trang_thai = TrangThaiKetBan.da_chap_nhan;
-                loiMoi.ngay_phan_hoi = now;
-                await ketBanRepository.DLUpdateAsync(loiMoi, ct);
-
-                // Quy tắc cốt lõi: chấp nhận kết bạn tự động tạo quan hệ theo dõi hai chiều.
-                await theoDoiRepository.DLInsertIfNotExistsAsync(userId, loiMoi.nguoi_gui_id, now, ct);
-                await theoDoiRepository.DLInsertIfNotExistsAsync(loiMoi.nguoi_gui_id, userId, now, ct);
+                var hienTai = await LayLoiMoiAsync(loiMoi.Id, ct);
+                KiemTraConCho(hienTai);
+                hienTai.trang_thai = trangThai;
+                hienTai.ngay_phan_hoi = UtcNow;
+                await ketBanRepository.DLUpdateAsync(hienTai, ct);
             },
             cancellationToken);
-
-        var hoSoNhan = await hoSoRepository.DLFindByTaiKhoanIdAsync(userId, cancellationToken);
-        var tenNhan = hoSoNhan?.ten_hien_thi ?? "Một người dùng";
-        await thongBaoTao.BLTaoAsync(
-            new TaoThongBaoRequest(
-                loiMoi.nguoi_gui_id,
-                nameof(LoaiThongBao.chap_nhan_ket_ban),
-                "Lời mời kết bạn được chấp nhận",
-                $"{tenNhan} đã đồng ý kết bạn với bạn.",
-                "ket_ban",
-                loiMoi.Id,
-                $"chap_nhan_ket_ban:{loiMoi.Id}"),
-            cancellationToken);
-
-        return await LayTrangThaiGiuaHaiNguoiAsync(userId, loiMoi.nguoi_gui_id, cancellationToken);
-    }
 
     public async Task<TrangThaiKetNoiDto> BLTuChoiKetBanAsync(Guid loiMoiId, CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
-        var loiMoi = await ketBanRepository.DLGetByIdAsync(loiMoiId, cancellationToken)
-            ?? throw new NotFoundException("Không tìm thấy lời mời kết bạn.");
+        var loiMoi = await LayLoiMoiAsync(loiMoiId, cancellationToken);
 
         if (loiMoi.nguoi_nhan_id != userId)
         {
             throw new ForbiddenException("Bạn không có quyền từ chối lời mời này.");
         }
 
-        if (loiMoi.trang_thai != TrangThaiKetBan.cho_phan_hoi)
-        {
-            throw new BusinessRuleException("Lời mời kết bạn không còn ở trạng thái chờ phản hồi.", BizErrorCodes.InvalidFriendRequestState);
-        }
-
-        loiMoi.trang_thai = TrangThaiKetBan.tu_choi;
-        loiMoi.ngay_phan_hoi = UtcNow;
-        await ketBanRepository.DLUpdateAsync(loiMoi, cancellationToken);
+        await DongLoiMoiAsync(loiMoi, TrangThaiKetBan.tu_choi, cancellationToken);
 
         return await LayTrangThaiGiuaHaiNguoiAsync(userId, loiMoi.nguoi_gui_id, cancellationToken);
     }
@@ -188,22 +241,14 @@ public sealed class KetNoiService(
     public async Task<TrangThaiKetNoiDto> BLHuyLoiMoiKetBanAsync(Guid loiMoiId, CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
-        var loiMoi = await ketBanRepository.DLGetByIdAsync(loiMoiId, cancellationToken)
-            ?? throw new NotFoundException("Không tìm thấy lời mời kết bạn.");
+        var loiMoi = await LayLoiMoiAsync(loiMoiId, cancellationToken);
 
         if (loiMoi.nguoi_gui_id != userId)
         {
             throw new ForbiddenException("Bạn không có quyền hủy lời mời này.");
         }
 
-        if (loiMoi.trang_thai != TrangThaiKetBan.cho_phan_hoi)
-        {
-            throw new BusinessRuleException("Lời mời kết bạn không còn ở trạng thái chờ phản hồi.", BizErrorCodes.InvalidFriendRequestState);
-        }
-
-        loiMoi.trang_thai = TrangThaiKetBan.da_huy;
-        loiMoi.ngay_phan_hoi = UtcNow;
-        await ketBanRepository.DLUpdateAsync(loiMoi, cancellationToken);
+        await DongLoiMoiAsync(loiMoi, TrangThaiKetBan.da_huy, cancellationToken);
 
         return await LayTrangThaiGiuaHaiNguoiAsync(userId, loiMoi.nguoi_nhan_id, cancellationToken);
     }
@@ -211,16 +256,17 @@ public sealed class KetNoiService(
     public async Task<TrangThaiKetNoiDto> BLHuyKetBanAsync(Guid doiPhuongId, CancellationToken cancellationToken)
     {
         var userId = TaiKhoanIdHienTai();
-        var ketBan = await ketBanRepository.DLFindHieuLucAsync(userId, doiPhuongId, cancellationToken);
-        if (ketBan is null || ketBan.trang_thai != TrangThaiKetBan.da_chap_nhan)
-        {
-            throw new NotFoundException("Hai tài khoản hiện không phải bạn bè.");
-        }
-
         var now = UtcNow;
-        await giaoDich.ExecuteAsync(
+        await giaoDich.ExecuteKhoaTaiKhoanAsync(
+            [userId, doiPhuongId],
             async ct =>
             {
+                var ketBan = await ketBanRepository.DLFindHieuLucAsync(userId, doiPhuongId, ct);
+                if (ketBan is null || ketBan.trang_thai != TrangThaiKetBan.da_chap_nhan)
+                {
+                    throw new NotFoundException("Hai tài khoản hiện không phải bạn bè.");
+                }
+
                 ketBan.trang_thai = TrangThaiKetBan.da_huy_ket_ban;
                 ketBan.ngay_huy_ket_ban = now;
                 await ketBanRepository.DLUpdateAsync(ketBan, ct);
@@ -246,20 +292,25 @@ public sealed class KetNoiService(
             throw new BusinessRuleException("Không thể tự theo dõi chính mình.", BizErrorCodes.ConnectionNotAllowed);
         }
 
-        var hoSo = await hoSoRepository.DLFindByTaiKhoanIdAsync(mucTieuId, cancellationToken)
-            ?? throw new NotFoundException("Không tìm thấy hồ sơ người dùng.", BizErrorCodes.ProfileNotFound);
+        var hoSo = await LayHoSoConDungAsync(mucTieuId, cancellationToken);
 
-        if (await chanRepository.DLExistsHaiChieuAsync(userId, mucTieuId, cancellationToken))
-        {
-            throw new ForbiddenException("Không thể theo dõi vì một trong hai tài khoản đã chặn bên kia.", BizErrorCodes.UserBlocked);
-        }
+        await giaoDich.ExecuteKhoaTaiKhoanAsync(
+            [userId, mucTieuId],
+            async ct =>
+            {
+                if (await chanRepository.DLExistsHaiChieuAsync(userId, mucTieuId, ct))
+                {
+                    throw new ForbiddenException("Không thể theo dõi vì một trong hai tài khoản đã chặn bên kia.", BizErrorCodes.UserBlocked);
+                }
 
-        if (!hoSo.cho_phep_theo_doi)
-        {
-            throw new BusinessRuleException("Người dùng này hiện không cho phép theo dõi.", BizErrorCodes.ConnectionNotAllowed);
-        }
+                if (!hoSo.cho_phep_theo_doi)
+                {
+                    throw new BusinessRuleException("Người dùng này hiện không cho phép theo dõi.", BizErrorCodes.ConnectionNotAllowed);
+                }
 
-        await theoDoiRepository.DLInsertIfNotExistsAsync(userId, mucTieuId, UtcNow, cancellationToken);
+                await theoDoiRepository.DLInsertIfNotExistsAsync(userId, mucTieuId, UtcNow, ct);
+            },
+            cancellationToken);
         return await LayTrangThaiGiuaHaiNguoiAsync(userId, mucTieuId, cancellationToken);
     }
 
@@ -283,7 +334,9 @@ public sealed class KetNoiService(
 
         var now = UtcNow;
         IReadOnlyList<ThanhVienVuaRoi> nguoiVuaRoiNhom = [];
-        await giaoDich.ExecuteAsync(
+        IReadOnlyList<Guid> loTrinhMatNguoi = [];
+        await giaoDich.ExecuteKhoaTaiKhoanAsync(
+            [userId, mucTieuId],
             async ct =>
             {
                 await chanRepository.DLInsertIfNotExistsAsync(userId, mucTieuId, now, ct);
@@ -306,7 +359,7 @@ public sealed class KetNoiService(
                 }
 
                 await theoDoiRepository.DLDeleteHaiChieuAsync(userId, mucTieuId, ct);
-                await loTrinhThanhVienRepository.DLChamDutGiuaHaiTaiKhoanAsync(
+                loTrinhMatNguoi = await loTrinhThanhVienRepository.DLChamDutGiuaHaiTaiKhoanAsync(
                     userId,
                     mucTieuId,
                     now,
@@ -323,11 +376,21 @@ public sealed class KetNoiService(
             },
             cancellationToken);
 
+        foreach (var loTrinhId in loTrinhMatNguoi)
+        {
+            await dongLoTrinhTrong.BLDongNeuKhongConHocVienAsync(loTrinhId);
+        }
+
         // Sau COMMIT: cuộc gọi đang có giữa hai người bị đóng, người bị chặn bị đuổi khỏi phòng.
         await cuocGoiDongKhiChan.BLDongKhiChanAsync(userId, mucTieuId, cancellationToken);
         foreach (var nguoi in nguoiVuaRoiNhom)
         {
             await cuocGoiDongKhiChan.BLDuoiKhiRoiNhomAsync(nguoi.CuocTroChuyenId, nguoi.TaiKhoanId, cancellationToken);
+        }
+
+        foreach (var nhomId in nguoiVuaRoiNhom.Select(n => n.CuocTroChuyenId).Distinct())
+        {
+            await hoiThoaiDoi.BLPhatNguoiRoiNhomAsync(nhomId, cancellationToken);
         }
 
         return await LayTrangThaiGiuaHaiNguoiAsync(userId, mucTieuId, cancellationToken);
@@ -367,7 +430,7 @@ public sealed class KetNoiService(
         CancellationToken cancellationToken)
     {
         var viewerId = TaiKhoanIdHienTai();
-        var targetId = taiKhoanId ?? viewerId;
+        var targetId = await LayChuHoSoAsync(viewerId, taiKhoanId, cancellationToken);
         var ids = await ketBanRepository.DLGetBanBeIdsAsync(targetId, cancellationToken);
         return await DungDanhSachNguoiKetNoiAsync(viewerId, ids, vaiTro, search, cancellationToken);
     }
@@ -379,7 +442,7 @@ public sealed class KetNoiService(
         CancellationToken cancellationToken)
     {
         var viewerId = TaiKhoanIdHienTai();
-        var targetId = taiKhoanId ?? viewerId;
+        var targetId = await LayChuHoSoAsync(viewerId, taiKhoanId, cancellationToken);
         var ids = await theoDoiRepository.DLGetDangTheoDoiIdsAsync(targetId, cancellationToken);
         return await DungDanhSachNguoiKetNoiAsync(viewerId, ids, vaiTro, search, cancellationToken);
     }
@@ -391,7 +454,7 @@ public sealed class KetNoiService(
         CancellationToken cancellationToken)
     {
         var viewerId = TaiKhoanIdHienTai();
-        var targetId = taiKhoanId ?? viewerId;
+        var targetId = await LayChuHoSoAsync(viewerId, taiKhoanId, cancellationToken);
         var ids = await theoDoiRepository.DLGetNguoiTheoDoiIdsAsync(targetId, cancellationToken);
         return await DungDanhSachNguoiKetNoiAsync(viewerId, ids, vaiTro, search, cancellationToken);
     }
@@ -410,6 +473,20 @@ public sealed class KetNoiService(
         var loiMois = await ketBanRepository.DLGetLoiMoiDaGuiAsync(viewerId, cancellationToken);
         var ids = loiMois.Select(l => l.nguoi_nhan_id).Distinct().ToList();
         return await DungDanhSachNguoiKetNoiAsync(viewerId, ids, null, null, cancellationToken);
+    }
+
+    /// <summary>Người có danh sách đang xem, không chỉ định thì là <paramref name="nguoiXemId"/>.</summary>
+    /// <exception cref="ForbiddenException">Hai người đã chặn nhau, như khi mở hồ sơ.</exception>
+    private async Task<Guid> LayChuHoSoAsync(Guid nguoiXemId, Guid? taiKhoanId, CancellationToken cancellationToken)
+    {
+        if (taiKhoanId is not { } chuHoSo || chuHoSo == nguoiXemId)
+        {
+            return nguoiXemId;
+        }
+
+        return await chanRepository.DLExistsHaiChieuAsync(nguoiXemId, chuHoSo, cancellationToken)
+            ? throw new ForbiddenException("Không thể xem hồ sơ này.", BizErrorCodes.UserBlocked)
+            : chuHoSo;
     }
 
     private async Task<TrangThaiKetNoiDto> LayTrangThaiGiuaHaiNguoiAsync(
@@ -463,7 +540,7 @@ public sealed class KetNoiService(
         var hoSos = await hoSoRepository.DLFindByTaiKhoanIdsAsync(targetIds, cancellationToken);
         var hoSoById = hoSos.ToDictionary(h => h.tai_khoan_id);
 
-        var daChanIds = (await chanRepository.DLGetDaChanIdsAsync(viewerId, cancellationToken)).ToHashSet();
+        var chanNhauIds = await chanRepository.DLGetBiChanTrongAsync(viewerId, targetIds, cancellationToken);
         var banBeIds = (await ketBanRepository.DLGetBanBeIdsAsync(viewerId, cancellationToken)).ToHashSet();
         var loiMoiNhanByGui = (await ketBanRepository.DLGetLoiMoiNhanAsync(viewerId, cancellationToken))
             .ToDictionary(k => k.nguoi_gui_id, k => k.Id);
@@ -478,7 +555,7 @@ public sealed class KetNoiService(
 
         foreach (var id in targetIds)
         {
-            if (daChanIds.Contains(id) || !hoSoById.TryGetValue(id, out var hoSo))
+            if (chanNhauIds.Contains(id) || !hoSoById.TryGetValue(id, out var hoSo))
             {
                 continue;
             }
