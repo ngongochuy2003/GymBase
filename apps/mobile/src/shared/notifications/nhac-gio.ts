@@ -3,6 +3,7 @@ import {
   type NotificationAdapter,
   type ScheduledNotification,
 } from './notification-adapter';
+import { idKenhAndroid } from './notification-service';
 
 /**
  * Nhắc ăn, nhắc tập (hai mốc) và nhắc cân nặng, ảnh cơ thể (một mốc đúng giờ) theo giờ cố định, đặt lịch ngay trên máy (ADR-2, quyết định 12 đến 16): chạy không cần mạng, không
@@ -191,12 +192,14 @@ export async function dongBoNhacGioAsync(
   for (const nhac of canCo) {
     if (!conHieuLuc()) return ketQua;
     const hienCo = daLapTheoId.get(nhac.identifier);
-    // Nhắc đặt từ bản cũ chưa mang mã nhiệm vụ thì đặt lại để bấm vào mở đúng màn.
+    const kenh = idKenhAndroid(nhac.loai);
+    // Nhắc đặt từ bản cũ chưa mang mã nhiệm vụ thì đặt lại để bấm vào mở đúng màn; đặt vào kênh đã bị xóa cũng vậy.
     if (
       hienCo &&
       dungChu(hienCo, nguoiDungId) &&
       hienCo.content.data?.luc === nhac.luc.getTime() &&
-      hienCo.content.data?.nhiem_vu_id === nhac.nhiemVuId
+      hienCo.content.data?.nhiem_vu_id === nhac.nhiemVuId &&
+      hienCo.content.data?.kenh === kenh
     ) {
       ketQua.giuNguyen++;
       continue;
@@ -213,9 +216,10 @@ export async function dongBoNhacGioAsync(
             lo_trinh_id: nhac.loTrinhId,
             nhiem_vu_id: nhac.nhiemVuId,
             nguoi_dung_id: nguoiDungId,
+            kenh,
           },
         },
-        trigger: { type: 'date', date: nhac.luc, channelId: nhac.loai },
+        trigger: { type: 'date', date: nhac.luc, channelId: kenh },
       });
       // Khóa vừa đóng trong lúc đang đặt: hủy ngay nhắc vừa lọt vào.
       if (!conHieuLuc()) {
@@ -253,7 +257,11 @@ export async function datNhacThuAsync(
       body: NOI_DUNG.nhac_tap,
       data: { loai_thong_bao: 'nhac_tap' },
     },
-    trigger: { type: 'date', date: new Date(now.getTime() + giay * 1000), channelId: 'nhac_tap' },
+    trigger: {
+      type: 'date',
+      date: new Date(now.getTime() + giay * 1000),
+      channelId: idKenhAndroid('nhac_tap'),
+    },
   });
   return identifier;
 }

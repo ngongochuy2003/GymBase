@@ -33,14 +33,26 @@ export const CANH_DAI_ANH_TOI_DA_PX = 1280;
 /** Video chọn từ thư viện được lấy tối đa mức này khi máy nén được video (thư viện nén bớt xuống dưới 100MB trước khi gửi). */
 export const DUNG_LUONG_CHON_VIDEO_KHI_NEN_BYTE = 500 * 1024 * 1024;
 
+/** Video dài hơn mức này bị kiểm duyệt từ chối (docs/architecture/kiem-duyet-anh-video.md). */
+export const THOI_LUONG_VIDEO_TOI_DA_MS = 30_000;
+/** Video quay đúng 30 giây thường dư vài phần trăm giây; server cũng cho dư chừng này. */
+const DUNG_SAI_THOI_LUONG_MS = 500;
+
 const cauQuaLon = (loai: keyof typeof TEN_LOAI_TEP, toiDa: number) =>
   `${TEN_LOAI_TEP[loai]} quá lớn (tối đa ${Math.round(toiDa / (1024 * 1024))}MB). Vui lòng chọn tệp nhỏ hơn.`;
 
 /**
- * Kiểm video vừa chọn từ thư viện, trả câu báo lỗi nếu quá lớn (null nếu được hoặc chưa biết dung lượng).
+ * Kiểm video vừa chọn từ thư viện, trả câu báo lỗi nếu quá dài hoặc quá lớn (null nếu được, hoặc chưa biết thời lượng và
+ * dung lượng). `durationMs` là `asset.duration` của bộ chọn.
  * Máy nén được video thì cho tới 500MB (sẽ nén xuống trước khi gửi), không thì áp thẳng giới hạn 100MB của storage.
  */
-export function kiemTraVideoKhiChon(sizeBytes?: number | null): string | null {
+export function kiemTraVideoKhiChon(
+  sizeBytes?: number | null,
+  durationMs?: number | null,
+): string | null {
+  if (durationMs && durationMs > THOI_LUONG_VIDEO_TOI_DA_MS + DUNG_SAI_THOI_LUONG_MS) {
+    return `Video quá dài (tối đa ${THOI_LUONG_VIDEO_TOI_DA_MS / 1000} giây). Vui lòng chọn video ngắn hơn.`;
+  }
   if (!sizeBytes) return null;
   const toiDa = isVideoCompressorAvailable()
     ? DUNG_LUONG_CHON_VIDEO_KHI_NEN_BYTE

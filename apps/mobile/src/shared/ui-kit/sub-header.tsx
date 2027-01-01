@@ -29,7 +29,7 @@ export function SubHeader({
 
   return (
     <View
-      className={cn('flex-row items-center gap-[16px] px-[14px] pb-[1px] pt-[16px]', className)}
+      className={cn('flex-row items-center gap-[16px] px-[14px] pb-[16px] pt-[16px]', className)}
       style={style}
     >
       <Pressable

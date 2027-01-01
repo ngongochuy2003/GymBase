@@ -81,7 +81,10 @@ export function BottomTabBar({ tabs, activeId, onChange, renderIcon }: BottomTab
                       accessibilityLabel={`${soTinChuaDoc} tin chưa đọc`}
                       className="absolute -right-2.5 -top-1.5 h-4 min-w-[16px] items-center justify-center rounded-full bg-destructive px-1"
                     >
-                      <Text className="text-[10px] font-bold text-destructive-foreground">
+                      <Text
+                        maxFontSizeMultiplier={1}
+                        className="text-[10px] font-bold text-destructive-foreground"
+                      >
                         {soTinChuaDoc > 99 ? '99+' : soTinChuaDoc}
                       </Text>
                     </View>
@@ -90,6 +93,9 @@ export function BottomTabBar({ tabs, activeId, onChange, renderIcon }: BottomTab
                   ) : null}
                 </View>
                 <Text
+                  // Mỗi tab chỉ rộng 1/5 màn: chữ phóng theo cỡ chữ của máy sẽ rơi xuống hai dòng.
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1}
                   className={
                     active
                       ? 'text-xs font-medium text-primary'

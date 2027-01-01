@@ -7,6 +7,8 @@ export interface UrlTep {
   url: string;
   /** Ảnh xem trước nhỏ (ảnh thu nhỏ, hoặc khung hình đầu của video); không có thì dùng `url`. */
   thumbnailUrl?: string;
+  /** Loại tệp server ghi nhận (`image/jpeg`, `application/pdf`...); server không trả thì vắng. */
+  mime?: string;
   hetHanMs: number;
 }
 
@@ -14,6 +16,7 @@ interface FileUrlResponse {
   file_id: string;
   url: string;
   het_han: string;
+  loai_mime?: string | null;
   blurhash?: string | null;
   thumbnail_url?: string | null;
 }
@@ -51,7 +54,12 @@ async function guiLo(ids: string[]) {
       const thumbnailUrl = resolveMediaUrl(m.thumbnail_url ?? undefined);
       // Bản nhỏ cache riêng (khóa khác) để không đè bản gốc.
       if (thumbnailUrl) ghiNhoThongTinAnh(thumbnailUrl, { fileId: `${id}.nho`, blurhash: m.blurhash ?? undefined });
-      const ket: UrlTep = { url, thumbnailUrl, hetHanMs: Date.parse(m.het_han) };
+      const ket: UrlTep = {
+        url,
+        thumbnailUrl,
+        mime: m.loai_mime ?? undefined,
+        hetHanMs: Date.parse(m.het_han),
+      };
       for (const c of cho) c.resolve(ket);
     }
   } catch (loi) {
