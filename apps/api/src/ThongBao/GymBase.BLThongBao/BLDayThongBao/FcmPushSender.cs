@@ -13,7 +13,7 @@ namespace GymBase.BLThongBao.BLDayThongBao;
 /// </summary>
 /// <remarks>
 /// Tin gồm <c>notification</c> (chỉ tiêu đề, không có nội dung) kèm <c>data</c> để app mở đúng màn hình. <c>channel_id</c> của Android
-/// bằng <c>loai_thong_bao</c>, khớp kênh app tạo.
+/// bằng <c>loai_thong_bao</c> cộng hậu tố bản kênh, khớp kênh app tạo.
 /// </remarks>
 public sealed class FcmPushSender(
     HttpClient http,
@@ -22,6 +22,10 @@ public sealed class FcmPushSender(
     TimeProvider timeProvider,
     ILogger<FcmPushSender> logger) : IPushSender
 {
+    // Android không cho đổi mức ưu tiên của kênh đã tạo, nên đổi mức là phải đổi id kênh. Khớp BAN_KENH ở mobile
+    // (shared/notifications/notification-service.ts); lệch nhau thì thông báo rơi vào kênh mặc định.
+    private const string BanKenhAndroid = "_v2";
+
     private readonly string _projectId = options.Value.Fcm.ProjectId;
 
     public async Task<KetQuaPush> GuiAsync(TinPush tin, CancellationToken ct = default)
@@ -31,11 +35,11 @@ public sealed class FcmPushSender(
         {
             accessToken = await tokens.GetAccessTokenAsync(ct);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            // Không lấy được access token: mạng tới Google lỗi thì thử lại được; còn lại (khóa sai, hết hạn, bị thu hồi) là lỗi cấu hình.
+            // Không lấy được access token: mạng tới Google lỗi hoặc hết giờ thì thử lại được; còn lại (khóa sai, hết hạn, bị thu hồi) là lỗi cấu hình.
             logger.LogError(ex, "Không lấy được access token FCM.");
-            return new KetQuaPush(ex is HttpRequestException ? KetQuaDay.LoiTam : KetQuaDay.LoiCauHinh, Loi: $"ACCESS_TOKEN: {ex.GetType().Name}");
+            return new KetQuaPush(ex is HttpRequestException or OperationCanceledException ? KetQuaDay.LoiTam : KetQuaDay.LoiCauHinh, Loi: $"ACCESS_TOKEN: {ex.GetType().Name}");
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"v1/projects/{_projectId}/messages:send")
@@ -170,15 +174,12 @@ public sealed class FcmPushSender(
     {
         var d = new Dictionary<string, string>
         {
-            ["channel_id"] = tin.LoaiThongBao,
+            ["channel_id"] = tin.LoaiThongBao + BanKenhAndroid,
             ["visibility"] = "PUBLIC",
         };
-        if (tin.NhomGop != null)
-        {
-            // Cùng tag thì thông báo mới thay thông báo cũ của hội thoại đó.
-            d["tag"] = tin.NhomGop;
-        }
-
+        // Cùng tag thì thông báo mới thay thông báo cũ của hội thoại đó. Loại khác thì mỗi dòng hộp thư một tag, để app nhận ra và
+        // gỡ khỏi khay khi người dùng đã đọc nó trong app.
+        d["tag"] = tin.NhomGop ?? $"thong_bao:{tin.ThongBaoId}";
         return d;
     }
 

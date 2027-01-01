@@ -33,6 +33,12 @@ public sealed class ThongBaoOptions
 
     /// <summary>Dòng <c>dang_gui</c> quá số phút này được coi là worker đã chết và giành lại.</summary>
     public int ReclaimMinutes { get; set; } = 5;
+
+    /// <summary>Mỗi lần gửi lại chuông cuộc gọi chờ FCM tối đa chừng này giây.</summary>
+    public int ChoMoiLanGuiLaiChuongGiay { get; set; } = 5;
+
+    /// <summary>Nghỉ giữa hai lần gửi lại chuông cuộc gọi.</summary>
+    public int NghiGiuaHaiLanGuiLaiChuongMs { get; set; } = 1000;
 }
 
 /// <summary>Mục <c>ThongBao:Fcm</c>. Khóa service account là bí mật: để file ngoài repo, nạp đường dẫn qua user-secrets hoặc biến môi trường.</summary>

@@ -8,13 +8,14 @@ namespace GymBase.BLThongBao.BLDayThongBao;
 
 /// <summary>
 /// Hiện thực <see cref="IChuongGoi"/>: gửi FCM data ưu tiên cao ngay trong luồng cuộc gọi (không qua <c>thong_bao</c> và worker,
-/// nên chuông không chờ tới lượt quét). Gửi song song tới mọi thiết bị của người nhận; lỗi từng thiết bị chỉ ghi log, token chết
-/// thì gỡ khỏi thiết bị. Gọi nhóm gửi nhiều người một lúc (<c>...NhieuAsync</c>): một truy vấn thiết bị, gửi song song tối đa
+/// nên chuông không chờ tới lượt quét). Gửi song song tới mọi thiết bị của người nhận; thiết bị gặp lỗi tạm hoặc hết giờ chờ thì
+/// chuyển cho <see cref="GuiLaiChuongWorker"/> gửi lại ở nền, token chết thì gỡ khỏi thiết bị. Gọi nhóm gửi nhiều người một lúc (<c>...NhieuAsync</c>): một truy vấn thiết bị, gửi song song tối đa
 /// <see cref="SoGuiSongSongToiDa"/> tin cùng lúc. Gộp theo <c>cuoc_goi_id</c> nên tin tắt chuông thay tin đổ chuông chưa kịp hiện.
 /// </summary>
 public sealed class ChuongGoiService(
     IThietBiRepository thietBis,
     IPushSender sender,
+    HangDoiGuiLaiChuong hangDoi,
     TimeProvider timeProvider,
     ILogger<ChuongGoiService> logger) : IChuongGoi
 {
@@ -52,12 +53,6 @@ public sealed class ChuongGoiService(
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var viecs = chuongs.Select(chuong =>
         {
-            var ttl = chuong.HetHanLuc - now;
-            if (ttl < TtlToiThieu)
-            {
-                ttl = TtlToiThieu;
-            }
-
             var duLieu = new Dictionary<string, string>
             {
                 ["cuoc_goi_id"] = chuong.CuocGoiId.ToString(),
@@ -76,7 +71,7 @@ public sealed class ChuongGoiService(
                     caller = new { id = chuong.NguoiGoiId, displayName = chuong.TenNguoiGoi },
                 }),
             };
-            return new ViecGui(chuong.NguoiNhanId, chuong.TenNguoiGoi, ttl, duLieu);
+            return new ViecGui(chuong.NguoiNhanId, chuong.TenNguoiGoi, TtlConLai(chuong.HetHanLuc, now), duLieu);
         }).ToList();
         return GuiAsync(cuocGoiId, LoaiChuong, viecs, ct);
     }
@@ -92,6 +87,12 @@ public sealed class ChuongGoiService(
         string? boQuaMaThietBi = null,
         CancellationToken ct = default)
     {
+        // Đánh dấu trước khi gửi: tin đổ chuông còn đang chờ gửi lại không được tới sau tin tắt chuông.
+        foreach (var nguoi in nguoiNhanIds)
+        {
+            hangDoi.DanhDauTatChuong(cuocGoiId, nguoi);
+        }
+
         var viecs = nguoiNhanIds.Select(nguoi =>
         {
             var duLieu = new Dictionary<string, string>
@@ -115,6 +116,9 @@ public sealed class ChuongGoiService(
         }).ToList();
         return GuiAsync(cuocGoiId, LoaiTatChuong, viecs, ct, boQuaMaThietBi);
     }
+
+    /// <summary>Thời gian sống còn lại của tin chuông, ít nhất một giây.</summary>
+    internal static TimeSpan TtlConLai(DateTime hetHan, DateTime now) => hetHan - now is var conLai && conLai > TtlToiThieu ? conLai : TtlToiThieu;
 
     /// <summary>Lý do kết thúc theo từ vựng của <c>expo-callkit-telecom</c> (<c>CallEndedReason</c>).</summary>
     private static string LyDoKetThuc(string trangThai, string? ketQua) => trangThai == "dang_goi"
@@ -144,6 +148,7 @@ public sealed class ChuongGoiService(
             return;
         }
 
+        var batDau = timeProvider.GetUtcNow().UtcDateTime;
         using var gioiHan = new SemaphoreSlim(SoGuiSongSongToiDa);
         var ketQuas = await Task.WhenAll(danhSach.Select(async tb =>
         {
@@ -160,52 +165,64 @@ public sealed class ChuongGoiService(
                 NhomGop: $"cuoc_goi:{cuocGoiId}",
                 ChiDuLieu: true,
                 DuLieuThem: viec.DuLieu);
-            try
+            var ket = await GuiMotTinAsync(tin, tb.Id, gioiHan, ct);
+            if (ket == KetQuaDay.LoiTam)
             {
-                await gioiHan.WaitAsync(ct);
-            }
-            catch (OperationCanceledException)
-            {
-                // Hết giờ chờ trước khi tới lượt gửi: bỏ tin này, không làm hỏng việc gỡ token chết của các tin đã gửi.
-                return KetQuaDay.LoiTam;
+                hangDoi.Them(new ViecGuiLaiChuong(cuocGoiId, viec.NguoiNhanId, tb.Id, tin, batDau + viec.Ttl));
             }
 
-            try
-            {
-                var kq = await sender.GuiAsync(tin, ct);
-                if (kq.Ket != KetQuaDay.ThanhCong)
-                {
-                    logger.LogWarning(
-                        "Push {Loai} cuoc_goi={CuocGoiId} thiet_bi={ThietBiId} kết quả {Ket}: {Loi}", loai, cuocGoiId, tb.Id, kq.Ket, kq.Loi);
-                }
-
-                return kq.Ket;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning(ex, "Push {Loai} cuoc_goi={CuocGoiId} thiet_bi={ThietBiId} ném lỗi.", loai, cuocGoiId, tb.Id);
-                return KetQuaDay.LoiTam;
-            }
-            finally
-            {
-                gioiHan.Release();
-            }
+            return ket;
         }));
 
-        // Ghi DB tuần tự sau khi gửi xong (một DbContext không dùng song song được).
+        // Ghi DB tuần tự sau khi gửi xong (một DbContext không dùng song song được). Hết giờ chờ FCM thì vẫn gỡ token chết.
         for (var i = 0; i < danhSach.Count; i++)
         {
             if (ketQuas[i] == KetQuaDay.TokenChet)
             {
                 try
                 {
-                    await thietBis.DLClearPushTokenAsync(danhSach[i].Id, ct);
+                    await thietBis.DLClearPushTokenAsync(danhSach[i].Id, CancellationToken.None);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex)
                 {
                     logger.LogWarning(ex, "Không gỡ được token chết của thiết bị {ThietBiId}.", danhSach[i].Id);
                 }
             }
+        }
+    }
+
+    /// <summary>Gửi một tin tới một thiết bị. Hết giờ chờ (kể cả chưa tới lượt) hoặc sender ném lỗi thì coi là lỗi tạm.</summary>
+    private async Task<KetQuaDay> GuiMotTinAsync(TinPush tin, Guid thietBiId, SemaphoreSlim gioiHan, CancellationToken ct)
+    {
+        try
+        {
+            await gioiHan.WaitAsync(ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return KetQuaDay.LoiTam;
+        }
+
+        try
+        {
+            var kq = await sender.GuiAsync(tin, ct);
+            if (kq.Ket != KetQuaDay.ThanhCong)
+            {
+                logger.LogWarning(
+                    "Push {Loai} cuoc_goi={CuocGoiId} thiet_bi={ThietBiId} kết quả {Ket}: {Loi}",
+                    tin.LoaiThongBao, tin.DoiTuongId, thietBiId, kq.Ket, kq.Loi);
+            }
+
+            return kq.Ket;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Push {Loai} cuoc_goi={CuocGoiId} thiet_bi={ThietBiId} chưa gửi được.", tin.LoaiThongBao, tin.DoiTuongId, thietBiId);
+            return KetQuaDay.LoiTam;
+        }
+        finally
+        {
+            gioiHan.Release();
         }
     }
 }
